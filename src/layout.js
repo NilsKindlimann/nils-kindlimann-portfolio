@@ -16,6 +16,7 @@ export const LAYOUTS = {
       plant: { p: [-1.05, 0, -0.25] },
       mug: { p: [-0.98, 0, 0.28] },
       mouse: { p: [0.62, 0, 0.2] },
+      window: { p: [-0.62, 0.24, -0.88], s: 0.8 },
     },
     overview: { pos: [0, 1.05, 1.85], target: [0, 0.22, -0.15], fov: 40 },
   },
@@ -33,8 +34,9 @@ export const LAYOUTS = {
       card: { p: [0.08, 0, 0.34], r: 0.15, s: 1.3 },
       mug: { p: [0.47, 0, 0.45], s: 0.9 },
       mouse: { p: [0, 0, 0], s: 0 }, // auf dem Handy weggelassen
+      window: { p: [-0.05, 0.36, -0.88], s: 0.72 },
     },
-    overview: { pos: [0, 2.05, 1.5], target: [0, 0, 0.02], fov: 52 },
+    overview: { pos: [0, 1.95, 1.7], target: [0, 0.04, -0.12], fov: 54 },
   },
 };
 

@@ -2,6 +2,15 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 09.12.2026 – Fenster mit Live-Wetter aus Zürich
+- Neues Objekt: Fenster an der Wand. Der Ausblick ist eine animierte Canvas-Textur (Himmel, Wolken, Hügel, Dächer, Grossmünster-Türme) und zeigt Regen, Schnee, Nebel oder Gewitter.
+- Daten: **Open-Meteo API**, ohne API-Key, CORS offen, feste Koordinaten Zürich (keine Standortabfrage beim Besucher). Wettercodes (WMO) werden auf sechs Zustände reduziert.
+- Tag/Nacht: Sonnenauf- und -untergang aus derselben Antwort. Verglichen wird mit `current.time` (Zürcher Ortszeit), nicht mit der Uhr des Besuchers, sonst stimmt der Himmel im Ausland nicht.
+- Robustheit: Timeout 6 s, Cache 15 min in localStorage, Fallback-Himmel nach Zürcher Uhrzeit, wenn die API nicht antwortet.
+- Licht: eine Funktion `updateLighting()` für Lampe + Tageslicht + Bewölkung (vorher hat der Lampen-Schalter feste Werte gesetzt).
+- Panel zeigt Temperatur, gefühlte Temperatur, Wind, Bewölkung, Sonnenzeiten und die Quellenangabe (CC BY 4.0).
+- Fenster ist Teil der Tour (letzte Station) und steht in beiden Layouts an der Wand.
+
 ## 09.12.2026 – Eigenes Tisch-Layout fürs Handy (datengetrieben)
 - Feedback beim Test auf dem Handy: Objekte trotz Wisch-Tour zu klein → doch ein eigenes Layout fürs Hochformat, zusätzlich zur Tour.
 - Architektur so umgebaut, dass spätere Blender-Modelle automatisch in beiden Layouts funktionieren:

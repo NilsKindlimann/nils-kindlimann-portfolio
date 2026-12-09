@@ -23,6 +23,7 @@ Projekt im Modul **Interaktive Medien V** (FHGR, Multimedia Production, HS26).
 - HTML, CSS, JavaScript (Vite)
 - three.js (WebGL), Blender (Modelle, gebackenes Licht, glTF)
 - Node.js + PostgreSQL (REST-API, Kontaktformular, Admin) auf eigenem Server (Hetzner)
+- Open-Meteo API (Live-Wetter Zürich im Fenster, ohne Key)
 - GitHub REST API
 
 ## Setup
@@ -40,3 +41,7 @@ _Folgen._
 
 ## Learnings · Schwierigkeiten · Ressourcen
 _Werden laufend im [Devlog](docs/devlog.md) gesammelt und hier zur Abgabe zusammengefasst._
+
+**Ressourcen**
+- Wetterdaten: [Open-Meteo.com](https://open-meteo.com/), Lizenz CC BY 4.0 (Quellenangabe auch im Fenster-Panel)
+- [three.js](https://threejs.org/) r187

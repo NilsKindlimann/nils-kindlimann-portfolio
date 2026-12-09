@@ -1,0 +1,231 @@
+// Fenster mit Blick auf Zürich. Der Ausblick ist eine animierte Canvas-Textur (Himmel, Wolken, Dächer,
+// Grossmünster-Türme, Regen/Schnee/Nebel) und wird vom Live-Wetter gesteuert.
+// Konvention wie die anderen Objekte: Ursprung = Mitte der Unterkante, Vorderseite +Z.
+import * as THREE from 'three';
+import { daylight, nowMinutes } from './weather.js';
+
+const W = 384;
+const H = 256;
+
+// fester Zufall, damit die Skyline bei jedem Laden gleich aussieht
+function rng(seed) {
+  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+}
+
+const lerp = (a, b, k) => a + (b - a) * k;
+const mix = (c1, c2, k) => {
+  const a = new THREE.Color(c1);
+  const b = new THREE.Color(c2);
+  return `#${a.lerp(b, k).getHexString()}`;
+};
+
+export function createWindow() {
+  const g = new THREE.Group();
+  const width = 0.9;
+  const height = 0.62;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  // Ausblick (unbeleuchtet, leuchtet selbst)
+  const view = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  view.position.set(0, height / 2, 0.005);
+  view.name = 'screen';
+
+  // Rahmen, Sprossen, Fensterbank
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#efe8dc', roughness: 0.7 });
+  const bar = (w, h, x, y, d = 0.04) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameMat);
+    m.position.set(x, y, 0.02);
+    return m;
+  };
+  const t = 0.045;
+  g.add(
+    view,
+    bar(width + t * 2, t, 0, height + t / 2),
+    bar(width + t * 2, t, 0, -t / 2),
+    bar(t, height, -width / 2 - t / 2, height / 2),
+    bar(t, height, width / 2 + t / 2, height / 2),
+    bar(0.025, height, 0, height / 2, 0.03),
+    bar(width, 0.025, 0, height * 0.62, 0.03),
+  );
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(width + 0.2, 0.03, 0.12), frameMat);
+  sill.position.set(0, -t - 0.015, 0.06);
+  sill.receiveShadow = true;
+  g.add(sill);
+
+  // Skyline einmal berechnen
+  const r = rng(42);
+  const roofs = [];
+  let x = -10;
+  while (x < W + 10) {
+    const w = 18 + r() * 34;
+    roofs.push({ x, w, h: 22 + r() * 38, peak: r() > 0.45, lights: Array.from({ length: 3 }, () => ({ dx: r(), dy: r(), on: r() > 0.5 })) });
+    x += w - 2;
+  }
+  const flakes = Array.from({ length: 140 }, () => ({ x: r() * W, y: r() * H, s: 0.5 + r() }));
+
+  let weather = null;
+  let time = 0;
+  let flash = 0;
+  let acc = 0;
+
+  function draw() {
+    if (!weather) return;
+    const d = daylight(weather);
+    const cloud = weather.cloud ?? 0.5;
+    const state = weather.state;
+    const tMin = nowMinutes(weather);
+    const dusk = Math.max(0, 1 - Math.min(Math.abs(tMin - weather.sunrise), Math.abs(tMin - weather.sunset)) / 70) * (1 - cloud * 0.6);
+    const grey = Math.min(1, cloud * 0.8 + (['rain', 'snow', 'storm', 'fog'].includes(state) ? 0.35 : 0));
+
+    // Himmel
+    const topDay = mix('#4a90c2', '#8d96a0', grey);
+    const horDay = mix('#a9d6ef', '#c3c8cd', grey);
+    const top = mix(mix('#0b1026', '#3d405b', dusk), topDay, d);
+    const hor = mix(mix('#1c2541', '#f4a261', dusk), horDay, d);
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.75);
+    sky.addColorStop(0, top);
+    sky.addColorStop(1, hor);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Sonne / Mond (Position grob über den Tag)
+    const dayPos = (tMin - weather.sunrise) / Math.max(1, weather.sunset - weather.sunrise);
+    if (cloud < 0.85) {
+      ctx.globalAlpha = 1 - cloud;
+      if (d > 0.05) {
+        ctx.fillStyle = mix('#ffd27a', '#fff6d5', d);
+        ctx.beginPath();
+        ctx.arc(lerp(W * 0.1, W * 0.9, Math.min(1, Math.max(0, dayPos))), H * (0.55 - Math.sin(Math.PI * Math.min(1, Math.max(0, dayPos))) * 0.4), 14, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#e8e6dc';
+        ctx.beginPath();
+        ctx.arc(W * 0.78, H * 0.22, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = top;
+        ctx.beginPath();
+        ctx.arc(W * 0.78 + 5, H * 0.22 - 3, 9, 0, Math.PI * 2);
+        ctx.fill();
+        // Sterne
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 30; i++) ctx.fillRect((i * 97) % W, (i * 53) % (H * 0.5), 1.2, 1.2);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Wolken (Anzahl/Deckkraft nach cloud_cover), ziehen langsam
+    const cloudCol = d > 0.3 ? mix('#ffffff', '#9aa1a8', grey) : mix('#2a3150', '#5a5f6a', dusk);
+    const n = Math.round(cloud * 9);
+    for (let i = 0; i < n; i++) {
+      const cx = ((i * 71 + time * (6 + i)) % (W + 160)) - 80;
+      const cy = 20 + ((i * 37) % 70);
+      ctx.fillStyle = cloudCol;
+      ctx.globalAlpha = 0.55 + cloud * 0.4;
+      for (const [ox, oy, rr] of [[0, 0, 22], [20, -8, 18], [40, 0, 20], [22, 6, 20]]) {
+        ctx.beginPath();
+        ctx.ellipse(cx + ox, cy + oy, rr * 1.2, rr * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Hügel (Uetliberg) und Dächer
+    ctx.fillStyle = mix(mix('#141a2e', '#3b4252', dusk), mix('#5b7a6a', '#7d8a86', grey), d);
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.7);
+    for (let i = 0; i <= W; i += 16) ctx.lineTo(i, H * 0.62 - Math.sin(i / 70) * 14 - (i / W) * 18);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.fill();
+
+    const house = mix('#0c0f1c', mix('#8b6f5c', '#7a746f', grey), d);
+    const base = H;
+    for (const h of roofs) {
+      ctx.fillStyle = house;
+      ctx.fillRect(h.x, base - h.h, h.w, h.h);
+      if (h.peak) {
+        ctx.beginPath();
+        ctx.moveTo(h.x - 2, base - h.h);
+        ctx.lineTo(h.x + h.w / 2, base - h.h - 12);
+        ctx.lineTo(h.x + h.w + 2, base - h.h);
+        ctx.fill();
+      }
+      if (d < 0.5) {
+        ctx.fillStyle = '#ffc96b';
+        for (const l of h.lights) if (l.on) ctx.fillRect(h.x + 4 + l.dx * (h.w - 10), base - h.h + 6 + l.dy * (h.h - 14), 4, 5);
+      }
+    }
+    // Grossmünster: zwei Türme mit Kuppelhauben
+    const gx = W * 0.62;
+    ctx.fillStyle = mix('#0a0d18', mix('#cbbfa8', '#9d978d', grey), d);
+    for (const ox of [0, 26]) {
+      ctx.fillRect(gx + ox, base - 120, 18, 120);
+      ctx.beginPath();
+      ctx.moveTo(gx + ox - 2, base - 120);
+      ctx.quadraticCurveTo(gx + ox + 9, base - 150, gx + ox + 20, base - 120);
+      ctx.fill();
+    }
+
+    // Niederschlag
+    if (state === 'rain' || state === 'storm') {
+      ctx.strokeStyle = d > 0.3 ? 'rgba(220,230,240,0.55)' : 'rgba(160,180,210,0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const f of flakes) {
+        const fy = (f.y + time * 260 * f.s) % H;
+        const fx = (f.x + time * 30) % W;
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(fx - 3, fy + 10 * f.s);
+      }
+      ctx.stroke();
+    }
+    if (state === 'snow') {
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      for (const f of flakes) {
+        const fy = (f.y + time * 22 * f.s) % H;
+        const fx = (f.x + Math.sin(time + f.y) * 8) % W;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.2 * f.s + 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (state === 'fog') {
+      ctx.fillStyle = `rgba(200,205,210,${0.45 + d * 0.2})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (state === 'storm') {
+      if (flash <= 0 && Math.random() < 0.004) flash = 0.25;
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${flash * 2})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+    tex.needsUpdate = true;
+  }
+
+  function update(dt) {
+    time += dt;
+    flash = Math.max(0, flash - dt);
+    acc += dt;
+    // ~24 fps reichen für den Ausblick
+    if (acc >= 1 / 24) {
+      acc = 0;
+      draw();
+    }
+  }
+
+  function setWeather(w) {
+    weather = w;
+    draw();
+  }
+
+  g.userData.update = update;
+  g.userData.setWeather = setWeather;
+  return g;
+}
