@@ -108,16 +108,77 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerleave', () => setHover(null));
 canvas.addEventListener('click', (e) => {
+  if (swiped) { swiped = false; return; }
   const obj = pick(e.clientX, e.clientY);
   if (obj) activate(obj);
   else if (focused) back();
 });
 
+// ---------- Mobile: Wisch-Tour ----------
+// Reihenfolge der Tour. Die Lampe ist kein Inhalt, sie hat oben einen eigenen Button.
+const TOUR = ['monitor', 'macbook', 'phone', 'sketchbook', 'card'];
+const byId = (id) => interactive.find((o) => o.userData.id === id);
+
+function step(dir) {
+  const i = focused ? TOUR.indexOf(focused.userData.id) : -1;
+  const next = i + dir;
+  if (next < 0) return back();
+  if (next >= TOUR.length) return;
+  activate(byId(TOUR[next]));
+}
+
+// Horizontales Wischen (Canvas und Sheet) wechselt das Objekt
+let swipe = null;
+let swiped = false;
+function onSwipeStart(e) { swipe = { x: e.clientX, y: e.clientY, t: performance.now() }; }
+function onSwipeEnd(e) {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.x;
+  const dy = e.clientY - swipe.y;
+  const fast = performance.now() - swipe.t < 600;
+  swipe = null;
+  if (!isMobileLayout() || !fast || Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+  swiped = true;
+  step(dx < 0 ? 1 : -1);
+}
+canvas.addEventListener('pointerdown', onSwipeStart);
+canvas.addEventListener('pointerup', onSwipeEnd);
+panel.addEventListener('pointerdown', (e) => { if (panel.classList.contains('peek')) onSwipeStart(e); });
+panel.addEventListener('pointerup', onSwipeEnd);
+
+$('#tour-start-btn').addEventListener('click', () => activate(byId(TOUR[0])));
+
+// Sheet: Vorschau (peek) ↔ ganzer Inhalt (full)
+function setSheet(mode) {
+  panel.classList.toggle('peek', mode === 'peek');
+  panel.classList.toggle('full', mode === 'full');
+  $('#sheet-handle').setAttribute('aria-label', mode === 'full' ? 'Inhalt verkleinern' : 'Inhalt vergrössern');
+}
+$('#sheet-handle').addEventListener('click', () => setSheet(panel.classList.contains('full') ? 'peek' : 'full'));
+panelBody.addEventListener('click', (e) => {
+  if (e.target.closest('.sheet-more')) setSheet('full');
+  const t = e.target.closest('[data-step]');
+  if (t) step(Number(t.dataset.step));
+  const d = e.target.closest('[data-go]');
+  if (d) activate(byId(d.dataset.go));
+});
+
+function tourControls(id) {
+  const i = TOUR.indexOf(id);
+  if (i < 0) return '';
+  const dots = TOUR.map((t, k) => `<button type="button" class="dot" data-go="${t}" aria-label="${SECTIONS[t].label}"${k === i ? ' aria-current="true"' : ''}></button>`).join('');
+  return `<div class="tour-ctrl">
+    <button type="button" class="tour-arrow" data-step="-1" aria-label="Zurück">←</button>
+    <div class="dots">${dots}</div>
+    <button type="button" class="tour-arrow" data-step="1" aria-label="Weiter"${i === TOUR.length - 1 ? ' disabled' : ''}>→</button>
+  </div>`;
+}
+
 // ---------- Fokus / Panel ----------
 async function activate(obj) {
   const id = obj.userData.id;
   if (id === 'lamp') return toggleLamp();
-  if (focused === obj || rig.busy) return;
+  if (focused === obj) return;
   focused = obj;
   setHover(null);
   label.classList.remove('show');
@@ -125,10 +186,23 @@ async function activate(obj) {
   hint.textContent = SECTIONS[id].label;
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.id === id ? 'true' : 'false'));
   const s = SECTIONS[id];
-  panelBody.innerHTML = `<h2 id="panel-title">${s.title}</h2>${s.html}`;
+  panelBody.innerHTML = `
+    <h2 id="panel-title">${s.title}</h2>
+    <p class="teaser">${s.teaser}</p>
+    <button type="button" class="sheet-more">Mehr anzeigen</button>
+    <div class="panel-full">${s.html}</div>
+    ${tourControls(id)}`;
   if (id === 'card') flipCard(obj);
+  const mobile = isMobileLayout();
+  if (mobile) {
+    // Sheet bleibt beim Wischen offen, Inhalt wechselt sofort
+    setSheet('peek');
+    panel.classList.add('open');
+    panel.setAttribute('aria-hidden', 'false');
+  }
   await rig.fly(closeup(obj));
   if (focused !== obj) return;
+  if (!mobile) setSheet('full');
   panel.classList.add('open');
   panel.setAttribute('aria-hidden', 'false');
   panel.focus({ preventScroll: true });
@@ -147,12 +221,18 @@ async function back() {
 
 $('#panel-back').addEventListener('click', back);
 $('#home-btn').addEventListener('click', back);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') back(); });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') back();
+  if (e.key === 'ArrowRight') step(1);
+  if (e.key === 'ArrowLeft') step(-1);
+});
+$('#light-btn').addEventListener('click', toggleLamp);
 
 // ---------- Lampe & Visitenkarte ----------
 let lampOn = true;
 function toggleLamp() {
   lampOn = !lampOn;
+  $('#light-btn').setAttribute('aria-pressed', String(lampOn));
   lampLight.intensity = lampOn ? 1.2 : 0;
   const cap = interactive.find((o) => o.userData.id === 'lamp').getObjectByName('cap');
   cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;

@@ -2,6 +2,15 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 09.12.2026 – Mobile: Wisch-Tour statt zweitem Layout
+- Frage: eigenes Tisch-Layout fürs Handy (Objekte anders angeordnet) oder gleiche Szene mit anderer Navigation?
+- Entscheid: **gleiche Szene, eigene Interaktion pro Gerät.** Auf dem Handy sind sechs Objekte auf einem Bildschirm zu klein zum Antippen, auch wenn man sie umstellt. Ein zweites Layout hätte ausserdem zwei Lichtbakes in Blender bedeutet (gebackene Schatten unter verschobenen Objekten).
+- Umsetzung Mobile: Übersicht mit «Tour starten», danach führt die Kamera von Objekt zu Objekt (Monitor → MacBook → Phone → Skizzenbücher → Visitenkarte). Wischen links/rechts, Pfeile oder Punkte wechseln das Objekt. Das Bottom-Sheet zeigt zuerst eine Vorschau (Titel, Teaser, «Mehr anzeigen») und lässt sich auf den ganzen Inhalt vergrössern. Licht-Schalter als eigener Button oben rechts.
+- Desktop bleibt freies Erkunden mit Maus; zusätzlich Pfeiltasten für die gleiche Reihenfolge.
+- Problem: Kamerafahrten blockierten sich beim schnellen Wischen → eine neue Fahrt bricht die laufende ab.
+- Problem: Pfeile unten im Vorschau-Sheet wurden abgeschnitten → Tour-Steuerung oben ins Sheet verschoben.
+- Für M2 vorgemerkt: Tisch ohne Objekte backen, jedes Objekt mit eigenem gebackenem Schatten → Objekte bleiben pro Layout verschiebbar.
+
 ## 09.12.2026 – M1 Greybox gestartet
 - Vite + three.js aufgesetzt, Code in Module aufgeteilt: `scene.js` (Szene), `camera.js` (Kamera, Layouts), `content.js` (Inhalte), `main.js` (Interaktion, Panels).
 - Tisch mit allen Objekten aus Grundformen: Monitor, MacBook, Smartphone, Skizzenbücher, Visitenkarte, Pilz-Lampe, dazu Deko (Pflanze, Tasse, Maus).
