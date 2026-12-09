@@ -95,3 +95,10 @@ export function daylight(w) {
   const ramp = (x) => Math.min(1, Math.max(0, x));
   return Math.min(ramp((t - w.sunrise + 45) / 90), ramp((w.sunset + 45 - t) / 90));
 }
+
+// Dämmerung 0 … 1: am stärksten genau bei Sonnenauf-/untergang, ±70 min
+export function dusk(w) {
+  const t = nowMinutes(w);
+  const dist = Math.min(Math.abs(t - w.sunrise), Math.abs(t - w.sunset));
+  return Math.max(0, 1 - dist / 70);
+}

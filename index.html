@@ -26,10 +26,12 @@
         <strong>Nils Kindlimann</strong><span>Media Engineer</span>
       </button>
       <p class="hint" id="hint">Klick auf einen Gegenstand auf dem Tisch</p>
+      <button class="weather-btn" id="weather-btn" type="button" aria-label="Wetter in Zürich">📍 Zürich</button>
       <button class="light-btn" id="light-btn" type="button" aria-label="Licht an/aus" aria-pressed="true">💡</button>
     </header>
 
     <!-- Navigation (Tastatur, Screenreader, Mobile-Chips) -->
+    <div class="weather-card" id="weather-card" role="dialog" aria-label="Wetter in Zürich" hidden></div>
     <nav class="objnav" id="objnav" aria-label="Bereiche"></nav>
 
     <!-- Mobile: Einstieg in die Wisch-Tour -->
