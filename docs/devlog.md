@@ -2,6 +2,16 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 09.12.2026 – Szene aufgewertet: bessere Modelle, Katze, Regal, bedienbares Handy, Skizzenbuch
+- Desktop-Layout bleibt gleich. Alle Greybox-Klötze durch **prozedurale Modelle** ersetzt (`src/models/`): runde Kanten, Rotationskörper (Tasse, Topf, Lampe), Holzmaserung und Bildschirme als Canvas-Texturen. Die Fabrik und die Layout-Daten blieben unverändert, nur die Builder wurden getauscht.
+- **Neu:** Bücherregal im Hintergrund (Bücher per festem Zufall, Globus dreht sich), externe Tastatur, **schlafende Katze** links auf dem Tisch (atmet, «z z z», wacht beim Anklicken auf und schnurrt per WebAudio).
+- **Animationen:** jedes Modell kann `tick(dt, t, {focused, hovered})` anbieten. MacBook klappt beim Hover auf und tippt Code, Monitor wechselt Projekte, Pflanze wiegt sich, Kaffee dampft.
+- **Handy:** hebt sich beim Fokus und dreht sich zur Kamera. Der Screen ist eine Canvas-Textur mit Sperr- und Homescreen und Apps (Mail, Instagram, GitHub, LinkedIn, Wetter live, Notizen, Nachrichten, Kamera). Klicks werden per Raycast über die **UV-Koordinaten** auf die Icons umgerechnet. Links stehen in `LINKS` (content.js).
+- **Skizzenbuch:** hebt sich, klappt auf, Seiten blättern per Klick (rechts/links), Wischen oder Buttons im Panel. Seiten kommen aus `SKETCHES` (Bild in `public/sketches/` oder gezeichneter Platzhalter).
+- **Easter Eggs:** Kamera-App speichert einen Screenshot der Szene, Notizen-App verrät den Konami-Code (Lampe wird bunt, Katze wacht auf).
+- Problem: Nahansicht für angehobene Objekte passte auf dem Handy nicht ins Bild → Objekte melden ihr Ziel selbst (`focusBox`), Distanz wird aus Höhe und Breite berechnet.
+- Offen: echte Skizzen und Links eintragen; App-Icons sind auf kleinen Handys knapp gross genug.
+
 ## 09.12.2026 – Vorhang, Wetter-Anzeige, Licht nach Tageszeit
 - Feedback: Wetter soll **kein Tour-Punkt** sein → Fenster aus Tour und Navigation genommen. Stattdessen:
   - Chip «📍 Zürich 1°» oben rechts; Klick öffnet eine kleine Wetter-Karte (Temperatur, Wetter, Wind, Sonnenzeiten, Quelle).

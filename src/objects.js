@@ -8,6 +8,12 @@
 // So kann jedes Objekt später durch ein glTF ersetzt werden, ohne dass Layout oder Interaktion angepasst werden müssen.
 import * as THREE from 'three';
 import { createWindow } from './window.js';
+import * as items from './models/desk-items.js';
+import { createPhone } from './models/phone.js';
+import { createSketchbook } from './models/sketchbook.js';
+import { createCat } from './models/cat.js';
+import { createShelf } from './models/shelf.js';
+import { canvasTex } from './models/util.js';
 
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
 const box = (w, h, d, m) => {
@@ -17,119 +23,19 @@ const box = (w, h, d, m) => {
 };
 
 const BUILDERS = {
-  monitor() {
-    const g = new THREE.Group();
-    const frame = box(1.0, 0.58, 0.04, mat('#1d1d1f'));
-    frame.position.y = 0.52;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.52), mat('#3d7bd9', { emissive: '#1c3f74', emissiveIntensity: 0.6 }));
-    screen.position.set(0, 0.52, 0.021);
-    screen.name = 'screen';
-    const neck = box(0.05, 0.25, 0.05, mat('#2b2b2e'));
-    neck.position.y = 0.13;
-    const foot = box(0.28, 0.02, 0.18, mat('#2b2b2e'));
-    foot.position.y = 0.01;
-    g.add(frame, screen, neck, foot);
-    return g;
-  },
-
-  macbook() {
-    const g = new THREE.Group();
-    const alu = mat('#b9bcc2', { metalness: 0.4 });
-    const base = box(0.34, 0.015, 0.24, alu);
-    base.position.y = 0.008;
-    const lid = new THREE.Group();
-    const lidBox = box(0.34, 0.012, 0.24, alu);
-    lidBox.position.z = -0.12;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.2), mat('#e8e2d6', { emissive: '#6e665a', emissiveIntensity: 0.5 }));
-    screen.rotation.x = -Math.PI / 2;
-    screen.position.set(0, 0.0065, -0.12);
-    screen.name = 'screen';
-    lid.add(lidBox, screen);
-    lid.position.set(0, 0.015, -0.12);
-    lid.rotation.x = Math.PI / 2 - 0.25;
-    g.add(base, lid);
-    return g;
-  },
-
-  phone() {
-    const g = new THREE.Group();
-    const body = box(0.075, 0.009, 0.155, mat('#202024'));
-    body.position.y = 0.005;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.145), mat('#e05a47', { emissive: '#7a2a1e', emissiveIntensity: 0.6 }));
-    screen.rotation.x = -Math.PI / 2;
-    screen.position.y = 0.0101;
-    screen.name = 'screen';
-    g.add(body, screen);
-    return g;
-  },
-
-  sketchbook() {
-    const g = new THREE.Group();
-    ['#2f4858', '#a23b2a', '#e2c290'].forEach((c, i) => {
-      const b = box(0.24 - i * 0.02, 0.025, 0.32 - i * 0.02, mat(c));
-      b.position.y = 0.0125 + i * 0.026;
-      b.rotation.y = (i - 1) * 0.12;
-      g.add(b);
-    });
-    return g;
-  },
-
-  card() {
-    const g = new THREE.Group();
-    const card = box(0.085, 0.003, 0.055, mat('#f4efe6'));
-    card.position.y = 0.0015;
-    card.name = 'card';
-    g.add(card);
-    return g;
-  },
-
-  lamp() {
-    const g = new THREE.Group();
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.16, 16), mat('#efe6d8'));
-    stem.position.y = 0.08;
-    const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      mat('#f0c080', { emissive: '#ffb866', emissiveIntensity: 0.8 }),
-    );
-    cap.position.y = 0.15;
-    cap.name = 'cap';
-    for (const m of [stem, cap]) m.castShadow = true;
-    const light = new THREE.PointLight('#ffb866', 1.2, 3, 1.6);
-    light.position.set(0, 0.18, 0);
-    light.castShadow = true;
-    light.shadow.mapSize.set(512, 512);
-    light.name = 'light';
-    g.add(stem, cap, light);
-    return g;
-  },
-
+  monitor: items.monitor,
+  macbook: items.macbook,
+  card: items.card,
+  lamp: items.lamp,
+  plant: items.plant,
+  mug: items.mug,
+  mouse: items.mouse,
+  keyboard: items.keyboard,
+  phone: createPhone,
+  sketchbook: createSketchbook,
+  cat: createCat,
+  shelf: createShelf,
   window: () => createWindow(),
-
-  // Deko (nicht klickbar)
-  plant() {
-    const g = new THREE.Group();
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.1, 16), mat('#c8744f'));
-    pot.position.y = 0.05;
-    const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 0), mat('#4f7a4a', { flatShading: true }));
-    leaves.position.y = 0.2;
-    for (const m of [pot, leaves]) m.castShadow = true;
-    g.add(pot, leaves);
-    return g;
-  },
-  mug() {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.09, 16), mat('#e9e2d4'));
-    m.position.y = 0.045;
-    m.castShadow = true;
-    return new THREE.Group().add(m);
-  },
-  mouse() {
-    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.05, 4, 8), mat('#2b2b2e'));
-    m.rotation.x = Math.PI / 2;
-    m.scale.y = 0.5;
-    m.position.y = 0.015;
-    m.castShadow = true;
-    return new THREE.Group().add(m);
-  },
 };
 
 // Unsichtbare, etwas grössere Trefferbox: kleine Objekte (Phone, Karte) lassen sich so auch auf dem Handy gut antippen.
@@ -146,8 +52,8 @@ function addHitProxy(group, pad) {
   group.add(proxy);
 }
 
-export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window', 'lamp'];
-export const DECO_IDS = ['plant', 'mug', 'mouse'];
+export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window', 'lamp', 'cat'];
+export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf'];
 
 /**
  * Erzeugt ein Objekt. Später: wenn ein glTF für die id geladen ist, wird dieses statt der Greybox verwendet.
@@ -159,8 +65,11 @@ export function createObject(id, model) {
   g.name = id;
   const inner = model ?? BUILDERS[id]();
   g.add(inner);
-  // Hooks des Modells (z. B. update/setWeather beim Fenster) an der Group verfügbar machen
-  for (const k of ['update', 'setWeather', 'setCurtain', 'getCurtain', 'curtains']) if (inner.userData[k]) g.userData[k] = inner.userData[k];
+  // Hooks des Modells (tick, tap, setWeather …) an der Group verfügbar machen
+  Object.assign(g.userData, inner.userData);
+  g.traverse((m) => {
+    if (m.isMesh && !m.userData.noShadow) m.castShadow = m.receiveShadow = true;
+  });
   const interactive = INTERACTIVE_IDS.includes(id);
   if (interactive) {
     g.userData.id = id;
@@ -173,7 +82,20 @@ export function createObject(id, model) {
 export function createDesk() {
   const g = new THREE.Group();
   g.name = 'desk';
-  const top = box(1, 0.05, 1, mat('#8a6a4f', { roughness: 0.6 }));
+  // Holzmaserung als Canvas-Textur
+  const { ctx, tex } = canvasTex(512, 256);
+  ctx.fillStyle = '#8f6d50';
+  ctx.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 90; i++) {
+    ctx.strokeStyle = `rgba(${i % 3 ? '70,48,30' : '170,135,100'},${0.06 + (i % 5) * 0.025})`;
+    ctx.lineWidth = 1 + (i % 4);
+    ctx.beginPath();
+    const y = (i * 37) % 256;
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(170, y + ((i * 13) % 14) - 7, 340, y - ((i * 7) % 12) + 6, 512, y + ((i * 5) % 8) - 4);
+    ctx.stroke();
+  }
+  const top = box(1, 0.05, 1, mat('#ffffff', { roughness: 0.55, map: tex }));
   top.position.y = -0.025;
   const legs = [0, 1, 2, 3].map(() => {
     const l = box(0.06, 0.7, 0.06, mat('#5c4634'));

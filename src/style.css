@@ -184,3 +184,14 @@ body.is-focused:not(.layout-mobile) .objnav { left: calc((100% - min(420px, 42vw
   background: #1d1a17; color: #f4efe6; cursor: pointer;
 }
 .weather-card .credit { margin-top: .7rem; }
+
+/* ---------- Skizzenbuch: Blättern ---------- */
+.pager { display: flex; align-items: center; gap: .7rem; margin: .2rem 0 1rem; font-size: .9rem; }
+.pager button {
+  width: 2.4rem; height: 2.4rem; flex: none; border-radius: 50%; border: 1px solid rgba(29, 26, 23, .2);
+  background: #fff; font-size: 1.3rem; line-height: 1; cursor: pointer; color: inherit;
+}
+.pager > span { flex: 1; }
+/* Kamera-App im Handy: Blitz */
+.flash { position: fixed; inset: 0; z-index: 99; background: #fff; pointer-events: none; animation: flash .5s ease-out forwards; }
+@keyframes flash { to { opacity: 0; } }
