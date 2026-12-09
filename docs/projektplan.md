@@ -26,7 +26,7 @@ Ein interaktives 3D-Portfolio aus der Ich-Perspektive am eigenen Schreibtisch. J
 | HTML/CSS/JavaScript (Vite) | Oberfläche, Overlays, Responsive | +2 |
 | three.js / WebGL, glTF, gebackenes Licht aus Blender | 3D-Szene | +2 (nicht im IM besprochen) |
 | Node.js + PostgreSQL | REST-API für Projekte/Galerie, Kontaktformular speichert Nachrichten, kleines Admin zum Pflegen (Raster nennt «PHP/DB»; Node + Postgres als gleichwertiges Backend mit DB, wird im Abgabeformular erwähnt) | +5 |
-| externe API (GitHub REST API) | aktuelle Repos/Aktivität auf dem Monitor | +2 |
+| externe APIs: Open-Meteo (Live-Wetter Zürich im Fenster, umgesetzt) + GitHub REST API (Repos auf dem Monitor) | +2 |
 | **Summe** | | **11 → Maximum 10** |
 
 Hosting: eigener Hetzner-Server, Domain nkstudios.ch.
@@ -50,7 +50,7 @@ Sicherheit: Zugangsdaten nur in `.env` (nicht im Repo), Prepared Statements, Val
 | M0 | Mi 09.12. – Do 10.12. | Setup | Repo public, Plan, Vite + three.js, Deploy-Weg steht |
 | M1 | Fr 11.12. – Di 15.12. | **Greybox-Demo** mit Grundformen | Tisch + 6 Objekte als Boxen, Hover/Klick, Kamerafahrten, Overlays, Mobile-Layout, online |
 | M2 | Mi 16.12. – Mo 21.12. | **Blender-Szene** | Modelle, gebackenes Licht, glTF-Export (komprimiert), in Szene eingebaut |
-| M3 | Di 22.12. – Mo 28.12. | **Inhalte + Backend** | PHP-API + MySQL, Kontaktformular, Admin, GitHub-API, echte Inhalte (Projekte, CV, Fotos) |
+| M3 | Di 22.12. – Mo 28.12. | **Inhalte + Backend** | Node-API + PostgreSQL, Kontaktformular, Admin, GitHub-API, echte Inhalte (Projekte, CV, Fotos) |
 | M4 | Di 29.12. – Mo 04.01. | **Polish & UX** | Loader, Sound, Fallbacks, Accessibility, Performance, Browser-/Gerätetests |
 | M5 | Di 05.01. – Do 07.01. | **Doku & Abgabe** | README final, Screenshots, Learnings, Moodle-Formular **aktiv abgeben** |
 | Puffer | Fr 08.01. | – | Abgabe spätestens 23:59 (−3 P. pro angefangene 24 h Verspätung) |
@@ -68,8 +68,13 @@ Sicherheit: Zugangsdaten nur in `.env` (nicht im Repo), Prepared Statements, Val
 - [ ] Kontaktformular mit Validierung + Feedback
 - [ ] Admin-Seite (geschützt) zum Pflegen
 - [ ] GitHub-API-Feed auf dem Monitor
+- [x] Fenster mit Live-Wetter Zürich (Open-Meteo)
+- [x] Eigenes Tisch-Layout fürs Handy (Layouts als Daten)
 - [ ] Inhalte: Projekte, CV-PDF, Fotos, Texte
 - [ ] Loader, Fallback ohne WebGL, reduced motion
 - [ ] Tests Chrome/Safari/Firefox, iOS/Android
 - [ ] README final, Screenshots, Learnings, Schwierigkeiten, Ressourcen
 - [ ] Moodle «Abgabe Projektarbeit» aktiv abgeben
+
+## Entscheid Licht (M2)
+Tisch ohne Objekte backen, jedes Objekt mit eigenem gebackenem Schatten. Kein vollständiger Licht-Bake der Szene: Lampe (an/aus) und Tageslicht aus dem Wetter-Fenster bleiben dynamische Lichter, sonst passen sie nicht mehr zusammen.

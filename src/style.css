@@ -155,3 +155,7 @@ body.is-focused:not(.layout-mobile) .objnav { left: calc((100% - min(420px, 42vw
 .dot { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 0; background: #d8cfc2; cursor: pointer; }
 .dot[aria-current='true'] { background: var(--ink); width: 22px; border-radius: 5px; }
 .tour-arrow:focus-visible, .dot:focus-visible, .sheet-more:focus-visible, .tour-start button:focus-visible, .light-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Wetter-Fenster: Quellenangabe Open-Meteo (CC BY 4.0) */
+.credit { font-size: .78rem; opacity: .7; margin-top: 1rem; }
+.credit a { color: inherit; }

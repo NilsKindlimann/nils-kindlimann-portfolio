@@ -7,6 +7,7 @@
 // - Benannte Teile, die der Code animiert: 'screen' (Monitor/MacBook/Phone), 'cap' (Lampe), 'card' (Visitenkarte)
 // So kann jedes Objekt später durch ein glTF ersetzt werden, ohne dass Layout oder Interaktion angepasst werden müssen.
 import * as THREE from 'three';
+import { createWindow } from './window.js';
 
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
 const box = (w, h, d, m) => {
@@ -102,6 +103,8 @@ const BUILDERS = {
     return g;
   },
 
+  window: () => createWindow(),
+
   // Deko (nicht klickbar)
   plant() {
     const g = new THREE.Group();
@@ -143,7 +146,7 @@ function addHitProxy(group, pad) {
   group.add(proxy);
 }
 
-export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'lamp'];
+export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window', 'lamp'];
 export const DECO_IDS = ['plant', 'mug', 'mouse'];
 
 /**
@@ -154,7 +157,10 @@ export const DECO_IDS = ['plant', 'mug', 'mouse'];
 export function createObject(id, model) {
   const g = new THREE.Group();
   g.name = id;
-  g.add(model ?? BUILDERS[id]());
+  const inner = model ?? BUILDERS[id]();
+  g.add(inner);
+  // Hooks des Modells (z. B. update/setWeather beim Fenster) an der Group verfügbar machen
+  for (const k of ['update', 'setWeather']) if (inner.userData[k]) g.userData[k] = inner.userData[k];
   const interactive = INTERACTIVE_IDS.includes(id);
   if (interactive) {
     g.userData.id = id;
