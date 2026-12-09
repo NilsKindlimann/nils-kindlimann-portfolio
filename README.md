@@ -1,0 +1,35 @@
+# Desk Portfolio
+
+Interaktives 3D-Portfolio aus der Ich-Perspektive am Schreibtisch. Jeder Gegenstand auf dem Tisch öffnet einen Teil des Portfolios: der Monitor die Arbeiten, das MacBook Skills und CV, das Smartphone den Kontakt, die Skizzenbücher eine Fotogalerie.
+
+Projekt im Modul **Interaktive Medien V** (FHGR, Multimedia Production, HS26).
+
+> 🚧 In Arbeit – Abgabe 08.01.2027. Stand und Fortschritt: [Projektplan](docs/projektplan.md) · [Devlog](docs/devlog.md)
+
+## Projektidee
+- **Desk-POV:** Die Kamera schaut auf einen Schreibtisch. Hover hebt Objekte hervor, ein Klick fährt heran und öffnet den Inhalt.
+- **Zwei Layouts:** Desktop (ganzer Tisch) und Mobile (angepasster Ausschnitt, Touch).
+- **Eigenes Backend:** Projekte und Galerie kommen aus einer Datenbank, das Kontaktformular speichert Nachrichten.
+
+| Objekt | Inhalt |
+|---|---|
+| Monitor | Portfolio-Arbeiten & Websites |
+| MacBook | Skillset & CV |
+| Smartphone | Kontakt & Socials |
+| Skizzenbücher | Fotogalerie |
+| Visitenkarte | Kurz-Intro |
+
+## Technologien
+- HTML, CSS, JavaScript (Vite)
+- three.js (WebGL), Blender (Modelle, gebackenes Licht, glTF)
+- PHP 8 + MySQL (REST-API, Kontaktformular, Admin)
+- GitHub REST API
+
+## Setup
+_Folgt mit Meilenstein M1._
+
+## Screenshots
+_Folgen._
+
+## Learnings · Schwierigkeiten · Ressourcen
+_Werden laufend im [Devlog](docs/devlog.md) gesammelt und hier zur Abgabe zusammengefasst._

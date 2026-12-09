@@ -1,0 +1,19 @@
+# dependencies / build
+node_modules/
+dist/
+
+# secrets – never commit
+.env
+.env.*
+!.env.example
+config.local.php
+api/config.php
+
+# OS / editor
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# Blender autosaves
+*.blend1
