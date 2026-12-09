@@ -3,6 +3,7 @@ export const SECTIONS = {
   monitor: {
     label: 'Arbeiten',
     title: 'Portfolio-Arbeiten & Websites',
+    teaser: 'Websites, Games und 3D-Projekte, an denen ich gearbeitet habe.',
     html: `
       <p>Ausgewählte Projekte aus Web, 3D und Game.</p>
       <ul class="cards">
@@ -14,6 +15,7 @@ export const SECTIONS = {
   macbook: {
     label: 'Skills & CV',
     title: 'Skillset & Lebenslauf',
+    teaser: 'Womit ich arbeite und wo ich herkomme.',
     html: `
       <h3>Skills</h3>
       <ul class="tags"><li>JavaScript</li><li>three.js</li><li>Node.js</li><li>PostgreSQL</li><li>Blender</li><li>UX/UI</li></ul>
@@ -23,6 +25,7 @@ export const SECTIONS = {
   phone: {
     label: 'Kontakt',
     title: 'Kontakt & Socials',
+    teaser: 'Schreib mir – oder finde mich auf Social Media.',
     html: `
       <p>Kontaktformular folgt in M3 (Node.js + PostgreSQL).</p>
       <ul class="links"><li>GitHub</li><li>LinkedIn</li><li>Instagram</li></ul>`,
@@ -30,11 +33,13 @@ export const SECTIONS = {
   sketchbook: {
     label: 'Galerie',
     title: 'Skizzen & Fotos',
+    teaser: 'Skizzen und Fotos aus meinen Notizbüchern.',
     html: `<p>Galerie zum Durchblättern – Platzhalter.</p>`,
   },
   card: {
     label: 'Über mich',
     title: 'Hallo, ich bin Nils',
+    teaser: 'Wer hinter diesem Schreibtisch sitzt.',
     html: `<p>Media Engineer aus der Schweiz. Ich baue interaktive Websites und 3D-Erlebnisse im Browser.</p>`,
   },
   lamp: {

@@ -101,3 +101,57 @@ body.is-focused.layout-mobile .objnav { opacity: 0; pointer-events: none; }
 body.is-focused:not(.layout-mobile) .objnav { left: calc((100% - min(420px, 42vw)) / 2); max-width: calc(100% - min(420px, 42vw) - 2rem); }
 
 .layout-mobile .hint { display: none; }
+
+/* ---------- Mobile: Wisch-Tour ---------- */
+.light-btn, .tour-start, .sheet-handle, .tour-ctrl, .sheet-more { display: none; }
+.teaser { margin: 0 0 .8rem; }
+
+.layout-mobile .objnav { display: none; }
+.layout-mobile .light-btn {
+  display: grid; place-items: center; pointer-events: auto; width: 2.6rem; height: 2.6rem; font-size: 1.1rem;
+  border-radius: 50%; border: 1px solid rgba(244, 239, 230, .18); background: rgba(244, 239, 230, .08); cursor: pointer;
+}
+.layout-mobile .light-btn[aria-pressed='false'] { opacity: .5; }
+
+.layout-mobile .tour-start {
+  display: flex; flex-direction: column; align-items: center; gap: .5rem;
+  position: fixed; z-index: 10; left: 0; right: 0; bottom: max(1.5rem, env(safe-area-inset-bottom));
+  transition: opacity .3s;
+}
+.layout-mobile.is-focused .tour-start { opacity: 0; pointer-events: none; }
+.tour-start button {
+  font: inherit; font-weight: 600; font-size: 1rem; color: var(--ink); background: var(--accent);
+  border: 0; border-radius: 999px; padding: .85rem 1.6rem; cursor: pointer;
+}
+.tour-start p { margin: 0; color: var(--muted); font-size: .85rem; }
+
+/* Bottom-Sheet: peek = Vorschau, full = ganzer Inhalt */
+.layout-mobile .panel { max-height: 88vh; padding-top: .4rem; transition: transform .45s cubic-bezier(.2, .8, .2, 1), max-height .35s ease; }
+.layout-mobile .panel.peek { max-height: 44vh; overflow: hidden; }
+.layout-mobile .panel.peek .panel-full { display: none; }
+.layout-mobile .panel.peek .sheet-more { display: inline-block; }
+.layout-mobile .panel.full .panel-full { display: block; }
+.layout-mobile .sheet-handle {
+  display: block; width: 100%; height: 22px; border: 0; background: none; cursor: pointer; position: relative;
+}
+.layout-mobile .sheet-handle::after {
+  content: ''; position: absolute; left: 50%; top: 8px; width: 40px; height: 5px; margin-left: -20px;
+  border-radius: 3px; background: #cfc6b8;
+}
+.layout-mobile .panel h2 { margin-top: .2rem; }
+.sheet-more {
+  font: inherit; font-weight: 600; font-size: .9rem; color: var(--paper); background: var(--ink);
+  border: 0; border-radius: 999px; padding: .55rem 1.1rem; cursor: pointer;
+}
+.layout-mobile .panel-body { display: flex; flex-direction: column; align-items: flex-start; }
+.layout-mobile .tour-ctrl { order: -1; align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .1rem 0 .4rem; }
+.layout-mobile .panel.peek .panel-back { display: none; }
+.tour-arrow {
+  font: inherit; font-size: 1.1rem; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  border: 1px solid #d8cfc2; background: #fff; color: var(--ink); cursor: pointer;
+}
+.tour-arrow:disabled { opacity: .35; cursor: default; }
+.dots { display: flex; gap: .45rem; }
+.dot { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 0; background: #d8cfc2; cursor: pointer; }
+.dot[aria-current='true'] { background: var(--ink); width: 22px; border-radius: 5px; }
+.tour-arrow:focus-visible, .dot:focus-visible, .sheet-more:focus-visible, .tour-start button:focus-visible, .light-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
