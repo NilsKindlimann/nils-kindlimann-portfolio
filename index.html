@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Nils Kindlimann – Media Engineer</title>
+    <meta name="description" content="Portfolio von Nils Kindlimann, Media Engineer: Webentwicklung, 3D und Gestaltung – als interaktiver Schreibtisch." />
+    <meta name="theme-color" content="#1b1714" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <!-- Intro / Loader -->
+    <div id="loader" role="status" aria-live="polite">
+      <div class="loader-inner">
+        <p class="loader-name">Nils Kindlimann</p>
+        <p class="loader-role">Media Engineer</p>
+        <div class="loader-bar"><span id="loader-progress"></span></div>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <header class="topbar">
+      <button class="brand" id="home-btn" type="button" aria-label="Zurück zur Übersicht">
+        <strong>Nils Kindlimann</strong><span>Media Engineer</span>
+      </button>
+      <p class="hint" id="hint">Klick auf einen Gegenstand auf dem Tisch</p>
+    </header>
+
+    <!-- Navigation (Tastatur, Screenreader, Mobile-Chips) -->
+    <nav class="objnav" id="objnav" aria-label="Bereiche"></nav>
+
+    <!-- Hover-Label -->
+    <div id="label" class="label" aria-hidden="true"></div>
+
+    <!-- Inhalts-Panel -->
+    <aside id="panel" class="panel" aria-hidden="true" aria-labelledby="panel-title" tabindex="-1">
+      <button class="panel-back" id="panel-back" type="button">← Zurück zum Tisch <kbd>Esc</kbd></button>
+      <div class="panel-body" id="panel-body"></div>
+    </aside>
+
+    <!-- Fallback ohne WebGL -->
+    <main id="fallback" class="fallback" hidden></main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

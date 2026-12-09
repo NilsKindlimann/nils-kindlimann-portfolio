@@ -2,6 +2,17 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 09.12.2026 – M1 Greybox gestartet
+- Vite + three.js aufgesetzt, Code in Module aufgeteilt: `scene.js` (Szene), `camera.js` (Kamera, Layouts), `content.js` (Inhalte), `main.js` (Interaktion, Panels).
+- Tisch mit allen Objekten aus Grundformen: Monitor, MacBook, Smartphone, Skizzenbücher, Visitenkarte, Pilz-Lampe, dazu Deko (Pflanze, Tasse, Maus).
+- Interaktion: Hover hebt das Objekt hervor und zeigt ein Label, Klick fährt die Kamera heran und öffnet das Panel. Zurück per Button, Esc oder Klick ins Leere. Die Lampe schaltet das Licht an/aus.
+- Zwei Layouts: Desktop (Panel rechts, Kamera seitlich versetzt) und Mobile (Kamera steiler von oben, Panel als Bottom-Sheet).
+- Barrierefreiheit: Navigation zusätzlich als Buttons (Tastatur, Screenreader, Touch), `prefers-reduced-motion` ohne Kamerafahrten, Fallback-Liste ohne WebGL.
+- Problem: In three.js r187 sind `THREE.Clock` und `PCFSoftShadowMap` veraltet → auf `THREE.Timer` und `PCFShadowMap` umgestellt.
+- Problem: Auf Mobile war der Tisch an den Rändern abgeschnitten → eigene Kameraposition mit grösserem Sichtfeld fürs Hochformat.
+- Entscheid Hosting: eigener Hetzner-Server (Domain nkstudios.ch), Backend mit Node.js + PostgreSQL statt PHP, weil ich damit arbeite und das Portfolio langfristig weiterbetreiben will.
+- Skizze der Szene als Prozessdokument: `docs/img/skizze-desk.jpg`.
+
 ## 09.12.2026 – Kick-off des Projekts
 - Idee festgelegt: interaktives 3D-Portfolio am Schreibtisch (Desk-POV), zwei Layouts für Desktop und Mobile.
 - Handskizze der Szene und Objekt-Mapping aus meinen Notizen (siehe `docs/img/notizen-plan.png`).
