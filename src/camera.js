@@ -1,28 +1,46 @@
-// Kamera: Übersicht je Layout (Desktop/Mobile) und Fahrten zu Objekten.
+// Kamera: Übersicht je Layout und Fahrten zu Objekten.
+// Nahansichten werden aus der Bounding Box des Objekts berechnet – passen also auch nach Umplatzieren oder Modell-Tausch.
 import * as THREE from 'three';
+import { LAYOUTS, layoutName } from './layout.js';
+import { focusInfo } from './objects.js';
 
-export const isMobileLayout = () => window.innerWidth / window.innerHeight < 0.85;
+export const isMobileLayout = () => layoutName() === 'mobile';
 
-// Übersicht: Desktop sieht den ganzen Tisch, Mobile steiler von oben, damit alles ins Hochformat passt.
 export function overview() {
-  return isMobileLayout()
-    ? { pos: new THREE.Vector3(0, 2.75, 2.0), target: new THREE.Vector3(0, 0.02, 0.05), fov: 58 }
-    : { pos: new THREE.Vector3(0, 1.05, 1.85), target: new THREE.Vector3(0, 0.22, -0.15), fov: 40 };
+  const o = LAYOUTS[layoutName()].overview;
+  return { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.fov };
 }
 
-// Nahansicht eines Objekts: Kamera vor das Objekt, leicht erhöht. Auf Desktop seitlich versetzt, damit das Panel Platz hat.
+// Flache Objekte von schräg oben, stehende von vorne. Abstand so, dass das Objekt etwa die Hälfte des Bildes füllt.
+const FLAT = ['phone', 'card', 'sketchbook'];
+
 export function closeup(obj) {
-  const f = obj.userData.focus.clone();
+  const { center, size } = focusInfo(obj);
   const mobile = isMobileLayout();
-  const flat = ['phone', 'card', 'sketchbook'].includes(obj.userData.id);
-  const dist = { monitor: 1.45, macbook: 0.7, phone: 0.35, sketchbook: 0.55, card: 0.3, lamp: 0.5 }[obj.userData.id] ?? 0.6;
+  const id = obj.userData.id;
+  const flat = FLAT.includes(id);
+  const fov = mobile ? 52 : 42;
+  const extent = Math.max(size.x, size.z * (flat ? 1 : 0.5), size.y);
+  const fill = flat ? (mobile ? 0.42 : 0.4) : (mobile ? 0.62 : 0.55);
+  let dist = extent / fill / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+  if (mobile) dist *= 1.25; // Hochformat: Breite ist der Engpass
+  dist = Math.max(dist, 0.28);
+
+  const target = center.clone();
   const pos = flat
-    ? new THREE.Vector3(f.x, f.y + dist * (mobile ? 1.5 : 1.1), f.z + dist * 0.45)
-    : new THREE.Vector3(f.x, f.y + dist * 0.25, f.z + dist * (mobile ? 1.4 : 1));
-  const target = f.clone();
-  if (!mobile) { pos.x += dist * 0.28; target.x += dist * 0.28; } // Platz für Panel rechts
-  else { target.y -= dist * 0.35; } // Objekt in obere Bildhälfte, Panel unten
-  return { pos, target, fov: mobile ? 55 : 42 };
+    ? new THREE.Vector3(center.x, center.y + dist * 0.9, center.z + dist * 0.45)
+    : new THREE.Vector3(center.x, center.y + dist * 0.22, center.z + dist);
+  if (!mobile) {
+    // Platz für das Panel rechts: Bildmitte nach rechts schieben
+    const shift = dist * 0.3;
+    pos.x += shift;
+    target.x += shift;
+  } else {
+    // Objekt in die obere Bildhälfte, Sheet liegt unten
+    target.y -= dist * 0.22;
+    if (flat) target.z += dist * 0.25;
+  }
+  return { pos, target, fov };
 }
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -33,6 +51,8 @@ export function createRig(camera) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function set(view) {
+    anim?.resolve();
+    anim = null;
     camera.position.copy(view.pos);
     target.copy(view.target);
     camera.fov = view.fov;
@@ -52,7 +72,6 @@ export function createRig(camera) {
     });
   }
 
-  // leichte Parallaxe in der Übersicht
   const parallax = new THREE.Vector2();
   function setParallax(x, y) { parallax.set(x, y); }
 
@@ -69,6 +88,7 @@ export function createRig(camera) {
       const base = overview();
       const goal = base.pos.clone().add(new THREE.Vector3(parallax.x * 0.08, parallax.y * 0.04, 0));
       camera.position.lerp(goal, Math.min(1, dt * 3));
+      target.lerp(base.target, Math.min(1, dt * 3));
     }
     camera.lookAt(target);
   }

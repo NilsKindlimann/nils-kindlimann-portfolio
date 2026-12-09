@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildScene } from './scene.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
+import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
 
 const $ = (s) => document.querySelector(s);
@@ -48,7 +49,8 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 1.2, bottom: -1.2 });
 scene.add(hemi, sun);
 
-const { interactive, lampLight } = buildScene(scene);
+const { objects, interactive, desk, lampLight } = buildScene(scene);
+const layouter = createLayouter(objects, desk);
 
 // ---------- Navigation (Buttons = Tastatur/Screenreader/Mobile) ----------
 for (const obj of interactive) {
@@ -71,9 +73,9 @@ let focused = null;
 
 function setHover(obj) {
   if (hovered === obj) return;
-  hovered?.traverse((m) => { if (m.isMesh) m.material.emissiveIntensity = m.userData.base; });
+  hovered?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base; });
   hovered = obj;
-  obj?.traverse((m) => { if (m.isMesh) m.material.emissiveIntensity = m.userData.base + 0.35; });
+  obj?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base + 0.35; });
   canvas.style.cursor = obj ? 'pointer' : 'default';
   nav.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', obj?.userData.id === b.dataset.id));
   label.textContent = obj ? SECTIONS[obj.userData.id].label : '';
@@ -82,11 +84,14 @@ function setHover(obj) {
 
 // Materialien klonen, damit Hover nur ein Objekt betrifft
 // Dunkle Objekte bekommen eine warme Emissive-Farbe, damit Hover überall sichtbar ist.
+// Nur Materialien mit Emissive (Standard/Physical) werden hervorgehoben – andere (z. B. gebackene, unbeleuchtete
+// glTF-Materialien oder die unsichtbare Trefferbox) werden übersprungen.
 for (const obj of interactive) obj.traverse((m) => {
-  if (!m.isMesh) return;
+  if (!m.isMesh || m.userData.hitProxy || Array.isArray(m.material) || !m.material.emissive) return;
+  const glowing = m.material.emissive.getHex() !== 0;
   m.material = m.material.clone();
-  if (m.material.emissive.getHex() === 0) m.material.emissive.set('#6b4a22');
-  m.userData.base = m.material.emissiveIntensity === 1 && m.material.emissive.getHex() === 0x6b4a22 ? 0 : m.material.emissiveIntensity;
+  if (!glowing) m.material.emissive.set('#6b4a22');
+  m.userData.base = glowing ? m.material.emissiveIntensity : 0;
   m.material.emissiveIntensity = m.userData.base;
 });
 
@@ -234,9 +239,11 @@ function toggleLamp() {
   lampOn = !lampOn;
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
   lampLight.intensity = lampOn ? 1.2 : 0;
-  const cap = interactive.find((o) => o.userData.id === 'lamp').getObjectByName('cap');
-  cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
-  cap.userData.base = cap.material.emissiveIntensity;
+  const cap = objects.lamp.getObjectByName('cap');
+  if (cap?.material?.emissive) {
+    cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
+    cap.userData.base = cap.material.emissiveIntensity;
+  }
   hemi.intensity = lampOn ? 0.9 : 0.35;
   sun.intensity = lampOn ? 1.6 : 0.5;
   scene.background.set(lampOn ? '#1b1714' : '#0d0b0a');
@@ -244,19 +251,28 @@ function toggleLamp() {
 }
 
 let flip = null;
-function flipCard(obj) { flip = { card: obj.getObjectByName('card'), t: 0 }; }
+function flipCard(obj) {
+  const card = obj.getObjectByName('card');
+  if (card) flip = { card, t: 0, y: card.position.y };
+}
 
 // ---------- Resize & Loop ----------
-let wasMobile = null;
+// Beim Wechsel über den Breakpoint (Fenster schmal ziehen, Tablet drehen) stellt sich der Tisch um.
+let currentLayout = null;
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const mobile = isMobileLayout();
-  document.body.classList.toggle('layout-mobile', mobile);
-  if (mobile !== wasMobile) {
-    wasMobile = mobile;
-    if (focused) rig.set(closeup(focused)); else rig.set(overview());
+  const name = layoutName();
+  document.body.classList.toggle('layout-mobile', name === 'mobile');
+  if (name !== currentLayout) {
+    currentLayout = name;
+    layouter.apply(name);
+    scene.updateMatrixWorld(true);
+    if (focused) {
+      rig.set(closeup(focused));
+      setSheet(name === 'mobile' ? 'peek' : 'full');
+    } else rig.set(overview());
   }
 }
 addEventListener('resize', resize);
@@ -265,11 +281,12 @@ resize();
 const timer = new THREE.Timer();
 renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
+  layouter.update(dt);
   rig.update(dt, !focused);
   if (flip) {
     flip.t = Math.min(1, flip.t + dt * 1.5);
     flip.card.rotation.z = Math.PI * 2 * flip.t;
-    flip.card.position.y = 0.0015 + Math.sin(flip.t * Math.PI) * 0.08;
+    flip.card.position.y = flip.y + Math.sin(flip.t * Math.PI) * 0.08;
     if (flip.t >= 1) flip = null;
   }
   renderer.render(scene, camera);
@@ -283,4 +300,4 @@ requestAnimationFrame(() => {
 });
 
 // Test-Hook für Entwicklung
-window.__portfolio = { scene, camera, interactive, activate, back };
+window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter };
