@@ -160,7 +160,7 @@ export function createObject(id, model) {
   const inner = model ?? BUILDERS[id]();
   g.add(inner);
   // Hooks des Modells (z. B. update/setWeather beim Fenster) an der Group verfügbar machen
-  for (const k of ['update', 'setWeather']) if (inner.userData[k]) g.userData[k] = inner.userData[k];
+  for (const k of ['update', 'setWeather', 'setCurtain', 'getCurtain', 'curtains']) if (inner.userData[k]) g.userData[k] = inner.userData[k];
   const interactive = INTERACTIVE_IDS.includes(id);
   if (interactive) {
     g.userData.id = id;

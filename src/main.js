@@ -4,7 +4,7 @@ import { buildScene } from './scene.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
-import { fetchWeather, fallbackWeather, daylight } from './weather.js';
+import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#scene');
@@ -56,6 +56,7 @@ const layouter = createLayouter(objects, desk);
 // ---------- Navigation (Buttons = Tastatur/Screenreader/Mobile) ----------
 for (const obj of interactive) {
   const id = obj.userData.id;
+  if (SECTIONS[id].nav === false) continue;
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = SECTIONS[id].label;
@@ -106,9 +107,48 @@ function pick(clientX, clientY) {
   return o;
 }
 
+// ---------- Vorhang ziehen ----------
+let drag = null;
+function curtainHit(x, y) {
+  pointer.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  return raycaster.intersectObjects(objects.window.userData.curtains, false)[0]?.object ?? null;
+}
+// Breite des Fensters in Bildschirm-Pixeln, damit ein Zug über die halbe Fensterbreite den Vorhang ganz öffnet
+function windowPx() {
+  const b = new THREE.Box3().setFromObject(objects.window);
+  const a = new THREE.Vector3(b.min.x, b.max.y, b.max.z).project(camera);
+  const c = new THREE.Vector3(b.max.x, b.max.y, b.max.z).project(camera);
+  return Math.max(60, Math.abs(c.x - a.x) * innerWidth * 0.5);
+}
+canvas.addEventListener('pointerdown', (e) => {
+  const m = curtainHit(e.clientX, e.clientY);
+  if (!m) return;
+  drag = { side: m.userData.curtain, x: e.clientX, start: objects.window.userData.getCurtain(), px: windowPx(), moved: false };
+  canvas.setPointerCapture(e.pointerId);
+  curtainAnim = null;
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  if (Math.abs(dx) > 4) drag.moved = true;
+  // linke Bahn nach links bzw. rechte nach rechts ziehen = öffnen
+  objects.window.userData.setCurtain(drag.start + (dx * drag.side) / (drag.px * 0.5));
+  updateLighting();
+});
+canvas.addEventListener('pointerup', () => {
+  if (!drag) return;
+  if (!drag.moved) animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1);
+  drag = null;
+  swiped = true; // kein Klick / kein Wischen der Tour auslösen
+  setTimeout(() => { swiped = false; }, 0);
+});
+let curtainAnim = null;
+function animateCurtain(to) { curtainAnim = { from: objects.window.userData.getCurtain(), to, t: 0 }; }
+
 canvas.addEventListener('pointermove', (e) => {
   rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
-  if (e.pointerType !== 'mouse' || focused) return;
+  if (e.pointerType !== 'mouse' || focused || drag) return;
   setHover(pick(e.clientX, e.clientY));
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
 });
@@ -122,7 +162,7 @@ canvas.addEventListener('click', (e) => {
 
 // ---------- Mobile: Wisch-Tour ----------
 // Reihenfolge der Tour. Die Lampe ist kein Inhalt, sie hat oben einen eigenen Button.
-const TOUR = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window'];
+const TOUR = ['monitor', 'macbook', 'phone', 'sketchbook', 'card'];
 const byId = (id) => interactive.find((o) => o.userData.id === id);
 
 function step(dir) {
@@ -138,7 +178,7 @@ let swipe = null;
 let swiped = false;
 function onSwipeStart(e) { swipe = { x: e.clientX, y: e.clientY, t: performance.now() }; }
 function onSwipeEnd(e) {
-  if (!swipe) return;
+  if (!swipe || drag) { swipe = null; return; }
   const dx = e.clientX - swipe.x;
   const dy = e.clientY - swipe.y;
   const fast = performance.now() - swipe.t < 600;
@@ -184,6 +224,7 @@ function tourControls(id) {
 async function activate(obj) {
   const id = obj.userData.id;
   if (id === 'lamp') return toggleLamp();
+  if (id === 'window') return toggleWeatherCard();
   if (focused === obj) return;
   focused = obj;
   setHover(null);
@@ -191,7 +232,7 @@ async function activate(obj) {
   document.body.classList.add('is-focused');
   hint.textContent = SECTIONS[id].label;
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.id === id ? 'true' : 'false'));
-  const s = id === 'window' ? weatherSection() : SECTIONS[id];
+  const s = SECTIONS[id];
   panelBody.innerHTML = `
     <h2 id="panel-title">${s.title}</h2>
     <p class="teaser">${s.teaser}</p>
@@ -228,7 +269,7 @@ async function back() {
 $('#panel-back').addEventListener('click', back);
 $('#home-btn').addEventListener('click', back);
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') back();
+  if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
   if (e.key === 'ArrowRight') step(1);
   if (e.key === 'ArrowLeft') step(-1);
 });
@@ -236,10 +277,10 @@ $('#light-btn').addEventListener('click', toggleLamp);
 
 // ---------- Lampe & Visitenkarte ----------
 let lampOn = true;
-function toggleLamp() {
-  lampOn = !lampOn;
+function toggleLamp() { setLamp(!lampOn); }
+function setLamp(on) {
+  lampOn = on;
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
-  lampLight.intensity = lampOn ? 1.2 : 0;
   const cap = objects.lamp.getObjectByName('cap');
   if (cap?.material?.emissive) {
     cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
@@ -248,48 +289,76 @@ function toggleLamp() {
   updateLighting();
 }
 
-// ---------- Live-Wetter (Fenster) ----------
-// Eine Funktion für alles Licht: Lampe + Tageslicht/Bewölkung aus dem Fenster
+// ---------- Live-Wetter, Tageszeit & Licht ----------
+// Fenster-Licht (Tageslicht von hinten links), Stärke je nach Tageszeit, Bewölkung und Vorhang
 const windowLight = new THREE.DirectionalLight('#cfe3ff', 0);
 windowLight.position.set(-0.5, 1.2, -0.7);
 windowLight.target.position.set(0.1, 0, 0.3);
 scene.add(windowLight, windowLight.target);
 let weather = fallbackWeather();
 
+const C = (h) => new THREE.Color(h);
+const PAL = {
+  hemiNight: C('#56618a'), hemiDusk: C('#e0a27a'), hemiDay: C('#fff1dc'),
+  winNight: C('#6d7fb8'), winDusk: C('#ff9a55'), winDay: C('#d8ebff'), winGrey: C('#d9dde2'),
+  bgNight: C('#0a0b12'), bgDusk: C('#2a1d1a'), bgDay: C('#34302d'),
+};
+const tmp = new THREE.Color();
+function tone(night, duskC, day, d, k) {
+  return tmp.copy(night).lerp(duskC, Math.max(k, d)).lerp(day, d).clone();
+}
+
+// Ein Ort für alles Licht: Tageszeit (Zürich) + Bewölkung + Vorhang + Schreibtischlampe
 function updateLighting() {
   const d = daylight(weather);
+  const k = dusk(weather) * (1 - (weather.cloud ?? 0.5) * 0.6);
   const grey = Math.min(1, (weather.cloud ?? 0.5) * 0.8);
-  hemi.intensity = (lampOn ? 0.7 : 0.22) + d * 0.45 * (1 - grey * 0.4);
-  sun.intensity = (lampOn ? 1.35 : 0.35) + d * 0.4;
-  windowLight.intensity = d * 1.1 * (1 - grey * 0.5);
-  windowLight.color.set(d > 0.6 ? (grey > 0.5 ? '#d9dde2' : '#cfe3ff') : '#ffc48a');
-  const night = new THREE.Color(lampOn ? '#1b1714' : '#0d0b0a');
-  scene.background.copy(night.lerp(new THREE.Color('#2b2a2c'), d * 0.35));
+  const curtain = 0.2 + 0.8 * objects.window.userData.getCurtain();
+
+  hemi.color.copy(tone(PAL.hemiNight, PAL.hemiDusk, PAL.hemiDay, d, k));
+  hemi.intensity = 0.14 + d * 1.0 * (1 - grey * 0.25) * (0.65 + 0.35 * curtain) + (lampOn ? 0.25 : 0);
+  sun.intensity = 0.15 + d * 1.1 * (0.6 + 0.4 * curtain) + (lampOn ? 0.45 : 0);
+  windowLight.color.copy(d > 0.6 && grey > 0.5 ? PAL.winGrey : tone(PAL.winNight, PAL.winDusk, PAL.winDay, d, k));
+  windowLight.intensity = (0.15 + d * 1.5 + k * 0.8) * (1 - grey * 0.45) * curtain;
+  // Nachts ist die Lampe die Hauptlichtquelle
+  lampLight.intensity = lampOn ? 1.0 + (1 - d) * 1.0 : 0;
+  scene.background.copy(tone(PAL.bgNight, PAL.bgDusk, PAL.bgDay, d * 0.8, k * 0.6));
   scene.fog.color.copy(scene.background);
 }
 
+// ---------- Wetter-Karte (statt Panel; das Fenster ist kein Tour-Punkt) ----------
+const card = $('#weather-card');
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function weatherSection() {
+function renderWeatherCard() {
   const w = weather;
-  const credit = '<p class="credit">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>';
-  if (!w.ok) {
-    return {
-      title: 'Blick nach Zürich',
-      teaser: 'Gerade keine Live-Daten – der Himmel folgt der Zürcher Uhrzeit.',
-      html: credit,
-    };
+  const open = objects.window.userData.getCurtain() > 0.5;
+  const rows = w.ok
+    ? `<p class="wc-temp">${w.temp}°<span>${esc(w.text)}</span></p>
+       <p class="wc-meta">Gefühlt ${w.feels}° · Wind ${w.wind} km/h · Bewölkung ${Math.round(w.cloud * 100)} %</p>
+       <p class="wc-meta">☀ ${esc(w.sunriseText)} – ${esc(w.sunsetText)}</p>`
+    : '<p class="wc-meta">Gerade keine Live-Daten – Himmel und Licht folgen der Zürcher Uhrzeit.</p>';
+  card.innerHTML = `
+    <button type="button" class="wc-close" aria-label="Schliessen">×</button>
+    <p class="wc-place">📍 Zürich</p>
+    ${rows}
+    <button type="button" class="wc-curtain">${open ? 'Vorhang schliessen' : 'Vorhang öffnen'}</button>
+    <p class="credit">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>`;
+}
+function toggleWeatherCard(force) {
+  const show = force ?? card.hidden;
+  if (show) renderWeatherCard();
+  card.hidden = !show;
+}
+card.addEventListener('click', (e) => {
+  if (e.target.closest('.wc-close')) toggleWeatherCard(false);
+  if (e.target.closest('.wc-curtain')) {
+    animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1);
+    setTimeout(renderWeatherCard, 650);
   }
-  return {
-    title: `Zürich: ${w.temp} °C, ${esc(w.text)}`,
-    teaser: `Gefühlt ${w.feels} °C · Wind ${w.wind} km/h`,
-    html: `<ul>
-      <li>Bewölkung: ${Math.round(w.cloud * 100)} %</li>
-      <li>Niederschlag: ${w.precipitation} mm</li>
-      <li>Sonnenaufgang ${esc(w.sunriseText)} · Sonnenuntergang ${esc(w.sunsetText)}</li>
-    </ul>
-    <p>Das Fenster ist echt: Himmel, Wolken, Regen oder Schnee und Tag/Nacht kommen live von der Open-Meteo API. Aktualisiert alle 15 Minuten.</p>
-    ${credit}`,
-  };
+});
+$('#weather-btn').addEventListener('click', () => toggleWeatherCard());
+function updateWeatherChip() {
+  $('#weather-btn').textContent = weather.ok ? `📍 Zürich ${weather.temp}°` : '📍 Zürich';
 }
 
 async function loadWeather() {
@@ -298,17 +367,28 @@ async function loadWeather() {
   } catch {
     weather = fallbackWeather();
   }
+  applyWeather();
+}
+function applyWeather() {
   objects.window.userData.setWeather(weather);
   updateLighting();
-  if (focused === objects.window) {
-    const s = weatherSection();
-    const t = document.getElementById('panel-title');
-    if (t) t.textContent = s.title;
-  }
+  updateWeatherChip();
+  if (!card.hidden) renderWeatherCard();
 }
-objects.window.userData.setWeather(weather);
-updateLighting();
-loadWeather();
+// Testen / Screenshots: ?zeit=19:30 simuliert eine Uhrzeit in Zürich
+const testTime = new URLSearchParams(location.search).get('zeit');
+function setTime(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  weather = { ...weather, minutes: h * 60 + (m || 0), fetchedAt: Date.now() };
+  applyWeather();
+}
+if (testTime) setTime(testTime); else applyWeather();
+setLamp(daylight(weather) < 0.5); // tagsüber Lampe aus, abends an
+loadWeather().then(() => {
+  if (!testTime) return;
+  setTime(testTime);
+  setLamp(daylight(weather) < 0.5);
+});
 setInterval(loadWeather, 15 * 60 * 1000);
 setInterval(updateLighting, 60 * 1000);
 
@@ -345,6 +425,13 @@ renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   layouter.update(dt);
   objects.window.userData.update(dt);
+  if (curtainAnim) {
+    curtainAnim.t = Math.min(1, curtainAnim.t + dt * 1.6);
+    const k = 1 - Math.pow(1 - curtainAnim.t, 3);
+    objects.window.userData.setCurtain(curtainAnim.from + (curtainAnim.to - curtainAnim.from) * k);
+    updateLighting();
+    if (curtainAnim.t >= 1) curtainAnim = null;
+  }
   rig.update(dt, !focused);
   if (flip) {
     flip.t = Math.min(1, flip.t + dt * 1.5);
@@ -363,4 +450,4 @@ requestAnimationFrame(() => {
 });
 
 // Test-Hook für Entwicklung
-window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter };
+window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain };

@@ -2,6 +2,14 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 09.12.2026 – Vorhang, Wetter-Anzeige, Licht nach Tageszeit
+- Feedback: Wetter soll **kein Tour-Punkt** sein → Fenster aus Tour und Navigation genommen. Stattdessen:
+  - Chip «📍 Zürich 1°» oben rechts; Klick öffnet eine kleine Wetter-Karte (Temperatur, Wetter, Wind, Sonnenzeiten, Quelle).
+  - Kleines Display auf der Fensterbank mit Ort, Uhrzeit, Temperatur und Wettersymbol (Canvas-Textur).
+- **Vorhang:** zwei Stoffbahnen, mit Maus/Finger zur Seite ziehen. Antippen öffnet/schliesst ganz, ausserdem Button in der Wetter-Karte (Tastatur). Beim Öffnen werden die Falten tiefer (Vertices werden pro Bahn gestaucht). Wischen der Tour und Klick werden beim Ziehen unterdrückt.
+- **Licht nach Tageszeit:** Farbe und Stärke von Umgebungslicht, Fensterlicht und Hintergrund folgen Tag → Dämmerung (orange) → Nacht (blau). Der Vorhang dämpft das Fensterlicht. Lampe ist tagsüber beim Start aus, abends an und nachts die Hauptlichtquelle.
+- Zum Testen und für Screenshots: `?zeit=19:30` simuliert eine Uhrzeit in Zürich.
+
 ## 09.12.2026 – Fenster mit Live-Wetter aus Zürich
 - Neues Objekt: Fenster an der Wand. Der Ausblick ist eine animierte Canvas-Textur (Himmel, Wolken, Hügel, Dächer, Grossmünster-Türme) und zeigt Regen, Schnee, Nebel oder Gewitter.
 - Daten: **Open-Meteo API**, ohne API-Key, CORS offen, feste Koordinaten Zürich (keine Standortabfrage beim Besucher). Wettercodes (WMO) werden auf sechs Zustände reduziert.

@@ -58,6 +58,94 @@ export function createWindow() {
   sill.receiveShadow = true;
   g.add(sill);
 
+  // ---------- Vorhang: zwei Stoffbahnen, per Ziehen zu öffnen ----------
+  // Jede Bahn hat ihren Ursprung an der Aussenkante; Öffnen = in x stauchen, Falten werden tiefer.
+  const rodY = height + t + 0.07;
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, width + 0.34, 8), new THREE.MeshStandardMaterial({ color: '#3a2f27', roughness: 0.5 }));
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(0, rodY, 0.08);
+  g.add(rod);
+
+  const clothMat = new THREE.MeshStandardMaterial({ color: '#b5543c', roughness: 0.95, side: THREE.DoubleSide });
+  const panelW = width / 2 + t + 0.06;
+  const panelH = rodY + t + 0.02;
+  const curtains = [];
+  for (const side of [-1, 1]) {
+    const geo = new THREE.PlaneGeometry(panelW, panelH, 28, 1);
+    geo.translate(-side * panelW / 2, -panelH / 2, 0); // Ursprung an der Aussenkante oben
+    const base = Float32Array.from(geo.attributes.position.array);
+    const m = new THREE.Mesh(geo, clothMat);
+    m.position.set(side * (width / 2 + t + 0.1), rodY, 0.075);
+    m.castShadow = true;
+    m.name = side < 0 ? 'curtain-L' : 'curtain-R';
+    m.userData.curtain = side;
+    curtains.push({ m, base, side });
+    g.add(m);
+  }
+  let curtainOpen = 0;
+  function setCurtain(a) {
+    curtainOpen = Math.min(1, Math.max(0, a));
+    const sx = 1 - curtainOpen * 0.8;
+    const depth = 0.008 + curtainOpen * 0.028;
+    for (const c of curtains) {
+      const pos = c.m.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x0 = c.base[i * 3];
+        const u = Math.abs(x0) / panelW; // 0 = Aussenkante, 1 = Mitte
+        pos.setX(i, x0 * sx);
+        pos.setZ(i, Math.sin(u * Math.PI * 9) * depth);
+      }
+      pos.needsUpdate = true;
+      c.m.geometry.computeVertexNormals();
+      c.m.geometry.computeBoundingSphere();
+    }
+  }
+
+  // ---------- Wetter-Display auf der Fensterbank (Ort, Temperatur, Zeit) ----------
+  const dCanvas = document.createElement('canvas');
+  dCanvas.width = 256;
+  dCanvas.height = 128;
+  const dctx = dCanvas.getContext('2d');
+  const dTex = new THREE.CanvasTexture(dCanvas);
+  dTex.colorSpace = THREE.SRGBColorSpace;
+  const display = new THREE.Group();
+  display.name = 'display';
+  const dBody = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.09, 0.025), new THREE.MeshStandardMaterial({ color: '#2a2a2d', roughness: 0.4 }));
+  dBody.castShadow = true;
+  const dScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.155, 0.0775), new THREE.MeshBasicMaterial({ map: dTex, toneMapped: false }));
+  dScreen.position.z = 0.0126;
+  display.add(dBody, dScreen);
+  display.position.set(width / 2 - 0.05, -t + 0.045, 0.08);
+  display.rotation.x = -0.12;
+  g.add(display);
+
+  const ICON = { clear: '☀', cloudy: '⛅', overcast: '☁', fog: '🌫', rain: '🌧', snow: '❄', storm: '⛈' };
+  function drawDisplay() {
+    if (!weather) return;
+    const night = daylight(weather) < 0.3;
+    dctx.fillStyle = '#10141a';
+    dctx.fillRect(0, 0, 256, 128);
+    dctx.fillStyle = '#7fd1ff';
+    dctx.font = '600 20px system-ui, sans-serif';
+    dctx.textBaseline = 'top';
+    dctx.fillText('ZÜRICH', 14, 12);
+    const m = Math.floor(nowMinutes(weather));
+    const hhmm = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    dctx.textAlign = 'right';
+    dctx.fillStyle = '#9aa7b4';
+    dctx.fillText(hhmm, 242, 12);
+    dctx.textAlign = 'left';
+    dctx.fillStyle = '#ffffff';
+    dctx.font = '700 64px system-ui, sans-serif';
+    dctx.fillText(weather.temp == null ? '--°' : `${weather.temp}°`, 12, 44);
+    dctx.font = '48px system-ui, sans-serif';
+    dctx.textAlign = 'right';
+    const icon = night && weather.state === 'clear' ? '☾' : ICON[weather.state] ?? '☁';
+    dctx.fillText(icon, 242, 50);
+    dctx.textAlign = 'left';
+    dTex.needsUpdate = true;
+  }
+
   // Skyline einmal berechnen
   const r = rng(42);
   const roofs = [];
@@ -209,8 +297,11 @@ export function createWindow() {
     tex.needsUpdate = true;
   }
 
+  let dAcc = 0;
   function update(dt) {
     time += dt;
+    dAcc += dt;
+    if (dAcc > 20) { dAcc = 0; drawDisplay(); }
     flash = Math.max(0, flash - dt);
     acc += dt;
     // ~24 fps reichen für den Ausblick
@@ -223,9 +314,14 @@ export function createWindow() {
   function setWeather(w) {
     weather = w;
     draw();
+    drawDisplay();
   }
 
+  setCurtain(0.12);
   g.userData.update = update;
   g.userData.setWeather = setWeather;
+  g.userData.setCurtain = setCurtain;
+  g.userData.getCurtain = () => curtainOpen;
+  g.userData.curtains = curtains.map((c) => c.m);
   return g;
 }
