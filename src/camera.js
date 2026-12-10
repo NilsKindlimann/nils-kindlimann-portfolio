@@ -15,15 +15,22 @@ export function overview() {
 const FLAT = ['phone', 'card', 'sketchbook'];
 
 export function closeup(obj) {
-  const { center, size } = focusInfo(obj);
+  // Objekte, die sich beim Fokus bewegen (Handy, Skizzenbuch), geben ihr Ziel selbst an
+  const fb = obj.userData.focusBox?.();
+  const { center, size } = fb ?? focusInfo(obj);
   const mobile = isMobileLayout();
   const id = obj.userData.id;
-  const flat = FLAT.includes(id);
+  const flat = !fb && FLAT.includes(id);
   const fov = mobile ? 52 : 42;
   const extent = Math.max(size.x, size.z * (flat ? 1 : 0.5), size.y);
-  const fill = flat ? (mobile ? 0.42 : 0.4) : (mobile ? 0.62 : 0.55);
+  const fill = fb?.fill ?? (flat ? (mobile ? 0.42 : 0.4) : (mobile ? 0.62 : 0.55));
   let dist = extent / fill / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
-  if (mobile) dist *= 1.25; // Hochformat: Breite ist der Engpass
+  if (fb) {
+    // Angehobene Objekte: so weit weg, dass Höhe UND Breite in den freien Bildbereich passen
+    const tanH = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    const aspect = window.innerWidth / window.innerHeight;
+    dist = Math.max(size.y / (mobile ? 0.44 : fill) / tanH, size.x / ((mobile ? 0.9 : 0.5) * aspect) / tanH);
+  } else if (mobile) dist *= 1.25; // Hochformat: Breite ist der Engpass
   dist = Math.max(dist, 0.28);
 
   const target = center.clone();

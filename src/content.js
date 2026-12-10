@@ -1,4 +1,30 @@
 // Inhalte der Bereiche. Platzhalter für M1 – ab M3 kommen Projekte und Galerie aus der API.
+// Links fürs Handy. Leere Einträge zeigen im Handy «folgt» statt eines Buttons.
+export const LINKS = {
+  github: 'https://github.com/NilsKindlimann',
+  website: 'https://nkstudios.ch',
+  instagram: '', // z. B. https://instagram.com/…
+  instagramHandle: '',
+  linkedin: '',
+  mail: '',
+};
+
+// Projekte auf dem Monitor (Platzhalter bis M3)
+export const WORKS = [
+  { title: 'Gefunden!', sub: '3D-Browsergame · three.js', color: '#e05a47' },
+  { title: 'Projekt 2', sub: 'Platzhalter', color: '#3d7bd9' },
+  { title: 'Projekt 3', sub: 'Platzhalter', color: '#e0a23e' },
+];
+
+// Seiten im Skizzenbuch. src = Datei in public/, doodle = gezeichneter Platzhalter.
+export const SKETCHES = [
+  { src: 'sketches/skizze-desk.jpg', caption: 'Erste Skizze: der Schreibtisch' },
+  { doodle: 'cube', caption: 'Greybox: erst Klötze, dann Modelle' },
+  { doodle: 'phone', caption: 'Handy mit App-Screen' },
+  { doodle: 'lamp', caption: 'Pilzlampe' },
+  { doodle: 'cat', caption: 'Katze. Muss sein.' },
+];
+
 export const SECTIONS = {
   monitor: {
     label: 'Arbeiten',
@@ -34,7 +60,7 @@ export const SECTIONS = {
     label: 'Galerie',
     title: 'Skizzen & Fotos',
     teaser: 'Skizzen und Fotos aus meinen Notizbüchern.',
-    html: `<p>Galerie zum Durchblättern – Platzhalter.</p>`,
+    html: `<p>Klick auf die rechte Seite blättert weiter, links zurück. Oder wischen.</p>`,
   },
   card: {
     label: 'Über mich',
@@ -48,6 +74,11 @@ export const SECTIONS = {
     title: 'Blick nach Zürich',
     teaser: 'Das Wetter draussen ist echt – live aus Zürich.',
     html: '<p>Das Fenster zeigt das aktuelle Wetter und die Tageszeit in Zürich (Open-Meteo API).</p>',
+  },
+  cat: {
+    label: 'Schläft … streicheln?',
+    nav: false,
+    title: null,
   },
   lamp: {
     label: 'Licht',

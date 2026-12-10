@@ -47,7 +47,7 @@ const sun = new THREE.DirectionalLight('#ffe2c0', 1.6);
 sun.position.set(-1.5, 3, 2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 1.2, bottom: -1.2 });
+Object.assign(sun.shadow.camera, { left: -1.7, right: 2.1, top: 2.2, bottom: -1.4 });
 scene.add(hemi, sun);
 
 const { objects, interactive, desk, lampLight } = buildScene(scene);
@@ -155,9 +155,80 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerleave', () => setHover(null));
 canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
+  if (focused && deepTap(e.clientX, e.clientY)) return;
   const obj = pick(e.clientX, e.clientY);
   if (obj) activate(obj);
   else if (focused) back();
+});
+
+// ---------- Bedienung im fokussierten Objekt: Handy-Screen antippen, Skizzenbuch blättern ----------
+function deepTap(x, y) {
+  pointer.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  if (focused === objects.phone) {
+    const hit = raycaster.intersectObject(objects.phone.getObjectByName('screen'), false)[0];
+    if (!hit) return false;
+    objects.phone.userData.tap(hit.uv.x, hit.uv.y);
+    return true;
+  }
+  if (focused === objects.sketchbook) {
+    const dir = objects.sketchbook.userData.hitPage(raycaster);
+    if (!dir) return false;
+    flipPage(dir);
+    return true;
+  }
+  return false;
+}
+function pagerHtml() {
+  const { i, n, caption } = objects.sketchbook.userData.pageInfo();
+  return `<div class="pager">
+    <button type="button" data-page="-1" aria-label="Seite zurück">‹</button>
+    <span><strong id="page-ind">${i + 1} / ${n}</strong> <span id="page-cap">${caption}</span></span>
+    <button type="button" data-page="1" aria-label="Seite weiter">›</button>
+  </div>`;
+}
+function flipPage(dir) {
+  objects.sketchbook.userData.page(dir);
+  const { i, n, caption } = objects.sketchbook.userData.pageInfo();
+  const ind = document.getElementById('page-ind');
+  if (ind) { ind.textContent = `${i + 1} / ${n}`; document.getElementById('page-cap').textContent = caption; }
+}
+// Aktionen aus den Handy-Apps
+objects.phone.userData.onAction = (type, v) => {
+  if (type === 'link' && v) window.open(v, '_blank', 'noopener');
+  if (type === 'section') activate(byId(v));
+  if (type === 'contact') setSheet('full');
+  if (type === 'cat') objects.cat.userData.pet();
+  if (type === 'photo') takePhoto();
+};
+// Kamera-App: Blitz und Screenshot der Szene als PNG
+function takePhoto() {
+  renderer.render(scene, camera);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'nils-schreibtisch.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+  const f = document.createElement('div');
+  f.className = 'flash';
+  document.body.append(f);
+  setTimeout(() => f.remove(), 500);
+}
+// Easter Egg: Konami-Code lässt die Lampe in allen Farben leuchten
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+let konami = 0;
+let party = 0;
+addEventListener('keydown', (e) => {
+  konami = e.key === KONAMI[konami] ? konami + 1 : e.key === KONAMI[0] ? 1 : 0;
+  if (konami === KONAMI.length) {
+    konami = 0;
+    party = 12;
+    setLamp(true);
+    objects.cat.userData.pet();
+  }
 });
 
 // ---------- Mobile: Wisch-Tour ----------
@@ -176,14 +247,22 @@ function step(dir) {
 // Horizontales Wischen (Canvas und Sheet) wechselt das Objekt
 let swipe = null;
 let swiped = false;
-function onSwipeStart(e) { swipe = { x: e.clientX, y: e.clientY, t: performance.now() }; }
+function onSwipeStart(e) { swipe = { x: e.clientX, y: e.clientY, t: performance.now(), onCanvas: e.currentTarget === canvas }; }
 function onSwipeEnd(e) {
   if (!swipe || drag) { swipe = null; return; }
   const dx = e.clientX - swipe.x;
   const dy = e.clientY - swipe.y;
   const fast = performance.now() - swipe.t < 600;
+  const onCanvas = swipe.onCanvas;
   swipe = null;
-  if (!isMobileLayout() || !fast || Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+  if (!fast || Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+  // Im offenen Skizzenbuch blättert Wischen die Seiten (auch am Desktop mit der Maus)
+  if (focused === objects.sketchbook && onCanvas) {
+    swiped = true;
+    setTimeout(() => { swiped = false; }, 0);
+    return flipPage(dx < 0 ? 1 : -1);
+  }
+  if (!isMobileLayout()) return;
   swiped = true;
   step(dx < 0 ? 1 : -1);
 }
@@ -203,6 +282,8 @@ function setSheet(mode) {
 $('#sheet-handle').addEventListener('click', () => setSheet(panel.classList.contains('full') ? 'peek' : 'full'));
 panelBody.addEventListener('click', (e) => {
   if (e.target.closest('.sheet-more')) setSheet('full');
+  const pg = e.target.closest('[data-page]');
+  if (pg) flipPage(Number(pg.dataset.page));
   const t = e.target.closest('[data-step]');
   if (t) step(Number(t.dataset.step));
   const d = e.target.closest('[data-go]');
@@ -225,6 +306,7 @@ async function activate(obj) {
   const id = obj.userData.id;
   if (id === 'lamp') return toggleLamp();
   if (id === 'window') return toggleWeatherCard();
+  if (id === 'cat') return obj.userData.pet();
   if (focused === obj) return;
   focused = obj;
   setHover(null);
@@ -236,6 +318,7 @@ async function activate(obj) {
   panelBody.innerHTML = `
     <h2 id="panel-title">${s.title}</h2>
     <p class="teaser">${s.teaser}</p>
+    ${id === 'sketchbook' ? pagerHtml() : ''}
     <button type="button" class="sheet-more">Mehr anzeigen</button>
     <div class="panel-full">${s.html}</div>
     ${tourControls(id)}`;
@@ -371,6 +454,7 @@ async function loadWeather() {
 }
 function applyWeather() {
   objects.window.userData.setWeather(weather);
+  objects.phone.userData.setWeather(weather);
   updateLighting();
   updateWeatherChip();
   if (!card.hidden) renderWeatherCard();
@@ -421,10 +505,18 @@ addEventListener('resize', resize);
 resize();
 
 const timer = new THREE.Timer();
+let elapsed = 0;
 renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
+  elapsed += dt;
   layouter.update(dt);
   objects.window.userData.update(dt);
+  for (const o of Object.values(objects)) o.userData.tick?.(dt, elapsed, { focused: focused === o, hovered: hovered === o });
+  if (party > 0) {
+    party -= dt;
+    lampLight.color.setHSL((elapsed * 0.9) % 1, 1, 0.6);
+    if (party <= 0) lampLight.color.set('#ffb866');
+  }
   if (curtainAnim) {
     curtainAnim.t = Math.min(1, curtainAnim.t + dt * 1.6);
     const k = 1 - Math.pow(1 - curtainAnim.t, 3);
@@ -450,4 +542,4 @@ requestAnimationFrame(() => {
 });
 
 // Test-Hook für Entwicklung
-window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain };
+window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap };
