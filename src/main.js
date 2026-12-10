@@ -4,6 +4,7 @@ import { buildScene } from './scene.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
+import { fetchWeather, fallbackWeather, daylight } from './weather.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#scene');
@@ -121,7 +122,7 @@ canvas.addEventListener('click', (e) => {
 
 // ---------- Mobile: Wisch-Tour ----------
 // Reihenfolge der Tour. Die Lampe ist kein Inhalt, sie hat oben einen eigenen Button.
-const TOUR = ['monitor', 'macbook', 'phone', 'sketchbook', 'card'];
+const TOUR = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window'];
 const byId = (id) => interactive.find((o) => o.userData.id === id);
 
 function step(dir) {
@@ -190,7 +191,7 @@ async function activate(obj) {
   document.body.classList.add('is-focused');
   hint.textContent = SECTIONS[id].label;
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.id === id ? 'true' : 'false'));
-  const s = SECTIONS[id];
+  const s = id === 'window' ? weatherSection() : SECTIONS[id];
   panelBody.innerHTML = `
     <h2 id="panel-title">${s.title}</h2>
     <p class="teaser">${s.teaser}</p>
@@ -244,11 +245,72 @@ function toggleLamp() {
     cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
     cap.userData.base = cap.material.emissiveIntensity;
   }
-  hemi.intensity = lampOn ? 0.9 : 0.35;
-  sun.intensity = lampOn ? 1.6 : 0.5;
-  scene.background.set(lampOn ? '#1b1714' : '#0d0b0a');
+  updateLighting();
+}
+
+// ---------- Live-Wetter (Fenster) ----------
+// Eine Funktion für alles Licht: Lampe + Tageslicht/Bewölkung aus dem Fenster
+const windowLight = new THREE.DirectionalLight('#cfe3ff', 0);
+windowLight.position.set(-0.5, 1.2, -0.7);
+windowLight.target.position.set(0.1, 0, 0.3);
+scene.add(windowLight, windowLight.target);
+let weather = fallbackWeather();
+
+function updateLighting() {
+  const d = daylight(weather);
+  const grey = Math.min(1, (weather.cloud ?? 0.5) * 0.8);
+  hemi.intensity = (lampOn ? 0.7 : 0.22) + d * 0.45 * (1 - grey * 0.4);
+  sun.intensity = (lampOn ? 1.35 : 0.35) + d * 0.4;
+  windowLight.intensity = d * 1.1 * (1 - grey * 0.5);
+  windowLight.color.set(d > 0.6 ? (grey > 0.5 ? '#d9dde2' : '#cfe3ff') : '#ffc48a');
+  const night = new THREE.Color(lampOn ? '#1b1714' : '#0d0b0a');
+  scene.background.copy(night.lerp(new THREE.Color('#2b2a2c'), d * 0.35));
   scene.fog.color.copy(scene.background);
 }
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function weatherSection() {
+  const w = weather;
+  const credit = '<p class="credit">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>';
+  if (!w.ok) {
+    return {
+      title: 'Blick nach Zürich',
+      teaser: 'Gerade keine Live-Daten – der Himmel folgt der Zürcher Uhrzeit.',
+      html: credit,
+    };
+  }
+  return {
+    title: `Zürich: ${w.temp} °C, ${esc(w.text)}`,
+    teaser: `Gefühlt ${w.feels} °C · Wind ${w.wind} km/h`,
+    html: `<ul>
+      <li>Bewölkung: ${Math.round(w.cloud * 100)} %</li>
+      <li>Niederschlag: ${w.precipitation} mm</li>
+      <li>Sonnenaufgang ${esc(w.sunriseText)} · Sonnenuntergang ${esc(w.sunsetText)}</li>
+    </ul>
+    <p>Das Fenster ist echt: Himmel, Wolken, Regen oder Schnee und Tag/Nacht kommen live von der Open-Meteo API. Aktualisiert alle 15 Minuten.</p>
+    ${credit}`,
+  };
+}
+
+async function loadWeather() {
+  try {
+    weather = await fetchWeather();
+  } catch {
+    weather = fallbackWeather();
+  }
+  objects.window.userData.setWeather(weather);
+  updateLighting();
+  if (focused === objects.window) {
+    const s = weatherSection();
+    const t = document.getElementById('panel-title');
+    if (t) t.textContent = s.title;
+  }
+}
+objects.window.userData.setWeather(weather);
+updateLighting();
+loadWeather();
+setInterval(loadWeather, 15 * 60 * 1000);
+setInterval(updateLighting, 60 * 1000);
 
 let flip = null;
 function flipCard(obj) {
@@ -282,6 +344,7 @@ const timer = new THREE.Timer();
 renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   layouter.update(dt);
+  objects.window.userData.update(dt);
   rig.update(dt, !focused);
   if (flip) {
     flip.t = Math.min(1, flip.t + dt * 1.5);
@@ -296,7 +359,7 @@ renderer.setAnimationLoop(() => {
 const bar = $('#loader-progress');
 requestAnimationFrame(() => {
   bar.style.width = '100%';
-  setTimeout(() => $('#loader').classList.add('done'), 500);
+  setTimeout(() => $('#loader')?.classList.add('done'), 500);
 });
 
 // Test-Hook für Entwicklung

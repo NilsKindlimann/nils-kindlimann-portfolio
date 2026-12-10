@@ -42,6 +42,12 @@ export const SECTIONS = {
     teaser: 'Wer hinter diesem Schreibtisch sitzt.',
     html: `<p>Media Engineer aus der Schweiz. Ich baue interaktive Websites und 3D-Erlebnisse im Browser.</p>`,
   },
+  window: {
+    label: 'Fenster',
+    title: 'Blick nach Zürich',
+    teaser: 'Das Wetter draussen ist echt – live aus Zürich.',
+    html: '<p>Das Fenster zeigt das aktuelle Wetter und die Tageszeit in Zürich (Open-Meteo API).</p>',
+  },
   lamp: {
     label: 'Licht',
     title: null, // kein Panel, nur Licht an/aus
