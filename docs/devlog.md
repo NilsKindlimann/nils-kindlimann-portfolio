@@ -10,6 +10,12 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - **Bug gefunden:** Die Link-Buttons im Handy haben nie etwas geöffnet. `createObject` kopiert die Hooks des Modells an die äussere Group, `main.js` setzt `onAction` aber erst danach und nur dort; das Modell rief sein eigenes, leeres `userData` auf. Lösung: Modelle holen Callbacks über `g.parent.userData`.
 - Look-Pass (PR #9) vorerst zurückgestellt, Stand ist wieder die Version davor.
 
+## 10.12.2026 – Videos spielen auf dem Monitor
+![YouTube-Player auf dem Monitor](img/stand-monitor-youtube.jpg)
+- Neues Projekt im Video-Tab: «Nachts im Medienhaus» (Short). Hermès läuft jetzt ebenfalls über YouTube.
+- Projekte mit YouTube-ID (`yt` in `VIDEOS`) spielen direkt auf dem Monitor: «Ansehen» legt den YouTube-Player (`youtube-nocookie.com/embed`) als iframe auf den Bildschirm, gleiche Technik wie bei den Websites. «← Übersicht» in der Adressleiste schliesst ihn; beim Schliessen wird das iframe entfernt, damit kein Ton weiterläuft. Projekte ohne ID öffnen weiterhin den Link.
+- Die Karten teilen sich die Breite, damit auch sechs und mehr Projekte in die Reihe passen.
+
 ## 10.12.2026 – Dunkle Szene: nur Bildschirme, Mond und Katzenaugen
 ![Nacht, Lampe aus, Vorhang offen](img/stand-dunkel.jpg)
 - Nachts mit ausgeschalteter Lampe wird es jetzt wirklich dunkel: Grundlicht fast auf null, Hintergrund schwarz. Ein Wert `dark` (Nacht × Lampe aus) steuert alles in `updateLighting()`.

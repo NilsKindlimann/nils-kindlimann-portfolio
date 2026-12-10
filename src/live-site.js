@@ -45,7 +45,9 @@ export function createLiveSite(camera, monitor) {
       f.className = 'live-site';
       f.title = `Website ${url}`;
       f.loading = 'eager';
-      f.referrerPolicy = 'no-referrer';
+      f.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube verlangt einen Referrer
+      f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+      f.allowFullscreen = true;
       f.src = url; // lädt erst jetzt, also erst wenn jemand den Monitor öffnet
       document.body.append(f);
       frames.set(url, f);
@@ -61,7 +63,15 @@ export function createLiveSite(camera, monitor) {
     const show = url && shownFor > 1.15; // erst nach dem Kameraflug einblenden
     const next = show ? url : null;
     if (next !== current) {
-      if (current) frames.get(current)?.classList.remove('on');
+      if (current) {
+        const old = frames.get(current);
+        old?.classList.remove('on');
+        // Videos beim Verlassen ganz entfernen, sonst laufen sie unsichtbar weiter
+        if (old && current.includes('youtube')) {
+          old.remove();
+          frames.delete(current);
+        }
+      }
       current = next;
     }
     if (!current) return;

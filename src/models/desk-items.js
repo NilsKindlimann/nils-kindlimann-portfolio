@@ -97,15 +97,39 @@ export function monitor() {
 
   // Dritter Tab: Video-Projekte als Streaming-Ansicht. featured = grosses Projekt oben.
   let featured = 0;
+  let playing = -1; // Index des Videos, das gerade auf dem Monitor läuft
   let hits = [];
-  const CARD_W = 270;
-  const CARD_H = 152;
+  // Video starten: mit YouTube-ID direkt auf dem Monitor, sonst Link öffnen
+  const play = (i) => {
+    const v = VIDEOS[i];
+    if (!v.yt) return hooks().onAction?.('link', v.url);
+    playing = i;
+    draw();
+    hooks().onChange?.();
+  };
+  const stop = () => {
+    if (playing < 0) return;
+    playing = -1;
+    draw();
+    hooks().onChange?.();
+  };
+  // Karten teilen sich die Breite, damit auch mehr Projekte in eine Reihe passen
+  const CARD_W = Math.min(270, Math.floor((W - 96 - 20 * (VIDEOS.length - 1)) / VIDEOS.length));
+  const CARD_H = Math.round(CARD_W * 0.5625);
   function drawWatch(y0, ph) {
     const font = (px, w = 400) => `${w} ${px}px system-ui, sans-serif`;
     const v = VIDEOS[featured];
     hits = [];
     ctx.fillStyle = '#0b0b0d';
     ctx.fillRect(0, y0, W, ph);
+    if (playing >= 0) {
+      // Platzhalter unter dem Video-iframe
+      ctx.fillStyle = '#8f8f97';
+      ctx.font = font(26);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(`▶  ${VIDEOS[playing].title} lädt …`, 48, y0 + ph / 2);
+      return;
+    }
     // Hero: Poster rechts, nach links und unten ausgeblendet
     const hx = 420;
     const hh = 470;
@@ -148,8 +172,8 @@ export function monitor() {
     ctx.fillStyle = '#8f8f97';
     ctx.font = font(18);
     ctx.fillText(`${featured + 1} / ${VIDEOS.length}`, 284, by + 34);
-    hits.push({ x: hx, y: y0 + 70, w: W - hx, h: hh - 90, act: () => hooks().onAction?.('link', v.url) });
-    hits.push({ x: 40, y: by - 8, w: 230, h: 70, act: () => hooks().onAction?.('link', v.url) });
+    hits.push({ x: hx, y: y0 + 70, w: W - hx, h: hh - 90, act: () => play(featured) });
+    hits.push({ x: 40, y: by - 8, w: 230, h: 70, act: () => play(featured) });
     // Reihe mit allen Projekten
     const ry = y0 + 520;
     ctx.fillStyle = '#ffffff';
@@ -178,7 +202,7 @@ export function monitor() {
       ctx.fillStyle = on ? '#ffffff' : '#a9a9b0';
       ctx.font = font(19, on ? 700 : 500);
       ctx.fillText(c.title, x + 4, ry + CARD_H + 30);
-      hits.push({ x: x - 10, y: ry - 6, w: CARD_W + 20, h: CARD_H + 50, card: i, act: () => (on ? hooks().onAction?.('link', c.url) : setFeatured(i)) });
+      hits.push({ x: x - 10, y: ry - 6, w: CARD_W + 20, h: CARD_H + 50, card: i, act: () => (on ? play(i) : setFeatured(i)) });
     });
   }
   const setFeatured = (i) => {
@@ -236,13 +260,15 @@ export function monitor() {
     ctx.fillRect(0, TAB_H, W, BAR_H);
     ctx.fillStyle = '#9aa0a6';
     ctx.font = font(26);
-    ctx.fillText('←   →   ↻', 26, TAB_H + BAR_H / 2);
+    const back = site.kind === 'watch' && playing >= 0;
+    if (back) ctx.fillStyle = '#ffffff';
+    ctx.fillText(back ? '←  Übersicht' : '←   →   ↻', 26, TAB_H + BAR_H / 2);
     ctx.fillStyle = '#202124';
     rr(ctx, 190, TAB_H + 7, W - 290, BAR_H - 14, 17);
     ctx.fill();
     ctx.fillStyle = '#e8eaed';
     ctx.font = font(19);
-    ctx.fillText(`🔒  ${site.host}`, 210, TAB_H + BAR_H / 2 + 1);
+    ctx.fillText(`🔒  ${back ? 'youtube.com' : site.host}`, 210, TAB_H + BAR_H / 2 + 1);
     ctx.fillStyle = '#9aa0a6';
     ctx.fillText(site.url ? '↗' : '⋮', W - 46, TAB_H + BAR_H / 2);
     // Seite
@@ -268,6 +294,7 @@ export function monitor() {
   const hooks = () => g.parent?.userData ?? g.userData;
   const setTab = (i) => {
     if (i === active) return;
+    playing = -1;
     active = i;
     draw();
     hooks().onChange?.();
@@ -280,8 +307,9 @@ export function monitor() {
       const i = Math.floor((x - TAB_X) / TAB_W);
       if (i >= 0 && i < SITES.length) setTab(i);
     } else if (y <= TAB_H + BAR_H) {
-      // Adressleiste: Seite in neuem Browser-Tab öffnen
-      if (SITES[active].url) hooks().onAction?.('link', SITES[active].url);
+      // Adressleiste: laufendes Video schliessen, sonst Seite in neuem Browser-Tab öffnen
+      if (playing >= 0) stop();
+      else if (SITES[active].url) hooks().onAction?.('link', SITES[active].url);
     } else if (SITES[active].kind === 'watch') {
       idle = 0;
       hitAt(u, v)?.act();
@@ -303,6 +331,10 @@ export function monitor() {
   g.userData.nextTab = () => setTab((active + 1) % SITES.length);
   g.userData.tabInfo = () => {
     const site = SITES[active];
+    if (site.kind === 'watch' && playing >= 0) {
+      const v = VIDEOS[playing];
+      return { ...site, hint: `▶ ${v.title}`, url: `https://www.youtube-nocookie.com/embed/${v.yt}?autoplay=1&rel=0&playsinline=1` };
+    }
     return site.kind === 'watch' ? { ...site, hint: `▶ ${VIDEOS[featured].title}` } : { ...site, hint: site.title };
   };
   // Nahansicht: der Bildschirm füllt das Bild
@@ -317,7 +349,8 @@ export function monitor() {
   let step = 0;
   g.userData.tick = (dt, t, s) => {
     // Video-Ansicht blättert von selbst durch die Projekte, solange niemand etwas wählt
-    if (SITES[active].kind === 'watch') {
+    if (!s.focused) stop();
+    if (SITES[active].kind === 'watch' && playing < 0) {
       idle += dt;
       step += dt;
       if (step > 3.5 && idle > 8) { step = 0; setFeatured((featured + 1) % VIDEOS.length); }

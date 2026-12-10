@@ -32,12 +32,14 @@ export const PROFILE = {
 };
 
 // Video-Projekte für den dritten Monitor-Tab (Streaming-Ansicht). url = wo das Video läuft.
+// yt = YouTube-ID: dann spielt das Video direkt auf dem Monitor.
 export const VIDEOS = [
+  { title: 'Nachts im Medienhaus', tag: 'Kurzfilm · NK Studios', text: 'Ein Short von NK Studios: eine Nacht im Medienhaus.', img: 'videos/yt-0lEJQ6AR5vk.jpg', yt: '0lEJQ6AR5vk', url: 'https://www.youtube.com/watch?v=0lEJQ6AR5vk' },
   { title: 'Fashion Fish', tag: 'Kampagne · Animation', text: '24 individuelle Animationen für den digitalen Adventskalender eines Schweizer Fashion Outlets. Jeden Tag eine neue Welt.', img: 'videos/fashion-fish.webp', url: 'https://www.instagram.com/reel/DSgMiqkjFsq/' },
   { title: 'Amore Magazine', tag: 'Motion Graphics · Opener', text: 'Ein visueller Opener für ein Schweizer Magazin von Kreativen für Kreative – auf Social Media und live am Release-Event.', img: 'videos/amore-magazine.webp', url: 'https://www.instagram.com/reel/DKznbNyC6d5/' },
   { title: '3D Logos', tag: '3D · Eigenprojekt', text: 'Unser eigenes Logo, neu interpretiert in verschiedenen Stilen – inspiriert von den bekanntesten Marken der Welt.', img: 'videos/logo-variations.webp', url: 'https://www.instagram.com/reel/DOTAIAVjKEr/' },
   { title: 'Traumoffice', tag: '3D · Konzeptstudie', text: 'So würde unser Traum-Büro aussehen: eine Mischung aus moderner Architektur und klassischen Details.', img: 'videos/office-space.webp', url: 'https://www.instagram.com/reel/DU8qNDPjDEU/' },
-  { title: 'Hermès', tag: 'Brand-Kampagne · Markenstudie', text: 'Ein Promovideo rund um die Birkin-Bag und die ikonischen Seidenscarfs – konzipiert als High-End-Markenstudie.', img: 'videos/hermes.webp', url: 'https://www.instagram.com/reel/DYWwFvjMXTO/' },
+  { title: 'Hermès', tag: 'Brand-Kampagne · Markenstudie', text: 'Ein Promovideo rund um die Birkin-Bag und die ikonischen Seidenscarfs – konzipiert als High-End-Markenstudie.', img: 'videos/hermes.webp', yt: '-LxYmhg8IkY', url: 'https://www.youtube.com/watch?v=-LxYmhg8IkY' },
 ];
 
 // Browser-Tabs auf dem Monitor: meine zwei Agenturen (img = Screenshot in public/) und die Video-Ansicht.
