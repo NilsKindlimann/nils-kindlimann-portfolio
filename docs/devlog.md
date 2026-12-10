@@ -10,6 +10,13 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - **Bug gefunden:** Die Link-Buttons im Handy haben nie etwas geöffnet. `createObject` kopiert die Hooks des Modells an die äussere Group, `main.js` setzt `onAction` aber erst danach und nur dort; das Modell rief sein eigenes, leeres `userData` auf. Lösung: Modelle holen Callbacks über `g.parent.userData`.
 - Look-Pass (PR #9) vorerst zurückgestellt, Stand ist wieder die Version davor.
 
+## 10.12.2026 – Echte Websites auf dem Monitor
+![Live-Website auf dem Monitor, gescrollt](img/stand-monitor-live.jpg)
+- Frage: Kann man die Agentur-Seiten im Portfolio wirklich bedienen (scrollen, klicken)? Ja: meine beiden Seiten senden weder `X-Frame-Options` noch `frame-ancestors`, lassen sich also einbetten (anders als Instagram und LinkedIn).
+- Umsetzung (`src/live-site.js`): In der Nahansicht liegt ein echtes `<iframe>` über der Bildschirmfläche. Die vier Ecken der Fläche werden jedes Bild auf Bildschirm-Pixel projiziert und das iframe per `matrix3d` (Homographie) perspektivisch genau darauf gelegt. Tab- und Adressleiste bleiben gezeichnet und klickbar.
+- Das iframe lädt erst, wenn jemand den Monitor öffnet. Pro Seite ein eigenes iframe, damit die Scroll-Position beim Tab-Wechsel bleibt. Die Screenshots bleiben als Ansicht aus der Ferne.
+- Der Pfeil ↗ in der Adressleiste öffnet die Seite in einem neuen Browser-Tab.
+
 ## 10.12.2026 – Video-Tab im Streaming-Stil, Profile im Handy
 ![Video-Tab](img/stand-monitor-watch.jpg)
 <img src="img/stand-handy-instagram.png" width="260"> <img src="img/stand-handy-linkedin.png" width="260">

@@ -228,3 +228,11 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 /* Monitor im Fokus: Unterzeile der Fokus-Leiste wechselt den Browser-Tab */
 #fb-sub.tabs { cursor: pointer; pointer-events: auto; }
 #fb-sub.tabs::after { content: '  ·  Tab ⇄'; color: var(--paper); font-weight: 600; }
+
+/* Echte Website auf dem Monitor (Nahansicht), per matrix3d auf die Bildschirmfläche gelegt */
+.live-site {
+  position: fixed; left: 0; top: 0; z-index: 5; border: 0; background: #0b0b0c;
+  transform-origin: 0 0; opacity: 0; pointer-events: none; visibility: hidden;
+  transition: opacity .35s ease, visibility 0s .35s;
+}
+.live-site.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .35s ease; }

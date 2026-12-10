@@ -1,4 +1,5 @@
 // Einstieg: Renderer, Szene, Interaktion (Hover/Klick/Tastatur), Panels.
+import { createLiveSite } from './live-site.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -229,6 +230,7 @@ function flipPage(dir) {
 $('#fb-sub').addEventListener('click', () => {
   if (focused === objects.monitor) objects.monitor.userData.nextTab();
 });
+const liveSite = createLiveSite(camera, objects.monitor);
 // Monitor: Klick auf die Seite öffnet die Website, Tab-Wechsel aktualisiert die Leiste
 objects.monitor.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
@@ -567,6 +569,7 @@ renderer.setAnimationLoop(() => {
     if (curtainAnim.t >= 1) curtainAnim = null;
   }
   rig.update(dt, !focused);
+  liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
   if (flip) {
     flip.t = Math.min(1, flip.t + dt * 1.5);
     flip.card.rotation.z = Math.PI * 2 * flip.t;

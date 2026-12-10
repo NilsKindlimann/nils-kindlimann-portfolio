@@ -218,7 +218,7 @@ export function monitor() {
     ctx.font = font(19);
     ctx.fillText(`🔒  ${site.host}`, 210, TAB_H + BAR_H / 2 + 1);
     ctx.fillStyle = '#9aa0a6';
-    ctx.fillText('⋮', W - 40, TAB_H + BAR_H / 2);
+    ctx.fillText(site.url ? '↗' : '⋮', W - 46, TAB_H + BAR_H / 2);
     // Seite
     const y0 = TAB_H + BAR_H;
     const ph = H - y0;
@@ -253,6 +253,9 @@ export function monitor() {
     if (y < TAB_H + 8) {
       const i = Math.floor((x - TAB_X) / TAB_W);
       if (i >= 0 && i < SITES.length) setTab(i);
+    } else if (y <= TAB_H + BAR_H) {
+      // Adressleiste: Seite in neuem Browser-Tab öffnen
+      if (SITES[active].url) hooks().onAction?.('link', SITES[active].url);
     } else if (SITES[active].kind === 'watch') {
       idle = 0;
       hitAt(u, v)?.act();
@@ -269,6 +272,8 @@ export function monitor() {
     }
     return !!h;
   };
+  // Fläche der Seite (unter Tab- und Adressleiste) in Koordinaten der Bildschirm-Plane, für das Live-iframe
+  g.userData.pageRect = { half: 0.965 / 2, top: 0.545 / 2 - (0.545 * (TAB_H + BAR_H)) / H, bottom: -0.545 / 2 };
   g.userData.nextTab = () => setTab((active + 1) % SITES.length);
   g.userData.tabInfo = () => {
     const site = SITES[active];
