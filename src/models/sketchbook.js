@@ -112,45 +112,60 @@ function pageTexture(sk, n, total) {
 }
 
 // Papier leuchtet leicht selbst, damit die Skizzen auch nachts lesbar sind
-const pageMat = (tex) => std('#ffffff', { map: tex, roughness: 0.95, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.4 });
+const pageMat = (tex) => std('#ddd6c9', { map: tex, roughness: 0.95, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.22 });
 
 export function createSketchbook() {
   const g = new THREE.Group();
-  // zwei geschlossene Bücher unten
-  [['#2f4858', 0.25, 0.33, -0.1], ['#a23b2a', 0.23, 0.31, 0.08]].forEach(([c, w, d, r], i) => {
-    const b = new THREE.Group();
-    const cover = slab(w, d, 0.025, 0.006, std(c, { roughness: 0.85 }));
-    const pages = rbox(w - 0.008, 0.019, d - 0.008, 0.002, std('#efe7d6'));
-    pages.position.set(0.004, 0.0125, 0);
-    b.add(cover, pages);
-    b.position.y = i * 0.0252;
-    b.rotation.y = r;
-    g.add(b);
-  });
-
-  // oberstes Buch: yaw (Höhe, zur Kamera drehen) > tilt (aufrichten) > Buch
+  // Das Buch liegt aufgeschlagen auf dem Tisch. yaw (Höhe, zur Kamera drehen) > tilt (aufrichten) > Buch
   const yaw = new THREE.Group();
   const tilt = new THREE.Group();
   const book = new THREE.Group();
-  yaw.position.y = 0.0505;
-  yaw.rotation.y = 0.14;
+  book.position.x = BW / 2; // Bund in der Mitte
   g.add(yaw);
   yaw.add(tilt);
   tilt.add(book);
 
-  const coverMat = std('#e2c290', { roughness: 0.9 });
-  const back = slab(BW, BD, 0.004, 0.005, coverMat);
-  const block = rbox(BW - 0.008, 0.011, BD - 0.01, 0.002, std('#efe7d6'));
-  block.position.set(0.002, 0.0096, 0);
-  book.add(back, block);
+  const leather = std('#5a2f26', { roughness: 0.7 });
+  const base = slab(BW * 2 + 0.012, BD + 0.008, 0.004, 0.006, leather);
+  base.position.x = -BW / 2;
+  const rightBlock = rbox(BW - 0.008, 0.011, BD - 0.01, 0.002, std('#efe7d6'));
+  rightBlock.position.set(0.002, 0.0096, 0);
+  const leftBlock = rbox(BW - 0.008, 0.007, BD - 0.01, 0.002, std('#efe7d6'));
+  leftBlock.position.set(-BW - 0.002, 0.0076, 0);
+  book.add(base, rightBlock, leftBlock);
+
+  // linke Seite: Notizen
+  const left = canvasTex(PW, PH);
+  paper(left.ctx);
+  left.ctx.fillStyle = '#3d3832';
+  left.ctx.font = 'italic 34px Georgia, serif';
+  ['☐ UI-Ideen', '☐ Level-Flow', '☐ 3D Polish', '☑ Katze streicheln'].forEach((t, i) => left.ctx.fillText(t, 70, 140 + i * 62));
+  const pw = BW - 0.012;
+  const pd = BD - 0.014;
+  const leftPage = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pageMat(left.tex));
+  leftPage.rotation.x = -Math.PI / 2;
+  leftPage.position.set(-BW - 0.002, 0.0113, 0);
+  leftPage.userData.noShadow = true;
+  // Stift und Lesebändchen
+  const pen = new THREE.Group();
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.12, 10), std('#16161a', { roughness: 0.3, metalness: 0.4 }));
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.016, 10), std('#c9a45a', { metalness: 0.9, roughness: 0.25 }));
+  tip.position.y = 0.068;
+  const clip = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0048, 0.012, 10), std('#c9a45a', { metalness: 0.9, roughness: 0.25 }));
+  clip.position.y = -0.03;
+  pen.add(barrel, tip, clip);
+  pen.rotation.set(Math.PI / 2, 0, 0.9);
+  pen.position.set(-BW - 0.01, 0.017, 0.06);
+  const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.07), std('#b5432f', { roughness: 0.8, side: THREE.DoubleSide }));
+  ribbon.rotation.x = -Math.PI / 2;
+  ribbon.position.set(-BW / 2 + 0.004, 0.0045, BD / 2 + 0.03);
+  book.add(leftPage, pen, ribbon);
 
   const N = SKETCHES.length;
   const pivotY = 0.0156;
   const { ctx: bctx, tex: blank } = canvasTex(64, 90);
   bctx.fillStyle = '#f3ecdd';
   bctx.fillRect(0, 0, 64, 90);
-  const pw = BW - 0.012;
-  const pd = BD - 0.014;
   const leaves = SKETCHES.map((sk, i) => {
     const pivot = new THREE.Group();
     pivot.position.set(-BW / 2 + 0.002, pivotY, 0);
@@ -167,35 +182,14 @@ export function createSketchbook() {
     return { pivot, a: 0 };
   });
 
-  const coverPivot = new THREE.Group();
-  coverPivot.position.set(-BW / 2, pivotY, 0);
-  const cover = slab(BW, BD, 0.004, 0.005, coverMat);
-  cover.position.set(BW / 2, (N + 1) * EPS, 0);
-  const { ctx: lctx, tex: ltex } = canvasTex(256, 128);
-  lctx.fillStyle = '#f3ecdd';
-  lctx.fillRect(0, 0, 256, 128);
-  lctx.strokeStyle = '#3d3832';
-  lctx.lineWidth = 4;
-  lctx.strokeRect(8, 8, 240, 112);
-  lctx.fillStyle = '#3d3832';
-  lctx.font = 'italic 44px Georgia, serif';
-  lctx.textAlign = 'center';
-  lctx.fillText('Skizzen', 128, 78);
-  const labelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), std('#ffffff', { map: ltex, roughness: 0.9 }));
-  labelMesh.rotation.x = -Math.PI / 2;
-  labelMesh.position.set(BW / 2, (N + 1) * EPS + 0.0042, -0.04);
-  coverPivot.add(cover, labelMesh);
-  book.add(coverPivot);
-
   let page = 0;
   let k = 0;
-  let coverA = 0;
   g.userData.page = (dir) => {
     page = Math.min(N - 1, Math.max(0, page + dir));
     return page;
   };
   g.userData.pageInfo = () => ({ i: page, n: N, caption: SKETCHES[page]?.caption ?? '' });
-  // Klick aufs offene Buch: rechte Seite = weiter, linke = zurück
+  // Klick aufs Buch: rechte Seite = weiter, linke = zurück
   g.userData.hitPage = (raycaster) => {
     const hit = raycaster.intersectObject(book, true)[0];
     if (!hit) return 0;
@@ -205,23 +199,19 @@ export function createSketchbook() {
     if (!s.focused) page = 0;
     k = damp(k, s.focused ? 1 : 0, 4.5, dt);
     const r = g.parent?.rotation.y ?? 0;
-    yaw.position.y = 0.0505 + k * 0.3 + (s.hovered && !s.focused ? 0.01 : 0);
-    yaw.rotation.y = 0.14 * (1 - k) - r * k;
+    yaw.position.y = k * 0.3 + (s.hovered && !s.focused ? 0.01 : 0);
+    yaw.rotation.y = -r * k;
     tilt.rotation.x = k * 1.05;
-    book.position.x = k * (BW / 2);
-    const open = s.focused && k > 0.7;
-    coverA = damp(coverA, open ? Math.PI * 0.995 : 0, open ? 5 : 4, dt);
-    coverPivot.rotation.z = coverA;
+    pen.visible = k < 0.2; // Stift bleibt auf dem Tisch-Zustand, verschwindet beim Aufheben
     leaves.forEach((l, i) => {
-      const target = open && coverA > 2.6 && i < page ? Math.PI * 0.995 : 0;
-      l.a = damp(l.a, target, 9, dt);
+      l.a = damp(l.a, s.focused && i < page ? Math.PI * 0.995 : 0, 9, dt);
       l.pivot.rotation.z = l.a;
     });
   };
   g.userData.focusBox = () => {
     const p = g.parent;
     const s = p.scale.x;
-    return { center: new THREE.Vector3(p.position.x, p.position.y + 0.36 * s, p.position.z), size: new THREE.Vector3(BW * 2 * s, BD * 0.9 * s, 0.05), fill: 0.78 };
+    return { center: new THREE.Vector3(p.position.x, p.position.y + 0.31 * s, p.position.z), size: new THREE.Vector3(BW * 2 * s, BD * 0.9 * s, 0.05), fill: 0.78 };
   };
   return g;
 }

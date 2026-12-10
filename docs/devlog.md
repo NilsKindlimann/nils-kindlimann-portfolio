@@ -2,6 +2,16 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 10.12.2026 – Look-Pass nach Referenzbild
+![Referenz](img/referenz-look.png)
+![Stand nach dem Look-Pass](img/stand-look-pass.jpg)
+- Ziel: warme, weiche Stimmung wie im Referenzbild (oben), Layout und Zürich-Fenster bleiben. Entscheid: weiter **im Code** modellieren, kein Blender (MCP war nicht verbunden).
+- **Licht vor Geometrie:** Der grösste Sprung kam nicht von den Modellen, sondern von Licht und Material: helle beige Wand statt fast schwarz, Umgebungslicht (`RoomEnvironment`) für Spiegelungen, weichere Schatten, dezentes Glühen (`UnrealBloomPass`) nur für Lampen, Bildschirme und Fenster. Abends färbt die Lampe den Raum warm.
+- **Modelle:** Monitor mit silbernem Rahmen und Haftnotiz, grössere glänzende Pilzlampe mit Chromring, Katze runder und auf Strickdecke, weisse Tasse mit Pixel-Alien auf Untersetzer, Vase mit Zweig statt Topfpflanze, Leinenvorhänge, helleres Eichenholz.
+- **Skizzenbuch** liegt jetzt aufgeschlagen auf dem Tisch (Notizen links, Stift, Lesebändchen) und wird zum Blättern angehoben.
+- **Neue Deko:** Wandregale (Bücher, Kugellampe, Chrombogen, Treppen-Skulptur) statt des hohen Regals, eigenes Poster «nk studios · Zürich 2026», Stiftebecher, grosses Buch, Haftnotiz, Box auf der Fensterbank, Stuhl im Vordergrund. Auf dem Handy nur ein Teil davon.
+- Probleme: Lampe und weisse Seiten überstrahlten durch das Glühen → Schwelle hoch, Leuchtstärken runter. Spiegelung der Lichtquelle auf dem Monitor verdeckte Text → Bildschirm matter.
+
 ## 10.12.2026 – Hover-Umriss
 - Interaktive Objekte bekommen beim Hover einen dezenten warmen Umriss (three.js `OutlinePass` über `EffectComposer`, mit MSAA). Die unsichtbare Trefferbox wird ausgeschlossen, sonst hätte sie einen eigenen Rahmen.
 - Nur auf Geräten mit Maus aktiv; Touch-Geräte rendern weiter direkt (kein Hover, mehr Leistung). Das frühere Aufleuchten ist schwächer eingestellt.

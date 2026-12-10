@@ -13,6 +13,7 @@ import { createPhone } from './models/phone.js';
 import { createSketchbook } from './models/sketchbook.js';
 import { createCat } from './models/cat.js';
 import { createShelf } from './models/shelf.js';
+import * as props from './models/props.js';
 import { canvasTex } from './models/util.js';
 
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
@@ -35,6 +36,12 @@ const BUILDERS = {
   sketchbook: createSketchbook,
   cat: createCat,
   shelf: createShelf,
+  poster: props.poster,
+  pencup: props.pencup,
+  note: props.note,
+  bigbook: props.bigbook,
+  box: props.box,
+  chair: props.chair,
   window: () => createWindow(),
 };
 
@@ -53,7 +60,7 @@ function addHitProxy(group, pad) {
 }
 
 export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window', 'lamp', 'cat'];
-export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf'];
+export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf', 'poster', 'pencup', 'note', 'bigbook', 'box', 'chair'];
 
 /**
  * Erzeugt ein Objekt. Später: wenn ein glTF für die id geladen ist, wird dieses statt der Greybox verwendet.
@@ -84,7 +91,7 @@ export function createDesk() {
   g.name = 'desk';
   // Holzmaserung als Canvas-Textur
   const { ctx, tex } = canvasTex(512, 256);
-  ctx.fillStyle = '#8f6d50';
+  ctx.fillStyle = '#b48d68';
   ctx.fillRect(0, 0, 512, 256);
   for (let i = 0; i < 90; i++) {
     ctx.strokeStyle = `rgba(${i % 3 ? '70,48,30' : '170,135,100'},${0.06 + (i % 5) * 0.025})`;
@@ -98,7 +105,7 @@ export function createDesk() {
   const top = box(1, 0.05, 1, mat('#ffffff', { roughness: 0.55, map: tex }));
   top.position.y = -0.025;
   const legs = [0, 1, 2, 3].map(() => {
-    const l = box(0.06, 0.7, 0.06, mat('#5c4634'));
+    const l = box(0.045, 0.7, 0.045, mat('#8a6a50'));
     l.position.y = -0.4;
     return l;
   });
