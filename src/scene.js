@@ -5,12 +5,12 @@ import { createObject, createDesk, INTERACTIVE_IDS, DECO_IDS } from './objects.j
 export function buildScene(scene) {
   const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), mat('#2a2421'));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), mat('#5d493c'));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.75;
   floor.receiveShadow = true;
 
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 8), mat('#3a332e'));
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 8), mat('#c9b29e'));
   wall.position.set(0, 2, -0.9);
   wall.receiveShadow = true;
 

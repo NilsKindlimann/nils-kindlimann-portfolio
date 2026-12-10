@@ -4,6 +4,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildScene } from './scene.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createLayouter, layoutName } from './layout.js';
@@ -41,7 +43,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#1b1714');
-scene.fog = new THREE.Fog('#1b1714', 4, 9);
+scene.fog = new THREE.Fog('#1b1714', 6, 14);
+// Umgebungslicht für Spiegelungen auf Metall, Glas und Bildschirmen
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.3;
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
 const rig = createRig(camera);
@@ -51,6 +56,8 @@ const sun = new THREE.DirectionalLight('#ffe2c0', 1.6);
 sun.position.set(-1.5, 3, 2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 6;
+sun.shadow.bias = -0.0004;
 Object.assign(sun.shadow.camera, { left: -1.7, right: 2.1, top: 2.2, bottom: -1.4 });
 scene.add(hemi, sun);
 
@@ -72,6 +79,8 @@ if (canHover) {
   outline.visibleEdgeColor.set('#ffe2b0');
   outline.hiddenEdgeColor.set('#5a4630');
   composer.addPass(outline);
+  // dezentes Glühen: nur sehr helle Flächen (Lampen, Bildschirme, Fenster)
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.6, 0.96));
   composer.addPass(new OutputPass());
 }
 // Umriss nur um sichtbare Meshes (ohne die unsichtbare Trefferbox)
@@ -380,9 +389,10 @@ function setLamp(on) {
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
   const cap = objects.lamp.getObjectByName('cap');
   if (cap?.material?.emissive) {
-    cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
+    cap.material.emissiveIntensity = lampOn ? 1.1 : 0.05;
     cap.userData.base = cap.material.emissiveIntensity;
   }
+  objects.shelf.userData.setGlow?.(lampOn);
   updateLighting();
 }
 
@@ -398,7 +408,8 @@ const C = (h) => new THREE.Color(h);
 const PAL = {
   hemiNight: C('#56618a'), hemiDusk: C('#e0a27a'), hemiDay: C('#fff1dc'),
   winNight: C('#6d7fb8'), winDusk: C('#ff9a55'), winDay: C('#d8ebff'), winGrey: C('#d9dde2'),
-  bgNight: C('#0a0b12'), bgDusk: C('#2a1d1a'), bgDay: C('#34302d'),
+  lampGlow: C('#ffc890'),
+  bgNight: C('#17110f'), bgDusk: C('#4a3228'), bgDay: C('#8a7566'),
 };
 const tmp = new THREE.Color();
 function tone(night, duskC, day, d, k) {
@@ -413,12 +424,15 @@ function updateLighting() {
   const curtain = 0.2 + 0.8 * objects.window.userData.getCurtain();
 
   hemi.color.copy(tone(PAL.hemiNight, PAL.hemiDusk, PAL.hemiDay, d, k));
-  hemi.intensity = 0.14 + d * 1.0 * (1 - grey * 0.25) * (0.65 + 0.35 * curtain) + (lampOn ? 0.25 : 0);
-  sun.intensity = 0.15 + d * 1.1 * (0.6 + 0.4 * curtain) + (lampOn ? 0.45 : 0);
+  // abends färbt die Lampe den ganzen Raum warm
+  if (lampOn) hemi.color.lerp(PAL.lampGlow, (1 - d) * 0.75);
+  hemi.intensity = 0.13 + d * 0.58 * (1 - grey * 0.25) * (0.65 + 0.35 * curtain) + (lampOn ? 0.18 : 0);
+  scene.environmentIntensity = 0.12 + d * 0.3 + (lampOn ? 0.12 : 0);
+  sun.intensity = 0.12 + d * 0.95 * (0.6 + 0.4 * curtain) + (lampOn ? 0.22 : 0);
   windowLight.color.copy(d > 0.6 && grey > 0.5 ? PAL.winGrey : tone(PAL.winNight, PAL.winDusk, PAL.winDay, d, k));
   windowLight.intensity = (0.15 + d * 1.5 + k * 0.8) * (1 - grey * 0.45) * curtain;
   // Nachts ist die Lampe die Hauptlichtquelle
-  lampLight.intensity = lampOn ? 1.0 + (1 - d) * 1.0 : 0;
+  lampLight.intensity = lampOn ? 1.0 + (1 - d) * 0.8 : 0;
   scene.background.copy(tone(PAL.bgNight, PAL.bgDusk, PAL.bgDay, d * 0.8, k * 0.6));
   scene.fog.color.copy(scene.background);
 }

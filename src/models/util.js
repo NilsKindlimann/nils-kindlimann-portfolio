@@ -46,7 +46,7 @@ export function canvasTex(w, h) {
 
 // Selbstleuchtender Bildschirm (reagiert trotzdem auf die Hover-Hervorhebung)
 export const screenMat = (tex) =>
-  new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: tex, emissiveIntensity: 1, roughness: 0.3 });
+  new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: tex, emissiveIntensity: 0.9, roughness: 0.65 });
 
 // fester Zufall
 export function rng(seed) {

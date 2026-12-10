@@ -66,7 +66,7 @@ export function createWindow() {
   rod.position.set(0, rodY, 0.08);
   g.add(rod);
 
-  const clothMat = new THREE.MeshStandardMaterial({ color: '#b5543c', roughness: 0.95, side: THREE.DoubleSide });
+  const clothMat = new THREE.MeshStandardMaterial({ color: '#d8c7b2', roughness: 0.95, side: THREE.DoubleSide });
   const panelW = width / 2 + t + 0.06;
   const panelH = rodY + t + 0.02;
   const curtains = [];

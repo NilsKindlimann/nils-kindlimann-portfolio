@@ -1,6 +1,6 @@
 // Schlafende Katze. Atmet, zuckt mit Ohren und Schwanz; beim Streicheln (Klick) wacht sie kurz auf und schnurrt.
 import * as THREE from 'three';
-import { std, canvasTex, damp } from './util.js';
+import { std, rbox, canvasTex, damp } from './util.js';
 
 function purr() {
   try {
@@ -24,7 +24,26 @@ function purr() {
 }
 
 export function createCat() {
+  const root = new THREE.Group();
+  // Strickdecke
+  const knit = canvasTex(256, 256);
+  knit.ctx.fillStyle = '#808080';
+  knit.ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < 256; x += 8) {
+    knit.ctx.fillStyle = '#d8d8d8';
+    knit.ctx.beginPath();
+    knit.ctx.ellipse(x + 4, y + 4, 3.2, 2.2, 0.5, 0, 7);
+    knit.ctx.fill();
+  }
+  knit.tex.wrapS = knit.tex.wrapT = THREE.RepeatWrapping;
+  knit.tex.repeat.set(3, 3);
+  const blanket = rbox(0.44, 0.04, 0.31, 0.02, std('#efe4d2', { roughness: 1, bumpMap: knit.tex, bumpScale: 2 }));
+  blanket.position.set(0.02, 0.02, 0.02);
+  blanket.rotation.y = 0.06;
+  root.add(blanket);
   const g = new THREE.Group();
+  g.position.y = 0.034;
+  root.add(g);
   const { ctx, tex } = canvasTex(256, 128);
   ctx.fillStyle = '#d9884a';
   ctx.fillRect(0, 0, 256, 128);
@@ -43,7 +62,7 @@ export function createCat() {
   const sphere = new THREE.SphereGeometry(1, 28, 18);
 
   const body = new THREE.Mesh(sphere, fur);
-  body.scale.set(0.16, 0.085, 0.115);
+  body.scale.set(0.155, 0.092, 0.118);
   body.position.y = 0.078;
   g.add(body);
 
@@ -79,6 +98,16 @@ export function createCat() {
   nose.scale.setScalar(0.006);
   nose.position.set(0, -0.006, 0.058);
   head.add(skull, muzzle, nose);
+  for (const sx of [-1, 1]) {
+    const cheek = new THREE.Mesh(sphere, cream);
+    cheek.scale.set(0.02, 0.016, 0.018);
+    cheek.position.set(sx * 0.03, -0.014, 0.03);
+    head.add(cheek);
+  }
+  const chest = new THREE.Mesh(sphere, cream);
+  chest.scale.set(0.05, 0.04, 0.03);
+  chest.position.set(0.08, 0.04, 0.085);
+  g.add(chest);
   const ears = [-1, 1].map((sx) => {
     const ear = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.036, 4), plain);
     ear.position.set(sx * 0.032, 0.046, 0.002);
@@ -119,11 +148,11 @@ export function createCat() {
 
   let awake = 0;
   let lift = 0;
-  g.userData.pet = () => {
+  root.userData.pet = () => {
     awake = 4.5;
     purr();
   };
-  g.userData.tick = (dt, t) => {
+  root.userData.tick = (dt, t) => {
     awake = Math.max(0, awake - dt);
     const up = awake > 0;
     lift = damp(lift, up ? 1 : 0, 5, dt);
@@ -145,5 +174,5 @@ export function createCat() {
       z.s.material.opacity = Math.sin(k * Math.PI) * 0.9;
     }
   };
-  return g;
+  return root;
 }
