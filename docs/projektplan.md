@@ -14,7 +14,7 @@ Ein interaktives 3D-Portfolio aus der Ich-Perspektive am eigenen Schreibtisch. J
 |---|---|---|
 | Monitor | Portfolio-Arbeiten & Websites | Screen zeigt Projektliste (aus Datenbank), Klick → Detail, Link live |
 | MacBook | Skillset & CV | Screen mit Skills, Lebenslauf, CV-Download (PDF) |
-| Smartphone | Kontakt & Socials | Kontaktformular (PHP → MySQL), Social-Links |
+| Smartphone | Kontakt & Socials | Kontaktformular (Node.js → PostgreSQL), Social-Links |
 | Skizzenbücher | Fotogalerie | Blättern durch Bilder/Skizzen |
 | Visitenkarte | Kurz-Intro «Wer bin ich» | Karte dreht sich, vCard-Download |
 | Lampe | Licht an/aus (Easter Egg, Tag/Nacht) | Toggle |
@@ -25,11 +25,12 @@ Ein interaktives 3D-Portfolio aus der Ich-Perspektive am eigenen Schreibtisch. J
 |---|---|---|
 | HTML/CSS/JavaScript (Vite) | Oberfläche, Overlays, Responsive | +2 |
 | three.js / WebGL, glTF, gebackenes Licht aus Blender | 3D-Szene | +2 (nicht im IM besprochen) |
-| PHP 8 + MySQL (PDO) | REST-API für Projekte/Galerie, Kontaktformular speichert Nachrichten, kleines Admin-Formular zum Pflegen | +5 |
+| Node.js + PostgreSQL | REST-API für Projekte/Galerie, Kontaktformular speichert Nachrichten, kleines Admin zum Pflegen (Raster nennt «PHP/DB»; Node + Postgres als gleichwertiges Backend mit DB, wird im Abgabeformular erwähnt) | +5 |
 | externe API (GitHub REST API) | aktuelle Repos/Aktivität auf dem Monitor | +2 |
 | **Summe** | | **11 → Maximum 10** |
 
-Sicherheit: Zugangsdaten nur in `.env` / `config.local.php` (nicht im Repo), Prepared Statements, Validierung serverseitig, Honeypot + Rate-Limit gegen Spam, Admin geschützt.
+Hosting: eigener Hetzner-Server, Domain nkstudios.ch.
+Sicherheit: Zugangsdaten nur in `.env` (nicht im Repo), Prepared Statements, Validierung serverseitig, Honeypot + Rate-Limit gegen Spam, Admin geschützt.
 
 ## Bewertungsraster → was wir dafür tun
 
@@ -57,12 +58,13 @@ Sicherheit: Zugangsdaten nur in `.env` / `config.local.php` (nicht im Repo), Pre
 ## Aufgaben (laufend abhaken)
 - [x] Idee + Skizze, Objekt-Mapping
 - [x] Repo anlegen (public)
-- [ ] Vite-Projekt + three.js, erster Deploy
-- [ ] Greybox: Tisch, Monitor, MacBook, Phone, Skizzenbücher, Visitenkarte, Lampe
-- [ ] Raycasting Hover/Klick, Kamerafahrt, Overlay-System, Zurück/Esc
-- [ ] Mobile-Layout (Kamera, Touch, UI)
+- [x] Vite-Projekt + three.js
+- [ ] erster Deploy (Hetzner)
+- [x] Greybox: Tisch, Monitor, MacBook, Phone, Skizzenbücher, Visitenkarte, Lampe
+- [x] Raycasting Hover/Klick, Kamerafahrt, Overlay-System, Zurück/Esc
+- [x] Mobile-Layout (Kamera, Touch, UI)
 - [ ] Blender: Modellieren, UV, Licht backen, Export glTF
-- [ ] PHP-API + MySQL-Schema (projects, gallery, messages)
+- [ ] Node-API + PostgreSQL-Schema (projects, gallery, messages)
 - [ ] Kontaktformular mit Validierung + Feedback
 - [ ] Admin-Seite (geschützt) zum Pflegen
 - [ ] GitHub-API-Feed auf dem Monitor
