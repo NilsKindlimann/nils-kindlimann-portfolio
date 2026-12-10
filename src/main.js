@@ -200,6 +200,12 @@ function deepTap(x, y) {
     objects.phone.userData.tap(hit.uv.x, hit.uv.y);
     return true;
   }
+  if (focused === objects.monitor) {
+    const hit = raycaster.intersectObject(objects.monitor.getObjectByName('screen'), false)[0];
+    if (!hit) return false;
+    objects.monitor.userData.tap(hit.uv.x, hit.uv.y);
+    return true;
+  }
   if (focused === objects.sketchbook) {
     const dir = objects.sketchbook.userData.hitPage(raycaster);
     if (!dir) return false;
@@ -212,6 +218,11 @@ function flipPage(dir) {
   objects.sketchbook.userData.page(dir);
   updateSub();
 }
+// Monitor: Klick auf die Seite öffnet die Website, Tab-Wechsel aktualisiert die Leiste
+objects.monitor.userData.onAction = (type, v) => {
+  if (type === 'link' && v) window.open(v, '_blank', 'noopener');
+};
+objects.monitor.userData.onChange = () => updateSub();
 // Aktionen aus den Handy-Apps
 objects.phone.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
@@ -324,6 +335,7 @@ function updateSub() {
     const { i, n } = objects.sketchbook.userData.pageInfo();
     sub = `Seite ${i + 1} / ${n}`;
   } else if (focused === objects.phone) sub = 'Apps antippen';
+  else if (focused === objects.monitor) sub = `${objects.monitor.userData.tabInfo().host} · Seite anklicken öffnet sie`;
   $('#fb-sub').textContent = sub;
 }
 

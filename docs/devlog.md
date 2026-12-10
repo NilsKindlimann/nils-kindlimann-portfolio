@@ -2,6 +2,14 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 10.12.2026 – Monitor mit Browser-Tabs, echte Links
+![Monitor mit zwei Tabs](img/stand-monitor-tabs.jpg)
+- Der Monitor zeigt jetzt einen Browser mit zwei Tabs: meine beiden Agenturen **ANK Studios** (ankstudios.ch) und **Add Motion** (motion.add-use.ch). Die Seiten sind Screenshots (`public/sites/`), der Browser-Rahmen wird auf ein Canvas gezeichnet. Daten in `SITES` (`content.js`).
+- Ohne Fokus wechseln die Tabs alle 6 s. In der Nahansicht: Klick auf einen Tab wechselt, Klick auf die Seite öffnet die echte Website in einem neuen Tab.
+- LinkedIn und Instagram im Handy und im Info-Panel sind jetzt die echten Profile (von ankstudios.ch übernommen).
+- **Bug gefunden:** Die Link-Buttons im Handy haben nie etwas geöffnet. `createObject` kopiert die Hooks des Modells an die äussere Group, `main.js` setzt `onAction` aber erst danach und nur dort; das Modell rief sein eigenes, leeres `userData` auf. Lösung: Modelle holen Callbacks über `g.parent.userData`.
+- Look-Pass (PR #9) vorerst zurückgestellt, Stand ist wieder die Version davor.
+
 ## 10.12.2026 – Hover-Umriss
 - Interaktive Objekte bekommen beim Hover einen dezenten warmen Umriss (three.js `OutlinePass` über `EffectComposer`, mit MSAA). Die unsichtbare Trefferbox wird ausgeschlossen, sonst hätte sie einen eigenen Rahmen.
 - Nur auf Geräten mit Maus aktiv; Touch-Geräte rendern weiter direkt (kein Hover, mehr Leistung). Das frühere Aufleuchten ist schwächer eingestellt.

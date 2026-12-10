@@ -84,7 +84,9 @@ export function createPhone() {
     ctx.textAlign = 'left';
     if (enabled) hits.push({ x: 28, y, w: W - 56, h: 54, act });
   };
-  const link = (url) => () => g.userData.onAction?.('link', url);
+  // Callbacks setzt main.js an der äusseren Group (createObject)
+  const hooks = () => g.parent?.userData ?? g.userData;
+  const link = (url) => () => hooks().onAction?.('link', url);
 
   function drawApp() {
     ctx.fillStyle = '#f6f4ef';
@@ -176,7 +178,7 @@ export function createPhone() {
       bubble('Danke! 😊', 186, true);
       bubble('Hast du Zeit für ein Projekt?', 242, false);
       bubble('Schreib mir einfach.', 298, true);
-      button('Kontakt öffnen', 420, () => g.userData.onAction?.('contact'));
+      button('Kontakt öffnen', 420, () => hooks().onAction?.('contact'));
     } else if (view === 'cat' || view === 'camera') {
       ctx.font = '110px system-ui';
       ctx.textAlign = 'center';
@@ -244,14 +246,14 @@ export function createPhone() {
   }
 
   function open(id) {
-    if (id === 'photos') return g.userData.onAction?.('section', 'sketchbook');
+    if (id === 'photos') return hooks().onAction?.('section', 'sketchbook');
     if (id === 'cat') {
       toast = 'Purrr …';
-      g.userData.onAction?.('cat');
+      hooks().onAction?.('cat');
     }
     if (id === 'camera') {
       toast = 'Foto gespeichert!';
-      g.userData.onAction?.('photo');
+      hooks().onAction?.('photo');
     }
     view = id;
     draw();

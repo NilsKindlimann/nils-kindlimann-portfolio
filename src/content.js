@@ -3,17 +3,16 @@
 export const LINKS = {
   github: 'https://github.com/NilsKindlimann',
   website: 'https://nkstudios.ch',
-  instagram: '', // z. B. https://instagram.com/…
-  instagramHandle: '',
-  linkedin: '',
+  instagram: 'https://www.instagram.com/nk_st_dios/',
+  instagramHandle: '@nk_st_dios',
+  linkedin: 'https://www.linkedin.com/in/nils-kindliman-8751021b9/',
   mail: '',
 };
 
-// Projekte auf dem Monitor (Platzhalter bis M3)
-export const WORKS = [
-  { title: 'Gefunden!', sub: '3D-Browsergame · three.js', color: '#e05a47' },
-  { title: 'Projekt 2', sub: 'Platzhalter', color: '#3d7bd9' },
-  { title: 'Projekt 3', sub: 'Platzhalter', color: '#e0a23e' },
+// Browser-Tabs auf dem Monitor: meine zwei Agenturen. img = Screenshot in public/.
+export const SITES = [
+  { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
+  { title: 'Add Motion', sub: 'Motion Design & Video · Wald ZH', host: 'motion.add-use.ch', url: 'https://motion.add-use.ch', img: 'sites/addmotion.jpg', dot: '#a855f7' },
 ];
 
 // Seiten im Skizzenbuch. src = Datei in public/, doodle = gezeichneter Platzhalter.
@@ -29,13 +28,12 @@ export const SECTIONS = {
   monitor: {
     label: 'Arbeiten',
     title: 'Portfolio-Arbeiten & Websites',
-    teaser: 'Websites, Games und 3D-Projekte, an denen ich gearbeitet habe.',
+    teaser: 'Meine zwei Agenturen: ANK Studios und Add Motion.',
     html: `
-      <p>Ausgewählte Projekte aus Web, 3D und Game.</p>
+      <p>Die zwei Agenturen, bei denen ich mitarbeite. Die Tabs auf dem Monitor lassen sich anklicken.</p>
       <ul class="cards">
+        ${SITES.map((w) => `<li><strong><a href="${w.url}" target="_blank" rel="noopener">${w.title}</a></strong><span>${w.sub} · ${w.host}</span></li>`).join('')}
         <li><strong>Gefunden!</strong><span>3D-Browsergame, three.js · 2026</span></li>
-        <li><strong>Projekt 2</strong><span>Platzhalter</span></li>
-        <li><strong>Projekt 3</strong><span>Platzhalter</span></li>
       </ul>`,
   },
   macbook: {
@@ -54,7 +52,11 @@ export const SECTIONS = {
     teaser: 'Schreib mir – oder finde mich auf Social Media.',
     html: `
       <p>Kontaktformular folgt in M3 (Node.js + PostgreSQL).</p>
-      <ul class="links"><li>GitHub</li><li>LinkedIn</li><li>Instagram</li></ul>`,
+      <ul class="links">
+        <li><a href="${LINKS.github}" target="_blank" rel="noopener">GitHub</a></li>
+        <li><a href="${LINKS.linkedin}" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="${LINKS.instagram}" target="_blank" rel="noopener">Instagram</a></li>
+      </ul>`,
   },
   sketchbook: {
     label: 'Galerie',
