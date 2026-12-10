@@ -1,5 +1,9 @@
 // Einstieg: Renderer, Szene, Interaktion (Hover/Klick/Tastatur), Panels.
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene } from './scene.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createLayouter, layoutName } from './layout.js';
@@ -53,6 +57,30 @@ scene.add(hemi, sun);
 const { objects, interactive, desk, lampLight } = buildScene(scene);
 const layouter = createLayouter(objects, desk);
 
+// ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
+const canHover = matchMedia('(hover: hover)').matches;
+let composer = null;
+let outline = null;
+if (canHover) {
+  const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
+  composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  outline = new OutlinePass(new THREE.Vector2(1, 1), scene, camera);
+  outline.edgeStrength = 2.2;
+  outline.edgeThickness = 1;
+  outline.edgeGlow = 0;
+  outline.visibleEdgeColor.set('#ffe2b0');
+  outline.hiddenEdgeColor.set('#5a4630');
+  composer.addPass(outline);
+  composer.addPass(new OutputPass());
+}
+// Umriss nur um sichtbare Meshes (ohne die unsichtbare Trefferbox)
+function outlineMeshes(obj) {
+  const list = [];
+  obj?.traverse((m) => { if (m.isMesh && !m.userData.hitProxy && m.visible) list.push(m); });
+  return list;
+}
+
 // ---------- Navigation (Buttons = Tastatur/Screenreader/Mobile) ----------
 for (const obj of interactive) {
   const id = obj.userData.id;
@@ -77,7 +105,8 @@ function setHover(obj) {
   if (hovered === obj) return;
   hovered?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base; });
   hovered = obj;
-  obj?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base + 0.35; });
+  if (outline) outline.selectedObjects = outlineMeshes(obj);
+  obj?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base + 0.15; });
   canvas.style.cursor = obj ? 'pointer' : 'default';
   nav.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', obj?.userData.id === b.dataset.id));
   label.textContent = obj ? SECTIONS[obj.userData.id].label : '';
@@ -472,6 +501,8 @@ function flipCard(obj) {
 let currentLayout = null;
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
+  composer?.setPixelRatio(renderer.getPixelRatio());
+  composer?.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   const name = layoutName();
@@ -516,7 +547,7 @@ renderer.setAnimationLoop(() => {
     flip.card.position.y = flip.y + Math.sin(flip.t * Math.PI) * 0.08;
     if (flip.t >= 1) flip = null;
   }
-  renderer.render(scene, camera);
+  if (composer) composer.render(dt); else renderer.render(scene, camera);
 });
 
 // ---------- Loader ----------
