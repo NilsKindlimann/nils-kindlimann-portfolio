@@ -179,25 +179,15 @@ function deepTap(x, y) {
   }
   return false;
 }
-function pagerHtml() {
-  const { i, n, caption } = objects.sketchbook.userData.pageInfo();
-  return `<div class="pager">
-    <button type="button" data-page="-1" aria-label="Seite zurück">‹</button>
-    <span><strong id="page-ind">${i + 1} / ${n}</strong> <span id="page-cap">${caption}</span></span>
-    <button type="button" data-page="1" aria-label="Seite weiter">›</button>
-  </div>`;
-}
 function flipPage(dir) {
   objects.sketchbook.userData.page(dir);
-  const { i, n, caption } = objects.sketchbook.userData.pageInfo();
-  const ind = document.getElementById('page-ind');
-  if (ind) { ind.textContent = `${i + 1} / ${n}`; document.getElementById('page-cap').textContent = caption; }
+  updateSub();
 }
 // Aktionen aus den Handy-Apps
 objects.phone.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
   if (type === 'section') activate(byId(v));
-  if (type === 'contact') setSheet('full');
+  if (type === 'contact') toggleInfo(true);
   if (type === 'cat') objects.cat.userData.pet();
   if (type === 'photo') takePhoto();
 };
@@ -268,37 +258,44 @@ function onSwipeEnd(e) {
 }
 canvas.addEventListener('pointerdown', onSwipeStart);
 canvas.addEventListener('pointerup', onSwipeEnd);
-panel.addEventListener('pointerdown', (e) => { if (panel.classList.contains('peek')) onSwipeStart(e); });
-panel.addEventListener('pointerup', onSwipeEnd);
 
 $('#tour-start-btn').addEventListener('click', () => activate(byId(TOUR[0])));
 
-// Sheet: Vorschau (peek) ↔ ganzer Inhalt (full)
-function setSheet(mode) {
-  panel.classList.toggle('peek', mode === 'peek');
-  panel.classList.toggle('full', mode === 'full');
-  $('#sheet-handle').setAttribute('aria-label', mode === 'full' ? 'Inhalt verkleinern' : 'Inhalt vergrössern');
+// ---------- Fokus-Leiste + Info-Panel (nur auf Wunsch) ----------
+// Der Inhalt steht auf dem Objekt selbst. Die Leiste unten bleibt schmal; «i» öffnet Zusatztext.
+const bar = $('#focusbar');
+function toggleInfo(force) {
+  const show = force ?? !panel.classList.contains('open');
+  panel.classList.toggle('open', show);
+  panel.classList.add('full');
+  panel.setAttribute('aria-hidden', String(!show));
+  $('#fb-info').setAttribute('aria-expanded', String(show));
+  if (show) panel.focus({ preventScroll: true });
 }
-$('#sheet-handle').addEventListener('click', () => setSheet(panel.classList.contains('full') ? 'peek' : 'full'));
-panelBody.addEventListener('click', (e) => {
-  if (e.target.closest('.sheet-more')) setSheet('full');
-  const pg = e.target.closest('[data-page]');
-  if (pg) flipPage(Number(pg.dataset.page));
+const setSheet = () => {}; // früher: Vorschau/Voll – nicht mehr nötig
+$('#sheet-handle').addEventListener('click', () => toggleInfo(false));
+$('#fb-info').addEventListener('click', () => toggleInfo());
+$('#fb-close').addEventListener('click', () => back());
+bar.addEventListener('click', (e) => {
   const t = e.target.closest('[data-step]');
   if (t) step(Number(t.dataset.step));
   const d = e.target.closest('[data-go]');
   if (d) activate(byId(d.dataset.go));
 });
-
-function tourControls(id) {
+function updateBar(id) {
   const i = TOUR.indexOf(id);
-  if (i < 0) return '';
-  const dots = TOUR.map((t, k) => `<button type="button" class="dot" data-go="${t}" aria-label="${SECTIONS[t].label}"${k === i ? ' aria-current="true"' : ''}></button>`).join('');
-  return `<div class="tour-ctrl">
-    <button type="button" class="tour-arrow" data-step="-1" aria-label="Zurück">←</button>
-    <div class="dots">${dots}</div>
-    <button type="button" class="tour-arrow" data-step="1" aria-label="Weiter"${i === TOUR.length - 1 ? ' disabled' : ''}>→</button>
-  </div>`;
+  $('#fb-title').textContent = SECTIONS[id].label;
+  $('#fb-dots').innerHTML = TOUR.map((t, k) => `<button type="button" class="dot" data-go="${t}" aria-label="${SECTIONS[t].label}"${k === i ? ' aria-current="true"' : ''}></button>`).join('');
+  $('#fb-next').disabled = i === TOUR.length - 1;
+  updateSub();
+}
+function updateSub() {
+  let sub = '';
+  if (focused === objects.sketchbook) {
+    const { i, n } = objects.sketchbook.userData.pageInfo();
+    sub = `Seite ${i + 1} / ${n}`;
+  } else if (focused === objects.phone) sub = 'Apps antippen';
+  $('#fb-sub').textContent = sub;
 }
 
 // ---------- Fokus / Panel ----------
@@ -318,38 +315,26 @@ async function activate(obj) {
   panelBody.innerHTML = `
     <h2 id="panel-title">${s.title}</h2>
     <p class="teaser">${s.teaser}</p>
-    ${id === 'sketchbook' ? pagerHtml() : ''}
-    <button type="button" class="sheet-more">Mehr anzeigen</button>
-    <div class="panel-full">${s.html}</div>
-    ${tourControls(id)}`;
+    <div class="panel-full">${s.html}</div>`;
+  toggleInfo(false);
+  updateBar(id);
+  bar.hidden = false;
   if (id === 'card') flipCard(obj);
-  const mobile = isMobileLayout();
-  if (mobile) {
-    // Sheet bleibt beim Wischen offen, Inhalt wechselt sofort
-    setSheet('peek');
-    panel.classList.add('open');
-    panel.setAttribute('aria-hidden', 'false');
-  }
   await rig.fly(closeup(obj));
-  if (focused !== obj) return;
-  if (!mobile) setSheet('full');
-  panel.classList.add('open');
-  panel.setAttribute('aria-hidden', 'false');
-  panel.focus({ preventScroll: true });
 }
 
 async function back() {
   if (!focused) return;
   focused = null;
-  panel.classList.remove('open');
-  panel.setAttribute('aria-hidden', 'true');
+  toggleInfo(false);
+  bar.hidden = true;
   document.body.classList.remove('is-focused');
   hint.textContent = 'Klick auf einen Gegenstand auf dem Tisch';
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
   await rig.fly(overview(), 0.9);
 }
 
-$('#panel-back').addEventListener('click', back);
+$('#panel-back').addEventListener('click', () => toggleInfo(false));
 $('#home-btn').addEventListener('click', back);
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
@@ -535,9 +520,9 @@ renderer.setAnimationLoop(() => {
 });
 
 // ---------- Loader ----------
-const bar = $('#loader-progress');
+const loadBar = $('#loader-progress');
 requestAnimationFrame(() => {
-  bar.style.width = '100%';
+  loadBar.style.width = '100%';
   setTimeout(() => $('#loader')?.classList.add('done'), 500);
 });
 

@@ -29,7 +29,7 @@ export function closeup(obj) {
     // Angehobene Objekte: so weit weg, dass Höhe UND Breite in den freien Bildbereich passen
     const tanH = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const aspect = window.innerWidth / window.innerHeight;
-    dist = Math.max(size.y / (mobile ? 0.44 : fill) / tanH, size.x / ((mobile ? 0.9 : 0.5) * aspect) / tanH);
+    dist = Math.max(size.y / (mobile ? 0.7 : fill) / tanH, size.x / ((mobile ? 0.92 : 0.8) * aspect) / tanH);
   } else if (mobile) dist *= 1.25; // Hochformat: Breite ist der Engpass
   dist = Math.max(dist, 0.28);
 
@@ -37,16 +37,8 @@ export function closeup(obj) {
   const pos = flat
     ? new THREE.Vector3(center.x, center.y + dist * 0.9, center.z + dist * 0.45)
     : new THREE.Vector3(center.x, center.y + dist * 0.22, center.z + dist);
-  if (!mobile) {
-    // Platz für das Panel rechts: Bildmitte nach rechts schieben
-    const shift = dist * 0.3;
-    pos.x += shift;
-    target.x += shift;
-  } else {
-    // Objekt in die obere Bildhälfte, Sheet liegt unten
-    target.y -= dist * 0.22;
-    if (flat) target.z += dist * 0.25;
-  }
+  // Objekt steht in der Bildmitte; nur ein wenig Platz für die schmale Leiste unten
+  target.y -= dist * 0.04;
   return { pos, target, fov };
 }
 
