@@ -269,9 +269,10 @@ export function monitor() {
     }
     return !!h;
   };
+  g.userData.nextTab = () => setTab((active + 1) % SITES.length);
   g.userData.tabInfo = () => {
     const site = SITES[active];
-    return site.kind === 'watch' ? { ...site, hint: `${VIDEOS[featured].title} · Karte wählen, ▶ öffnet das Video` } : { ...site, hint: `${site.host} · Seite anklicken öffnet sie` };
+    return site.kind === 'watch' ? { ...site, hint: `▶ ${VIDEOS[featured].title}` } : { ...site, hint: site.title };
   };
   // Nahansicht: der Bildschirm füllt das Bild
   g.userData.focusBox = () => {

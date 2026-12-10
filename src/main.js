@@ -226,6 +226,9 @@ function flipPage(dir) {
   objects.sketchbook.userData.page(dir);
   updateSub();
 }
+$('#fb-sub').addEventListener('click', () => {
+  if (focused === objects.monitor) objects.monitor.userData.nextTab();
+});
 // Monitor: Klick auf die Seite öffnet die Website, Tab-Wechsel aktualisiert die Leiste
 objects.monitor.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
@@ -345,6 +348,9 @@ function updateSub() {
   } else if (focused === objects.phone) sub = 'Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   $('#fb-sub').textContent = sub;
+  // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
+  $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
+  if (focused !== objects.monitor) canvas.style.cursor = '';
 }
 
 // ---------- Fokus / Panel ----------

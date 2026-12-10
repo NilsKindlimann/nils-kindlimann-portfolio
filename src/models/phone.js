@@ -197,34 +197,17 @@ export function createPhone() {
       ctx.fillText(ig.name, 22, 232);
       ctx.font = '15px system-ui, sans-serif';
       ctx.fillText(ig.bio, 22, 254);
-      ig.highlights.forEach((h, i) => {
-        const x = 52 + i * 84;
-        ctx.strokeStyle = '#3a3f47';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x, 304, 27, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = '#1f242b';
-        ctx.beginPath();
-        ctx.arc(x, 304, 23, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#f5f5f5';
-        ctx.font = '600 11px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(h, x, 350);
-      });
-      ctx.textAlign = 'left';
       ctx.fillStyle = '#262b33';
-      ctx.fillRect(0, 366, W, 1);
+      ctx.fillRect(0, 282, W, 1);
       ctx.fillStyle = '#f5f5f5';
-      ctx.fillRect(0, 366, W / 3, 2);
+      ctx.fillRect(0, 282, W / 3, 2);
       const tw = (W - 4) / 3;
       ig.posts.forEach((src, i) => {
         const x = (i % 3) * (tw + 2);
-        const y = 372 + Math.floor(i / 3) * 146;
+        const y = 288 + Math.floor(i / 3) * 186;
         ctx.fillStyle = '#1f242b';
-        ctx.fillRect(x, y, tw, 144);
-        coverPic(src, x, y, tw, 144);
+        ctx.fillRect(x, y, tw, 184);
+        coverPic(src, x, y, tw, 184);
       });
       hits.push({ x: 0, y: 110, w: W, h: 552, act: go });
       pill('Auf Instagram öffnen', 678, '#3b82f6', '#ffffff', go);
@@ -271,7 +254,7 @@ export function createPhone() {
       ctx.fillRect(0, 477, W, 230);
       ctx.fillStyle = '#1d1a17';
       ctx.font = '700 18px system-ui, sans-serif';
-      ctx.fillText('Info', 22, 512);
+      ctx.fillText('Über mich', 22, 512);
       ctx.fillStyle = '#3d3832';
       ctx.font = '15px system-ui, sans-serif';
       wrapText(ctx, li.about, 22, 542, W - 44, 23);

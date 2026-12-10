@@ -16,7 +16,6 @@ export const PROFILE = {
     name: 'NK STUDIOS',
     bio: 'Media Engineer',
     stats: [['13', 'Beiträge'], ['365', 'Follower'], ['420', 'Gefolgt']],
-    highlights: ['LIFE', 'MOTION', '3D', 'MOVIES'],
     avatar: 'social/ig-avatar.png',
     posts: [1, 2, 3, 4, 5, 6].map((i) => `social/ig-${i}.jpg`),
   },

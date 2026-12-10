@@ -224,3 +224,7 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .layout-mobile .panel.full { max-height: 70vh; padding-bottom: 5rem; }
 .layout-mobile .panel-back { display: none; }
 .panel:not(.open) { visibility: hidden; transition: transform .45s, visibility 0s .45s; }
+
+/* Monitor im Fokus: Unterzeile der Fokus-Leiste wechselt den Browser-Tab */
+#fb-sub.tabs { cursor: pointer; pointer-events: auto; }
+#fb-sub.tabs::after { content: '  ·  Tab ⇄'; color: var(--paper); font-weight: 600; }
