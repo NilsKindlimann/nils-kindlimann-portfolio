@@ -10,6 +10,12 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - **Bug gefunden:** Die Link-Buttons im Handy haben nie etwas geöffnet. `createObject` kopiert die Hooks des Modells an die äussere Group, `main.js` setzt `onAction` aber erst danach und nur dort; das Modell rief sein eigenes, leeres `userData` auf. Lösung: Modelle holen Callbacks über `g.parent.userData`.
 - Look-Pass (PR #9) vorerst zurückgestellt, Stand ist wieder die Version davor.
 
+## 10.12.2026 – Tisch neu geordnet
+![Neue Anordnung](img/stand-layout-neu.jpg)
+- Lampe steht wieder hinten zwischen MacBook und Monitor. Vorher stand sie mitten im Vordergrund und verdeckte den Blick.
+- Handy, Visitenkarte und Skizzenbuch liegen als Gruppe vorne Mitte bis rechts. So gibt es zwei klare Zonen: hinten «Arbeit» (MacBook, Monitor), vorne «Persönliches».
+- Nur Daten in `layout.js` (Desktop); das Handy-Layout bleibt.
+
 ## 10.12.2026 – Videos spielen auf dem Monitor
 ![YouTube-Player auf dem Monitor](img/stand-monitor-youtube.jpg)
 - Neues Projekt im Video-Tab: «Nachts im Medienhaus» (Short). Hermès läuft jetzt ebenfalls über YouTube.
