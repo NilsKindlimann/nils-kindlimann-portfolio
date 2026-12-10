@@ -2,6 +2,11 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 10.12.2026 – Panel fast weg: Fokus aufs Objekt
+- Feedback: Das grosse Panel/Sheet lenkt ab; der Inhalt soll auf dem Objekt selbst stehen.
+- Neu: schmale **Fokus-Leiste** unten (← Titel/Punkte → · i · ✕) auf Desktop und Handy. Das Objekt steht in der Bildmitte und ist grösser, weil kein Platz mehr für ein Panel reserviert wird.
+- Zusatztext nur noch auf Wunsch über «i». Skizzenbuch zeigt die Seitenzahl in der Leiste, geblättert wird direkt am Buch.
+
 ## 09.12.2026 – Szene aufgewertet: bessere Modelle, Katze, Regal, bedienbares Handy, Skizzenbuch
 - Desktop-Layout bleibt gleich. Alle Greybox-Klötze durch **prozedurale Modelle** ersetzt (`src/models/`): runde Kanten, Rotationskörper (Tasse, Topf, Lampe), Holzmaserung und Bildschirme als Canvas-Texturen. Die Fabrik und die Layout-Daten blieben unverändert, nur die Builder wurden getauscht.
 - **Neu:** Bücherregal im Hintergrund (Bücher per festem Zufall, Globus dreht sich), externe Tastatur, **schlafende Katze** links auf dem Tisch (atmet, «z z z», wacht beim Anklicken auf und schnurrt per WebAudio).

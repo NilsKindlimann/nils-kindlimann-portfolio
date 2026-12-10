@@ -40,6 +40,18 @@
       <p>oder tippe auf einen Gegenstand</p>
     </div>
 
+    <!-- Schmale Leiste beim fokussierten Objekt: Tour, Titel, Info, Schliessen -->
+    <div class="focusbar" id="focusbar" hidden>
+      <button type="button" data-step="-1" aria-label="Vorheriges Objekt">←</button>
+      <div class="fb-mid">
+        <strong id="fb-title"></strong><span id="fb-sub"></span>
+        <div class="dots" id="fb-dots"></div>
+      </div>
+      <button type="button" data-step="1" id="fb-next" aria-label="Nächstes Objekt">→</button>
+      <button type="button" id="fb-info" aria-label="Mehr Infos" aria-expanded="false">i</button>
+      <button type="button" id="fb-close" aria-label="Zurück zum Tisch">✕</button>
+    </div>
+
     <!-- Hover-Label -->
     <div id="label" class="label" aria-hidden="true"></div>
 
