@@ -1,8 +1,8 @@
 // Modelle der Tisch-Gegenstände (prozedural). Konvention siehe objects.js.
 // Jedes Modell kann userData.tick(dt, t, { focused, hovered }) für Animationen anbieten.
 import * as THREE from 'three';
-import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr } from './util.js';
-import { WORKS } from '../content.js';
+import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr, wrapText } from './util.js';
+import { SITES, VIDEOS } from '../content.js';
 
 const alu = () => std('#b9bcc2', { metalness: 0.55, roughness: 0.35 });
 
@@ -27,80 +27,347 @@ function keysTexture() {
   return tex;
 }
 
+// Tastenbeleuchtung: leuchtende Ränder um die Tasten (emissiveMap), Stärke setzt main.js je nach Dunkelheit
+let glowTex = null;
+function keysGlowTexture() {
+  if (glowTex) return glowTex;
+  const { ctx, tex } = canvasTex(560, 220);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 560, 220);
+  const rows = [14, 14, 13, 12, 9];
+  rows.forEach((n, r) => {
+    const w = (560 - 16) / n;
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = '#ffffff';
+      rr(ctx, 8 + i * w + 1, 8 + r * 41 + 1, w - 2, 39, 6);
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      rr(ctx, 8 + i * w + 4, 8 + r * 41 + 4, w - 8, 33, 4);
+      ctx.fill();
+      ctx.fillStyle = '#9a9a9a';
+      ctx.fillRect(8 + i * w + w / 2 - 3, 8 + r * 41 + 17, 6, 5);
+    }
+  });
+  glowTex = tex;
+  return tex;
+}
+const keysMat = () => std('#ffffff', { map: keysTexture(), roughness: 0.6, emissive: '#cfe0ff', emissiveMap: keysGlowTexture(), emissiveIntensity: 0 });
+
 export function monitor() {
   const g = new THREE.Group();
   const body = rbox(1.0, 0.58, 0.035, 0.012, std('#18181a', { roughness: 0.45, metalness: 0.3 }));
   body.position.y = 0.52;
-  const W = 768;
-  const H = 424;
+  // Bildschirm: Browser mit zwei Tabs (Screenshots meiner Agentur-Websites)
+  const W = 1536;
+  const H = 848;
+  const TAB_H = 44; // Tab-Leiste
+  const BAR_H = 48; // Adressleiste
+  const TAB_X = 120;
+  const TAB_W = 330;
   const { ctx, tex } = canvasTex(W, H);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.965, 0.545), screenMat(tex));
   screen.position.set(0, 0.52, 0.0181);
   screen.name = 'screen';
+  screen.material.roughness = 0.7; // weniger Lampenspiegelung, damit die Seite lesbar bleibt
   const neck = rbox(0.09, 0.32, 0.018, 0.006, alu());
   neck.position.set(0, 0.17, -0.035);
   neck.rotation.x = -0.1;
   const foot = slab(0.3, 0.2, 0.012, 0.03, alu());
   g.add(body, screen, neck, foot);
 
-  function draw(active) {
-    ctx.fillStyle = '#f4efe6';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#e2dbcf';
-    ctx.fillRect(0, 0, W, 38);
+  let active = 0;
+  const load = (src) => {
+    const img = new Image();
+    if (src) {
+      img.onload = () => draw();
+      img.src = import.meta.env.BASE_URL + src;
+    }
+    return img;
+  };
+  const shots = SITES.map((site) => load(site.img));
+  const posters = VIDEOS.map((v) => load(v.img));
+  const ready = (img) => img.complete && img.naturalWidth > 0;
+  // Bild füllt das Rechteck (cover)
+  const cover = (img, x, y, w, h, top = false) => {
+    const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const sw = w / k;
+    const sh = h / k;
+    ctx.drawImage(img, (img.naturalWidth - sw) / 2, top ? 0 : (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+  };
+
+  // Dritter Tab: Video-Projekte als Streaming-Ansicht. featured = grosses Projekt oben.
+  let featured = 0;
+  let playing = -1; // Index des Videos, das gerade auf dem Monitor läuft
+  let hits = [];
+  // Video starten: mit YouTube-ID direkt auf dem Monitor, sonst Link öffnen
+  const play = (i) => {
+    const v = VIDEOS[i];
+    if (!v.yt) return hooks().onAction?.('link', v.url);
+    playing = i;
+    draw();
+    hooks().onChange?.();
+  };
+  const stop = () => {
+    if (playing < 0) return;
+    playing = -1;
+    draw();
+    hooks().onChange?.();
+  };
+  // Karten teilen sich die Breite, damit auch mehr Projekte in eine Reihe passen
+  const CARD_W = Math.min(270, Math.floor((W - 96 - 20 * (VIDEOS.length - 1)) / VIDEOS.length));
+  const CARD_H = Math.round(CARD_W * 0.5625);
+  function drawWatch(y0, ph) {
+    const font = (px, w = 400) => `${w} ${px}px system-ui, sans-serif`;
+    const v = VIDEOS[featured];
+    hits = [];
+    ctx.fillStyle = '#0b0b0d';
+    ctx.fillRect(0, y0, W, ph);
+    if (playing >= 0) {
+      // Platzhalter unter dem Video-iframe
+      ctx.fillStyle = '#8f8f97';
+      ctx.font = font(26);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(`▶  ${VIDEOS[playing].title} lädt …`, 48, y0 + ph / 2);
+      return;
+    }
+    // Hero: Poster rechts, nach links und unten ausgeblendet
+    const hx = 420;
+    const hh = 470;
+    if (ready(posters[featured])) cover(posters[featured], hx, y0, W - hx, hh);
+    let gr = ctx.createLinearGradient(hx, 0, hx + 620, 0);
+    gr.addColorStop(0, '#0b0b0d');
+    gr.addColorStop(1, 'rgba(11,11,13,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(hx, y0, 620, hh);
+    gr = ctx.createLinearGradient(0, y0 + hh - 200, 0, y0 + hh);
+    gr.addColorStop(0, 'rgba(11,11,13,0)');
+    gr.addColorStop(1, '#0b0b0d');
+    ctx.fillStyle = gr;
+    ctx.fillRect(hx, y0 + hh - 200, W - hx, 201);
+    // Kopfzeile
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ff5a3c';
+    ctx.font = font(34, 800);
+    ctx.fillText('NK STUDIOS', 48, y0 + 58);
+    ctx.fillStyle = '#d7d7dc';
+    ctx.font = font(19);
+    ctx.fillText('Start      Motion      3D      Kampagnen', 300, y0 + 55);
+    // Text zum Projekt
+    ctx.fillStyle = '#ff8a70';
+    ctx.font = font(18, 700);
+    ctx.fillText(v.tag.toUpperCase(), 48, y0 + 170);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = font(72, 800);
+    ctx.fillText(v.title, 46, y0 + 246);
+    ctx.fillStyle = '#c9c9cf';
+    ctx.font = font(22);
+    const ty = wrapText(ctx, v.text, 48, y0 + 290, 560, 31);
+    const by = Math.min(ty + 4, y0 + 388);
+    ctx.fillStyle = '#ffffff';
+    rr(ctx, 48, by, 210, 54, 8);
+    ctx.fill();
+    ctx.fillStyle = '#0b0b0d';
+    ctx.font = font(22, 700);
+    ctx.fillText('▶  Ansehen', 80, by + 35);
+    ctx.fillStyle = '#8f8f97';
+    ctx.font = font(18);
+    ctx.fillText(`${featured + 1} / ${VIDEOS.length}`, 284, by + 34);
+    hits.push({ x: hx, y: y0 + 70, w: W - hx, h: hh - 90, act: () => play(featured) });
+    hits.push({ x: 40, y: by - 8, w: 230, h: 70, act: () => play(featured) });
+    // Reihe mit allen Projekten
+    const ry = y0 + 520;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = font(22, 700);
+    ctx.fillText('Alle Projekte', 48, ry - 18);
+    VIDEOS.forEach((c, i) => {
+      const x = 48 + i * (CARD_W + 20);
+      const on = i === featured;
+      ctx.save();
+      rr(ctx, x, ry, CARD_W, CARD_H, 10);
+      ctx.clip();
+      ctx.fillStyle = '#1c1c21';
+      ctx.fillRect(x, ry, CARD_W, CARD_H);
+      if (ready(posters[i])) cover(posters[i], x, ry, CARD_W, CARD_H);
+      if (!on) {
+        ctx.fillStyle = 'rgba(11,11,13,0.45)';
+        ctx.fillRect(x, ry, CARD_W, CARD_H);
+      }
+      ctx.restore();
+      if (on) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        rr(ctx, x, ry, CARD_W, CARD_H, 10);
+        ctx.stroke();
+      }
+      ctx.fillStyle = on ? '#ffffff' : '#a9a9b0';
+      ctx.font = font(19, on ? 700 : 500);
+      ctx.fillText(c.title, x + 4, ry + CARD_H + 30);
+      hits.push({ x: x - 10, y: ry - 6, w: CARD_W + 20, h: CARD_H + 50, card: i, act: () => (on ? play(i) : setFeatured(i)) });
+    });
+  }
+  const setFeatured = (i) => {
+    if (i === featured) return;
+    featured = i;
+    draw();
+    hooks().onChange?.();
+  };
+  const hitAt = (u, v) => {
+    const x = u * W;
+    const y = (1 - v) * H;
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const h = hits[i];
+      if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h;
+    }
+    return null;
+  };
+
+  function draw() {
+    const site = SITES[active];
+    const font = (px, w = 400) => `${w} ${px}px system-ui, sans-serif`;
+    // Tab-Leiste
+    ctx.fillStyle = '#1f2023';
+    ctx.fillRect(0, 0, W, TAB_H);
     ['#e0685a', '#e5b84a', '#6cba6a'].forEach((c, i) => {
       ctx.fillStyle = c;
       ctx.beginPath();
-      ctx.arc(22 + i * 20, 19, 6, 0, Math.PI * 2);
+      ctx.arc(30 + i * 26, TAB_H / 2 + 2, 8, 0, Math.PI * 2);
       ctx.fill();
     });
-    ctx.fillStyle = '#f4efe6';
-    rr(ctx, 230, 8, 308, 22, 11);
-    ctx.fill();
-    ctx.fillStyle = '#6b635a';
-    ctx.font = '14px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('nkstudios.ch/arbeiten', W / 2, 24);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#1d1a17';
-    ctx.font = '700 44px system-ui, sans-serif';
-    ctx.fillText('Arbeiten', 40, 104);
-    ctx.fillStyle = '#6b635a';
-    ctx.font = '19px system-ui, sans-serif';
-    ctx.fillText('Web · 3D · Games', 40, 134);
-    WORKS.slice(0, 3).forEach((w, i) => {
-      const x = 40 + i * 236;
-      const y = i === active ? 160 : 170;
-      ctx.fillStyle = w.color;
-      rr(ctx, x, y, 216, 150, 14);
-      ctx.fill();
+    ctx.textBaseline = 'middle';
+    SITES.forEach((s, i) => {
+      const x = TAB_X + i * TAB_W;
       if (i === active) {
-        ctx.strokeStyle = '#1d1a17';
-        ctx.lineWidth = 4;
-        ctx.stroke();
+        ctx.fillStyle = '#35363a';
+        rr(ctx, x, 6, TAB_W - 6, TAB_H + 10, 12);
+        ctx.fill();
       }
-      ctx.fillStyle = '#1d1a17';
-      ctx.font = '600 20px system-ui, sans-serif';
-      ctx.fillText(w.title, x, y + 182);
-      ctx.fillStyle = '#6b635a';
-      ctx.font = '15px system-ui, sans-serif';
-      ctx.fillText(w.sub, x, y + 204);
+      ctx.fillStyle = s.dot;
+      ctx.beginPath();
+      ctx.arc(x + 26, 27, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = i === active ? '#f1f3f4' : '#9aa0a6';
+      ctx.font = font(20, i === active ? 600 : 400);
+      ctx.fillText(s.title, x + 46, 28);
+      ctx.fillStyle = '#9aa0a6';
+      ctx.font = font(20);
+      ctx.fillText('×', x + TAB_W - 36, 27);
     });
+    ctx.fillStyle = '#9aa0a6';
+    ctx.font = font(26);
+    ctx.fillText('+', TAB_X + SITES.length * TAB_W + 10, 26);
+    // Adressleiste
+    ctx.fillStyle = '#35363a';
+    ctx.fillRect(0, TAB_H, W, BAR_H);
+    ctx.fillStyle = '#9aa0a6';
+    ctx.font = font(26);
+    const back = site.kind === 'watch' && playing >= 0;
+    if (back) ctx.fillStyle = '#ffffff';
+    ctx.fillText(back ? '←  Übersicht' : '←   →   ↻', 26, TAB_H + BAR_H / 2);
+    ctx.fillStyle = '#202124';
+    rr(ctx, 190, TAB_H + 7, W - 290, BAR_H - 14, 17);
+    ctx.fill();
+    ctx.fillStyle = '#e8eaed';
+    ctx.font = font(19);
+    ctx.fillText(`🔒  ${back ? 'youtube.com' : site.host}`, 210, TAB_H + BAR_H / 2 + 1);
+    ctx.fillStyle = '#9aa0a6';
+    ctx.fillText(site.url ? '↗' : '⋮', W - 46, TAB_H + BAR_H / 2);
+    // Seite
+    const y0 = TAB_H + BAR_H;
+    const ph = H - y0;
+    const img = shots[active];
+    ctx.fillStyle = '#0b0b0c';
+    ctx.fillRect(0, y0, W, ph);
+    if (site.kind === 'watch') drawWatch(y0, ph);
+    else if (ready(img)) cover(img, 0, y0, W, ph, true);
+    else {
+      ctx.fillStyle = '#f1f3f4';
+      ctx.font = font(64, 700);
+      ctx.fillText(site.title, 80, y0 + ph / 2 - 20);
+      ctx.fillStyle = '#9aa0a6';
+      ctx.font = font(28);
+      ctx.fillText(site.sub, 80, y0 + ph / 2 + 40);
+    }
+    ctx.textBaseline = 'alphabetic';
     tex.needsUpdate = true;
   }
-  let last = -1;
-  g.userData.tick = (dt, t) => {
-    const a = Math.floor(t / 3) % 3;
-    if (a !== last) draw((last = a));
+  // Callbacks setzt main.js an der äusseren Group (createObject)
+  const hooks = () => g.parent?.userData ?? g.userData;
+  const setTab = (i) => {
+    if (i === active) return;
+    playing = -1;
+    active = i;
+    draw();
+    hooks().onChange?.();
   };
-  draw(0);
+  // Klick auf den Bildschirm (u, v = 0..1): Tab wechseln oder Website öffnen
+  g.userData.tap = (u, v) => {
+    const x = u * W;
+    const y = (1 - v) * H;
+    if (y < TAB_H + 8) {
+      const i = Math.floor((x - TAB_X) / TAB_W);
+      if (i >= 0 && i < SITES.length) setTab(i);
+    } else if (y <= TAB_H + BAR_H) {
+      // Adressleiste: laufendes Video schliessen, sonst Seite in neuem Browser-Tab öffnen
+      if (playing >= 0) stop();
+      else if (SITES[active].url) hooks().onAction?.('link', SITES[active].url);
+    } else if (SITES[active].kind === 'watch') {
+      idle = 0;
+      hitAt(u, v)?.act();
+    } else if (y > TAB_H + BAR_H) hooks().onAction?.('link', SITES[active].url);
+  };
+  // Maus über einer Karte: Projekt oben zeigen (durchstöbern). Gibt true zurück, wenn etwas klickbar ist.
+  g.userData.hover = (u, v) => {
+    if ((1 - v) * H < TAB_H + 8) return true;
+    if (SITES[active].kind !== 'watch') return (1 - v) * H > TAB_H + BAR_H;
+    const h = hitAt(u, v);
+    if (h?.card !== undefined) {
+      idle = 0;
+      setFeatured(h.card);
+    }
+    return !!h;
+  };
+  // Fläche der Seite (unter Tab- und Adressleiste) in Koordinaten der Bildschirm-Plane, für das Live-iframe
+  g.userData.pageRect = { half: 0.965 / 2, top: 0.545 / 2 - (0.545 * (TAB_H + BAR_H)) / H, bottom: -0.545 / 2 };
+  g.userData.nextTab = () => setTab((active + 1) % SITES.length);
+  g.userData.tabInfo = () => {
+    const site = SITES[active];
+    if (site.kind === 'watch' && playing >= 0) {
+      const v = VIDEOS[playing];
+      return { ...site, hint: `▶ ${v.title}`, url: `https://www.youtube-nocookie.com/embed/${v.yt}?autoplay=1&rel=0&playsinline=1` };
+    }
+    return site.kind === 'watch' ? { ...site, hint: `▶ ${VIDEOS[featured].title}` } : { ...site, hint: site.title };
+  };
+  // Nahansicht: der Bildschirm füllt das Bild
+  g.userData.focusBox = () => {
+    const p = g.parent;
+    const k = p.scale.x;
+    return { center: new THREE.Vector3(p.position.x, p.position.y + 0.52 * k, p.position.z), size: new THREE.Vector3(1.0 * k, 0.6 * k, 0.05), fill: 0.74 };
+  };
+  // Ohne Fokus wechseln die Tabs von selbst
+  let timer = 0;
+  let idle = 0; // Sekunden seit der letzten Eingabe in der Video-Ansicht
+  let step = 0;
+  g.userData.tick = (dt, t, s) => {
+    // Video-Ansicht blättert von selbst durch die Projekte, solange niemand etwas wählt
+    if (!s.focused) stop();
+    if (SITES[active].kind === 'watch' && playing < 0) {
+      idle += dt;
+      step += dt;
+      if (step > 3.5 && idle > 8) { step = 0; setFeatured((featured + 1) % VIDEOS.length); }
+    }
+    if (s.focused) { timer = 0; return; }
+    timer += dt;
+    if (timer > (SITES[active].kind === 'watch' ? 11 : 6)) { timer = 0; setTab((active + 1) % SITES.length); }
+  };
+  draw();
   return g;
 }
 
 export function macbook() {
   const g = new THREE.Group();
   const base = slab(0.34, 0.24, 0.013, 0.014, alu());
-  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.115), std('#ffffff', { map: keysTexture(), roughness: 0.6 }));
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.115), keysMat());
+  keys.name = 'keys';
   keys.rotation.x = -Math.PI / 2;
   keys.position.set(0, 0.0134, -0.04);
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.07), std('#a9acb2', { roughness: 0.25, metalness: 0.4 }));
@@ -305,7 +572,8 @@ export function mouse() {
 export function keyboard() {
   const g = new THREE.Group();
   const base = slab(0.3, 0.115, 0.008, 0.01, alu());
-  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.105), std('#ffffff', { map: keysTexture(), roughness: 0.6 }));
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.105), keysMat());
+  keys.name = 'keys';
   keys.rotation.x = -Math.PI / 2;
   keys.position.y = 0.0084;
   g.add(base, keys);

@@ -2,6 +2,50 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 10.12.2026 – Monitor mit Browser-Tabs, echte Links
+![Monitor mit zwei Tabs](img/stand-monitor-tabs.jpg)
+- Der Monitor zeigt jetzt einen Browser mit zwei Tabs: meine beiden Agenturen **ANK Studios** (ankstudios.ch) und **Add Motion** (motion.add-use.ch). Die Seiten sind Screenshots (`public/sites/`), der Browser-Rahmen wird auf ein Canvas gezeichnet. Daten in `SITES` (`content.js`).
+- Ohne Fokus wechseln die Tabs alle 6 s. In der Nahansicht: Klick auf einen Tab wechselt, Klick auf die Seite öffnet die echte Website in einem neuen Tab.
+- LinkedIn und Instagram im Handy und im Info-Panel sind jetzt die echten Profile (von ankstudios.ch übernommen).
+- **Bug gefunden:** Die Link-Buttons im Handy haben nie etwas geöffnet. `createObject` kopiert die Hooks des Modells an die äussere Group, `main.js` setzt `onAction` aber erst danach und nur dort; das Modell rief sein eigenes, leeres `userData` auf. Lösung: Modelle holen Callbacks über `g.parent.userData`.
+- Look-Pass (PR #9) vorerst zurückgestellt, Stand ist wieder die Version davor.
+
+## 10.12.2026 – Tisch neu geordnet
+![Neue Anordnung](img/stand-layout-neu.jpg)
+- Lampe steht wieder hinten zwischen MacBook und Monitor. Vorher stand sie mitten im Vordergrund und verdeckte den Blick.
+- Handy, Visitenkarte und Skizzenbuch liegen als Gruppe vorne Mitte bis rechts. So gibt es zwei klare Zonen: hinten «Arbeit» (MacBook, Monitor), vorne «Persönliches».
+- Nur Daten in `layout.js` (Desktop); das Handy-Layout bleibt.
+
+## 10.12.2026 – Videos spielen auf dem Monitor
+![YouTube-Player auf dem Monitor](img/stand-monitor-youtube.jpg)
+- Neues Projekt im Video-Tab: «Nachts im Medienhaus» (Short). Hermès läuft jetzt ebenfalls über YouTube.
+- Projekte mit YouTube-ID (`yt` in `VIDEOS`) spielen direkt auf dem Monitor: «Ansehen» legt den YouTube-Player (`youtube-nocookie.com/embed`) als iframe auf den Bildschirm, gleiche Technik wie bei den Websites. «← Übersicht» in der Adressleiste schliesst ihn; beim Schliessen wird das iframe entfernt, damit kein Ton weiterläuft. Projekte ohne ID öffnen weiterhin den Link.
+- Die Karten teilen sich die Breite, damit auch sechs und mehr Projekte in die Reihe passen.
+
+## 10.12.2026 – Dunkle Szene: nur Bildschirme, Mond und Katzenaugen
+![Nacht, Lampe aus, Vorhang offen](img/stand-dunkel.jpg)
+- Nachts mit ausgeschalteter Lampe wird es jetzt wirklich dunkel: Grundlicht fast auf null, Hintergrund schwarz. Ein Wert `dark` (Nacht × Lampe aus) steuert alles in `updateLighting()`.
+- **Bildschirme beleuchten die Szene:** je ein Punktlicht an Monitor (kühl), MacBook (blau) und Handy (rosa), das am Objekt hängt und so jedem Layout folgt.
+- **Tastaturbeleuchtung:** externe Tastatur und MacBook bekommen eine `emissiveMap` mit leuchtenden Tastenrändern.
+- **Mondstrahl:** Lichtschacht aus halbtransparenten, additiven Flächen ab dem Fenster, mit Verlauf als `alphaMap`. Nur nachts; Breite und Stärke folgen dem Vorhang, Wolken dämpfen ihn.
+- **Easter Egg:** im Dunkeln öffnet die schlafende Katze die Augen einen Spalt, sie leuchten und blinzeln.
+- Testen: `?zeit=22:30`, dann Lampe aus und Vorhang auf.
+
+## 10.12.2026 – Echte Websites auf dem Monitor
+![Live-Website auf dem Monitor, gescrollt](img/stand-monitor-live.jpg)
+- Frage: Kann man die Agentur-Seiten im Portfolio wirklich bedienen (scrollen, klicken)? Ja: meine beiden Seiten senden weder `X-Frame-Options` noch `frame-ancestors`, lassen sich also einbetten (anders als Instagram und LinkedIn).
+- Umsetzung (`src/live-site.js`): In der Nahansicht liegt ein echtes `<iframe>` über der Bildschirmfläche. Die vier Ecken der Fläche werden jedes Bild auf Bildschirm-Pixel projiziert und das iframe per `matrix3d` (Homographie) perspektivisch genau darauf gelegt. Tab- und Adressleiste bleiben gezeichnet und klickbar.
+- Das iframe lädt erst, wenn jemand den Monitor öffnet. Pro Seite ein eigenes iframe, damit die Scroll-Position beim Tab-Wechsel bleibt. Die Screenshots bleiben als Ansicht aus der Ferne.
+- Der Pfeil ↗ in der Adressleiste öffnet die Seite in einem neuen Browser-Tab.
+
+## 10.12.2026 – Video-Tab im Streaming-Stil, Profile im Handy
+![Video-Tab](img/stand-monitor-watch.jpg)
+<img src="img/stand-handy-instagram.png" width="260"> <img src="img/stand-handy-linkedin.png" width="260">
+- **Dritter Monitor-Tab «NK Studios · Watch»:** statt einer Projektliste eine Streaming-Ansicht. Grosses Projekt oben (Poster, Kategorie, Text, «Ansehen»), darunter eine Reihe mit allen Videos. Maus über einer Karte oder Klick zeigt das Projekt oben, «Ansehen» öffnet das Video. Ohne Eingabe blättert die Ansicht von selbst. Daten in `VIDEOS` (`content.js`), Poster in `public/videos/`. Eigenes Design, keine Kopie einer bestehenden Plattform.
+- **Instagram und LinkedIn im Handy:** Einbetten geht nicht, beide Seiten verbieten es (`X-Frame-Options: DENY` bzw. `sameorigin`), und der Handy-Bildschirm ist ohnehin eine Canvas-Textur. Darum sind die Profile nachgebaut (Profilbild, Zahlen, Beiträge bzw. Titel, Ort, Info) mit einem Button zum echten Profil. Daten in `PROFILE`; die Zahlen sind eine Momentaufnahme.
+- **Handy-Ansicht:** Die Tabs sind dort zu klein zum Antippen. Darum wechselt die Unterzeile der Fokus-Leiste («… · Tab ⇄») den Tab; das geht auch am Desktop.
+- Bilder: Screenshots meiner eigenen Profile und Poster von ankstudios.ch. Beiträge mit anderen Personen habe ich weggelassen.
+
 ## 10.12.2026 – Hover-Umriss
 - Interaktive Objekte bekommen beim Hover einen dezenten warmen Umriss (three.js `OutlinePass` über `EffectComposer`, mit MSAA). Die unsichtbare Trefferbox wird ausgeschlossen, sonst hätte sie einen eigenen Rahmen.
 - Nur auf Geräten mit Maus aktiv; Touch-Geräte rendern weiter direkt (kein Hover, mehr Leistung). Das frühere Aufleuchten ist schwächer eingestellt.

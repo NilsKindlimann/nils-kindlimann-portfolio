@@ -2,7 +2,7 @@
 // App-Icons umgerechnet. Beim Fokus hebt sich das Handy vom Tisch und dreht sich zur Kamera.
 import * as THREE from 'three';
 import { std, slab, canvasTex, screenMat, damp, zurichTime, rr, wrapText } from './util.js';
-import { LINKS } from '../content.js';
+import { LINKS, PROFILE } from '../content.js';
 
 const W = 360;
 const H = 780;
@@ -42,6 +42,45 @@ export function createPhone() {
   let hits = [];
   let weather = null;
   let toast = '';
+
+  // Profilbilder; nach dem Laden neu zeichnen
+  const pics = {};
+  const pic = (src) => {
+    if (!pics[src]) {
+      const img = (pics[src] = new Image());
+      img.onload = () => draw();
+      img.src = import.meta.env.BASE_URL + src;
+    }
+    const img = pics[src];
+    return img.complete && img.naturalWidth ? img : null;
+  };
+  const coverPic = (src, x, y, w, h) => {
+    const img = pic(src);
+    if (!img) return;
+    const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    ctx.drawImage(img, (img.naturalWidth - w / k) / 2, (img.naturalHeight - h / k) / 2, w / k, h / k, x, y, w, h);
+  };
+  const roundPic = (src, cx, cy, r) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#8a8f98';
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    coverPic(src, cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+  };
+  const pill = (label, y, color, textColor, act) => {
+    ctx.fillStyle = color;
+    rr(ctx, 20, y, W - 40, 46, 23);
+    ctx.fill();
+    ctx.fillStyle = textColor;
+    ctx.font = '600 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, W / 2, y + 29);
+    ctx.textAlign = 'left';
+    hits.push({ x: 20, y: y - 4, w: W - 40, h: 54, act });
+  };
 
   const icon = (a, x, y, s) => {
     const gr = ctx.createLinearGradient(x, y, x + s, y + s);
@@ -84,7 +123,9 @@ export function createPhone() {
     ctx.textAlign = 'left';
     if (enabled) hits.push({ x: 28, y, w: W - 56, h: 54, act });
   };
-  const link = (url) => () => g.userData.onAction?.('link', url);
+  // Callbacks setzt main.js an der äusseren Group (createObject)
+  const hooks = () => g.parent?.userData ?? g.userData;
+  const link = (url) => () => hooks().onAction?.('link', url);
 
   function drawApp() {
     ctx.fillStyle = '#f6f4ef';
@@ -114,25 +155,62 @@ export function createPhone() {
       P('Schreib mir für Projekte, Fragen oder einfach einen Kaffee in Zürich.', y + 14);
       button(LINKS.mail ? 'E-Mail schreiben' : 'Kontaktformular folgt', 420, link(`mailto:${LINKS.mail}`), !!LINKS.mail);
     } else if (view === 'insta') {
-      ctx.fillStyle = '#ee2a7b';
+      // Nachbau meines Instagram-Profils (dunkel). Antippen öffnet das echte Profil.
+      const ig = PROFILE.instagram;
+      const go = link(LINKS.instagram);
+      ctx.fillStyle = '#0c1014';
+      ctx.fillRect(0, 0, W, H);
+      status('#f5f5f5');
+      ctx.fillStyle = '#f5f5f5';
+      ctx.font = '17px system-ui, sans-serif';
+      ctx.fillText('‹ Home', 20, 78);
+      ctx.font = '700 19px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(ig.user, W / 2, 78);
+      ctx.textAlign = 'left';
+      const ring = ctx.createLinearGradient(20, 110, 110, 200);
+      ring.addColorStop(0, '#f9ce34');
+      ring.addColorStop(0.5, '#ee2a7b');
+      ring.addColorStop(1, '#6228d7');
+      ctx.fillStyle = ring;
       ctx.beginPath();
-      ctx.arc(70, 160, 38, 0, Math.PI * 2);
+      ctx.arc(66, 156, 45, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.font = '34px system-ui';
-      ctx.fillText('🧑‍💻', 52, 172);
-      ctx.fillStyle = '#1d1a17';
-      ctx.font = '700 20px system-ui, sans-serif';
-      ctx.fillText(LINKS.instagramHandle || '@nils', 126, 156);
-      ctx.fillStyle = muted;
-      ctx.font = '16px system-ui, sans-serif';
-      ctx.fillText('Skizzen, Fotos, 3D', 126, 182);
-      const cols = ['#e05a47', '#3d7bd9', '#e0a23e', '#4f7a4a', '#8a6a4f', '#6228d7', '#2f4858', '#f0c080', '#a23b2a'];
-      cols.forEach((c, i) => {
-        ctx.fillStyle = c;
-        ctx.fillRect(28 + (i % 3) * 103, 230 + Math.floor(i / 3) * 103, 98, 98);
+      ctx.fillStyle = '#0c1014';
+      ctx.beginPath();
+      ctx.arc(66, 156, 41, 0, Math.PI * 2);
+      ctx.fill();
+      roundPic(ig.avatar, 66, 156, 37);
+      ctx.textAlign = 'center';
+      ig.stats.forEach(([n, l], i) => {
+        const x = 162 + i * 78;
+        ctx.fillStyle = '#f5f5f5';
+        ctx.font = '700 19px system-ui, sans-serif';
+        ctx.fillText(n, x, 150);
+        ctx.fillStyle = '#c7c7c7';
+        ctx.font = '13px system-ui, sans-serif';
+        ctx.fillText(l, x, 172);
       });
-      button(LINKS.instagram ? 'Profil öffnen' : 'Profil folgt', 570, link(LINKS.instagram), !!LINKS.instagram);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f5f5f5';
+      ctx.font = '700 15px system-ui, sans-serif';
+      ctx.fillText(ig.name, 22, 232);
+      ctx.font = '15px system-ui, sans-serif';
+      ctx.fillText(ig.bio, 22, 254);
+      ctx.fillStyle = '#262b33';
+      ctx.fillRect(0, 282, W, 1);
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fillRect(0, 282, W / 3, 2);
+      const tw = (W - 4) / 3;
+      ig.posts.forEach((src, i) => {
+        const x = (i % 3) * (tw + 2);
+        const y = 288 + Math.floor(i / 3) * 186;
+        ctx.fillStyle = '#1f242b';
+        ctx.fillRect(x, y, tw, 184);
+        coverPic(src, x, y, tw, 184);
+      });
+      hits.push({ x: 0, y: 110, w: W, h: 552, act: go });
+      pill('Auf Instagram öffnen', 678, '#3b82f6', '#ffffff', go);
     } else if (view === 'github') {
       let y = P('NilsKindlimann', 140, big);
       y = P('Code zu diesem Portfolio und anderen Projekten.', y + 6, undefined, muted);
@@ -144,9 +222,43 @@ export function createPhone() {
       });
       button('GitHub öffnen', 520, link(LINKS.github));
     } else if (view === 'linkedin') {
-      const y = P('Nils Kindlimann', 140, big);
-      P('Media Engineer · Zürich\nBachelor Multimedia Production, FHGR', y + 6, undefined, muted);
-      button(LINKS.linkedin ? 'Profil öffnen' : 'Profil folgt', 420, link(LINKS.linkedin), !!LINKS.linkedin);
+      // Nachbau meines LinkedIn-Profils. Antippen öffnet das echte Profil.
+      const li = PROFILE.linkedin;
+      const go = link(LINKS.linkedin);
+      ctx.fillStyle = '#f4f2ee';
+      ctx.fillRect(0, 97, W, H - 97);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 97, W, 370);
+      ctx.fillStyle = '#e9eaf0';
+      ctx.fillRect(0, 97, W, 96);
+      coverPic(li.banner, 110, 97, 250, 96);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(70, 192, 50, 0, Math.PI * 2);
+      ctx.fill();
+      roundPic(li.avatar, 70, 192, 46);
+      ctx.fillStyle = '#1d1a17';
+      ctx.font = '700 24px system-ui, sans-serif';
+      ctx.fillText(li.name, 22, 280);
+      ctx.font = '16px system-ui, sans-serif';
+      ctx.fillText(li.headline, 22, 306);
+      ctx.fillStyle = '#6b635a';
+      ctx.font = '14px system-ui, sans-serif';
+      ctx.fillText(li.place, 22, 332);
+      ctx.fillText(`🎓 ${li.school}`, 22, 356);
+      ctx.fillStyle = '#0a66c2';
+      ctx.font = '600 14px system-ui, sans-serif';
+      ctx.fillText(li.contacts, 22, 382);
+      pill('Auf LinkedIn öffnen', 402, '#0a66c2', '#ffffff', go);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 477, W, 230);
+      ctx.fillStyle = '#1d1a17';
+      ctx.font = '700 18px system-ui, sans-serif';
+      ctx.fillText('Über mich', 22, 512);
+      ctx.fillStyle = '#3d3832';
+      ctx.font = '15px system-ui, sans-serif';
+      wrapText(ctx, li.about, 22, 542, W - 44, 23);
+      hits.push({ x: 0, y: 100, w: W, h: 290, act: go });
     } else if (view === 'weather') {
       P('📍 Zürich', 140, undefined, muted);
       if (weather?.ok) {
@@ -176,7 +288,7 @@ export function createPhone() {
       bubble('Danke! 😊', 186, true);
       bubble('Hast du Zeit für ein Projekt?', 242, false);
       bubble('Schreib mir einfach.', 298, true);
-      button('Kontakt öffnen', 420, () => g.userData.onAction?.('contact'));
+      button('Kontakt öffnen', 420, () => hooks().onAction?.('contact'));
     } else if (view === 'cat' || view === 'camera') {
       ctx.font = '110px system-ui';
       ctx.textAlign = 'center';
@@ -244,14 +356,14 @@ export function createPhone() {
   }
 
   function open(id) {
-    if (id === 'photos') return g.userData.onAction?.('section', 'sketchbook');
+    if (id === 'photos') return hooks().onAction?.('section', 'sketchbook');
     if (id === 'cat') {
       toast = 'Purrr …';
-      g.userData.onAction?.('cat');
+      hooks().onAction?.('cat');
     }
     if (id === 'camera') {
       toast = 'Foto gespeichert!';
-      g.userData.onAction?.('photo');
+      hooks().onAction?.('photo');
     }
     view = id;
     draw();

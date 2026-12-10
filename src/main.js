@@ -1,4 +1,5 @@
 // Einstieg: Renderer, Szene, Interaktion (Hover/Klick/Tastatur), Panels.
+import { createLiveSite } from './live-site.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -177,6 +178,14 @@ function animateCurtain(to) { curtainAnim = { from: objects.window.userData.getC
 
 canvas.addEventListener('pointermove', (e) => {
   rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+  // Nahansicht Monitor: Karten unter der Maus durchstöbern
+  if (e.pointerType === 'mouse' && focused === objects.monitor && !drag) {
+    pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObject(objects.monitor.getObjectByName('screen'), false)[0];
+    canvas.style.cursor = hit && objects.monitor.userData.hover(hit.uv.x, hit.uv.y) ? 'pointer' : '';
+    return;
+  }
   if (e.pointerType !== 'mouse' || focused || drag) return;
   setHover(pick(e.clientX, e.clientY));
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
@@ -200,6 +209,12 @@ function deepTap(x, y) {
     objects.phone.userData.tap(hit.uv.x, hit.uv.y);
     return true;
   }
+  if (focused === objects.monitor) {
+    const hit = raycaster.intersectObject(objects.monitor.getObjectByName('screen'), false)[0];
+    if (!hit) return false;
+    objects.monitor.userData.tap(hit.uv.x, hit.uv.y);
+    return true;
+  }
   if (focused === objects.sketchbook) {
     const dir = objects.sketchbook.userData.hitPage(raycaster);
     if (!dir) return false;
@@ -212,6 +227,15 @@ function flipPage(dir) {
   objects.sketchbook.userData.page(dir);
   updateSub();
 }
+$('#fb-sub').addEventListener('click', () => {
+  if (focused === objects.monitor) objects.monitor.userData.nextTab();
+});
+const liveSite = createLiveSite(camera, objects.monitor);
+// Monitor: Klick auf die Seite öffnet die Website, Tab-Wechsel aktualisiert die Leiste
+objects.monitor.userData.onAction = (type, v) => {
+  if (type === 'link' && v) window.open(v, '_blank', 'noopener');
+};
+objects.monitor.userData.onChange = () => updateSub();
 // Aktionen aus den Handy-Apps
 objects.phone.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
@@ -324,7 +348,11 @@ function updateSub() {
     const { i, n } = objects.sketchbook.userData.pageInfo();
     sub = `Seite ${i + 1} / ${n}`;
   } else if (focused === objects.phone) sub = 'Apps antippen';
+  else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   $('#fb-sub').textContent = sub;
+  // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
+  $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
+  if (focused !== objects.monitor) canvas.style.cursor = '';
 }
 
 // ---------- Fokus / Panel ----------
@@ -394,10 +422,64 @@ windowLight.target.position.set(0.1, 0, 0.3);
 scene.add(windowLight, windowLight.target);
 let weather = fallbackWeather();
 
+// Bildschirme als Lichtquellen (für die dunkle Szene bei ausgeschalteter Lampe)
+const screenLights = [
+  ['monitor', '#bfd0ff', 1.1, 2.6, [0, 0.5, 0.3]],
+  ['macbook', '#9fd8ff', 0.35, 1.1, [0, 0.14, 0.04]],
+  ['phone', '#ff9ab8', 0.12, 0.6, [0, 0.06, 0]],
+].map(([id, color, power, dist, p]) => {
+  const l = new THREE.PointLight(color, 0, dist, 1.6);
+  l.position.set(...p);
+  l.userData.power = power;
+  objects[id].add(l);
+  return l;
+});
+
+// Mondstrahl durchs Fenster: Lichtschacht aus halbtransparenten Flächen, hängt am Fenster
+const moonBeam = (() => {
+  const w = 0.9;
+  const h = 0.62;
+  const end = new THREE.Vector3(0.42, -0.62, 1.25); // Richtung und Länge des Strahls
+  const cv = document.createElement('canvas');
+  cv.width = 8;
+  cv.height = 128;
+  const c = cv.getContext('2d');
+  const gr = c.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#ffffff');
+  gr.addColorStop(1, '#000000');
+  c.fillStyle = gr;
+  c.fillRect(0, 0, 8, 128);
+  const fade = new THREE.CanvasTexture(cv);
+  const mat = new THREE.MeshBasicMaterial({ color: '#a9c0ff', alphaMap: fade, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const quad = (a, b) => {
+    // a, b = Punkte am Fenster; die Fläche läuft von dort entlang des Strahls
+    const pos = [a.x, a.y, 0, b.x, b.y, 0, a.x + end.x, a.y + end.y, end.z, b.x + end.x, b.y + end.y, end.z];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2));
+    geo.setIndex([0, 2, 1, 1, 2, 3]);
+    const m = new THREE.Mesh(geo, mat);
+    m.raycast = () => {};
+    return m;
+  };
+  const grp = new THREE.Group();
+  const V = (x, y) => new THREE.Vector2(x, y);
+  const x0 = -w / 2;
+  const x1 = w / 2;
+  grp.add(quad(V(x0, h), V(x1, h)), quad(V(x0, 0.02), V(x1, 0.02)), quad(V(x0, 0.02), V(x0, h)), quad(V(x1, 0.02), V(x1, h)));
+  // Streifen im Inneren (Sprossen werfen «Schatten», dazwischen Licht)
+  for (const x of [-0.27, -0.1, 0.12, 0.3]) grp.add(quad(V(x, 0.02), V(x, h)));
+  grp.position.z = 0.03;
+  grp.visible = false;
+  objects.window.add(grp);
+  return { grp, mat };
+})();
+
 const C = (h) => new THREE.Color(h);
 const PAL = {
   hemiNight: C('#56618a'), hemiDusk: C('#e0a27a'), hemiDay: C('#fff1dc'),
   winNight: C('#6d7fb8'), winDusk: C('#ff9a55'), winDay: C('#d8ebff'), winGrey: C('#d9dde2'),
+  bgBlack: C('#020203'),
   bgNight: C('#0a0b12'), bgDusk: C('#2a1d1a'), bgDay: C('#34302d'),
 };
 const tmp = new THREE.Color();
@@ -420,6 +502,25 @@ function updateLighting() {
   // Nachts ist die Lampe die Hauptlichtquelle
   lampLight.intensity = lampOn ? 1.0 + (1 - d) * 1.0 : 0;
   scene.background.copy(tone(PAL.bgNight, PAL.bgDusk, PAL.bgDay, d * 0.8, k * 0.6));
+
+  // Dunkelheit: Nacht und Lampe aus. Dann leuchten nur noch Bildschirme, Tastaturen und der Mond.
+  const night = Math.min(1, Math.max(0, 1 - d * 1.8));
+  const dark = lampOn ? 0 : night;
+  hemi.intensity *= 1 - 0.9 * dark;
+  sun.intensity *= 1 - 0.95 * dark;
+  scene.background.lerp(PAL.bgBlack, dark);
+  for (const l of screenLights) l.intensity = l.userData.power * night * (lampOn ? 0.25 : 1);
+  for (const id of ['keyboard', 'macbook']) {
+    const keys = objects[id].getObjectByName('keys');
+    if (keys) keys.material.emissiveIntensity = night * (lampOn ? 0.25 : 1.4);
+  }
+  objects.cat.userData.setDark?.(dark);
+  // Mondstrahl: nur nachts, breiter je weiter der Vorhang offen ist, bei Wolken schwächer
+  const open = objects.window.userData.getCurtain();
+  moonBeam.grp.visible = night > 0.05;
+  moonBeam.grp.scale.x = 0.12 + 0.88 * open;
+  moonBeam.mat.opacity = night * (0.03 + 0.11 * open) * (lampOn ? 0.45 : 1) * (1 - grey * 0.4);
+  windowLight.intensity += dark * 0.55 * (0.15 + 0.85 * open) * (1 - grey * 0.4);
   scene.fog.color.copy(scene.background);
 }
 
@@ -541,6 +642,7 @@ renderer.setAnimationLoop(() => {
     if (curtainAnim.t >= 1) curtainAnim = null;
   }
   rig.update(dt, !focused);
+  liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
   if (flip) {
     flip.t = Math.min(1, flip.t + dt * 1.5);
     flip.card.rotation.z = Math.PI * 2 * flip.t;

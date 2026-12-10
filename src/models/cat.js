@@ -103,6 +103,22 @@ export function createCat() {
     closed.push(lid);
     openEyes.push(eye, pupil);
   }
+  // Easter Egg: im Dunkeln blinzeln zwei leuchtende Augen
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#c8ff5a', toneMapped: false });
+  const glowEyes = [-1, 1].map((sx) => {
+    const e = new THREE.Mesh(sphere, glowMat);
+    e.scale.set(0.0085, 0.0055, 0.004);
+    e.position.set(sx * 0.023, 0.007, 0.049);
+    e.userData.noShadow = true;
+    e.visible = false;
+    const slit = new THREE.Mesh(sphere, dark);
+    slit.scale.set(0.18, 0.9, 0.5);
+    slit.position.z = 0.8;
+    slit.userData.noShadow = true;
+    e.add(slit);
+    head.add(e);
+    return e;
+  });
   g.add(head);
 
   // Zzz
@@ -119,6 +135,8 @@ export function createCat() {
 
   let awake = 0;
   let lift = 0;
+  let darkness = 0;
+  g.userData.setDark = (k) => { darkness = k; };
   g.userData.pet = () => {
     awake = 4.5;
     purr();
@@ -131,7 +149,13 @@ export function createCat() {
     body.scale.y = 0.085 * (1 + 0.045 * breath);
     head.position.y = 0.072 + lift * 0.03 + breath * 0.002;
     head.rotation.set(0.38 * (1 - lift), 0.25 * lift, 0.28 * (1 - lift));
-    for (const m of closed) m.visible = !up;
+    // im Dunkeln: Augen einen Spalt offen, alle paar Sekunden ein Blinzeln
+    const peek = !up && darkness > 0.6 && (t % 4.3) > 0.18;
+    for (const e of glowEyes) {
+      e.visible = peek;
+      e.scale.y = 0.0055 * (0.75 + 0.25 * Math.sin(t * 0.9));
+    }
+    for (const m of closed) m.visible = !up && !peek;
     for (const m of openEyes) m.visible = up;
     const twitch = Math.sin(t * 0.7) > 0.985 ? Math.sin(t * 40) * 0.25 : 0;
     ears[0].rotation.x = twitch;
