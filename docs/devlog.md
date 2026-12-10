@@ -2,6 +2,17 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 09.12.2026 – Eigenes Tisch-Layout fürs Handy (datengetrieben)
+- Feedback beim Test auf dem Handy: Objekte trotz Wisch-Tour zu klein → doch ein eigenes Layout fürs Hochformat, zusätzlich zur Tour.
+- Architektur so umgebaut, dass spätere Blender-Modelle automatisch in beiden Layouts funktionieren:
+  - `objects.js` = **Objekt-Fabrik**: erzeugt jedes Objekt (jetzt Greybox, später glTF) mit fester **Modell-Konvention**: Ursprung unten Mitte auf der Tischplatte, Vorderseite +Z, Meter, keine Transformation auf dem Root, benannte Teile `screen`, `cap`, `card`.
+  - `layout.js` = **Layouts als Daten**: pro Gerät Position, Drehung, Skalierung jedes Objekts plus Tischgrösse und Kamera-Übersicht. Mobile: schmaler, tiefer Tisch, Objekte in Reihen, kleine Objekte grösser, Maus weggelassen.
+  - Kamera-Nahansichten werden aus der **Bounding Box** berechnet statt aus festen Koordinaten → stimmen nach Umplatzieren oder Modell-Tausch automatisch.
+  - Unsichtbare, grössere **Trefferboxen** für kleine Objekte (Phone, Karte) → besser antippbar.
+  - Hover-Hervorhebung nur bei Materialien mit Emissive → robust gegen gebackene/unbeleuchtete glTF-Materialien.
+- Wechsel über den Breakpoint (Fenster ziehen, Tablet drehen) baut den Tisch um, auch wenn gerade ein Objekt offen ist.
+- Problem: flache Objekte (Phone) füllten in der Nahansicht den ganzen Screen → eigener Füllfaktor für flache Objekte.
+
 ## 09.12.2026 – Mobile: Wisch-Tour statt zweitem Layout
 - Frage: eigenes Tisch-Layout fürs Handy (Objekte anders angeordnet) oder gleiche Szene mit anderer Navigation?
 - Entscheid: **gleiche Szene, eigene Interaktion pro Gerät.** Auf dem Handy sind sechs Objekte auf einem Bildschirm zu klein zum Antippen, auch wenn man sie umstellt. Ein zweites Layout hätte ausserdem zwei Lichtbakes in Blender bedeutet (gebackene Schatten unter verschobenen Objekten).
