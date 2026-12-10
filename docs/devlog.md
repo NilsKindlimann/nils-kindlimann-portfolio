@@ -2,6 +2,10 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 10.12.2026 – Hover-Umriss
+- Interaktive Objekte bekommen beim Hover einen dezenten warmen Umriss (three.js `OutlinePass` über `EffectComposer`, mit MSAA). Die unsichtbare Trefferbox wird ausgeschlossen, sonst hätte sie einen eigenen Rahmen.
+- Nur auf Geräten mit Maus aktiv; Touch-Geräte rendern weiter direkt (kein Hover, mehr Leistung). Das frühere Aufleuchten ist schwächer eingestellt.
+
 ## 10.12.2026 – Panel fast weg: Fokus aufs Objekt
 - Feedback: Das grosse Panel/Sheet lenkt ab; der Inhalt soll auf dem Objekt selbst stehen.
 - Neu: schmale **Fokus-Leiste** unten (← Titel/Punkte → · i · ✕) auf Desktop und Handy. Das Objekt steht in der Bildmitte und ist grösser, weil kein Platz mehr für ein Panel reserviert wird.
