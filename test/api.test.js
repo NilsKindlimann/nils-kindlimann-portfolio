@@ -1,0 +1,90 @@
+// API-Tests mit einer Fake-Datenbank im Speicher, damit kein Postgres nötig ist.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../server/app.js';
+
+const store = { messages: [], counters: {}, down: false };
+const check = () => { if (store.down) throw new Error('db down'); };
+const db = {
+  ping: async () => { check(); return true; },
+  videos: async () => { check(); return [{ title: 'Test', tag: 't', text: '', img: '', url: 'https://x' }]; },
+  addMessage: async (m) => { check(); store.messages.push(m); return { id: store.messages.length }; },
+  messages: async () => [...store.messages],
+  counter: async (k) => store.counters[k] ?? 0,
+  increment: async (k) => (store.counters[k] = (store.counters[k] ?? 0) + 1),
+};
+const quiet = { error() {} };
+let server;
+let base;
+before(async () => {
+  server = createApp({ db, adminToken: 'geheim', log: quiet }).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => server.close());
+
+const post = (path, body, headers = {}) =>
+  fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+
+test('health meldet die Datenbank', async () => {
+  const r = await fetch(`${base}/api/health`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, db: true });
+});
+
+test('videos kommen aus der Datenbank', async () => {
+  const r = await fetch(`${base}/api/videos`);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json())[0].title, 'Test');
+});
+
+test('kontakt speichert gültige Nachrichten', async () => {
+  const r = await post('/api/contact', { name: 'Anna', email: 'anna@example.ch', message: 'Hallo Nils, schönes Portfolio!' });
+  assert.equal(r.status, 201);
+  assert.equal(store.messages.at(-1).name, 'Anna');
+});
+
+test('kontakt lehnt ungültige Eingaben mit Feldern ab', async () => {
+  const r = await post('/api/contact', { name: '', email: 'x', message: '' });
+  assert.equal(r.status, 400);
+  assert.ok((await r.json()).fields.email);
+});
+
+test('kontakt: Bots bekommen 201, aber nichts wird gespeichert', async () => {
+  const n = store.messages.length;
+  const r = await post('/api/contact', { name: 'Bot', email: 'b@spam.io', message: 'Spam spam spam spam', website: 'x' });
+  assert.equal(r.status, 201);
+  assert.equal(store.messages.length, n);
+});
+
+test('ungültiges JSON gibt 400', async () => {
+  const r = await post('/api/contact', '{kaputt');
+  assert.equal(r.status, 400);
+});
+
+test('katze zählt Streicheleinheiten', async () => {
+  const a = await (await post('/api/cat/pet', {})).json();
+  const b = await (await post('/api/cat/pet', {})).json();
+  assert.equal(b.pets, a.pets + 1);
+  assert.equal((await (await fetch(`${base}/api/cat`)).json()).pets, b.pets);
+});
+
+test('nachrichten nur mit richtigem Token', async () => {
+  assert.equal((await fetch(`${base}/api/messages`)).status, 404);
+  assert.equal((await fetch(`${base}/api/messages`, { headers: { authorization: 'Bearer falsch!' } })).status, 404);
+  const ok = await fetch(`${base}/api/messages`, { headers: { authorization: 'Bearer geheim' } });
+  assert.equal(ok.status, 200);
+  assert.ok(Array.isArray(await ok.json()));
+});
+
+test('ohne Datenbank: 503 statt Absturz', async () => {
+  store.down = true;
+  assert.equal((await fetch(`${base}/api/videos`)).status, 503);
+  assert.equal((await fetch(`${base}/api/health`)).status, 503);
+  store.down = false;
+});
+
+test('unbekannte API-Pfade geben 404 JSON', async () => {
+  const r = await fetch(`${base}/api/gibtsnicht`);
+  assert.equal(r.status, 404);
+});

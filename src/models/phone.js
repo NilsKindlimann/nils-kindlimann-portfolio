@@ -151,9 +151,9 @@ export function createPhone() {
     const muted = '#6b635a';
     if (view === 'mail') {
       let y = P('Neue Nachricht', 140, big);
-      y = P(`An: ${LINKS.mail || 'Adresse folgt'}`, y + 8, undefined, muted);
-      P('Schreib mir für Projekte, Fragen oder einfach einen Kaffee in Zürich.', y + 14);
-      button(LINKS.mail ? 'E-Mail schreiben' : 'Kontaktformular folgt', 420, link(`mailto:${LINKS.mail}`), !!LINKS.mail);
+      y = P('An: Nils Kindlimann', y + 8, undefined, muted);
+      P('Schreib mir für Projekte, Fragen oder einfach einen Kaffee in Zürich. Die Nachricht landet direkt bei mir.', y + 14);
+      button('Nachricht schreiben', 420, () => hooks().onAction?.('contact'));
     } else if (view === 'insta') {
       // Nachbau meines Instagram-Profils (dunkel). Antippen öffnet das echte Profil.
       const ig = PROFILE.instagram;

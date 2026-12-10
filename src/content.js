@@ -86,7 +86,8 @@ export const SECTIONS = {
     title: 'Kontakt & Socials',
     teaser: 'Schreib mir – oder finde mich auf Social Media.',
     html: `
-      <p>Kontaktformular folgt in M3 (Node.js + PostgreSQL).</p>
+      <p>Schreib mir direkt hier – die Nachricht landet bei mir.</p>
+      <p><button type="button" class="btn-contact" data-contact>Nachricht schreiben</button></p>
       <ul class="links">
         <li><a href="${LINKS.github}" target="_blank" rel="noopener">GitHub</a></li>
         <li><a href="${LINKS.linkedin}" target="_blank" rel="noopener">LinkedIn</a></li>

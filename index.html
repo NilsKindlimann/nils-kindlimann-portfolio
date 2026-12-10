@@ -34,6 +34,25 @@
     <div class="weather-card" id="weather-card" role="dialog" aria-label="Wetter in Zürich" hidden></div>
     <nav class="objnav" id="objnav" aria-label="Bereiche"></nav>
 
+    <!-- Kontaktformular (speichert in PostgreSQL über POST /api/contact) -->
+    <dialog class="contact" id="contact" aria-labelledby="contact-title">
+      <form id="contact-form" novalidate>
+        <button type="button" class="wc-close" data-close aria-label="Schliessen">×</button>
+        <h2 id="contact-title">Nachricht an Nils</h2>
+        <label>Name<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>
+        <small data-err="name"></small>
+        <label>E-Mail<input name="email" type="email" autocomplete="email" required maxlength="160"></label>
+        <small data-err="email"></small>
+        <label>Nachricht<textarea name="message" rows="5" required minlength="10" maxlength="4000"></textarea></label>
+        <small data-err="message"></small>
+        <!-- Honigtopf gegen Spam-Bots: für Menschen unsichtbar -->
+        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button type="submit" class="btn-contact">Senden</button>
+        <p class="contact-status" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
     <!-- Mobile: Einstieg in die Wisch-Tour -->
     <div class="tour-start" id="tour-start">
       <button type="button" id="tour-start-btn">Tour starten <span aria-hidden="true">→</span></button>

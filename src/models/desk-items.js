@@ -85,7 +85,7 @@ export function monitor() {
     return img;
   };
   const shots = SITES.map((site) => load(site.img));
-  const posters = VIDEOS.map((v) => load(v.img));
+  let posters = VIDEOS.map((v) => load(v.img));
   const ready = (img) => img.complete && img.naturalWidth > 0;
   // Bild füllt das Rechteck (cover)
   const cover = (img, x, y, w, h, top = false) => {
@@ -113,10 +113,18 @@ export function monitor() {
     draw();
     hooks().onChange?.();
   };
-  // Karten teilen sich die Breite, damit auch mehr Projekte in eine Reihe passen
-  const CARD_W = Math.min(270, Math.floor((W - 96 - 20 * (VIDEOS.length - 1)) / VIDEOS.length));
-  const CARD_H = Math.round(CARD_W * 0.5625);
+  // Videos aus der Datenbank übernehmen (main.js lädt sie über die API)
+  g.userData.setVideos = (list) => {
+    VIDEOS.splice(0, VIDEOS.length, ...list);
+    posters = VIDEOS.map((v) => load(v.img));
+    featured = 0;
+    playing = -1;
+    draw();
+  };
   function drawWatch(y0, ph) {
+    // Karten teilen sich die Breite, damit auch mehr Projekte in eine Reihe passen
+    const CARD_W = Math.min(270, Math.floor((W - 96 - 20 * (VIDEOS.length - 1)) / VIDEOS.length));
+    const CARD_H = Math.round(CARD_W * 0.5625);
     const font = (px, w = 400) => `${w} ${px}px system-ui, sans-serif`;
     const v = VIDEOS[featured];
     hits = [];
