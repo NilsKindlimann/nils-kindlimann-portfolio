@@ -1,8 +1,8 @@
 // Modelle der Tisch-Gegenstände (prozedural). Konvention siehe objects.js.
 // Jedes Modell kann userData.tick(dt, t, { focused, hovered }) für Animationen anbieten.
 import * as THREE from 'three';
-import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr } from './util.js';
-import { SITES } from '../content.js';
+import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr, wrapText } from './util.js';
+import { SITES, VIDEOS } from '../content.js';
 
 const alu = () => std('#b9bcc2', { metalness: 0.55, roughness: 0.35 });
 
@@ -50,12 +50,126 @@ export function monitor() {
   g.add(body, screen, neck, foot);
 
   let active = 0;
-  const shots = SITES.map((site) => {
+  const load = (src) => {
     const img = new Image();
-    img.onload = () => draw();
-    img.src = import.meta.env.BASE_URL + site.img;
+    if (src) {
+      img.onload = () => draw();
+      img.src = import.meta.env.BASE_URL + src;
+    }
     return img;
-  });
+  };
+  const shots = SITES.map((site) => load(site.img));
+  const posters = VIDEOS.map((v) => load(v.img));
+  const ready = (img) => img.complete && img.naturalWidth > 0;
+  // Bild füllt das Rechteck (cover)
+  const cover = (img, x, y, w, h, top = false) => {
+    const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const sw = w / k;
+    const sh = h / k;
+    ctx.drawImage(img, (img.naturalWidth - sw) / 2, top ? 0 : (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+  };
+
+  // Dritter Tab: Video-Projekte als Streaming-Ansicht. featured = grosses Projekt oben.
+  let featured = 0;
+  let hits = [];
+  const CARD_W = 270;
+  const CARD_H = 152;
+  function drawWatch(y0, ph) {
+    const font = (px, w = 400) => `${w} ${px}px system-ui, sans-serif`;
+    const v = VIDEOS[featured];
+    hits = [];
+    ctx.fillStyle = '#0b0b0d';
+    ctx.fillRect(0, y0, W, ph);
+    // Hero: Poster rechts, nach links und unten ausgeblendet
+    const hx = 420;
+    const hh = 470;
+    if (ready(posters[featured])) cover(posters[featured], hx, y0, W - hx, hh);
+    let gr = ctx.createLinearGradient(hx, 0, hx + 620, 0);
+    gr.addColorStop(0, '#0b0b0d');
+    gr.addColorStop(1, 'rgba(11,11,13,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(hx, y0, 620, hh);
+    gr = ctx.createLinearGradient(0, y0 + hh - 200, 0, y0 + hh);
+    gr.addColorStop(0, 'rgba(11,11,13,0)');
+    gr.addColorStop(1, '#0b0b0d');
+    ctx.fillStyle = gr;
+    ctx.fillRect(hx, y0 + hh - 200, W - hx, 201);
+    // Kopfzeile
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ff5a3c';
+    ctx.font = font(34, 800);
+    ctx.fillText('NK STUDIOS', 48, y0 + 58);
+    ctx.fillStyle = '#d7d7dc';
+    ctx.font = font(19);
+    ctx.fillText('Start      Motion      3D      Kampagnen', 300, y0 + 55);
+    // Text zum Projekt
+    ctx.fillStyle = '#ff8a70';
+    ctx.font = font(18, 700);
+    ctx.fillText(v.tag.toUpperCase(), 48, y0 + 170);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = font(72, 800);
+    ctx.fillText(v.title, 46, y0 + 246);
+    ctx.fillStyle = '#c9c9cf';
+    ctx.font = font(22);
+    const ty = wrapText(ctx, v.text, 48, y0 + 290, 560, 31);
+    const by = Math.min(ty + 4, y0 + 388);
+    ctx.fillStyle = '#ffffff';
+    rr(ctx, 48, by, 210, 54, 8);
+    ctx.fill();
+    ctx.fillStyle = '#0b0b0d';
+    ctx.font = font(22, 700);
+    ctx.fillText('▶  Ansehen', 80, by + 35);
+    ctx.fillStyle = '#8f8f97';
+    ctx.font = font(18);
+    ctx.fillText(`${featured + 1} / ${VIDEOS.length}`, 284, by + 34);
+    hits.push({ x: hx, y: y0 + 70, w: W - hx, h: hh - 90, act: () => hooks().onAction?.('link', v.url) });
+    hits.push({ x: 40, y: by - 8, w: 230, h: 70, act: () => hooks().onAction?.('link', v.url) });
+    // Reihe mit allen Projekten
+    const ry = y0 + 520;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = font(22, 700);
+    ctx.fillText('Alle Projekte', 48, ry - 18);
+    VIDEOS.forEach((c, i) => {
+      const x = 48 + i * (CARD_W + 20);
+      const on = i === featured;
+      ctx.save();
+      rr(ctx, x, ry, CARD_W, CARD_H, 10);
+      ctx.clip();
+      ctx.fillStyle = '#1c1c21';
+      ctx.fillRect(x, ry, CARD_W, CARD_H);
+      if (ready(posters[i])) cover(posters[i], x, ry, CARD_W, CARD_H);
+      if (!on) {
+        ctx.fillStyle = 'rgba(11,11,13,0.45)';
+        ctx.fillRect(x, ry, CARD_W, CARD_H);
+      }
+      ctx.restore();
+      if (on) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        rr(ctx, x, ry, CARD_W, CARD_H, 10);
+        ctx.stroke();
+      }
+      ctx.fillStyle = on ? '#ffffff' : '#a9a9b0';
+      ctx.font = font(19, on ? 700 : 500);
+      ctx.fillText(c.title, x + 4, ry + CARD_H + 30);
+      hits.push({ x: x - 10, y: ry - 6, w: CARD_W + 20, h: CARD_H + 50, card: i, act: () => (on ? hooks().onAction?.('link', c.url) : setFeatured(i)) });
+    });
+  }
+  const setFeatured = (i) => {
+    if (i === featured) return;
+    featured = i;
+    draw();
+    hooks().onChange?.();
+  };
+  const hitAt = (u, v) => {
+    const x = u * W;
+    const y = (1 - v) * H;
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const h = hits[i];
+      if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return h;
+    }
+    return null;
+  };
 
   function draw() {
     const site = SITES[active];
@@ -111,13 +225,9 @@ export function monitor() {
     const img = shots[active];
     ctx.fillStyle = '#0b0b0c';
     ctx.fillRect(0, y0, W, ph);
-    if (img.complete && img.naturalWidth) {
-      // Bild füllt die Fläche (cover), oben ausgerichtet
-      const k = Math.max(W / img.naturalWidth, ph / img.naturalHeight);
-      const sw = W / k;
-      const sh = ph / k;
-      ctx.drawImage(img, (img.naturalWidth - sw) / 2, 0, sw, sh, 0, y0, W, ph);
-    } else {
+    if (site.kind === 'watch') drawWatch(y0, ph);
+    else if (ready(img)) cover(img, 0, y0, W, ph, true);
+    else {
       ctx.fillStyle = '#f1f3f4';
       ctx.font = font(64, 700);
       ctx.fillText(site.title, 80, y0 + ph / 2 - 20);
@@ -143,9 +253,26 @@ export function monitor() {
     if (y < TAB_H + 8) {
       const i = Math.floor((x - TAB_X) / TAB_W);
       if (i >= 0 && i < SITES.length) setTab(i);
+    } else if (SITES[active].kind === 'watch') {
+      idle = 0;
+      hitAt(u, v)?.act();
     } else if (y > TAB_H + BAR_H) hooks().onAction?.('link', SITES[active].url);
   };
-  g.userData.tabInfo = () => SITES[active];
+  // Maus über einer Karte: Projekt oben zeigen (durchstöbern). Gibt true zurück, wenn etwas klickbar ist.
+  g.userData.hover = (u, v) => {
+    if ((1 - v) * H < TAB_H + 8) return true;
+    if (SITES[active].kind !== 'watch') return (1 - v) * H > TAB_H + BAR_H;
+    const h = hitAt(u, v);
+    if (h?.card !== undefined) {
+      idle = 0;
+      setFeatured(h.card);
+    }
+    return !!h;
+  };
+  g.userData.tabInfo = () => {
+    const site = SITES[active];
+    return site.kind === 'watch' ? { ...site, hint: `${VIDEOS[featured].title} · Karte wählen, ▶ öffnet das Video` } : { ...site, hint: `${site.host} · Seite anklicken öffnet sie` };
+  };
   // Nahansicht: der Bildschirm füllt das Bild
   g.userData.focusBox = () => {
     const p = g.parent;
@@ -154,10 +281,18 @@ export function monitor() {
   };
   // Ohne Fokus wechseln die Tabs von selbst
   let timer = 0;
+  let idle = 0; // Sekunden seit der letzten Eingabe in der Video-Ansicht
+  let step = 0;
   g.userData.tick = (dt, t, s) => {
+    // Video-Ansicht blättert von selbst durch die Projekte, solange niemand etwas wählt
+    if (SITES[active].kind === 'watch') {
+      idle += dt;
+      step += dt;
+      if (step > 3.5 && idle > 8) { step = 0; setFeatured((featured + 1) % VIDEOS.length); }
+    }
     if (s.focused) { timer = 0; return; }
     timer += dt;
-    if (timer > 6) { timer = 0; setTab((active + 1) % SITES.length); }
+    if (timer > (SITES[active].kind === 'watch' ? 11 : 6)) { timer = 0; setTab((active + 1) % SITES.length); }
   };
   draw();
   return g;

@@ -10,6 +10,13 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - **Bug gefunden:** Die Link-Buttons im Handy haben nie etwas geöffnet. `createObject` kopiert die Hooks des Modells an die äussere Group, `main.js` setzt `onAction` aber erst danach und nur dort; das Modell rief sein eigenes, leeres `userData` auf. Lösung: Modelle holen Callbacks über `g.parent.userData`.
 - Look-Pass (PR #9) vorerst zurückgestellt, Stand ist wieder die Version davor.
 
+## 10.12.2026 – Video-Tab im Streaming-Stil, Profile im Handy
+![Video-Tab](img/stand-monitor-watch.jpg)
+<img src="img/stand-handy-instagram.png" width="260"> <img src="img/stand-handy-linkedin.png" width="260">
+- **Dritter Monitor-Tab «NK Studios · Watch»:** statt einer Projektliste eine Streaming-Ansicht. Grosses Projekt oben (Poster, Kategorie, Text, «Ansehen»), darunter eine Reihe mit allen Videos. Maus über einer Karte oder Klick zeigt das Projekt oben, «Ansehen» öffnet das Video. Ohne Eingabe blättert die Ansicht von selbst. Daten in `VIDEOS` (`content.js`), Poster in `public/videos/`. Eigenes Design, keine Kopie einer bestehenden Plattform.
+- **Instagram und LinkedIn im Handy:** Einbetten geht nicht, beide Seiten verbieten es (`X-Frame-Options: DENY` bzw. `sameorigin`), und der Handy-Bildschirm ist ohnehin eine Canvas-Textur. Darum sind die Profile nachgebaut (Profilbild, Zahlen, Beiträge bzw. Titel, Ort, Info) mit einem Button zum echten Profil. Daten in `PROFILE`; die Zahlen sind eine Momentaufnahme.
+- Bilder: Screenshots meiner eigenen Profile und Poster von ankstudios.ch. Beiträge mit anderen Personen habe ich weggelassen.
+
 ## 10.12.2026 – Hover-Umriss
 - Interaktive Objekte bekommen beim Hover einen dezenten warmen Umriss (three.js `OutlinePass` über `EffectComposer`, mit MSAA). Die unsichtbare Trefferbox wird ausgeschlossen, sonst hätte sie einen eigenen Rahmen.
 - Nur auf Geräten mit Maus aktiv; Touch-Geräte rendern weiter direkt (kein Hover, mehr Leistung). Das frühere Aufleuchten ist schwächer eingestellt.

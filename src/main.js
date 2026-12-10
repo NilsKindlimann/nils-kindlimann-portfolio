@@ -177,6 +177,14 @@ function animateCurtain(to) { curtainAnim = { from: objects.window.userData.getC
 
 canvas.addEventListener('pointermove', (e) => {
   rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+  // Nahansicht Monitor: Karten unter der Maus durchstöbern
+  if (e.pointerType === 'mouse' && focused === objects.monitor && !drag) {
+    pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObject(objects.monitor.getObjectByName('screen'), false)[0];
+    canvas.style.cursor = hit && objects.monitor.userData.hover(hit.uv.x, hit.uv.y) ? 'pointer' : '';
+    return;
+  }
   if (e.pointerType !== 'mouse' || focused || drag) return;
   setHover(pick(e.clientX, e.clientY));
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
@@ -335,7 +343,7 @@ function updateSub() {
     const { i, n } = objects.sketchbook.userData.pageInfo();
     sub = `Seite ${i + 1} / ${n}`;
   } else if (focused === objects.phone) sub = 'Apps antippen';
-  else if (focused === objects.monitor) sub = `${objects.monitor.userData.tabInfo().host} · Seite anklicken öffnet sie`;
+  else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   $('#fb-sub').textContent = sub;
 }
 
