@@ -159,3 +159,28 @@ body.is-focused:not(.layout-mobile) .objnav { left: calc((100% - min(420px, 42vw
 /* Wetter-Fenster: Quellenangabe Open-Meteo (CC BY 4.0) */
 .credit { font-size: .78rem; opacity: .7; margin-top: 1rem; }
 .credit a { color: inherit; }
+
+/* ---------- Wetter: Chip in der Kopfzeile + Karte ---------- */
+.weather-btn {
+  pointer-events: auto; margin-left: auto; margin-right: .5rem; padding: .45rem .8rem; font: inherit; font-size: .85rem;
+  color: var(--paper, #f4efe6); border-radius: 999px; border: 1px solid rgba(244, 239, 230, .18);
+  background: rgba(20, 16, 14, .45); backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap;
+}
+.weather-btn:hover { background: rgba(244, 239, 230, .14); }
+.layout-mobile .hint ~ .weather-btn { margin-left: auto; }
+.weather-card {
+  position: fixed; z-index: 30; top: 4.2rem; right: 1rem; width: min(300px, calc(100vw - 2rem));
+  padding: 1rem 1.1rem .8rem; border-radius: 16px; background: var(--paper, #f4efe6); color: #1d1a17;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+}
+.weather-card[hidden] { display: none; }
+.wc-close { position: absolute; top: .4rem; right: .5rem; border: 0; background: none; font-size: 1.4rem; cursor: pointer; color: inherit; }
+.wc-place { margin: 0; font-size: .85rem; opacity: .7; }
+.wc-temp { margin: .1rem 0 .3rem; font-size: 2.4rem; font-weight: 700; line-height: 1.1; }
+.wc-temp span { display: block; font-size: 1rem; font-weight: 500; }
+.wc-meta { margin: .15rem 0; font-size: .85rem; }
+.wc-curtain {
+  margin-top: .7rem; padding: .5rem .9rem; border: 0; border-radius: 999px; font: inherit; font-size: .85rem;
+  background: #1d1a17; color: #f4efe6; cursor: pointer;
+}
+.weather-card .credit { margin-top: .7rem; }

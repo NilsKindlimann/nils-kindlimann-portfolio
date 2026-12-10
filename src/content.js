@@ -43,7 +43,8 @@ export const SECTIONS = {
     html: `<p>Media Engineer aus der Schweiz. Ich baue interaktive Websites und 3D-Erlebnisse im Browser.</p>`,
   },
   window: {
-    label: 'Fenster',
+    label: 'Wetter Zürich – Vorhang ziehen',
+    nav: false, // kein Tour-Punkt; Klick öffnet die Wetter-Karte
     title: 'Blick nach Zürich',
     teaser: 'Das Wetter draussen ist echt – live aus Zürich.',
     html: '<p>Das Fenster zeigt das aktuelle Wetter und die Tageszeit in Zürich (Open-Meteo API).</p>',
