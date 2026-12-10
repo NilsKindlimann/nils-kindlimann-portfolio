@@ -42,6 +42,7 @@ export function createRig(camera) {
 
   function fly(view, duration = 1.1) {
     if (reduced.matches) { set(view); return Promise.resolve(); }
+    anim?.resolve();
     return new Promise((resolve) => {
       anim = {
         t: 0, duration, resolve,

@@ -26,16 +26,24 @@
         <strong>Nils Kindlimann</strong><span>Media Engineer</span>
       </button>
       <p class="hint" id="hint">Klick auf einen Gegenstand auf dem Tisch</p>
+      <button class="light-btn" id="light-btn" type="button" aria-label="Licht an/aus" aria-pressed="true">💡</button>
     </header>
 
     <!-- Navigation (Tastatur, Screenreader, Mobile-Chips) -->
     <nav class="objnav" id="objnav" aria-label="Bereiche"></nav>
+
+    <!-- Mobile: Einstieg in die Wisch-Tour -->
+    <div class="tour-start" id="tour-start">
+      <button type="button" id="tour-start-btn">Tour starten <span aria-hidden="true">→</span></button>
+      <p>oder tippe auf einen Gegenstand</p>
+    </div>
 
     <!-- Hover-Label -->
     <div id="label" class="label" aria-hidden="true"></div>
 
     <!-- Inhalts-Panel -->
     <aside id="panel" class="panel" aria-hidden="true" aria-labelledby="panel-title" tabindex="-1">
+      <button class="sheet-handle" id="sheet-handle" type="button" aria-label="Inhalt vergrössern"></button>
       <button class="panel-back" id="panel-back" type="button">← Zurück zum Tisch <kbd>Esc</kbd></button>
       <div class="panel-body" id="panel-body"></div>
     </aside>
