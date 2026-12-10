@@ -27,6 +27,32 @@ function keysTexture() {
   return tex;
 }
 
+// Tastenbeleuchtung: leuchtende Ränder um die Tasten (emissiveMap), Stärke setzt main.js je nach Dunkelheit
+let glowTex = null;
+function keysGlowTexture() {
+  if (glowTex) return glowTex;
+  const { ctx, tex } = canvasTex(560, 220);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 560, 220);
+  const rows = [14, 14, 13, 12, 9];
+  rows.forEach((n, r) => {
+    const w = (560 - 16) / n;
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = '#ffffff';
+      rr(ctx, 8 + i * w + 1, 8 + r * 41 + 1, w - 2, 39, 6);
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      rr(ctx, 8 + i * w + 4, 8 + r * 41 + 4, w - 8, 33, 4);
+      ctx.fill();
+      ctx.fillStyle = '#9a9a9a';
+      ctx.fillRect(8 + i * w + w / 2 - 3, 8 + r * 41 + 17, 6, 5);
+    }
+  });
+  glowTex = tex;
+  return tex;
+}
+const keysMat = () => std('#ffffff', { map: keysTexture(), roughness: 0.6, emissive: '#cfe0ff', emissiveMap: keysGlowTexture(), emissiveIntensity: 0 });
+
 export function monitor() {
   const g = new THREE.Group();
   const body = rbox(1.0, 0.58, 0.035, 0.012, std('#18181a', { roughness: 0.45, metalness: 0.3 }));
@@ -307,7 +333,8 @@ export function monitor() {
 export function macbook() {
   const g = new THREE.Group();
   const base = slab(0.34, 0.24, 0.013, 0.014, alu());
-  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.115), std('#ffffff', { map: keysTexture(), roughness: 0.6 }));
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.115), keysMat());
+  keys.name = 'keys';
   keys.rotation.x = -Math.PI / 2;
   keys.position.set(0, 0.0134, -0.04);
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.07), std('#a9acb2', { roughness: 0.25, metalness: 0.4 }));
@@ -512,7 +539,8 @@ export function mouse() {
 export function keyboard() {
   const g = new THREE.Group();
   const base = slab(0.3, 0.115, 0.008, 0.01, alu());
-  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.105), std('#ffffff', { map: keysTexture(), roughness: 0.6 }));
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.105), keysMat());
+  keys.name = 'keys';
   keys.rotation.x = -Math.PI / 2;
   keys.position.y = 0.0084;
   g.add(base, keys);

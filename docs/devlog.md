@@ -10,6 +10,15 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - **Bug gefunden:** Die Link-Buttons im Handy haben nie etwas geöffnet. `createObject` kopiert die Hooks des Modells an die äussere Group, `main.js` setzt `onAction` aber erst danach und nur dort; das Modell rief sein eigenes, leeres `userData` auf. Lösung: Modelle holen Callbacks über `g.parent.userData`.
 - Look-Pass (PR #9) vorerst zurückgestellt, Stand ist wieder die Version davor.
 
+## 10.12.2026 – Dunkle Szene: nur Bildschirme, Mond und Katzenaugen
+![Nacht, Lampe aus, Vorhang offen](img/stand-dunkel.jpg)
+- Nachts mit ausgeschalteter Lampe wird es jetzt wirklich dunkel: Grundlicht fast auf null, Hintergrund schwarz. Ein Wert `dark` (Nacht × Lampe aus) steuert alles in `updateLighting()`.
+- **Bildschirme beleuchten die Szene:** je ein Punktlicht an Monitor (kühl), MacBook (blau) und Handy (rosa), das am Objekt hängt und so jedem Layout folgt.
+- **Tastaturbeleuchtung:** externe Tastatur und MacBook bekommen eine `emissiveMap` mit leuchtenden Tastenrändern.
+- **Mondstrahl:** Lichtschacht aus halbtransparenten, additiven Flächen ab dem Fenster, mit Verlauf als `alphaMap`. Nur nachts; Breite und Stärke folgen dem Vorhang, Wolken dämpfen ihn.
+- **Easter Egg:** im Dunkeln öffnet die schlafende Katze die Augen einen Spalt, sie leuchten und blinzeln.
+- Testen: `?zeit=22:30`, dann Lampe aus und Vorhang auf.
+
 ## 10.12.2026 – Echte Websites auf dem Monitor
 ![Live-Website auf dem Monitor, gescrollt](img/stand-monitor-live.jpg)
 - Frage: Kann man die Agentur-Seiten im Portfolio wirklich bedienen (scrollen, klicken)? Ja: meine beiden Seiten senden weder `X-Frame-Options` noch `frame-ancestors`, lassen sich also einbetten (anders als Instagram und LinkedIn).
