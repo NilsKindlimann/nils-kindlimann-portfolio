@@ -64,7 +64,7 @@ Sicherheit: Zugangsdaten nur in `.env` (nicht im Repo), Prepared Statements, Val
 - [x] Raycasting Hover/Klick, Kamerafahrt, Overlay-System, Zurück/Esc
 - [x] Mobile-Layout (Kamera, Touch, UI)
 - [ ] Blender: Modellieren, UV, Licht backen, Export glTF
-- [ ] Node-API + PostgreSQL-Schema (projects, gallery, messages)
+- [x] Node-API + PostgreSQL-Schema (videos, messages, counters) – 10.12.2026
 - [ ] Kontaktformular mit Validierung + Feedback
 - [ ] Admin-Seite (geschützt) zum Pflegen
 - [ ] GitHub-API-Feed auf dem Monitor

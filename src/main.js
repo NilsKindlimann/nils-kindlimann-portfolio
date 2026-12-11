@@ -1,5 +1,6 @@
 // Einstieg: Renderer, Szene, Interaktion (Hover/Klick/Tastatur), Panels.
 import { createLiveSite } from './live-site.js';
+import { loadVideos, sendContact, petCat } from './api.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -240,10 +241,66 @@ objects.monitor.userData.onChange = () => updateSub();
 objects.phone.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
   if (type === 'section') activate(byId(v));
-  if (type === 'contact') toggleInfo(true);
+  if (type === 'contact') openContact();
   if (type === 'cat') objects.cat.userData.pet();
   if (type === 'photo') takePhoto();
 };
+// ---------- Daten vom eigenen Server (Node.js + PostgreSQL) ----------
+// Videos für den Monitor kommen aus der Datenbank; ohne Server bleiben die aus content.js.
+loadVideos().then((list) => list && objects.monitor.userData.setVideos(list));
+
+// Katze: jedes Streicheln wird gezählt, die Gesamtzahl aller Besucher erscheint kurz oben
+const toastEl = $('#toast');
+let toastTimer = 0;
+function toast(text) {
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toastEl.hidden = true), 2600);
+}
+const petLocal = objects.cat.userData.pet;
+objects.cat.userData.pet = () => {
+  petLocal();
+  petCat().then((n) => n && toast(`🐾 Schon ${n.toLocaleString('de-CH')}× gestreichelt`));
+};
+
+// Kontaktformular: Dialog über dem Portfolio, sendet an POST /api/contact
+const contactDlg = $('#contact');
+const contactForm = $('#contact-form');
+function openContact() {
+  contactForm.querySelector('.contact-status').textContent = '';
+  contactDlg.showModal();
+  contactForm.elements.name.focus();
+}
+contactDlg.addEventListener('click', (e) => {
+  if (e.target === contactDlg || e.target.closest('[data-close]')) contactDlg.close();
+});
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-contact]')) openContact();
+});
+contactForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = contactForm.elements;
+  const status = contactForm.querySelector('.contact-status');
+  const btn = contactForm.querySelector('[type=submit]');
+  contactForm.querySelectorAll('[data-err]').forEach((el) => (el.textContent = ''));
+  btn.disabled = true;
+  status.textContent = 'Wird gesendet …';
+  const r = await sendContact({ name: f.name.value, email: f.email.value, message: f.message.value, website: f.website.value });
+  btn.disabled = false;
+  if (r.ok) {
+    contactForm.reset();
+    status.textContent = 'Danke! Deine Nachricht ist angekommen.';
+    setTimeout(() => contactDlg.open && contactDlg.close(), 2200);
+    return;
+  }
+  for (const [k, msg] of Object.entries(r.data.fields ?? {})) {
+    const el = contactForm.querySelector(`[data-err="${k}"]`);
+    if (el) el.textContent = msg;
+  }
+  status.textContent = r.data.error ?? 'Das hat nicht geklappt. Bitte später nochmal.';
+});
+
 // Kamera-App: Blitz und Screenshot der Szene als PNG
 function takePhoto() {
   renderer.render(scene, camera);
@@ -394,6 +451,8 @@ async function back() {
 $('#panel-back').addEventListener('click', () => toggleInfo(false));
 $('#home-btn').addEventListener('click', back);
 addEventListener('keydown', (e) => {
+  // Beim Tippen im Kontaktformular keine Tastenkürzel (Escape schliesst dort nur den Dialog)
+  if ($('#contact').open || e.target.closest?.('input, textarea')) return;
   if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
   if (e.key === 'ArrowRight') step(1);
   if (e.key === 'ArrowLeft') step(-1);

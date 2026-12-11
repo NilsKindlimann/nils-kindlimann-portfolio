@@ -29,9 +29,27 @@ Projekt im Modul **Interaktive Medien V** (FHGR, Multimedia Production, HS26).
 ## Setup
 ```bash
 npm install
-npm run dev      # Entwicklung: http://localhost:5173
-npm run build    # Produktion: dist/
+cp .env.example .env   # lokale Einstellungen (wird nicht committet)
+npm run db:up          # PostgreSQL lokal in Docker (Port 5433)
+npm run dev:api        # Node-Server mit API: http://localhost:3000
+npm run dev            # Website mit Hot Reload, leitet /api an den Server weiter
+npm test               # API- und Validierungstests (ohne Datenbank)
+npm run build          # Produktion: dist/
 ```
+Ohne laufenden Server funktioniert die Website trotzdem; Videos kommen dann aus `src/content.js`, das Kontaktformular meldet einen Fehler.
+
+## Backend
+Node.js (Express) + PostgreSQL in `server/`. Derselbe Server liefert in Produktion auch die gebaute Website aus.
+
+| Endpunkt | Zweck |
+|---|---|
+| `GET /api/health` | Server und Datenbank erreichbar? |
+| `GET /api/videos` | Video-Projekte für den Monitor (Tabelle `videos`) |
+| `POST /api/contact` | Kontaktformular aus der Mail-App im Handy (Tabelle `messages`), mit Validierung, Spam-Schutz und Rate-Limit |
+| `GET /api/cat`, `POST /api/cat/pet` | Wie oft die Katze schon gestreichelt wurde, über alle Besucher (Tabelle `counters`) |
+| `GET /api/messages` | Nachrichten lesen, nur mit `ADMIN_TOKEN` |
+
+Schema: [`server/schema.sql`](server/schema.sql). Deployment über Coolify auf Hetzner: [docs/deploy.md](docs/deploy.md).
 
 ## Prozess
 ![Skizze der Szene](docs/img/skizze-desk.jpg)

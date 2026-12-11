@@ -236,3 +236,35 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
   transition: opacity .35s ease, visibility 0s .35s;
 }
 .live-site.on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .35s ease; }
+
+/* Kontaktformular */
+.contact {
+  border: 0; border-radius: 18px; padding: 0; width: min(420px, calc(100vw - 2rem));
+  background: #f4efe6; color: #1d1a17; box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+}
+.contact::backdrop { background: rgba(10, 8, 6, .55); backdrop-filter: blur(2px); }
+.contact form { position: relative; display: grid; gap: .25rem; padding: 1.3rem 1.3rem 1.1rem; }
+.contact h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+.contact label { display: grid; gap: .25rem; font-size: .85rem; font-weight: 600; }
+.contact input, .contact textarea {
+  font: inherit; font-weight: 400; font-size: 1rem; padding: .6rem .7rem; border-radius: 10px;
+  border: 1px solid #d8cfc2; background: #fff; color: inherit; resize: vertical;
+}
+.contact input:focus-visible, .contact textarea:focus-visible { outline: 2px solid #e0a23e; outline-offset: 1px; }
+.contact small { min-height: 1em; color: #b3402c; font-size: .78rem; }
+.contact .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.contact-status { margin: .5rem 0 0; font-size: .9rem; min-height: 1.2em; }
+.btn-contact {
+  font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: .7rem 1.3rem;
+  background: #1d1a17; color: #f4efe6; cursor: pointer; justify-self: start;
+}
+.btn-contact:disabled { opacity: .5; cursor: default; }
+
+/* Kurze Meldung unten (z. B. Katzen-Zähler) */
+.toast {
+  position: fixed; z-index: 40; left: 50%; top: 4.5rem; transform: translateX(-50%);
+  background: rgba(20, 16, 13, .85); color: #f4efe6; padding: .5rem 1rem; border-radius: 999px;
+  font-size: .9rem; pointer-events: none; animation: toast-in .25s ease-out;
+}
+.toast[hidden] { display: none; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }

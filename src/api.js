@@ -1,0 +1,34 @@
+// Verbindung zum eigenen Node.js-Server (/api). Ist der Server nicht erreichbar,
+// läuft das Portfolio mit den Daten aus content.js weiter.
+async function request(path, { method = 'GET', body, timeout = 6000 } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const res = await fetch(`/api${path}`, {
+      method,
+      headers: body ? { 'content-type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctrl.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    return { ok: false, status: 0, data: { error: 'Server nicht erreichbar.' } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Video-Projekte aus der Datenbank (null = Server nicht erreichbar)
+export async function loadVideos() {
+  const r = await request('/videos');
+  return r.ok && Array.isArray(r.data) && r.data.length ? r.data : null;
+}
+
+export const sendContact = (form) => request('/contact', { method: 'POST', body: form });
+
+// Katze streicheln: gibt die neue Gesamtzahl zurück (oder null)
+export async function petCat() {
+  const r = await request('/cat/pet', { method: 'POST', timeout: 4000 });
+  return r.ok ? r.data.pets : null;
+}

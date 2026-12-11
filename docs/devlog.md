@@ -2,6 +2,16 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 10.12.2026 – Backend: Node.js + PostgreSQL, Deployment über Coolify
+- Vorher alle PRs (#1–#8, #10) einzeln per Squash auf `main` gemergt; #9 (Look-Pass) bleibt offen, weil ich ihn verworfen habe.
+- **Server** (`server/`): Express-App mit JSON-API, PostgreSQL über `pg` mit parametrisierten Abfragen. Das Schema wird beim Start angelegt (`CREATE TABLE IF NOT EXISTS`), die Videos beim ersten Start aus `content.js` übernommen. Danach sind sie in der Datenbank pflegbar.
+- **Kontaktformular:** Die Mail-App im Handy öffnet ein echtes Formular (`<dialog>`) über der Szene. Server prüft Name, E-Mail, Länge; Honigtopf-Feld gegen Bots; höchstens 5 Nachrichten pro 10 Minuten und IP. Lesen nur mit Admin-Token.
+- **Katzen-Zähler:** Jedes Streicheln wird in der Datenbank gezählt, die Gesamtzahl aller Besucher erscheint kurz oben. Kleine Funktion, zeigt aber Lesen und Schreiben in der DB direkt im Erlebnis.
+- **Ohne Server** läuft die Seite weiter (Daten aus `content.js`). Wichtig, weil die 3D-Szene nicht von der API abhängen soll.
+- **Tests:** `node --test` mit einer Fake-Datenbank im Speicher, damit sie in GitHub Actions ohne Postgres laufen. Zusätzlich lokal gegen echtes Postgres in Docker geprüft.
+- **Deployment:** Docker-Image (mehrstufig, läuft als Nicht-Root-User, Healthcheck) → ghcr.io → Coolify-Webhook. Gleiches Muster wie im Projekt WanderKrimi. Anleitung: [deploy.md](deploy.md).
+- Raster: Das Kriterium nennt «PHP/DB». Node.js + PostgreSQL erfüllt denselben Zweck (serverseitige Logik mit Datenbank); das begründe ich im Abgabeformular.
+
 ## 10.12.2026 – Monitor mit Browser-Tabs, echte Links
 ![Monitor mit zwei Tabs](img/stand-monitor-tabs.jpg)
 - Der Monitor zeigt jetzt einen Browser mit zwei Tabs: meine beiden Agenturen **ANK Studios** (ankstudios.ch) und **Add Motion** (motion.add-use.ch). Die Seiten sind Screenshots (`public/sites/`), der Browser-Rahmen wird auf ein Canvas gezeichnet. Daten in `SITES` (`content.js`).
