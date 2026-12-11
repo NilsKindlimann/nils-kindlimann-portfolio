@@ -2,6 +2,17 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Art Direction mit Concept Art, erstes Blender-Modell
+- **Erst die Richtung, dann die Modelle.** Der Look-Pass vom 9.12. ging direkt von einem Referenzbild in Code und fühlte sich nicht nach mir an. Diesmal zuerst drei Concept-Richtungen derselben Szene mit ChatGPT (gleiche Kamera, gleiches Layout): A warmer Abend, B skandinavisches Tageslicht, C Nachtstudio.
+- **Entscheid:** A als Hauptlook, C als Nachtversion. Die Seite wechselt ohnehin mit der Tageszeit, so passt beides zusammen und jedes Objekt wird nur einmal modelliert.
+
+  ![Concept A](img/concept/concept-a-warm-abend.jpg)
+  ![Concept C](img/concept/concept-c-nacht.jpg)
+
+- **Referenzblätter** pro Objekt (Vorder-, Seiten-, Draufsicht, 3/4) als Vorlage zum Modellieren: [Lampe](img/concept/ref-lampe.jpg), [Katze](img/concept/ref-katze.jpg).
+- **Lampe in Blender** (`blender/lamp.py`): per Python-Skript headless modelliert, nicht von Hand. Vorteil: Proportionen sind Zahlen im Skript, jede Änderung ist ein neuer Export in Sekunden, und das Modell ist im Git nachvollziehbar. Profil gedreht (Lathe), Kuppel als Superellipse, weich gerundeter Rand, Stiel leicht konisch.
+- **Einbau:** `src/models/gltf.js` lädt `public/models/lamp.glb` vor dem Aufbau der Szene. Das Licht kommt im Code dazu (sitzt im Schirm, der Schirm wirft Schatten nach unten). Benannte Teile wie vorher (`cap` leuchtet und wird vom Lichtschalter gedimmt), darum mussten Interaktion und Layout nicht angepasst werden. Fehlt die Datei, bleibt die gecodete Lampe.
+- **Gelernt:** Der Sheen-Anteil aus Blender wird im glTF exportiert und lässt den Schirm in three.js lila glänzen; ohne Sheen stimmt die Farbe. Im Abendlicht wirkt der Schirm noch zu dunkel, weil der Raum noch die alte dunkle Palette hat. Das löst der nächste Schritt (Raumfarben nach Concept A).
 ## 10.12.2026 – Backend: Node.js + PostgreSQL, Deployment über Coolify
 - Vorher alle PRs (#1–#8, #10) einzeln per Squash auf `main` gemergt; #9 (Look-Pass) bleibt offen, weil ich ihn verworfen habe.
 - **Server** (`server/`): Express-App mit JSON-API, PostgreSQL über `pg` mit parametrisierten Abfragen. Das Schema wird beim Start angelegt (`CREATE TABLE IF NOT EXISTS`), die Videos beim ersten Start aus `content.js` übernommen. Danach sind sie in der Datenbank pflegbar.
