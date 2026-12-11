@@ -9,7 +9,7 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
   ![Concept A](img/concept/concept-a-warm-abend.jpg)
   ![Concept C](img/concept/concept-c-nacht.jpg)
 
-- **Referenzblätter** pro Objekt (Vorder-, Seiten-, Draufsicht, 3/4) als Vorlage zum Modellieren: [Lampe](img/concept/ref-lampe.jpg), [Katze](img/concept/ref-katze.jpg).
+- **Referenzblätter** pro Objekt (Vorder-, Seiten-, Draufsicht, 3/4) als Vorlage zum Modellieren: [Lampe](img/concept/ref-lampe.jpg), [Katze](img/concept/ref-katze.jpg), [Stuhl und Monitor](img/concept/ref-stuhl-monitor.jpg).
 - **Lampe in Blender** (`blender/lamp.py`): per Python-Skript headless modelliert, nicht von Hand. Vorteil: Proportionen sind Zahlen im Skript, jede Änderung ist ein neuer Export in Sekunden, und das Modell ist im Git nachvollziehbar. Profil gedreht (Lathe), Kuppel als Superellipse, weich gerundeter Rand, Stiel leicht konisch.
 - **Einbau:** `src/models/gltf.js` lädt `public/models/lamp.glb` vor dem Aufbau der Szene. Das Licht kommt im Code dazu (sitzt im Schirm, der Schirm wirft Schatten nach unten). Benannte Teile wie vorher (`cap` leuchtet und wird vom Lichtschalter gedimmt), darum mussten Interaktion und Layout nicht angepasst werden. Fehlt die Datei, bleibt die gecodete Lampe.
 - **Gelernt:** Der Sheen-Anteil aus Blender wird im glTF exportiert und lässt den Schirm in three.js lila glänzen; ohne Sheen stimmt die Farbe. Im Abendlicht wirkt der Schirm noch zu dunkel, weil der Raum noch die alte dunkle Palette hat. Das löst der nächste Schritt (Raumfarben nach Concept A).
