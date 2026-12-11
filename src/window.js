@@ -61,10 +61,18 @@ export function createWindow() {
   // ---------- Vorhang: zwei Stoffbahnen, per Ziehen zu öffnen ----------
   // Jede Bahn hat ihren Ursprung an der Aussenkante; Öffnen = in x stauchen, Falten werden tiefer.
   const rodY = height + t + 0.07;
+  // Vorhang vor Fensterbank (bis z 0.12) und Wetter-Display (bis ~0.095) hängen: die Falten schwingen
+  // beim Öffnen bis ±3.6 cm in der Tiefe und gingen vorher durch beide hindurch.
+  const curtainZ = 0.165;
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, width + 0.34, 8), new THREE.MeshStandardMaterial({ color: '#3a2f27', roughness: 0.5 }));
   rod.rotation.z = Math.PI / 2;
-  rod.position.set(0, rodY, 0.08);
+  rod.position.set(0, rodY, curtainZ);
   g.add(rod);
+  for (const sx of [-1, 1]) { // Wandhalter für die Stange
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, curtainZ), rod.material);
+    bracket.position.set(sx * (width / 2 + 0.14), rodY, curtainZ / 2);
+    g.add(bracket);
+  }
 
   const clothMat = new THREE.MeshStandardMaterial({ color: '#b5543c', roughness: 0.95, side: THREE.DoubleSide });
   const panelW = width / 2 + t + 0.06;
@@ -75,7 +83,7 @@ export function createWindow() {
     geo.translate(-side * panelW / 2, -panelH / 2, 0); // Ursprung an der Aussenkante oben
     const base = Float32Array.from(geo.attributes.position.array);
     const m = new THREE.Mesh(geo, clothMat);
-    m.position.set(side * (width / 2 + t + 0.1), rodY, 0.075);
+    m.position.set(side * (width / 2 + t + 0.1), rodY, curtainZ);
     m.castShadow = true;
     m.name = side < 0 ? 'curtain-L' : 'curtain-R';
     m.userData.curtain = side;

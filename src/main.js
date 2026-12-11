@@ -576,9 +576,10 @@ function updateLighting() {
   objects.cat.userData.setDark?.(dark);
   // Mondstrahl: nur nachts, breiter je weiter der Vorhang offen ist, bei Wolken schwächer
   const open = objects.window.userData.getCurtain();
-  moonBeam.grp.visible = night > 0.05;
+  // Vorhang zu = kein Strahl; vorher blieb ein Rest sichtbar und schien durch den Stoff
+  moonBeam.grp.visible = night > 0.05 && open > 0.02;
   moonBeam.grp.scale.x = 0.12 + 0.88 * open;
-  moonBeam.mat.opacity = night * (0.03 + 0.11 * open) * (lampOn ? 0.45 : 1) * (1 - grey * 0.4);
+  moonBeam.mat.opacity = night * 0.14 * open * (lampOn ? 0.45 : 1) * (1 - grey * 0.4);
   windowLight.intensity += dark * 0.55 * (0.15 + 0.85 * open) * (1 - grey * 0.4);
   scene.fog.color.copy(scene.background);
 }
