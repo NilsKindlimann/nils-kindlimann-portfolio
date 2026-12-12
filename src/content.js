@@ -42,6 +42,30 @@ export const VIDEOS = [
   { title: 'Hermès', tag: 'Brand-Kampagne · Markenstudie', text: 'Ein Promovideo rund um die Birkin-Bag und die ikonischen Seidenscarfs – konzipiert als High-End-Markenstudie.', img: 'videos/hermes.webp', yt: '-LxYmhg8IkY', url: 'https://www.youtube.com/watch?v=-LxYmhg8IkY' },
 ];
 
+// Skills & Lebenslauf: Quelle für das macOS auf dem MacBook und das Info-Panel.
+// Nur belegte Angaben (LinkedIn, Agentur-Seiten). TODO Nils: Jahre und weitere Stationen ergänzen.
+export const SKILLS = [
+  { group: 'code', label: 'Code', items: ['JavaScript', 'three.js', 'Node.js', 'PostgreSQL'] },
+  { group: 'motion', label: '3D & Motion', items: ['Blender', 'Motion Design', 'Animation'] },
+  { group: 'design', label: 'Design', items: ['UX/UI', 'Branding'] },
+  { group: 'film', label: 'Film', items: ['Regie', 'Kurzfilm'] },
+];
+
+export const CV = {
+  name: 'Nils Kindlimann',
+  role: 'Media Engineer',
+  place: 'Wald (ZH), Schweiz',
+  about: 'Nils bringt Struktur ins Chaos. Mit einem Hintergrund in Medientechnik, Branding und Filmregie sorgt er dafür, dass Projekte nicht nur gut aussehen – sondern auch fertig werden.',
+  education: [
+    { when: 'seit 2024', what: 'BSc Multimedia Production (Media Engineering)', where: 'FHGR Fachhochschule Graubünden, Chur' },
+  ],
+  work: [
+    { when: '', what: 'Motion Design & 3D', where: 'ANK Studios, Zürich', url: 'https://ankstudios.ch' },
+    { when: '', what: 'Motion Design & Video', where: 'Add Motion, Wald ZH', url: 'https://motion.add-use.ch' },
+    { when: '', what: 'Eigene Video-Projekte: Kurzfilm, Kampagnen, 3D', where: 'NK Studios', url: 'https://nkstudios.ch' },
+  ],
+};
+
 // Browser-Tabs auf dem Monitor: meine zwei Agenturen (img = Screenshot in public/) und die Video-Ansicht.
 export const SITES = [
   { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
@@ -74,12 +98,15 @@ export const SECTIONS = {
   macbook: {
     label: 'Skills & CV',
     title: 'Skillset & Lebenslauf',
-    teaser: 'Womit ich arbeite und wo ich herkomme.',
+    teaser: CV.about,
     html: `
+      <p>Auf dem MacBook läuft ein kleines macOS: Lebenslauf, skills.js und Terminal lassen sich öffnen.</p>
       <h3>Skills</h3>
-      <ul class="tags"><li>JavaScript</li><li>three.js</li><li>Node.js</li><li>PostgreSQL</li><li>Blender</li><li>UX/UI</li></ul>
+      ${SKILLS.map((g) => `<p><strong>${g.label}</strong></p><ul class="tags">${g.items.map((i) => `<li>${i}</li>`).join('')}</ul>`).join('')}
       <h3>Lebenslauf</h3>
-      <p>Bachelor Multimedia Production (Media Engineering), FHGR – Platzhalter.</p>`,
+      <ul class="cards">
+        ${[...CV.education, ...CV.work].map((e) => `<li><strong>${e.what}</strong><span>${[e.where, e.when].filter(Boolean).join(' · ')}</span></li>`).join('')}
+      </ul>`,
   },
   phone: {
     label: 'Kontakt',
