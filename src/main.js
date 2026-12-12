@@ -710,28 +710,46 @@ function flipCard(obj) {
   if (card) flip = { card, t: 0, y: card.position.y };
 }
 
-// ---------- Handy: ein zufälliger Gegenstand pulsiert, damit klar ist, was man antippen kann ----------
-const PULSE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'cat'];
-let pulse = null;
-function stopPulse() {
-  if (pulse) { pulse.obj.scale.setScalar(pulse.base); pulse.obj.position.y = pulse.y; }
-  pulse = null;
-}
+// ---------- Handy: ein Gegenstand leuchtet, damit klar ist, was man antippen kann ----------
+// Ein warmer Lichtfleck flach auf dem Tisch unter dem Objekt (wie ein Spot), atmet ruhig.
+// Pro Besuch ein zufälliger Gegenstand; nach dem ersten Antippen ist die Einladung erledigt.
+const GLOW_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card'];
+const glowTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,220,160,1)');
+  r.addColorStop(0.45, 'rgba(255,200,130,.55)');
+  r.addColorStop(1, 'rgba(255,190,120,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+  map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0,
+  polygonOffset: true, polygonOffsetFactor: -2,
+}));
+glow.rotation.x = -Math.PI / 2;
+glow.renderOrder = 5;
+glow.visible = false;
+scene.add(glow);
+let glowObj = null;
+let glowDone = false;
+let glowT = 0;
+function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  if (focused || !isMobileLayout() || rig.busy) { stopPulse(); return; }
-  if (!pulse || pulse.t > 3.2) {
-    const prev = pulse?.obj.userData.id;
-    stopPulse();
-    const ids = PULSE_IDS.filter((id) => id !== prev && byId(id));
-    const obj = byId(ids[Math.floor(Math.random() * ids.length)]);
-    if (!obj) return;
-    pulse = { obj, base: obj.scale.x, y: obj.position.y, t: 0 };
-  }
-  pulse.t += dt;
-  // zwei sanfte Atemzüge, dann Pause
-  const k = pulse.t < 2 ? Math.sin((pulse.t / 2) * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5 : 0;
-  pulse.obj.scale.setScalar(pulse.base * (1 + 0.08 * k));
-  pulse.obj.position.y = pulse.y + 0.02 * k; // hebt sich leicht an
+  const show = !glowDone && !focused && isMobileLayout() && !rig.busy;
+  if (!show) { glow.visible = false; return; }
+  if (!glowObj) glowObj = byId(GLOW_IDS[Math.floor(Math.random() * GLOW_IDS.length)]);
+  if (!glowObj) return;
+  const { center, size } = focusInfo(glowObj);
+  const s = Math.max(size.x, size.z) * 2.2;
+  glow.position.set(center.x, 0.004, center.z);
+  glow.scale.set(s, s, 1);
+  glowT += dt;
+  glow.material.opacity = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(glowT * 2.2)); // ruhiges Atmen
+  glow.visible = true;
 }
 
 // ---------- Resize & Loop ----------
@@ -747,7 +765,6 @@ function resize() {
   document.body.classList.toggle('layout-mobile', name === 'mobile');
   if (name !== currentLayout) {
     currentLayout = name;
-    stopPulse();
     layouter.apply(name);
     scene.updateMatrixWorld(true);
     if (focused) {

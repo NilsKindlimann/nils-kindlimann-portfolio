@@ -50,12 +50,13 @@ export const LAYOUTS = {
       card: { p: [0.07, 0, 0.36], r: 0.12, s: 1.1 },
       mug: { p: [0.28, 0, 0.3], s: 0.85 },
       mouse: { p: [0, 0, 0], s: 0 }, // auf dem Handy weggelassen
-      window: { p: [-0.05, 0.36, -0.88], s: 0.72 },
+      window: { p: [-0.5, 0.36, -0.88], s: 0.72 }, // ganz links, nicht mittig hinter dem Monitor
       cat: { p: [-0.3, 0, 0.5], r: 0.7, s: 0.7 },
       shelf: { p: [0.62, -0.75, -0.76], s: 0.8 },
     },
     // pov = Blick aus Augenhöhe am Tisch; Handy neigen dreht den Blick statt um den Tisch zu kreisen
-    overview: { pos: [0, 0.62, 1.32], target: [0, 0.1, -0.3], fov: 72, pov: true },
+    // tief am Tisch: man sieht knapp alles und schaut mit dem Handy hoch/runter
+    overview: { pos: [0, 0.34, 1.3], target: [0, 0.14, -0.4], fov: 72, pov: true },
     // Start: von oben auf den Tisch, dann gleitet die Kamera auf Augenhöhe
     intro: { pos: [0, 1.95, 1.7], target: [0, 0.04, -0.12], fov: 54 },
   },

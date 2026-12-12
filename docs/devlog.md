@@ -2,6 +2,14 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Handy: tiefer sitzen, ein Leuchten, «Zurück zum Tisch»
+- **Feedback:** Umschauen fühlt sich gut an. Statt wechselnd pulsierender Objekte nur ein leuchtendes. Ein klar beschrifteter Weg zurück aus der Nahansicht. Hoch/runter neigen soll stärker wirken, die Kamera viel tiefer sitzen (knapp alles im Bild), das Fenster nach ganz links.
+- **Leuchten:** Pro Besuch leuchtet ein zufälliger Gegenstand, als warmer Lichtfleck flach auf dem Tisch darunter (atmet ruhig). Erst als Schein hinter dem Objekt versucht: der schnitt als harte Kante in den Tisch oder lag als Schleier über dem Objekt. Nach dem ersten Antippen verschwindet er.
+- **Zurück:** Das ✕ in der Leiste heisst jetzt «← Zurück zum Tisch» (Handy und Desktop).
+- **Kamera:** Augenhöhe gesenkt (y 0.34 statt 0.62). Hoch/runter jetzt ±16° statt ±8°: hoch sieht man Fenster und Regal, runter den Tisch.
+- **Fenster:** im Handy-Layout ganz links statt mittig hinter dem Monitor.
+- **Cache:** Der Server schickte `index.html` mit 1 h Cache. Darum zeigte das iPhone nach dem Deploy noch «Tour starten». HTML kommt jetzt mit `no-cache`, die Assets bleiben lange gecacht (Dateinamen mit Hash).
+
 ## 12.12.2026 – Handy: entdecken statt Tour
 - **Feedback:** Kein «Tour starten». Stattdessen sollen Besucher selbst einen Gegenstand antippen, aus der Augenhöhe starten und mit dem Handy umschauen. Entscheidungen per Rückfrage geklärt.
 - **Einladung:** Unten steht nur «Tippe auf einen Gegenstand». Dazu pulsiert alle ~3 s ein anderer zufälliger Gegenstand (8 % grösser, 2 cm angehoben), damit klar ist, was antippbar ist. Stoppt, sobald etwas geöffnet ist.
