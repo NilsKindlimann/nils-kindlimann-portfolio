@@ -81,8 +81,10 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
   if (distDir && existsSync(distDir)) {
     app.use(express.static(distDir, { index: 'index.html', maxAge: '1h', setHeaders: (res, p) => {
       if (p.includes('/assets/')) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+      // HTML immer neu prüfen, sonst sieht man nach einem Deploy bis zu 1 h die alte Version
+      else if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache');
     } }));
-    app.get(/^(?!\/api\/).*/, (req, res) => res.sendFile('index.html', { root: distDir }));
+    app.get(/^(?!\/api\/).*/, (req, res) => res.set('Cache-Control', 'no-cache').sendFile('index.html', { root: distDir }));
   }
 
   // Ungültiges JSON und andere Fehler

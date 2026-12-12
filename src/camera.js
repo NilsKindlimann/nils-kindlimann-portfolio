@@ -92,7 +92,7 @@ export function createRig(camera) {
   const ORBIT_PITCH = THREE.MathUtils.degToRad(5); // Maus ganz oben/unten
   function setParallax(x, y) { parallax.set(x, y); }
   const POV_YAW = THREE.MathUtils.degToRad(18); // Handy-Ansicht: so weit dreht der Blick zur Seite
-  const POV_PITCH = THREE.MathUtils.degToRad(8); // und hoch/runter
+  const POV_PITCH = THREE.MathUtils.degToRad(16); // und hoch/runter (tiefer Blick: hoch zum Regal, runter auf den Tisch)
   // Übersicht: angehovertes Objekt langsam in die Bildmitte nehmen (null = zurück zur Tischmitte)
   let look = null;
   const TRUCK = 0.45; // wie weit die Kamera zum Objekt gleitet (1 = Objekt genau in der Mitte)
@@ -132,7 +132,7 @@ export function createRig(camera) {
         // und lehnt sich nur leicht mit.
         orb.setFromVector3(base.target.clone().sub(base.pos));
         orb.theta -= parallax.x * POV_YAW;
-        orb.phi = THREE.MathUtils.clamp(orb.phi + parallax.y * POV_PITCH, 0.6, 2.2);
+        orb.phi = THREE.MathUtils.clamp(orb.phi + parallax.y * POV_PITCH, 0.9, 2.1);
         const lean = new THREE.Vector3(parallax.x * 0.04, 0, 0);
         camera.position.lerp(base.pos.clone().add(lean), 1 - Math.exp(-dt * 2.2));
         const goalTarget = new THREE.Vector3().setFromSpherical(orb).add(base.pos);

@@ -406,3 +406,5 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 
 /* Handy: kein Vor/Zurück zwischen Objekten, zurück zum Tisch und neu antippen */
 .layout-mobile .focusbar [data-step], .layout-mobile #fb-dots { display: none; }
+/* Klar beschrifteter Weg zurück aus der Nahansicht */
+.focusbar > button.fb-back { width: auto; padding: 0 .9rem; border-radius: 999px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
