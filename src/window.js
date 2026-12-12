@@ -61,10 +61,18 @@ export function createWindow() {
   // ---------- Vorhang: zwei Stoffbahnen, per Ziehen zu öffnen ----------
   // Jede Bahn hat ihren Ursprung an der Aussenkante; Öffnen = in x stauchen, Falten werden tiefer.
   const rodY = height + t + 0.07;
+  // Vorhang vor Fensterbank (bis z 0.12) und Wetter-Display (bis ~0.095) hängen: die Falten schwingen
+  // beim Öffnen bis ±3.6 cm in der Tiefe und gingen vorher durch beide hindurch.
+  const curtainZ = 0.165;
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, width + 0.34, 8), new THREE.MeshStandardMaterial({ color: '#3a2f27', roughness: 0.5 }));
   rod.rotation.z = Math.PI / 2;
-  rod.position.set(0, rodY, 0.08);
+  rod.position.set(0, rodY, curtainZ);
   g.add(rod);
+  for (const sx of [-1, 1]) { // Wandhalter für die Stange
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, curtainZ), rod.material);
+    bracket.position.set(sx * (width / 2 + 0.14), rodY, curtainZ / 2);
+    g.add(bracket);
+  }
 
   const clothMat = new THREE.MeshStandardMaterial({ color: '#b5543c', roughness: 0.95, side: THREE.DoubleSide });
   const panelW = width / 2 + t + 0.06;
@@ -75,7 +83,7 @@ export function createWindow() {
     geo.translate(-side * panelW / 2, -panelH / 2, 0); // Ursprung an der Aussenkante oben
     const base = Float32Array.from(geo.attributes.position.array);
     const m = new THREE.Mesh(geo, clothMat);
-    m.position.set(side * (width / 2 + t + 0.1), rodY, 0.075);
+    m.position.set(side * (width / 2 + t + 0.1), rodY, curtainZ);
     m.castShadow = true;
     m.name = side < 0 ? 'curtain-L' : 'curtain-R';
     m.userData.curtain = side;
@@ -103,26 +111,85 @@ export function createWindow() {
 
   // ---------- Wetter-Display auf der Fensterbank (Ort, Temperatur, Zeit) ----------
   const dCanvas = document.createElement('canvas');
-  dCanvas.width = 256;
-  dCanvas.height = 128;
+  dCanvas.width = 512; // doppelte Auflösung, damit Schrift aus der Distanz nicht flimmert
+  dCanvas.height = 256;
   const dctx = dCanvas.getContext('2d');
   const dTex = new THREE.CanvasTexture(dCanvas);
   dTex.colorSpace = THREE.SRGBColorSpace;
+  dTex.anisotropy = 8;
   const display = new THREE.Group();
   display.name = 'display';
   const dBody = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.09, 0.025), new THREE.MeshStandardMaterial({ color: '#2a2a2d', roughness: 0.4 }));
   dBody.castShadow = true;
-  const dScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.155, 0.0775), new THREE.MeshBasicMaterial({ map: dTex, toneMapped: false }));
-  dScreen.position.z = 0.0126;
+  const dScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.155, 0.0775), new THREE.MeshBasicMaterial({ map: dTex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  // Abstand zur Gehäusefront: bei 0.1 mm kämpfen beide Flächen um die Tiefe (Z-Fighting) und flackern
+  dScreen.position.z = 0.0125 + 0.0015;
   display.add(dBody, dScreen);
   display.position.set(width / 2 - 0.05, -t + 0.045, 0.08);
   display.rotation.x = -0.12;
   g.add(display);
 
-  const ICON = { clear: '☀', cloudy: '⛅', overcast: '☁', fog: '🌫', rain: '🌧', snow: '❄', storm: '⛈' };
+  // Wettersymbole selbst gezeichnet statt Emoji: sehen auf jedem System gleich aus, nachts mit Mond
+  function sun(x, y, r) {
+    dctx.fillStyle = '#ffc94a';
+    dctx.beginPath(); dctx.arc(x, y, r, 0, Math.PI * 2); dctx.fill();
+    dctx.strokeStyle = '#ffc94a'; dctx.lineWidth = r * 0.22; dctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      dctx.beginPath();
+      dctx.moveTo(x + Math.cos(a) * r * 1.35, y + Math.sin(a) * r * 1.35);
+      dctx.lineTo(x + Math.cos(a) * r * 1.75, y + Math.sin(a) * r * 1.75);
+      dctx.stroke();
+    }
+  }
+  function moon(x, y, r) {
+    dctx.save();
+    dctx.fillStyle = '#e8ecf5';
+    dctx.beginPath(); dctx.arc(x, y, r, 0, Math.PI * 2); dctx.fill();
+    dctx.globalCompositeOperation = 'destination-out';
+    dctx.beginPath(); dctx.arc(x + r * 0.55, y - r * 0.35, r * 0.85, 0, Math.PI * 2); dctx.fill();
+    dctx.restore();
+  }
+  function cloud(x, y, s, color) {
+    dctx.fillStyle = color;
+    dctx.beginPath();
+    dctx.arc(x - s * 0.55, y + s * 0.1, s * 0.42, 0, Math.PI * 2);
+    dctx.arc(x, y - s * 0.15, s * 0.58, 0, Math.PI * 2);
+    dctx.arc(x + s * 0.6, y + s * 0.12, s * 0.4, 0, Math.PI * 2);
+    dctx.rect(x - s * 0.55, y + s * 0.1, s * 1.15, s * 0.42);
+    dctx.fill();
+  }
+  function drops(x, y, s, color, snow) {
+    dctx.fillStyle = color; dctx.strokeStyle = color; dctx.lineWidth = s * 0.09; dctx.lineCap = 'round';
+    for (let i = -1; i <= 1; i++) {
+      const dx = x + i * s * 0.42, dy = y + (i === 0 ? s * 0.18 : 0);
+      if (snow) { dctx.beginPath(); dctx.arc(dx, dy, s * 0.09, 0, Math.PI * 2); dctx.fill(); }
+      else { dctx.beginPath(); dctx.moveTo(dx, dy); dctx.lineTo(dx - s * 0.1, dy + s * 0.28); dctx.stroke(); }
+    }
+  }
+  function drawIcon(state, night, x, y) {
+    const s = 64;
+    const sky = (dx, dy, r) => (night ? moon(x + dx, y + dy, r) : sun(x + dx, y + dy, r));
+    if (state === 'clear') return sky(0, 0, night ? 30 : 24);
+    if (state === 'cloudy') { sky(-16, -16, night ? 22 : 17); return cloud(x + 8, y + 10, s * 0.62, '#d9dee6'); }
+    if (state === 'fog') {
+      dctx.strokeStyle = '#aab3bf'; dctx.lineWidth = 7; dctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { dctx.beginPath(); dctx.moveTo(x - 34 + i * 6, y - 18 + i * 18); dctx.lineTo(x + 34 - i * 4, y - 18 + i * 18); dctx.stroke(); }
+      return;
+    }
+    const dark = state === 'storm' ? '#7f8894' : '#c3cad4';
+    cloud(x, y - 8, s * 0.68, dark);
+    if (state === 'rain') drops(x, y + 30, s * 0.6, '#5fb4ff');
+    if (state === 'snow') drops(x, y + 32, s * 0.6, '#ffffff', true);
+    if (state === 'storm') {
+      dctx.fillStyle = '#ffd34a';
+      dctx.beginPath(); dctx.moveTo(x + 4, y + 18); dctx.lineTo(x - 12, y + 44); dctx.lineTo(x, y + 44); dctx.lineTo(x - 8, y + 64); dctx.lineTo(x + 14, y + 36); dctx.lineTo(x + 2, y + 36); dctx.closePath(); dctx.fill();
+    }
+  }
   function drawDisplay() {
     if (!weather) return;
     const night = daylight(weather) < 0.3;
+    dctx.setTransform(2, 0, 0, 2, 0, 0); // gezeichnet in 256×128, Canvas ist 512×256
     dctx.fillStyle = '#10141a';
     dctx.fillRect(0, 0, 256, 128);
     dctx.fillStyle = '#7fd1ff';
@@ -138,11 +205,8 @@ export function createWindow() {
     dctx.fillStyle = '#ffffff';
     dctx.font = '700 64px system-ui, sans-serif';
     dctx.fillText(weather.temp == null ? '--°' : `${weather.temp}°`, 12, 44);
-    dctx.font = '48px system-ui, sans-serif';
-    dctx.textAlign = 'right';
-    const icon = night && weather.state === 'clear' ? '☾' : ICON[weather.state] ?? '☁';
-    dctx.fillText(icon, 242, 50);
-    dctx.textAlign = 'left';
+    drawIcon(weather.state ?? 'overcast', night, 206, 78);
+    dctx.setTransform(1, 0, 0, 1, 0, 0);
     dTex.needsUpdate = true;
   }
 
