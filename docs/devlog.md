@@ -2,6 +2,22 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 13.12.2026 – Nichts blockiert mehr das Antippen
+- **Problem:** Am Handy liess sich das MacBook kaum antippen, die Katze war im Weg.
+- **Ursache 1:** Jedes Objekt hat eine unsichtbare, grössere Trefferbox (damit kleine Dinge leicht zu treffen sind). Der erste Treffer gewann, auch wenn es nur die Box der Katze vor dem MacBook war. Jetzt gewinnt sichtbare Geometrie. Die Boxen zählen nur, wenn man knapp daneben tippt, und dann die kleinste.
+- **Ursache 2:** Die schwebenden «z» der schlafenden Katze sind Sprites und fingen Klicks ab. Sie liegen genau vor dem MacBook. Jetzt ohne Raycast.
+- **Ursache 3:** Der Hinweistext unten am Handy lag als volle Breite über der Szene. Jetzt `pointer-events: none`.
+- **Prüfung:** Ein Skript nimmt pro Objekt bis zu 300 Punkte auf der sichtbaren Oberfläche, projiziert sie auf den Bildschirm und prüft, ob ein Tippen dort das Objekt trifft und kein HTML-Element darüber liegt. Handy: MacBook 98 %, Handy/Karte/Katze/Skizzenbuch 100 %, Lampe 96 %. Desktop: alle Inhaltsobjekte 100 %. Rest sind echte Überdeckungen (Monitorfuss hinter dem MacBook, Stadt hinter dem Fenster).
+- **Handy-Layout:** Handy weg von der Katze, Skizzenbuch vor die Lampe, Katze vorne links.
+- **Katze und Fenster am Handy:** keine Nahansicht und keine Karte über der Szene. Die Katze schnurrt, das Fenster öffnet/schliesst direkt den Vorhang. Das Wetter bleibt oben im Knopf.
+
+## 12.12.2026 – Handy: Gesten und Gesten-Hinweise
+- **Visitenkarte:** Wischen/Ziehen dreht die Karte um die Längsachse, mit Schwung, und sie rollt flach auf eine Seite aus. Neue Rückseite (dunkel, «NK», nkstudios.ch). Beim Öffnen hebt sie sich 5 cm an, damit sie beim Drehen nicht in den Tisch taucht.
+- **MacBook am Handy:** Kamera steht genau gerade vor dem Bildschirm (entlang der Bildschirm-Normalen), Bildschirm Kante an Kante. Vorher schräg, weil das MacBook auf dem Tisch gedreht steht.
+- **Skizzenbuch am Handy:** nur die rechte Seite (aktuelle Skizze) füllt das Bild statt der ganzen Doppelseite. Wischen blättert. Grund, warum Wischen am iPhone nicht ging: Der Canvas hatte `touch-action: manipulation`, Safari nahm horizontales Wischen als eigenes Scrollen und brach die Pointer-Events ab. Jetzt `touch-action: none`.
+- **Zurück per Hochwischen:** In der Nahansicht am Handy nach oben wischen = zurück zum Tisch, wie die Home-Geste. Ein Griff mit «Nach oben wischen» über der Leiste lädt dazu ein. Nicht vom untersten Rand aus (dort gehört die Geste dem System).
+- **Gesten-Hinweise:** `src/gesture-hint.js`, ein weisser Berührungspunkt mit Animation (antippen, wischen, ziehen) und kurzem Text direkt beim Objekt: «Antippen» beim leuchtenden Gegenstand, «Wischen zum Drehen/Blättern», «Fenster ziehen», «App antippen», «Tab wechseln» (am Handy über der Leiste). Einmal pro Objekt, verschwindet bei der ersten Berührung.
+
 ## 12.12.2026 – Handy: tiefer sitzen, ein Leuchten, «Zurück zum Tisch»
 - **Feedback:** Umschauen fühlt sich gut an. Statt wechselnd pulsierender Objekte nur ein leuchtendes. Ein klar beschrifteter Weg zurück aus der Nahansicht. Hoch/runter neigen soll stärker wirken, die Kamera viel tiefer sitzen (knapp alles im Bild), das Fenster nach ganz links.
 - **Leuchten:** Pro Besuch leuchtet ein zufälliger Gegenstand, als warmer Lichtfleck flach auf dem Tisch darunter (atmet ruhig). Erst als Schein hinter dem Objekt versucht: der schnitt als harte Kante in den Tisch oder lag als Schleier über dem Objekt. Nach dem ersten Antippen verschwindet er.

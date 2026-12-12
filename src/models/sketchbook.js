@@ -218,10 +218,13 @@ export function createSketchbook() {
       l.pivot.rotation.z = l.a;
     });
   };
-  g.userData.focusBox = () => {
+  g.userData.focusBox = (mobile) => {
     const p = g.parent;
     const s = p.scale.x;
-    return { center: new THREE.Vector3(p.position.x, p.position.y + 0.36 * s, p.position.z), size: new THREE.Vector3(BW * 2 * s, BD * 0.9 * s, 0.05), fill: 0.78 };
+    const center = new THREE.Vector3(p.position.x, p.position.y + 0.36 * s, p.position.z);
+    // Handy: nur die rechte Seite (die aktuelle Skizze) füllt das Bild, nicht die ganze Doppelseite
+    if (mobile) return { center: center.add(new THREE.Vector3(BW / 2 * s, 0, 0)), size: new THREE.Vector3(BW * s, BD * 0.9 * s, 0.05), wFill: 0.96 };
+    return { center, size: new THREE.Vector3(BW * 2 * s, BD * 0.9 * s, 0.05), fill: 0.78 };
   };
   return g;
 }

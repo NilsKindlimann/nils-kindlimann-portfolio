@@ -13,6 +13,7 @@ import { createScreenCursor } from './screen-cursor.js';
 import { loadModels } from './models/gltf.js';
 import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
+import { createGestureHint } from './gesture-hint.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
@@ -151,11 +152,16 @@ for (const obj of interactive) obj.traverse((m) => {
 function pick(clientX, clientY) {
   pointer.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects(interactive, true)[0];
-  if (!hit) return null;
-  let o = hit.object;
-  while (o && !o.userData.id) o = o.parent;
-  return o;
+  const hits = raycaster.intersectObjects(interactive, true);
+  const owner = (m) => { while (m && !m.userData.id) m = m.parent; return m; };
+  // Sichtbare Geometrie gewinnt: was man sieht, tippt man an. Die unsichtbaren, grösseren Trefferboxen
+  // helfen nur, wenn der Finger knapp daneben liegt – so kann keine Box ein Objekt dahinter blockieren.
+  const seen = hits.find((h) => !h.object.userData.hitProxy);
+  if (seen) return owner(seen.object);
+  // Nur Boxen getroffen: die kleinste nehmen (kleine Objekte wie Handy und Karte zuerst)
+  const vol = (m) => { const p = m.geometry.parameters; return p.width * p.height * p.depth; };
+  const box = hits.filter((h) => h.object.userData.hitProxy).sort((a, b) => vol(a.object) - vol(b.object))[0];
+  return box ? owner(box.object) : null;
 }
 
 // ---------- Vorhang ziehen ----------
@@ -275,6 +281,7 @@ function deepTap(x, y) {
   return false;
 }
 function flipPage(dir) {
+  hintTouched('sketchbook');
   objects.sketchbook.userData.page(dir);
   updateSub();
 }
@@ -407,7 +414,16 @@ function onSwipeEnd(e) {
   const dy = e.clientY - swipe.y;
   const fast = performance.now() - swipe.t < 600;
   const onCanvas = swipe.onCanvas;
+  const swipe0y = swipe.y;
+  const spinMoved = spin.drag?.moved > 6 && Math.abs(dx) > Math.abs(dy); // Karte drehen ist kein Zurück
   swipe = null;
+  // Handy: in der Nahansicht nach oben wischen = zurück zum Tisch (wie die Home-Geste am iPhone).
+  // Nicht vom untersten Rand aus, dort gehört die Geste dem System.
+  if (focused && isMobileLayout() && onCanvas && fast && dy < -70 && Math.abs(dy) > Math.abs(dx) * 1.3 && swipe0y < innerHeight - 40 && !spinMoved) {
+    swiped = true;
+    setTimeout(() => { swiped = false; }, 0);
+    return back();
+  }
   if (!fast || Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
   // Im offenen Skizzenbuch blättert Wischen die Seiten (auch am Desktop mit der Maus)
   if (focused === objects.sketchbook && onCanvas) {
@@ -467,7 +483,8 @@ function updateSub() {
 async function activate(obj) {
   const id = obj.userData.id;
   if (id === 'lamp') return toggleLamp();
-  if (id === 'window') return toggleWeatherCard();
+  // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
+  if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
   if (focused === obj) return;
   stopPulse();
@@ -486,7 +503,9 @@ async function activate(obj) {
   updateBar(id);
   bar.hidden = false;
   if (id === 'card') flipCard(obj);
+  if (ghint.key) ghint.hide();
   await rig.fly(closeup(obj));
+  showHint(obj);
 }
 
 async function back() {
@@ -495,6 +514,7 @@ async function back() {
   lookAt(null);
   toggleInfo(false);
   bar.hidden = true;
+  ghint.hide();
   document.body.classList.remove('is-focused');
   hint.textContent = 'Klick auf einen Gegenstand auf dem Tisch';
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
@@ -704,10 +724,50 @@ loadWeather().then(() => {
 setInterval(loadWeather, 15 * 60 * 1000);
 setInterval(updateLighting, 60 * 1000);
 
-let flip = null;
-function flipCard(obj) {
-  const card = obj.getObjectByName('card');
-  if (card) flip = { card, t: 0, y: card.position.y };
+// ---------- Visitenkarte: mit Wischen/Ziehen drehen (mit Schwung), landet flach auf einer Seite ----------
+const spin = { a: 0, v: 0, lift: 0, drag: null };
+function flipCard() { spin.v = -14; } // beim Öffnen einmal Schwung geben
+canvas.addEventListener('pointerdown', (e) => {
+  if (focused !== objects.card) return;
+  spin.drag = { x: e.clientX, t: performance.now(), moved: 0 };
+});
+addEventListener('pointermove', (e) => {
+  const d = spin.drag;
+  if (!d) return;
+  const now = performance.now();
+  const dx = e.clientX - d.x;
+  const step = Math.max(0.008, (now - d.t) / 1000);
+  d.x = e.clientX;
+  d.t = now;
+  d.moved += Math.abs(dx);
+  const da = -dx * 0.013; // nach rechts wischen = rechte Kante geht runter
+  spin.a += da;
+  spin.v = da / step;
+});
+function endSpin() {
+  if (spin.drag?.moved > 6) { swiped = true; setTimeout(() => { swiped = false; }, 0); hintTouched('card'); }
+  spin.drag = null;
+}
+addEventListener('pointerup', endSpin);
+addEventListener('pointercancel', endSpin);
+function updateCard(dt) {
+  const card = objects.card.getObjectByName('card');
+  if (!card) return;
+  const on = focused === objects.card;
+  if (!spin.drag) {
+    spin.a += spin.v * dt;
+    spin.v *= Math.exp(-dt * 2.2);
+    if (Math.abs(spin.v) < 1.5) {
+      // ausrollen auf die nächste Seite (offen: Vorder- oder Rückseite, zu: immer Vorderseite)
+      const unit = on ? Math.PI : Math.PI * 2;
+      const goal = Math.round(spin.a / unit) * unit;
+      spin.a += (goal - spin.a) * (1 - Math.exp(-dt * 6));
+      spin.v *= Math.exp(-dt * 6);
+    }
+  }
+  spin.lift += ((on ? 0.05 : 0) - spin.lift) * (1 - Math.exp(-dt * 6)); // angehoben, damit sie beim Drehen nicht in den Tisch taucht
+  card.rotation.z = spin.a;
+  card.position.y = spin.lift;
 }
 
 // ---------- Handy: ein Gegenstand leuchtet, damit klar ist, was man antippen kann ----------
@@ -740,9 +800,10 @@ let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
   const show = !glowDone && !focused && isMobileLayout() && !rig.busy;
-  if (!show) { glow.visible = false; return; }
+  if (!show) { glow.visible = false; overviewHint(null); return; }
   if (!glowObj) glowObj = byId(GLOW_IDS[Math.floor(Math.random() * GLOW_IDS.length)]);
   if (!glowObj) return;
+  overviewHint(glowObj);
   const { center, size } = focusInfo(glowObj);
   const s = Math.max(size.x, size.z) * 2.2;
   glow.position.set(center.x, 0.004, center.z);
@@ -750,6 +811,51 @@ function updatePulse(dt) {
   glowT += dt;
   glow.material.opacity = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(glowT * 2.2)); // ruhiges Atmen
   glow.visible = true;
+}
+
+// ---------- Gesten-Hinweise: zeigen neben dem Objekt, was man tun kann ----------
+// Einmal pro Objekt und Besuch; verschwindet, sobald man das Objekt berührt.
+const ghint = createGestureHint();
+const touchWord = canHover ? 'Ziehen' : 'Wischen';
+const tapWord = canHover ? 'anklicken' : 'antippen';
+const hintDone = new Set();
+const atScreen = (fx, fy) => () => ({ x: innerWidth * fx, y: innerHeight * fy });
+const nearEl = (sel, dy) => () => {
+  const r = $(sel)?.getBoundingClientRect();
+  return r && r.width ? { x: r.left + r.width / 2, y: r.top + dy } : null;
+};
+const HINTS = {
+  card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.66)],
+  sketchbook: () => ['swipe', `${touchWord} zum Blättern`, atScreen(0.5, 0.76)],
+  phone: () => ['tap', `App ${tapWord}`, atScreen(0.5, 0.42)],
+  macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
+  // Handy: Tabs sind zu klein, gewechselt wird über die Zeile in der Leiste unten
+  monitor: () => (isMobileLayout() ? ['tap', 'Tab wechseln', nearEl('#fb-sub', -54)] : ['tap', `Tab ${tapWord}`, atScreen(0.5, 0.3)]),
+};
+function showHint(obj) {
+  const id = obj.userData.id;
+  if (hintDone.has(id) || !HINTS[id] || focused !== obj) return;
+  const [kind, label, anchor] = HINTS[id]();
+  ghint.show(id, kind, label, anchor);
+}
+function hintTouched(id) {
+  hintDone.add(id);
+  if (ghint.key === id) ghint.hide();
+}
+// Erste Berührung in der Nahansicht (auch auf dem HTML-macOS oder der Website) = Hinweis erledigt
+addEventListener('pointerdown', (e) => {
+  if (!focused || e.target.closest?.('#focusbar')) return;
+  if (ghint.key === focused.userData.id) setTimeout(() => hintTouched(focused?.userData.id), 400);
+}, true);
+// Übersicht am Handy: beim leuchtenden Gegenstand «Antippen»
+function overviewHint(obj) {
+  if (!obj) { if (ghint.key === 'overview') ghint.hide(); return; }
+  if (ghint.key === 'overview') return;
+  ghint.show('overview', 'tap', 'Antippen', () => {
+    const { center, size } = focusInfo(obj);
+    const p = center.clone().setY(center.y + size.y * 0.6).project(camera);
+    return p.z < 1 ? { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight } : null;
+  });
 }
 
 // ---------- Resize & Loop ----------
@@ -814,12 +920,8 @@ renderer.setAnimationLoop(() => {
   }
   fakeOs.update(dt, focused === objects.macbook);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
-  if (flip) {
-    flip.t = Math.min(1, flip.t + dt * 1.5);
-    flip.card.rotation.z = Math.PI * 2 * flip.t;
-    flip.card.position.y = flip.y + Math.sin(flip.t * Math.PI) * 0.08;
-    if (flip.t >= 1) flip = null;
-  }
+  updateCard(dt);
+  ghint.update();
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 });
 
@@ -833,4 +935,4 @@ requestAnimationFrame(() => {
 });
 
 // Test-Hook für Entwicklung
-window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap };
+window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick };
