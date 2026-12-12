@@ -6,17 +6,17 @@ const W = 0.86;
 const H = 1.95;
 const D = 0.27;
 const T = 0.025;
-const COLORS = ['#a23b2a', '#2f4858', '#e2c290', '#4f7a4a', '#e0a23e', '#6b4a7a', '#d9d2c4', '#1d1a17', '#c8744f', '#3d7bd9'];
+const COLORS = ['#b4532f', '#efe4d2', '#d9c3a3', '#7d8b6a', '#5a3d2b', '#c8744f', '#e8dcc8', '#3b2a20', '#a9643f', '#8e9a80'];
 
 export function createShelf() {
   const g = new THREE.Group();
-  const wood = std('#5c4634', { roughness: 0.7 });
+  const wood = std('#9a6238', { roughness: 0.65 });
   const side = (x) => {
     const m = rbox(T, H, D, 0.004, wood);
     m.position.set(x, H / 2, 0);
     return m;
   };
-  const backPanel = rbox(W, H, 0.012, 0.002, std('#463527', { roughness: 0.85 }));
+  const backPanel = rbox(W, H, 0.012, 0.002, std('#7a4d2e', { roughness: 0.85 }));
   backPanel.position.set(0, H / 2, -D / 2 + 0.006);
   g.add(side(-W / 2 + T / 2), side(W / 2 - T / 2), backPanel);
   const levels = [0.02, 0.42, 0.8, 1.18, 1.56, H - T / 2];
@@ -42,7 +42,7 @@ export function createShelf() {
     },
     globe(x, y) {
       const base = lathe([[0, 0], [0.04, 0], [0.04, 0.01], [0.008, 0.02], [0.008, 0.05], [0, 0.05]], std('#2b2b2e', { metalness: 0.5 }));
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), std('#3d7bd9', { roughness: 0.5 }));
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), std('#7d9bb0', { roughness: 0.5 }));
       ball.position.y = 0.12;
       const land = new THREE.Mesh(new THREE.IcosahedronGeometry(0.071, 1), std('#4f7a4a', { flatShading: true, wireframe: true }));
       land.position.y = 0.12;

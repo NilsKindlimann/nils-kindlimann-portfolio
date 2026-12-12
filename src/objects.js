@@ -84,10 +84,10 @@ export function createDesk() {
   g.name = 'desk';
   // Holzmaserung als Canvas-Textur
   const { ctx, tex } = canvasTex(512, 256);
-  ctx.fillStyle = '#8f6d50';
+  ctx.fillStyle = '#b8814f'; // Eiche, warm (Concept A)
   ctx.fillRect(0, 0, 512, 256);
   for (let i = 0; i < 90; i++) {
-    ctx.strokeStyle = `rgba(${i % 3 ? '70,48,30' : '170,135,100'},${0.06 + (i % 5) * 0.025})`;
+    ctx.strokeStyle = `rgba(${i % 3 ? '120,72,38' : '214,170,120'},${0.06 + (i % 5) * 0.025})`;
     ctx.lineWidth = 1 + (i % 4);
     ctx.beginPath();
     const y = (i * 37) % 256;
@@ -98,7 +98,7 @@ export function createDesk() {
   const top = box(1, 0.05, 1, mat('#ffffff', { roughness: 0.55, map: tex }));
   top.position.y = -0.025;
   const legs = [0, 1, 2, 3].map(() => {
-    const l = box(0.06, 0.7, 0.06, mat('#5c4634'));
+    const l = box(0.06, 0.7, 0.06, mat('#7a5034'));
     l.position.y = -0.4;
     return l;
   });

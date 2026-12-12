@@ -41,10 +41,11 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12; // helle Wände brauchen etwas mehr Belichtung, sonst wirkt der Tag bräunlich
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#1b1714');
-scene.fog = new THREE.Fog('#1b1714', 4, 9);
+scene.background = new THREE.Color('#c9a98a');
+scene.fog = new THREE.Fog('#c9a98a', 4, 9);
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
 const rig = createRig(camera);
@@ -542,7 +543,7 @@ const PAL = {
   hemiNight: C('#56618a'), hemiDusk: C('#e0a27a'), hemiDay: C('#fff1dc'),
   winNight: C('#6d7fb8'), winDusk: C('#ff9a55'), winDay: C('#d8ebff'), winGrey: C('#d9dde2'),
   bgBlack: C('#020203'),
-  bgNight: C('#0a0b12'), bgDusk: C('#2a1d1a'), bgDay: C('#34302d'),
+  bgNight: C('#0b1020'), bgDusk: C('#6a4232'), bgDay: C('#c9a98a'), // A tagsüber/abends, C nachts
 };
 const tmp = new THREE.Color();
 function tone(night, duskC, day, d, k) {
