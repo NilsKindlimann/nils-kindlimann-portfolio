@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createObject, createDesk, INTERACTIVE_IDS, DECO_IDS } from './objects.js';
 
-export function buildScene(scene) {
+export function buildScene(scene, models = {}) {
   const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), mat('#2a2421'));
@@ -19,7 +19,7 @@ export function buildScene(scene) {
 
   const objects = {};
   for (const id of [...INTERACTIVE_IDS, ...DECO_IDS]) {
-    objects[id] = createObject(id);
+    objects[id] = createObject(id, models[id]);
     scene.add(objects[id]);
   }
   const interactive = INTERACTIVE_IDS.map((id) => objects[id]);

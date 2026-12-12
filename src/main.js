@@ -7,6 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene } from './scene.js';
+import { loadModels } from './models/gltf.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
@@ -56,7 +57,9 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -1.7, right: 2.1, top: 2.2, bottom: -1.4 });
 scene.add(hemi, sun);
 
-const { objects, interactive, desk, lampLight } = buildScene(scene);
+// Blender-Modelle zuerst laden (klein, parallel); was fehlt, bleibt gecodet
+const models = await loadModels(['lamp']);
+const { objects, interactive, desk, lampLight } = buildScene(scene, models);
 const layouter = createLayouter(objects, desk);
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
