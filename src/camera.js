@@ -83,6 +83,10 @@ export function createRig(camera) {
   const ORBIT_YAW = THREE.MathUtils.degToRad(11); // Maus ganz links/rechts
   const ORBIT_PITCH = THREE.MathUtils.degToRad(5); // Maus ganz oben/unten
   function setParallax(x, y) { parallax.set(x, y); }
+  // Übersicht: angehovertes Objekt langsam in die Bildmitte nehmen (null = zurück zur Tischmitte)
+  let look = null;
+  const LOOK_SHIFT = 0.5; // 0 = gar nicht, 1 = Objekt genau in der Bildmitte
+  function setLook(point) { look = point ? point.clone() : null; }
 
   function update(dt, idle) {
     if (anim) {
@@ -101,10 +105,12 @@ export function createRig(camera) {
       orb.phi = THREE.MathUtils.clamp(orb.phi - parallax.y * ORBIT_PITCH, 0.35, 1.45);
       const goal = new THREE.Vector3().setFromSpherical(orb).add(base.target);
       camera.position.lerp(goal, Math.min(1, dt * 2.5));
-      target.lerp(base.target, Math.min(1, dt * 3));
+      // Bei Hover: Blick halb zum Objekt schwenken. Ganz in die Mitte wäre mit 16 mm zu heftig.
+      const goalTarget = look ? base.target.clone().lerp(look, LOOK_SHIFT) : base.target;
+      target.lerp(goalTarget, Math.min(1, dt * (look ? 1.1 : 1.6)));
     }
     camera.lookAt(target);
   }
 
-  return { set, fly, update, setParallax, get busy() { return !!anim; } };
+  return { set, fly, update, setParallax, setLook, get busy() { return !!anim; } };
 }
