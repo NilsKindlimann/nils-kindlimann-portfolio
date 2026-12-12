@@ -1,5 +1,6 @@
 // Einstieg: Renderer, Szene, Interaktion (Hover/Klick/Tastatur), Panels.
 import { createLiveSite } from './live-site.js';
+import { createFakeOs } from './fake-os.js';
 import { loadVideos, sendContact, petCat } from './api.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -8,6 +9,7 @@ import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene } from './scene.js';
 import { focusInfo } from './objects.js';
+import { createScreenCursor } from './screen-cursor.js';
 import { loadModels } from './models/gltf.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
@@ -195,23 +197,50 @@ canvas.addEventListener('pointerup', () => {
 let curtainAnim = null;
 function animateCurtain(to) { curtainAnim = { from: objects.window.userData.getCurtain(), to, t: 0 }; }
 
-canvas.addEventListener('pointermove', (e) => {
-  rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
-  // Nahansicht Monitor: Karten unter der Maus durchstöbern
-  if (e.pointerType === 'mouse' && focused === objects.monitor && !drag) {
+// Zeiger im Monitor: über dem Bildschirm verschwindet der echte Zeiger, ein gezeichneter erscheint
+// auf der Bildschirmfläche. Gibt zurück, ob die Maus gerade auf dem Bildschirm ist.
+let lastMouse = null;
+let cursorKind = 'arrow';
+function monitorCursor(e, clickable) {
+  const ok = e.pointerType === 'mouse' && !drag && (!focused || focused === objects.monitor) && !rig.busy;
+  if (ok) {
     pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObject(objects.monitor.getObjectByName('screen'), false)[0];
-    canvas.style.cursor = hit && objects.monitor.userData.hover(hit.uv.x, hit.uv.y) ? 'pointer' : '';
+    const hit = raycaster.intersectObject(monitorScreen, false)[0];
+    if (hit) {
+      cursorKind = clickable?.(hit.uv) ? 'hand' : 'arrow';
+      lastMouse = e;
+      screenCursor.show(hit.uv, cursorKind);
+      canvas.style.cursor = 'none';
+      return hit;
+    }
+  }
+  if (screenCursor.visible) {
+    screenCursor.hide();
+    canvas.style.cursor = focused ? '' : hovered ? 'pointer' : '';
+  }
+  return null;
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+  // Nahansicht Monitor: Karten unter der Maus durchstöbern, Hand über Anklickbarem
+  if (e.pointerType === 'mouse' && focused === objects.monitor && !drag) {
+    monitorCursor(e, (uv) => objects.monitor.userData.hover(uv.x, uv.y));
     return;
   }
-  if (e.pointerType !== 'mouse' || focused || drag) return;
+  if (e.pointerType !== 'mouse' || focused || drag) { monitorCursor(e); return; }
   const hit = pick(e.clientX, e.clientY);
   setHover(hit);
   if (!hit && (lookAway += Math.hypot(e.movementX, e.movementY)) > 140) rig.setLook(null);
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
+  monitorCursor(e);
 });
-canvas.addEventListener('pointerleave', () => setHover(null));
+canvas.addEventListener('pointerleave', () => {
+  setHover(null);
+  screenCursor.hide();
+  canvas.style.cursor = '';
+});
 document.addEventListener('pointerleave', () => lookAt(null));
 canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
@@ -253,6 +282,9 @@ $('#fb-sub').addEventListener('click', () => {
   if (focused === objects.monitor) objects.monitor.userData.nextTab();
 });
 const liveSite = createLiveSite(camera, objects.monitor);
+const monitorScreen = objects.monitor.getObjectByName('screen');
+const screenCursor = createScreenCursor(monitorScreen);
+const fakeOs = createFakeOs(camera, objects.macbook, { onContact: () => openContact() });
 // Monitor: Klick auf die Seite öffnet die Website, Tab-Wechsel aktualisiert die Leiste
 objects.monitor.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
@@ -427,6 +459,7 @@ function updateSub() {
     sub = `Seite ${i + 1} / ${n}`;
   } else if (focused === objects.phone) sub = 'Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
+  else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
   $('#fb-sub').textContent = sub;
   // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
   $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
@@ -724,6 +757,15 @@ renderer.setAnimationLoop(() => {
     if (curtainAnim.t >= 1) curtainAnim = null;
   }
   rig.update(dt, !focused);
+  // Kamera bewegt sich (Orbit, Hover-Gleiten): gezeichneten Zeiger unter der echten Maus halten
+  if (screenCursor.visible && lastMouse) {
+    pointer.set((lastMouse.clientX / innerWidth) * 2 - 1, -(lastMouse.clientY / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObject(monitorScreen, false)[0];
+    if (hit && !rig.busy) screenCursor.show(hit.uv, cursorKind);
+    else { screenCursor.hide(); canvas.style.cursor = focused ? '' : hovered ? 'pointer' : ''; }
+  }
+  fakeOs.update(dt, focused === objects.macbook);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
   if (flip) {
     flip.t = Math.min(1, flip.t + dt * 1.5);
