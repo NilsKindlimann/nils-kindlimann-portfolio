@@ -2,6 +2,13 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Handy: entdecken statt Tour
+- **Feedback:** Kein «Tour starten». Stattdessen sollen Besucher selbst einen Gegenstand antippen, aus der Augenhöhe starten und mit dem Handy umschauen. Entscheidungen per Rückfrage geklärt.
+- **Einladung:** Unten steht nur «Tippe auf einen Gegenstand». Dazu pulsiert alle ~3 s ein anderer zufälliger Gegenstand (8 % grösser, 2 cm angehoben), damit klar ist, was antippbar ist. Stoppt, sobald etwas geöffnet ist.
+- **Nächstes Objekt:** Am Handy keine Pfeile, Punkte oder Wischen mehr zwischen Objekten. Mit ✕ zurück zum Tisch und den nächsten Gegenstand antippen.
+- **Neigen in der Nahansicht:** nur ein Hauch (±2,5° seitlich, ±1,5° hoch/runter), damit es lebendig wirkt und Text lesbar bleibt. In der Übersicht bleibt das volle Umschauen.
+- **Start:** Die Kamera beginnt von oben über dem Tisch und gleitet in 2,4 s auf Augenhöhe, sobald der Ladebalken weg ist. `rig.fly` hat dafür eine Verzögerung bekommen. Vorher zog das normale Umschauen die Kamera schon während des Ladens nach unten, sodass vom Gleiten nichts zu sehen war.
+
 ## 12.12.2026 – Handy: Blick aus Augenhöhe
 - **Feedback:** Neigen funktionierte, aber die Handy-Übersicht war von schräg oben. Gewünscht war ein Blick wie am Tisch sitzend.
 - **Kamera:** Hochformat-Übersicht auf Augenhöhe (y 0.62 über dem Tisch, 72° Sichtfeld). Neuer Modus `pov`: Neigen und Drehen des Handys dreht den Blick (18° seitlich, 8° hoch/runter), die Kamera bleibt sitzen und lehnt sich nur leicht mit. Am Desktop bleibt der Orbit.

@@ -6,6 +6,11 @@ import { focusInfo } from './objects.js';
 
 export const isMobileLayout = () => layoutName() === 'mobile';
 
+export function intro() {
+  const o = LAYOUTS[layoutName()].intro;
+  return o ? { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.fov } : null;
+}
+
 export function overview() {
   const o = LAYOUTS[layoutName()].overview;
   return { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.lens ? lensFov(o.lens) : o.fov, pov: !!o.pov };
@@ -64,15 +69,17 @@ export function createRig(camera) {
     camera.fov = view.fov;
     camera.updateProjectionMatrix();
     camera.lookAt(target);
+    rest = view;
   }
 
-  function fly(view, duration = 1.1) {
+  // delay: Sekunden warten, bevor die Bewegung beginnt (Kamera bleibt so lange stehen)
+  function fly(view, duration = 1.1, delay = 0) {
     shift.set(0, 0, 0); // Hover-Versatz verwerfen, Flüge starten und enden ohne Gleiten
     if (reduced.matches) { set(view); return Promise.resolve(); }
     anim?.resolve();
     return new Promise((resolve) => {
       anim = {
-        t: 0, duration, resolve,
+        t: -delay / duration, duration, resolve,
         fromPos: camera.position.clone(), fromTarget: target.clone(), fromFov: camera.fov,
         view,
       };
@@ -94,15 +101,29 @@ export function createRig(camera) {
   const shiftGoal = new THREE.Vector3();
   function setLook(point) { look = point ? point.clone() : null; }
 
-  function update(dt, idle) {
+  let rest = null; // Ansicht, auf der die Kamera zuletzt gelandet ist
+  const SWAY_YAW = THREE.MathUtils.degToRad(2.5); // Nahansicht am Handy: nur ein Hauch Bewegung
+  const SWAY_PITCH = THREE.MathUtils.degToRad(1.5);
+
+  function update(dt, idle, sway = false) {
     if (anim) {
       anim.t = Math.min(1, anim.t + dt / anim.duration);
-      const k = ease(anim.t);
+      const k = ease(Math.max(0, anim.t));
       camera.position.lerpVectors(anim.fromPos, anim.view.pos, k);
       target.lerpVectors(anim.fromTarget, anim.view.target, k);
       camera.fov = anim.fromFov + (anim.view.fov - anim.fromFov) * k;
       camera.updateProjectionMatrix();
-      if (anim.t >= 1) { const r = anim.resolve; anim = null; r(); }
+      if (anim.t >= 1) { rest = anim.view; const r = anim.resolve; anim = null; r(); }
+    } else if (!idle && sway && rest && !reduced.matches) {
+      // Nahansicht am Handy: Blick schwankt leicht mit der Neigung, Text bleibt lesbar
+      const fwd = rest.target.clone().sub(rest.pos);
+      const d = fwd.length();
+      const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+      const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+      const goal = rest.target.clone()
+        .addScaledVector(right, parallax.x * d * Math.tan(SWAY_YAW))
+        .addScaledVector(up, -parallax.y * d * Math.tan(SWAY_PITCH));
+      target.lerp(goal, 1 - Math.exp(-dt * 3));
     } else if (idle && !reduced.matches) {
       // Übersicht: Kamera kreist mit der Maus um den Tisch (Orbit statt nur Verschieben)
       const base = overview();

@@ -403,3 +403,6 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .fos.compact .fos-icons { display: none; }
 .fos.compact .ed-side, .fos.compact .fi-side { display: none; }
 .fos.compact .fos-menu span:not(.fos-right) { display: none; }
+
+/* Handy: kein Vor/Zurück zwischen Objekten, zurück zum Tisch und neu antippen */
+.layout-mobile .focusbar [data-step], .layout-mobile #fb-dots { display: none; }

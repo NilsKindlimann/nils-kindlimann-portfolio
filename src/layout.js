@@ -56,6 +56,8 @@ export const LAYOUTS = {
     },
     // pov = Blick aus Augenhöhe am Tisch; Handy neigen dreht den Blick statt um den Tisch zu kreisen
     overview: { pos: [0, 0.62, 1.32], target: [0, 0.1, -0.3], fov: 72, pov: true },
+    // Start: von oben auf den Tisch, dann gleitet die Kamera auf Augenhöhe
+    intro: { pos: [0, 1.95, 1.7], target: [0, 0.04, -0.12], fov: 54 },
   },
 };
 
