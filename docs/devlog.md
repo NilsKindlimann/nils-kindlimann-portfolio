@@ -2,6 +2,13 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Handy: Gesten und Gesten-Hinweise
+- **Visitenkarte:** Wischen/Ziehen dreht die Karte um die Längsachse, mit Schwung, und sie rollt flach auf eine Seite aus. Neue Rückseite (dunkel, «NK», nkstudios.ch). Beim Öffnen hebt sie sich 5 cm an, damit sie beim Drehen nicht in den Tisch taucht.
+- **MacBook am Handy:** Kamera steht genau gerade vor dem Bildschirm (entlang der Bildschirm-Normalen), Bildschirm Kante an Kante. Vorher schräg, weil das MacBook auf dem Tisch gedreht steht.
+- **Skizzenbuch am Handy:** nur die rechte Seite (aktuelle Skizze) füllt das Bild statt der ganzen Doppelseite. Wischen blättert. Grund, warum Wischen am iPhone nicht ging: Der Canvas hatte `touch-action: manipulation`, Safari nahm horizontales Wischen als eigenes Scrollen und brach die Pointer-Events ab. Jetzt `touch-action: none`.
+- **Zurück per Hochwischen:** In der Nahansicht am Handy nach oben wischen = zurück zum Tisch, wie die Home-Geste. Ein Griff mit «Nach oben wischen» über der Leiste lädt dazu ein. Nicht vom untersten Rand aus (dort gehört die Geste dem System).
+- **Gesten-Hinweise:** `src/gesture-hint.js`, ein weisser Berührungspunkt mit Animation (antippen, wischen, ziehen) und kurzem Text direkt beim Objekt: «Antippen» beim leuchtenden Gegenstand, «Wischen zum Drehen/Blättern», «Fenster ziehen», «App antippen», «Tab wechseln» (am Handy über der Leiste). Einmal pro Objekt, verschwindet bei der ersten Berührung.
+
 ## 12.12.2026 – Handy: tiefer sitzen, ein Leuchten, «Zurück zum Tisch»
 - **Feedback:** Umschauen fühlt sich gut an. Statt wechselnd pulsierender Objekte nur ein leuchtendes. Ein klar beschrifteter Weg zurück aus der Nahansicht. Hoch/runter neigen soll stärker wirken, die Kamera viel tiefer sitzen (knapp alles im Bild), das Fenster nach ganz links.
 - **Leuchten:** Pro Besuch leuchtet ein zufälliger Gegenstand, als warmer Lichtfleck flach auf dem Tisch darunter (atmet ruhig). Erst als Schein hinter dem Objekt versucht: der schnitt als harte Kante in den Tisch oder lag als Schleier über dem Objekt. Nach dem ersten Antippen verschwindet er.

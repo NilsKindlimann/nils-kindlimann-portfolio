@@ -28,9 +28,9 @@ const FLAT = ['phone', 'card', 'sketchbook'];
 
 export function closeup(obj) {
   // Objekte, die sich beim Fokus bewegen (Handy, Skizzenbuch), geben ihr Ziel selbst an
-  const fb = obj.userData.focusBox?.();
-  const { center, size } = fb ?? focusInfo(obj);
   const mobile = isMobileLayout();
+  const fb = obj.userData.focusBox?.(mobile);
+  const { center, size } = fb ?? focusInfo(obj);
   const id = obj.userData.id;
   const flat = !fb && FLAT.includes(id);
   const fov = mobile ? 52 : 42;
@@ -41,11 +41,14 @@ export function closeup(obj) {
     // Angehobene Objekte: so weit weg, dass Höhe UND Breite in den freien Bildbereich passen
     const tanH = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const aspect = window.innerWidth / window.innerHeight;
-    dist = Math.max(size.y / (mobile ? 0.7 : fill) / tanH, size.x / ((mobile ? 0.92 : 0.8) * aspect) / tanH);
+    // wFill: Anteil der Bildbreite (Handy), z. B. 1 = Kante an Kante
+    dist = Math.max(size.y / (mobile ? 0.7 : fill) / tanH, size.x / ((mobile ? fb.wFill ?? 0.92 : 0.8) * aspect) / tanH);
   } else if (mobile) dist *= 1.25; // Hochformat: Breite ist der Engpass
   dist = Math.max(dist, 0.28);
 
   const target = center.clone();
+  // normal: Kamera genau gerade vor die Fläche (z. B. MacBook-Bildschirm am Handy)
+  if (fb?.normal) return { pos: center.clone().addScaledVector(fb.normal, dist), target, fov };
   const pos = flat
     ? new THREE.Vector3(center.x, center.y + dist * 0.9, center.z + dist * 0.45)
     : new THREE.Vector3(center.x, center.y + dist * 0.22, center.z + dist);

@@ -399,9 +399,16 @@ export function macbook() {
   // Fläche für das HTML-macOS in der Nahansicht (lokale Koordinaten von «screen»)
   g.userData.pageRect = { half: 0.316 / 2, top: 0.207 / 2, bottom: -0.207 / 2 };
   // Nahansicht: der aufgeklappte Bildschirm füllt das Bild, damit das macOS lesbar ist
-  g.userData.focusBox = () => {
+  g.userData.focusBox = (mobile) => {
     const k = g.parent.scale.x;
-    return { center: screen.getWorldPosition(new THREE.Vector3()), size: new THREE.Vector3(0.36 * k, 0.24 * k, 0.05), fill: 0.82 };
+    const center = screen.getWorldPosition(new THREE.Vector3());
+    if (mobile) {
+      // Handy: ganz nah und gerade vor den Bildschirm (nicht schräg wie das MacBook auf dem Tisch steht)
+      screen.updateWorldMatrix(true, false);
+      const normal = new THREE.Vector3(0, 0, 1).transformDirection(screen.matrixWorld);
+      return { center, size: new THREE.Vector3(0.318 * k, 0.21 * k, 0.05), wFill: 1, normal };
+    }
+    return { center, size: new THREE.Vector3(0.36 * k, 0.24 * k, 0.05), fill: 0.82 };
   };
   lid.position.set(0, 0.013, -0.12);
   g.add(base, keys, pad, lid);
@@ -623,7 +630,21 @@ export function card() {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: tex, roughness: 0.9 }));
   face.rotation.x = -Math.PI / 2;
   face.position.y = 0.0016;
-  c.add(paper, face);
+  // Rückseite (sieht man beim Drehen): dunkel mit Logo
+  const { ctx: bctx, tex: btex } = canvasTex(340, 220);
+  bctx.fillStyle = '#1d1a17';
+  bctx.fillRect(0, 0, 340, 220);
+  bctx.fillStyle = '#e0a23e';
+  bctx.font = '800 64px system-ui, sans-serif';
+  bctx.textAlign = 'center';
+  bctx.fillText('NK', 170, 118);
+  bctx.fillStyle = '#c9bfb2';
+  bctx.font = '18px system-ui, sans-serif';
+  bctx.fillText('nkstudios.ch · Zürich', 170, 168);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: btex, roughness: 0.9 }));
+  back.rotation.set(Math.PI / 2, 0, Math.PI); // nach dem Drehen um die Längsachse richtig herum lesbar
+  back.position.y = -0.0002;
+  c.add(paper, face, back);
   g.add(c);
   return g;
 }

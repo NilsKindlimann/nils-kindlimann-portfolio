@@ -13,7 +13,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 
-#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; } /* Wischen gehört der Szene, nicht dem Browser */
 
 /* Loader */
 #loader {
@@ -408,3 +408,39 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .layout-mobile .focusbar [data-step], .layout-mobile #fb-dots { display: none; }
 /* Klar beschrifteter Weg zurück aus der Nahansicht */
 .focusbar > button.fb-back { width: auto; padding: 0 .9rem; border-radius: 999px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+
+/* Gesten-Hinweis: weisser Berührungspunkt mit Animation + kurzer Text */
+.ghint { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: .45rem; opacity: 0; transition: opacity .4s ease; }
+.ghint.show { opacity: 1; }
+.ghint-track { position: relative; width: 96px; height: 34px; display: block; }
+.ghint-dot { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 0 rgba(255, 255, 255, .7), 0 2px 8px rgba(0, 0, 0, .3); }
+.ghint-text { font: 600 .78rem/1 system-ui, sans-serif; color: #fff; background: rgba(24, 19, 14, .6); padding: .35rem .7rem; border-radius: 999px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); white-space: nowrap; }
+.ghint[data-kind='tap'] .ghint-dot { animation: gh-tap 1.6s ease-out infinite; }
+.ghint[data-kind='swipe'] .ghint-dot { animation: gh-swipe 1.8s ease-in-out infinite; }
+.ghint[data-kind='drag'] .ghint-dot { animation: gh-drag 2.2s ease-in-out infinite; }
+@keyframes gh-tap {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, .7), 0 2px 8px rgba(0, 0, 0, .3); }
+  25% { transform: scale(.78); }
+  100% { transform: scale(1); box-shadow: 0 0 0 22px rgba(255, 255, 255, 0), 0 2px 8px rgba(0, 0, 0, .3); }
+}
+@keyframes gh-swipe {
+  0% { transform: translateX(36px); opacity: 0; }
+  15% { opacity: 1; }
+  70% { transform: translateX(-36px); opacity: 1; }
+  100% { transform: translateX(-36px); opacity: 0; }
+}
+@keyframes gh-drag {
+  0% { transform: translate(-30px, 10px); opacity: 0; }
+  15% { opacity: 1; transform: translate(-30px, 10px) scale(.85); }
+  65% { transform: translate(30px, -8px) scale(.85); opacity: 1; }
+  100% { transform: translate(30px, -8px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ghint-dot { animation: none !important; } }
+
+/* Handy-Nahansicht: Griff über der Leiste, lädt zum Hochwischen ein */
+.swipe-home { display: none; }
+.layout-mobile.is-focused .swipe-home { display: flex; position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 5.2rem); transform: translateX(-50%); z-index: 5; pointer-events: none; flex-direction: column; align-items: center; gap: .3rem; }
+.swipe-home span { width: 44px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .75); box-shadow: 0 1px 4px rgba(0, 0, 0, .35); animation: home-nudge 2.4s ease-in-out infinite; }
+.swipe-home small { font: 600 .68rem/1 system-ui, sans-serif; color: rgba(255, 255, 255, .85); text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+@keyframes home-nudge { 0%, 60%, 100% { transform: translateY(0); } 75% { transform: translateY(-7px); } }
+@media (prefers-reduced-motion: reduce) { .swipe-home span { animation: none; } }
