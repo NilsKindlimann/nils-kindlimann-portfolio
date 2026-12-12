@@ -2,6 +2,12 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – macOS auf dem MacBook (Skills & CV)
+- **Idee:** Statt einer Code-Grafik läuft auf dem MacBook ein kleines macOS: Lebenslauf als PDF in «Vorschau», `skills.js` im Editor, Terminal (`whoami`, `skills`, `cv`, `kontakt`), Dateien-Fenster, Dock mit Vergrösserung, Mail öffnet das Kontaktformular.
+- **Technik:** Gleicher Trick wie die Websites auf dem Monitor. In der Nahansicht wird ein HTML-Element per CSS-`matrix3d` (Homographie aus den vier Bildschirmecken) genau auf den 3D-Bildschirm gelegt. Die Mathematik liegt jetzt in `src/homography.js` und wird von Monitor und MacBook geteilt. Fenster lassen sich ziehen: die Mausposition wird über die umgekehrte Homographie auf den schrägen Bildschirm zurückgerechnet.
+- **Vorlage:** Aufbau und Masse (Menüleiste 24–26 px, Fenster mit Ampel, Dock) aus meinem Screen-Prop «Edu Zone» übernommen, aber ohne React und ohne Apple-Logo (eigenes «NK»-Zeichen). Hintergrund in den Farben des Zimmers.
+- **Übersicht:** Die Bildschirm-Textur ist eine verkleinerte Kopie desselben Desktops, damit beim Einblenden nichts springt. Die Nahansicht zoomt jetzt näher an den Bildschirm.
+- **Daten:** Skills und Lebenslauf stehen einmal in `content.js` (`SKILLS`, `CV`) und füllen macOS, Textur und Info-Panel. Jahre bei den Arbeitsstationen fehlen noch.
 ## 12.12.2026 – Live auf nkstudios.ch (Coolify)
 - **Hosting:** Eigenes Coolify der Agentur (`coolify.add-use.ch`), Projekt «nkstudios», Service «portfolio». App und Datenbank laufen zusammen als Docker-Compose-Stack: Image von GHCR + Postgres 17. Datenbank-Passwort und `ADMIN_TOKEN` erzeugt Coolify selbst, sie stehen nirgends im Repo.
 - **Ablauf:** zuerst Testdeploy auf der Coolify-Testadresse (`/api/health` mit `db: true`, Videos aus der Datenbank), erst danach DNS umgestellt.
