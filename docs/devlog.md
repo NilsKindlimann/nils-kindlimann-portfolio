@@ -2,6 +2,12 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Handy neigen bewegt die Kamera
+- **Idee:** Am Handy gibt es kein Hover, die Übersicht wirkte starr. Jetzt kreist die Kamera mit, wenn man das Handy neigt, wie bei 360°-Videos, aber nur in einem kleinen Bereich.
+- **Technik:** `src/tilt.js` liest `deviceorientation` (beta/gamma, im Querformat getauscht) und gibt Werte -1…1 an denselben `rig.setParallax` wie die Maus. Die Begrenzung macht der bestehende Orbit (11° seitlich, 5° hoch/runter). ±18° bzw. ±12° Neigung reichen bis zum Rand.
+- **Ruhelage:** Die erste Haltung gilt als Mitte und wandert langsam (ca. 4 s) mit. So passt es egal wie man das Handy hält, und die Ansicht bleibt nie am Rand hängen.
+- **iOS:** Safari verlangt eine Erlaubnis aus einer Geste, deshalb wird sie beim ersten Antippen angefragt. Ohne Erlaubnis bleibt alles wie vorher. Der Sensor funktioniert nur über HTTPS, also auf nkstudios.ch, nicht über die LAN-Adresse.
+- Nahansichten bleiben ruhig, damit Text lesbar bleibt.
 ## 12.12.2026 – Mauszeiger im Monitor
 - **Effekt:** Fährt die Maus über den Monitor-Bildschirm, verschwindet der echte Zeiger und ein gezeichneter Zeiger erscheint direkt auf der Bildschirmfläche, perspektivisch mit dem Monitor. Pfeil im Normalfall, Zeigehand über Tabs und Video-Karten. Beim Verlassen kommt der normale Zeiger zurück.
 - **Technik:** `src/screen-cursor.js`. Ein kleines Plane-Mesh als Kind des Bildschirms, Position aus der UV-Koordinate des Raycast-Treffers, Hotspot genau auf dem Treffer. Weil sich die Kamera in der Übersicht bewegt (Orbit, Hover-Gleiten), wird der Zeiger jedes Bild neu unter die Maus gelegt.
