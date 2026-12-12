@@ -67,6 +67,7 @@ export function createRig(camera) {
   }
 
   function fly(view, duration = 1.1) {
+    shift.set(0, 0, 0); // Hover-Versatz verwerfen, Flüge starten und enden ohne Gleiten
     if (reduced.matches) { set(view); return Promise.resolve(); }
     anim?.resolve();
     return new Promise((resolve) => {
@@ -85,7 +86,10 @@ export function createRig(camera) {
   function setParallax(x, y) { parallax.set(x, y); }
   // Übersicht: angehovertes Objekt langsam in die Bildmitte nehmen (null = zurück zur Tischmitte)
   let look = null;
-  const LOOK_SHIFT = 0.5; // 0 = gar nicht, 1 = Objekt genau in der Bildmitte
+  const TRUCK = 0.45; // wie weit die Kamera zum Objekt gleitet (1 = Objekt genau in der Mitte)
+  const TURN = 0.15; // zusätzlicher Schwenk des Blicks, klein halten
+  const shift = new THREE.Vector3();
+  const shiftGoal = new THREE.Vector3();
   function setLook(point) { look = point ? point.clone() : null; }
 
   function update(dt, idle) {
@@ -103,11 +107,15 @@ export function createRig(camera) {
       orb.setFromVector3(base.pos.clone().sub(base.target));
       orb.theta += parallax.x * ORBIT_YAW;
       orb.phi = THREE.MathUtils.clamp(orb.phi - parallax.y * ORBIT_PITCH, 0.35, 1.45);
-      const goal = new THREE.Vector3().setFromSpherical(orb).add(base.target);
-      camera.position.lerp(goal, Math.min(1, dt * 2.5));
-      // Bei Hover: Blick halb zum Objekt schwenken. Ganz in die Mitte wäre mit 16 mm zu heftig.
-      const goalTarget = look ? base.target.clone().lerp(look, LOOK_SHIFT) : base.target;
-      target.lerp(goalTarget, Math.min(1, dt * (look ? 1.1 : 1.6)));
+      // Bei Hover: Kamera gleitet seitlich zum Objekt (Kamera und Blickpunkt gleich weit), statt sich
+      // zu drehen. Nur ein Hauch Schwenk, damit es lebendig wirkt. Weich über einen eigenen Dämpfer.
+      shiftGoal.set(0, 0, 0);
+      if (look) shiftGoal.subVectors(look, base.target).setY(0).multiplyScalar(TRUCK);
+      shift.lerp(shiftGoal, 1 - Math.exp(-dt * 1.6));
+      const goal = new THREE.Vector3().setFromSpherical(orb).add(base.target).add(shift);
+      camera.position.lerp(goal, 1 - Math.exp(-dt * 2.2));
+      const goalTarget = base.target.clone().addScaledVector(shift, 1 + TURN);
+      target.lerp(goalTarget, 1 - Math.exp(-dt * 2.2));
     }
     camera.lookAt(target);
   }
