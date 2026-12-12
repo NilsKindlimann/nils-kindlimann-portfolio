@@ -129,6 +129,7 @@ export function createCat() {
     c.textAlign = 'center';
     c.fillText('z', 32, 48);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+    s.raycast = () => {}; // schwebende «z» fangen keine Klicks ab (sie liegen oft vor dem MacBook)
     g.add(s);
     return { s, ph: i / 3 };
   });

@@ -2,6 +2,15 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 13.12.2026 – Nichts blockiert mehr das Antippen
+- **Problem:** Am Handy liess sich das MacBook kaum antippen, die Katze war im Weg.
+- **Ursache 1:** Jedes Objekt hat eine unsichtbare, grössere Trefferbox (damit kleine Dinge leicht zu treffen sind). Der erste Treffer gewann, auch wenn es nur die Box der Katze vor dem MacBook war. Jetzt gewinnt sichtbare Geometrie. Die Boxen zählen nur, wenn man knapp daneben tippt, und dann die kleinste.
+- **Ursache 2:** Die schwebenden «z» der schlafenden Katze sind Sprites und fingen Klicks ab. Sie liegen genau vor dem MacBook. Jetzt ohne Raycast.
+- **Ursache 3:** Der Hinweistext unten am Handy lag als volle Breite über der Szene. Jetzt `pointer-events: none`.
+- **Prüfung:** Ein Skript nimmt pro Objekt bis zu 300 Punkte auf der sichtbaren Oberfläche, projiziert sie auf den Bildschirm und prüft, ob ein Tippen dort das Objekt trifft und kein HTML-Element darüber liegt. Handy: MacBook 98 %, Handy/Karte/Katze/Skizzenbuch 100 %, Lampe 96 %. Desktop: alle Inhaltsobjekte 100 %. Rest sind echte Überdeckungen (Monitorfuss hinter dem MacBook, Stadt hinter dem Fenster).
+- **Handy-Layout:** Handy weg von der Katze, Skizzenbuch vor die Lampe, Katze vorne links.
+- **Katze und Fenster am Handy:** keine Nahansicht und keine Karte über der Szene. Die Katze schnurrt, das Fenster öffnet/schliesst direkt den Vorhang. Das Wetter bleibt oben im Knopf.
+
 ## 12.12.2026 – Handy: Gesten und Gesten-Hinweise
 - **Visitenkarte:** Wischen/Ziehen dreht die Karte um die Längsachse, mit Schwung, und sie rollt flach auf eine Seite aus. Neue Rückseite (dunkel, «NK», nkstudios.ch). Beim Öffnen hebt sie sich 5 cm an, damit sie beim Drehen nicht in den Tisch taucht.
 - **MacBook am Handy:** Kamera steht genau gerade vor dem Bildschirm (entlang der Bildschirm-Normalen), Bildschirm Kante an Kante. Vorher schräg, weil das MacBook auf dem Tisch gedreht steht.

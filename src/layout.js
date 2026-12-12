@@ -45,13 +45,13 @@ export const LAYOUTS = {
       plant: { p: [-0.48, 0, -0.42], s: 0.8 },
       lamp: { p: [0.4, 0, -0.26] },
       macbook: { p: [-0.27, 0, -0.06], r: 0.35, s: 0.9 },
-      sketchbook: { p: [0.29, 0, 0.02], r: -0.3, s: 0.75 },
-      phone: { p: [-0.18, 0, 0.3], r: -0.2, s: 1.0 },
+      sketchbook: { p: [0.27, 0, 0.1], r: -0.3, s: 0.75 }, // etwas vor die Lampe, damit ihr Fuss frei bleibt
+      phone: { p: [-0.08, 0, 0.28], r: -0.2, s: 1.0 }, // weg von der Katze
       card: { p: [0.07, 0, 0.36], r: 0.12, s: 1.1 },
-      mug: { p: [0.28, 0, 0.3], s: 0.85 },
+      mug: { p: [0.34, 0, 0.38], s: 0.85 },
       mouse: { p: [0, 0, 0], s: 0 }, // auf dem Handy weggelassen
       window: { p: [-0.5, 0.36, -0.88], s: 0.72 }, // ganz links, nicht mittig hinter dem Monitor
-      cat: { p: [-0.3, 0, 0.5], r: 0.7, s: 0.7 },
+      cat: { p: [-0.27, 0, 0.6], r: 0.7, s: 0.7 }, // vorne links, verdeckt weder MacBook noch Handy
       shelf: { p: [0.62, -0.75, -0.76], s: 0.8 },
     },
     // pov = Blick aus Augenhöhe am Tisch; Handy neigen dreht den Blick statt um den Tisch zu kreisen

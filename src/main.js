@@ -152,11 +152,16 @@ for (const obj of interactive) obj.traverse((m) => {
 function pick(clientX, clientY) {
   pointer.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects(interactive, true)[0];
-  if (!hit) return null;
-  let o = hit.object;
-  while (o && !o.userData.id) o = o.parent;
-  return o;
+  const hits = raycaster.intersectObjects(interactive, true);
+  const owner = (m) => { while (m && !m.userData.id) m = m.parent; return m; };
+  // Sichtbare Geometrie gewinnt: was man sieht, tippt man an. Die unsichtbaren, grösseren Trefferboxen
+  // helfen nur, wenn der Finger knapp daneben liegt – so kann keine Box ein Objekt dahinter blockieren.
+  const seen = hits.find((h) => !h.object.userData.hitProxy);
+  if (seen) return owner(seen.object);
+  // Nur Boxen getroffen: die kleinste nehmen (kleine Objekte wie Handy und Karte zuerst)
+  const vol = (m) => { const p = m.geometry.parameters; return p.width * p.height * p.depth; };
+  const box = hits.filter((h) => h.object.userData.hitProxy).sort((a, b) => vol(a.object) - vol(b.object))[0];
+  return box ? owner(box.object) : null;
 }
 
 // ---------- Vorhang ziehen ----------
@@ -478,7 +483,8 @@ function updateSub() {
 async function activate(obj) {
   const id = obj.userData.id;
   if (id === 'lamp') return toggleLamp();
-  if (id === 'window') return toggleWeatherCard();
+  // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
+  if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
   if (focused === obj) return;
   stopPulse();
@@ -929,4 +935,4 @@ requestAnimationFrame(() => {
 });
 
 // Test-Hook für Entwicklung
-window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin };
+window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick };
