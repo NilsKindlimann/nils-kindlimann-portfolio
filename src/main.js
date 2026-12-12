@@ -11,7 +11,7 @@ import { buildScene } from './scene.js';
 import { focusInfo } from './objects.js';
 import { createScreenCursor } from './screen-cursor.js';
 import { loadModels } from './models/gltf.js';
-import { createRig, overview, closeup, isMobileLayout } from './camera.js';
+import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
@@ -415,14 +415,11 @@ function onSwipeEnd(e) {
     setTimeout(() => { swiped = false; }, 0);
     return flipPage(dx < 0 ? 1 : -1);
   }
-  if (!isMobileLayout()) return;
-  swiped = true;
-  step(dx < 0 ? 1 : -1);
+  // Handy: kein Wischen zwischen Objekten mehr – zurück zum Tisch und den nächsten antippen
 }
 canvas.addEventListener('pointerdown', onSwipeStart);
 canvas.addEventListener('pointerup', onSwipeEnd);
 
-$('#tour-start-btn').addEventListener('click', () => activate(byId(TOUR[0])));
 
 // ---------- Fokus-Leiste + Info-Panel (nur auf Wunsch) ----------
 // Der Inhalt steht auf dem Objekt selbst. Die Leiste unten bleibt schmal; «i» öffnet Zusatztext.
@@ -473,6 +470,7 @@ async function activate(obj) {
   if (id === 'window') return toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
   if (focused === obj) return;
+  stopPulse();
   focused = obj;
   setHover(null);
   label.classList.remove('show');
@@ -712,6 +710,30 @@ function flipCard(obj) {
   if (card) flip = { card, t: 0, y: card.position.y };
 }
 
+// ---------- Handy: ein zufälliger Gegenstand pulsiert, damit klar ist, was man antippen kann ----------
+const PULSE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'cat'];
+let pulse = null;
+function stopPulse() {
+  if (pulse) { pulse.obj.scale.setScalar(pulse.base); pulse.obj.position.y = pulse.y; }
+  pulse = null;
+}
+function updatePulse(dt) {
+  if (focused || !isMobileLayout() || rig.busy) { stopPulse(); return; }
+  if (!pulse || pulse.t > 3.2) {
+    const prev = pulse?.obj.userData.id;
+    stopPulse();
+    const ids = PULSE_IDS.filter((id) => id !== prev && byId(id));
+    const obj = byId(ids[Math.floor(Math.random() * ids.length)]);
+    if (!obj) return;
+    pulse = { obj, base: obj.scale.x, y: obj.position.y, t: 0 };
+  }
+  pulse.t += dt;
+  // zwei sanfte Atemzüge, dann Pause
+  const k = pulse.t < 2 ? Math.sin((pulse.t / 2) * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5 : 0;
+  pulse.obj.scale.setScalar(pulse.base * (1 + 0.08 * k));
+  pulse.obj.position.y = pulse.y + 0.02 * k; // hebt sich leicht an
+}
+
 // ---------- Resize & Loop ----------
 // Beim Wechsel über den Breakpoint (Fenster schmal ziehen, Tablet drehen) stellt sich der Tisch um.
 let currentLayout = null;
@@ -725,14 +747,21 @@ function resize() {
   document.body.classList.toggle('layout-mobile', name === 'mobile');
   if (name !== currentLayout) {
     currentLayout = name;
+    stopPulse();
     layouter.apply(name);
     scene.updateMatrixWorld(true);
     if (focused) {
       rig.set(closeup(focused));
       setSheet(name === 'mobile' ? 'peek' : 'full');
+    } else if (name === 'mobile' && !currentIntroDone && intro()) {
+      // Handy-Start: von oben, dann gleitet die Kamera auf Augenhöhe (wartet, bis der Ladebalken weg ist)
+      rig.set(intro());
+      rig.fly(overview(), 2.4, 1.2);
     } else rig.set(overview());
+    currentIntroDone = true;
   }
 }
+let currentIntroDone = false;
 addEventListener('resize', resize);
 resize();
 
@@ -756,7 +785,8 @@ renderer.setAnimationLoop(() => {
     updateLighting();
     if (curtainAnim.t >= 1) curtainAnim = null;
   }
-  rig.update(dt, !focused);
+  rig.update(dt, !focused, isMobileLayout());
+  updatePulse(dt);
   // Kamera bewegt sich (Orbit, Hover-Gleiten): gezeichneten Zeiger unter der echten Maus halten
   if (screenCursor.visible && lastMouse) {
     pointer.set((lastMouse.clientX / innerWidth) * 2 - 1, -(lastMouse.clientY / innerHeight) * 2 + 1);
@@ -780,7 +810,9 @@ renderer.setAnimationLoop(() => {
 const loadBar = $('#loader-progress');
 requestAnimationFrame(() => {
   loadBar.style.width = '100%';
-  setTimeout(() => $('#loader')?.classList.add('done'), 500);
+  setTimeout(() => {
+    $('#loader')?.classList.add('done');
+  }, 500);
 });
 
 // Test-Hook für Entwicklung
