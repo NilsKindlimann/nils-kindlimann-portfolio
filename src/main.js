@@ -1,5 +1,6 @@
 // Einstieg: Renderer, Szene, Interaktion (Hover/Klick/Tastatur), Panels.
 import { createLiveSite } from './live-site.js';
+import { createFakeOs } from './fake-os.js';
 import { loadVideos, sendContact, petCat } from './api.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -280,6 +281,7 @@ $('#fb-sub').addEventListener('click', () => {
 const liveSite = createLiveSite(camera, objects.monitor);
 const monitorScreen = objects.monitor.getObjectByName('screen');
 const screenCursor = createScreenCursor(monitorScreen);
+const fakeOs = createFakeOs(camera, objects.macbook, { onContact: () => openContact() });
 // Monitor: Klick auf die Seite öffnet die Website, Tab-Wechsel aktualisiert die Leiste
 objects.monitor.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
@@ -454,6 +456,7 @@ function updateSub() {
     sub = `Seite ${i + 1} / ${n}`;
   } else if (focused === objects.phone) sub = 'Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
+  else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
   $('#fb-sub').textContent = sub;
   // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
   $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
@@ -759,6 +762,7 @@ renderer.setAnimationLoop(() => {
     if (hit && !rig.busy) screenCursor.show(hit.uv, cursorKind);
     else { screenCursor.hide(); canvas.style.cursor = focused ? '' : hovered ? 'pointer' : ''; }
   }
+  fakeOs.update(dt, focused === objects.macbook);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
   if (flip) {
     flip.t = Math.min(1, flip.t + dt * 1.5);

@@ -4,29 +4,41 @@ Ablauf: **Merge auf `main` → GitHub Actions testet, baut ein Docker-Image (`gh
 
 Das Image enthält den Node.js-Server (`server/`), der die API unter `/api` und die gebaute Website aus `dist/` ausliefert. Die Datenbank ist ein eigener PostgreSQL-Dienst in Coolify.
 
-## Einmalige Einrichtung in Coolify
+## Einrichtung in Coolify (Stand 12.12.2026, live)
 
-1. **Datenbank:** im Projekt *+ New → Database → PostgreSQL*. Nach dem Start die *Postgres URL (internal)* kopieren.
-2. **App:** *+ New → Docker Image* → `ghcr.io/nilskindlimann/nils-kindlimann-portfolio:latest`.
-   - Port: `3000`
-   - Umgebungsvariablen: `DATABASE_URL` = interne URL aus Schritt 1, optional `ADMIN_TOKEN` (langer Zufallswert, zum Lesen der Nachrichten)
-   - Healthcheck: Pfad `/api/health`
-   - Domains: `https://nkstudios.ch,https://www.nkstudios.ch` (Coolify holt die HTTPS-Zertifikate selbst, sobald DNS zeigt)
-3. **Image-Zugriff:** Das Paket auf GitHub öffentlich machen (*Packages → nils-kindlimann-portfolio → Package settings → Change visibility → Public*) oder in Coolify eine Registry mit einem GitHub-Token (`read:packages`) hinterlegen.
-4. **Webhook:** In der App unter *Webhooks* die Deploy-URL kopieren; unter *Keys & Tokens* einen API-Token mit Recht *deploy* erstellen.
-5. **GitHub-Secrets** im Repo setzen (Settings → Secrets and variables → Actions): `COOLIFY_WEBHOOK`, `COOLIFY_TOKEN`.
+Coolify der Agentur: `coolify.add-use.ch` → Projekt **nkstudios** → Service **portfolio** (Docker Compose). App und Datenbank laufen im selben Stack; Coolify erzeugt Benutzer, Passwort und Admin-Token über seine `SERVICE_*`-Variablen:
 
-Ab dann deployt jeder Merge auf `main` automatisch. Manuell: *Actions → Deploy → Run workflow*.
+```yaml
+services:
+  app:
+    image: 'ghcr.io/nilskindlimann/nils-kindlimann-portfolio:latest'
+    environment:
+      - SERVICE_FQDN_APP_3000
+      - 'DATABASE_URL=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db:5432/portfolio'
+      - 'ADMIN_TOKEN=${SERVICE_PASSWORD_64_ADMIN}'
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: 'postgres:17-alpine'
+    environment:
+      - 'POSTGRES_USER=${SERVICE_USER_POSTGRES}'
+      - 'POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}'
+      - POSTGRES_DB=portfolio
+    volumes:
+      - 'pgdata:/var/lib/postgresql/data'
+```
 
-## Domain nkstudios.ch umziehen
+(Die Healthchecks stehen in Coolify unter *Edit Compose File*.) Domains: `https://nkstudios.ch`, `https://www.nkstudios.ch`, Port 3000. Das GHCR-Paket ist öffentlich, weil das Repo öffentlich ist.
 
-Die Domain liegt bei Hostpoint (Nameserver `ns.hostpoint.ch`), dort läuft heute das alte WordPress **und die E-Mail**.
+**Deploy:** In Coolify *Redeploy* holt das neueste `:latest`-Image. Für automatische Deploys bei jedem Merge braucht es in Coolify *Settings → API access* und einen Token mit Recht *deploy*; dann im Repo die Secrets `COOLIFY_WEBHOOK` (`https://coolify.add-use.ch/api/v1/deploy?uuid=<service-uuid>`) und `COOLIFY_TOKEN` setzen.
 
-- Im Hostpoint-DNS **nur** die Web-Einträge ändern:
-  - `A` für `nkstudios.ch` und `www` → IPv4 des Hetzner-Servers
-  - `AAAA` für `nkstudios.ch` und `www` → IPv6 des Servers **oder löschen**. Bleibt der alte `AAAA` stehen, landen IPv6-Besucher weiter beim WordPress.
-- `MX` (`mx1/mx2.mail.hostpoint.ch`) und den SPF-`TXT` **nicht anfassen**, sonst geht die Mail kaputt.
-- Vorher eine Sicherung des WordPress machen (Hostpoint-Backup oder Export). Gelöscht werden muss es nicht; es ist nach der Umstellung einfach nicht mehr erreichbar.
+## DNS bei Hostpoint (umgestellt am 12.12.2026)
+
+- `A` `nkstudios.ch` und `A` `www` → `2.31.204.29` (Coolify-Server, nur IPv4)
+- `AAAA` `nkstudios.ch` gelöscht. `www` hat jetzt einen eigenen Eintrag, darum greifen die Wildcards `*.nkstudios.ch` dort nicht mehr.
+- `MX`, SPF-`TXT`, `autoconfig`/`autodiscover` und die Wildcards blieben unverändert.
+- Rückgängig: in Hostpoint *DNS-Zone → History* die Version vom 30.11.2026 wiederherstellen. Das alte WordPress liegt weiter auf dem Hostpoint-Webhosting.
 
 ## Nachrichten lesen
 
@@ -34,7 +46,7 @@ Die Domain liegt bei Hostpoint (Nameserver `ns.hostpoint.ch`), dort läuft heute
 curl -H "Authorization: Bearer $ADMIN_TOKEN" https://nkstudios.ch/api/messages
 ```
 
-Oder direkt in der Datenbank über Coolify (*Database → Terminal*): `SELECT * FROM messages ORDER BY created_at DESC;`
+Oder direkt in der Datenbank über Coolify (*Service portfolio → Terminal → db*, `psql -U $POSTGRES_USER portfolio`): `SELECT * FROM messages ORDER BY created_at DESC;`
 
 ## Rollback
 
