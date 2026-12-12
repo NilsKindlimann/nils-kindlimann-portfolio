@@ -2,6 +2,12 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Mauszeiger im Monitor
+- **Effekt:** Fährt die Maus über den Monitor-Bildschirm, verschwindet der echte Zeiger und ein gezeichneter Zeiger erscheint direkt auf der Bildschirmfläche, perspektivisch mit dem Monitor. Pfeil im Normalfall, Zeigehand über Tabs und Video-Karten. Beim Verlassen kommt der normale Zeiger zurück.
+- **Technik:** `src/screen-cursor.js`. Ein kleines Plane-Mesh als Kind des Bildschirms, Position aus der UV-Koordinate des Raycast-Treffers, Hotspot genau auf dem Treffer. Weil sich die Kamera in der Übersicht bewegt (Orbit, Hover-Gleiten), wird der Zeiger jedes Bild neu unter die Maus gelegt.
+- **Grenze:** In der Nahansicht liegt über der Seite ein echtes iframe. Dort zeigt der Browser seinen eigenen Zeiger, weil fremde Seiten den Mauszeiger selbst bestimmen.
+- **Fehler unterwegs:** Beim Umbau des `pointermove`-Handlers erwischte das Ersetzen den ersten von zwei Handlern (Vorhang ziehen) und löschte ihn. Gemerkt an der Konsole (`curtainAnim is not defined`), wiederhergestellt.
+
 ## 12.12.2026 – 16-mm-Übersicht, Goldener Schnitt, Orbit
 - **Kamera:** Übersicht mit 16-mm-Weitwinkel (Kleinbild) statt 40° Sichtfeld. Die Brennweite wird je nach Fensterformat in ein Sichtfeld umgerechnet (wie `setFocalLength` in three.js). Die Kamera steht dafür viel näher am Tisch: mehr Raumgefühl, der Tisch wirkt tiefer.
 - **Anordnung:** Tisch schmaler (2.15 statt 2.6 m), Objekte enger zusammen und nach dem Goldenen Schnitt platziert. Linien bei 0.382/0.618 der Tischbreite und -tiefe (Hauptlinien) und bei 0.146/0.854 (äussere Linien). Monitor und Tastatur auf der rechten Hauptlinie, Lampe und Handy auf der linken, Pflanze/Katze/Tasse auf der äusseren linken, Skizzenbuch auf der äusseren rechten. Die Linien stehen als Konstanten in `layout.js` (`GX`, `GZ`).
