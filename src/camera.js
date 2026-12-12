@@ -8,7 +8,14 @@ export const isMobileLayout = () => layoutName() === 'mobile';
 
 export function overview() {
   const o = LAYOUTS[layoutName()].overview;
-  return { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.fov };
+  return { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.lens ? lensFov(o.lens) : o.fov };
+}
+
+// Brennweite → vertikales Sichtfeld, wie PerspectiveCamera.setFocalLength (35-mm-Film, Breite füllt das Bild)
+function lensFov(mm) {
+  const aspect = window.innerWidth / window.innerHeight;
+  const filmH = 35 / Math.max(aspect, 1);
+  return THREE.MathUtils.radToDeg(2 * Math.atan(filmH / (2 * mm)));
 }
 
 // Flache Objekte von schräg oben, stehende von vorne. Abstand so, dass das Objekt etwa die Hälfte des Bildes füllt.
@@ -60,6 +67,7 @@ export function createRig(camera) {
   }
 
   function fly(view, duration = 1.1) {
+    shift.set(0, 0, 0); // Hover-Versatz verwerfen, Flüge starten und enden ohne Gleiten
     if (reduced.matches) { set(view); return Promise.resolve(); }
     anim?.resolve();
     return new Promise((resolve) => {
@@ -72,7 +80,17 @@ export function createRig(camera) {
   }
 
   const parallax = new THREE.Vector2();
+  const orb = new THREE.Spherical();
+  const ORBIT_YAW = THREE.MathUtils.degToRad(11); // Maus ganz links/rechts
+  const ORBIT_PITCH = THREE.MathUtils.degToRad(5); // Maus ganz oben/unten
   function setParallax(x, y) { parallax.set(x, y); }
+  // Übersicht: angehovertes Objekt langsam in die Bildmitte nehmen (null = zurück zur Tischmitte)
+  let look = null;
+  const TRUCK = 0.45; // wie weit die Kamera zum Objekt gleitet (1 = Objekt genau in der Mitte)
+  const TURN = 0.15; // zusätzlicher Schwenk des Blicks, klein halten
+  const shift = new THREE.Vector3();
+  const shiftGoal = new THREE.Vector3();
+  function setLook(point) { look = point ? point.clone() : null; }
 
   function update(dt, idle) {
     if (anim) {
@@ -84,13 +102,23 @@ export function createRig(camera) {
       camera.updateProjectionMatrix();
       if (anim.t >= 1) { const r = anim.resolve; anim = null; r(); }
     } else if (idle && !reduced.matches) {
+      // Übersicht: Kamera kreist mit der Maus um den Tisch (Orbit statt nur Verschieben)
       const base = overview();
-      const goal = base.pos.clone().add(new THREE.Vector3(parallax.x * 0.08, parallax.y * 0.04, 0));
-      camera.position.lerp(goal, Math.min(1, dt * 3));
-      target.lerp(base.target, Math.min(1, dt * 3));
+      orb.setFromVector3(base.pos.clone().sub(base.target));
+      orb.theta += parallax.x * ORBIT_YAW;
+      orb.phi = THREE.MathUtils.clamp(orb.phi - parallax.y * ORBIT_PITCH, 0.35, 1.45);
+      // Bei Hover: Kamera gleitet seitlich zum Objekt (Kamera und Blickpunkt gleich weit), statt sich
+      // zu drehen. Nur ein Hauch Schwenk, damit es lebendig wirkt. Weich über einen eigenen Dämpfer.
+      shiftGoal.set(0, 0, 0);
+      if (look) shiftGoal.subVectors(look, base.target).setY(0).multiplyScalar(TRUCK);
+      shift.lerp(shiftGoal, 1 - Math.exp(-dt * 1.6));
+      const goal = new THREE.Vector3().setFromSpherical(orb).add(base.target).add(shift);
+      camera.position.lerp(goal, 1 - Math.exp(-dt * 2.2));
+      const goalTarget = base.target.clone().addScaledVector(shift, 1 + TURN);
+      target.lerp(goalTarget, 1 - Math.exp(-dt * 2.2));
     }
     camera.lookAt(target);
   }
 
-  return { set, fly, update, setParallax, get busy() { return !!anim; } };
+  return { set, fly, update, setParallax, setLook, get busy() { return !!anim; } };
 }

@@ -8,6 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene } from './scene.js';
+import { focusInfo } from './objects.js';
 import { loadModels } from './models/gltf.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createLayouter, layoutName } from './layout.js';
@@ -108,7 +109,17 @@ const pointer = new THREE.Vector2(2, 2);
 let hovered = null;
 let focused = null;
 
+// Übersicht: das zuletzt angehoverte Objekt bleibt in der Bildmitte, bis die Maus ein Stück über
+// leeren Raum fährt. Sonst würde die Kamera hin und her pendeln, weil das Objekt beim Drehen
+// unter dem Mauszeiger wegwandert.
+let lookAway = 0;
+function lookAt(obj) {
+  lookAway = 0;
+  rig.setLook(obj ? focusInfo(obj).center : null);
+}
+
 function setHover(obj) {
+  if (obj && !focused) lookAt(obj);
   if (hovered === obj) return;
   hovered?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base; });
   hovered = obj;
@@ -193,10 +204,13 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   if (e.pointerType !== 'mouse' || focused || drag) return;
-  setHover(pick(e.clientX, e.clientY));
+  const hit = pick(e.clientX, e.clientY);
+  setHover(hit);
+  if (!hit && (lookAway += Math.hypot(e.movementX, e.movementY)) > 140) rig.setLook(null);
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
 });
 canvas.addEventListener('pointerleave', () => setHover(null));
+document.addEventListener('pointerleave', () => lookAt(null));
 canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
   if (focused && deepTap(e.clientX, e.clientY)) return;
@@ -447,6 +461,7 @@ async function activate(obj) {
 async function back() {
   if (!focused) return;
   focused = null;
+  lookAt(null);
   toggleInfo(false);
   bar.hidden = true;
   document.body.classList.remove('is-focused');
