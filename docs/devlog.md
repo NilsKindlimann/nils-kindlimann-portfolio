@@ -2,6 +2,13 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Live auf nkstudios.ch (Coolify)
+- **Hosting:** Eigenes Coolify der Agentur (`coolify.add-use.ch`), Projekt «nkstudios», Service «portfolio». App und Datenbank laufen zusammen als Docker-Compose-Stack: Image von GHCR + Postgres 17. Datenbank-Passwort und `ADMIN_TOKEN` erzeugt Coolify selbst, sie stehen nirgends im Repo.
+- **Ablauf:** zuerst Testdeploy auf der Coolify-Testadresse (`/api/health` mit `db: true`, Videos aus der Datenbank), erst danach DNS umgestellt.
+- **DNS bei Hostpoint:** `A` für `nkstudios.ch` und neu `www` auf den Server, `AAAA` der Hauptdomain gelöscht (Server hat kein IPv6). Mail-Einträge (MX, SPF, autoconfig) unverändert, Wildcard-Einträge für andere Subdomains bleiben.
+- **Problem:** Traefik zeigte nach der Umstellung sein Standard-Zertifikat, weil der erste Let's-Encrypt-Versuch vor der DNS-Änderung lief. Ein Neustart des Service hat das Zertifikat sofort geholt.
+- **Offen:** automatischer Deploy bei jedem Merge (braucht API-Zugriff in Coolify und Token als GitHub-Secret). Bis dahin: in Coolify «Redeploy».
+
 ## 12.12.2026 – Raumfarben nach Concept A, Nacht nach Concept C
 - **Raum:** Wand von fast Schwarz auf warmes Beige, Boden warmes Holz, Tisch hellere Eiche, Fensterrahmen und Vorhangstange aus Holz, Vorhang Leinen statt Rot. Regal in warmem Holz, Bücher in der Concept-Palette (Terrakotta, Creme, Salbei, Braun).
 - **Licht:** Der Hintergrund folgt der Tageszeit (Tag/Abend warm wie A, Nacht dunkles Navy wie C). Die Nacht entsteht ohne eigene Farben: gleiche Materialien, nur blaues Mondlicht und die leuchtenden Bildschirme. Belichtung leicht erhöht, weil helle Wände sonst bräunlich wirken.
