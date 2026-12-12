@@ -2,6 +2,15 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Raumfarben nach Concept A, Nacht nach Concept C
+- **Raum:** Wand von fast Schwarz auf warmes Beige, Boden warmes Holz, Tisch hellere Eiche, Fensterrahmen und Vorhangstange aus Holz, Vorhang Leinen statt Rot. Regal in warmem Holz, Bücher in der Concept-Palette (Terrakotta, Creme, Salbei, Braun).
+- **Licht:** Der Hintergrund folgt der Tageszeit (Tag/Abend warm wie A, Nacht dunkles Navy wie C). Die Nacht entsteht ohne eigene Farben: gleiche Materialien, nur blaues Mondlicht und die leuchtenden Bildschirme. Belichtung leicht erhöht, weil helle Wände sonst bräunlich wirken.
+- **Ergebnis:** Abends mit Lampe kommt die Szene nah an Concept A, nachts mit Lampe aus nah an C. Tagsüber ist sie noch etwas flach; das wird mit den Blender-Modellen und gebackenem Licht besser.
+
+  ![Tag](img/stand-palette-tag.jpg)
+  ![Abend, Lampe an (Concept A)](img/stand-palette-abend.jpg)
+  ![Nacht, Lampe aus (Concept C)](img/stand-palette-nacht.jpg)
+
 ## 12.12.2026 – Art Direction mit Concept Art, erstes Blender-Modell
 - **Erst die Richtung, dann die Modelle.** Der Look-Pass vom 9.12. ging direkt von einem Referenzbild in Code und fühlte sich nicht nach mir an. Diesmal zuerst drei Concept-Richtungen derselben Szene mit ChatGPT (gleiche Kamera, gleiches Layout): A warmer Abend, B skandinavisches Tageslicht, C Nachtstudio.
 - **Entscheid:** A als Hauptlook, C als Nachtversion. Die Seite wechselt ohnehin mit der Tageszeit, so passt beides zusammen und jedes Objekt wird nur einmal modelliert.

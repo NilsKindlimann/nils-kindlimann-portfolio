@@ -37,7 +37,7 @@ export function createWindow() {
   view.name = 'screen';
 
   // Rahmen, Sprossen, Fensterbank
-  const frameMat = new THREE.MeshStandardMaterial({ color: '#efe8dc', roughness: 0.7 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#a4643a', roughness: 0.6 }); // Holzrahmen wie im Concept
   const bar = (w, h, x, y, d = 0.04) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameMat);
     m.position.set(x, y, 0.02);
@@ -64,7 +64,7 @@ export function createWindow() {
   // Vorhang vor Fensterbank (bis z 0.12) und Wetter-Display (bis ~0.095) hängen: die Falten schwingen
   // beim Öffnen bis ±3.6 cm in der Tiefe und gingen vorher durch beide hindurch.
   const curtainZ = 0.165;
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, width + 0.34, 8), new THREE.MeshStandardMaterial({ color: '#3a2f27', roughness: 0.5 }));
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, width + 0.34, 8), new THREE.MeshStandardMaterial({ color: '#8a5531', roughness: 0.5 }));
   rod.rotation.z = Math.PI / 2;
   rod.position.set(0, rodY, curtainZ);
   g.add(rod);
@@ -74,7 +74,7 @@ export function createWindow() {
     g.add(bracket);
   }
 
-  const clothMat = new THREE.MeshStandardMaterial({ color: '#b5543c', roughness: 0.95, side: THREE.DoubleSide });
+  const clothMat = new THREE.MeshStandardMaterial({ color: '#dccab0', roughness: 0.95, side: THREE.DoubleSide }); // Leinen
   const panelW = width / 2 + t + 0.06;
   const panelH = rodY + t + 0.02;
   const curtains = [];
