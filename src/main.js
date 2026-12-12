@@ -10,6 +10,7 @@ import { buildScene } from './scene.js';
 import { focusInfo } from './objects.js';
 import { loadModels } from './models/gltf.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
+import { createTilt } from './tilt.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
@@ -66,6 +67,8 @@ const layouter = createLayouter(objects, desk);
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
+// Touch: Handy neigen statt Maus bewegen
+if (!canHover) createTilt((x, y) => rig.setParallax(x, y));
 let composer = null;
 let outline = null;
 if (canHover) {

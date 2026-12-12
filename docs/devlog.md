@@ -2,6 +2,13 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Handy neigen bewegt die Kamera
+- **Idee:** Am Handy gibt es kein Hover, die Übersicht wirkte starr. Jetzt kreist die Kamera mit, wenn man das Handy neigt, wie bei 360°-Videos, aber nur in einem kleinen Bereich.
+- **Technik:** `src/tilt.js` liest `deviceorientation` (beta/gamma, im Querformat getauscht) und gibt Werte -1…1 an denselben `rig.setParallax` wie die Maus. Die Begrenzung macht der bestehende Orbit (11° seitlich, 5° hoch/runter). ±18° bzw. ±12° Neigung reichen bis zum Rand.
+- **Ruhelage:** Die erste Haltung gilt als Mitte und wandert langsam (ca. 4 s) mit. So passt es egal wie man das Handy hält, und die Ansicht bleibt nie am Rand hängen.
+- **iOS:** Safari verlangt eine Erlaubnis aus einer Geste, deshalb wird sie beim ersten Antippen angefragt. Ohne Erlaubnis bleibt alles wie vorher. Der Sensor funktioniert nur über HTTPS, also auf nkstudios.ch, nicht über die LAN-Adresse.
+- Nahansichten bleiben ruhig, damit Text lesbar bleibt.
+
 ## 12.12.2026 – 16-mm-Übersicht, Goldener Schnitt, Orbit
 - **Kamera:** Übersicht mit 16-mm-Weitwinkel (Kleinbild) statt 40° Sichtfeld. Die Brennweite wird je nach Fensterformat in ein Sichtfeld umgerechnet (wie `setFocalLength` in three.js). Die Kamera steht dafür viel näher am Tisch: mehr Raumgefühl, der Tisch wirkt tiefer.
 - **Anordnung:** Tisch schmaler (2.15 statt 2.6 m), Objekte enger zusammen und nach dem Goldenen Schnitt platziert. Linien bei 0.382/0.618 der Tischbreite und -tiefe (Hauptlinien) und bei 0.146/0.854 (äussere Linien). Monitor und Tastatur auf der rechten Hauptlinie, Lampe und Handy auf der linken, Pflanze/Katze/Tasse auf der äusseren linken, Skizzenbuch auf der äusseren rechten. Die Linien stehen als Konstanten in `layout.js` (`GX`, `GZ`).
