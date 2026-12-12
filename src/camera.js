@@ -8,7 +8,14 @@ export const isMobileLayout = () => layoutName() === 'mobile';
 
 export function overview() {
   const o = LAYOUTS[layoutName()].overview;
-  return { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.fov };
+  return { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.lens ? lensFov(o.lens) : o.fov };
+}
+
+// Brennweite → vertikales Sichtfeld, wie PerspectiveCamera.setFocalLength (35-mm-Film, Breite füllt das Bild)
+function lensFov(mm) {
+  const aspect = window.innerWidth / window.innerHeight;
+  const filmH = 35 / Math.max(aspect, 1);
+  return THREE.MathUtils.radToDeg(2 * Math.atan(filmH / (2 * mm)));
 }
 
 // Flache Objekte von schräg oben, stehende von vorne. Abstand so, dass das Objekt etwa die Hälfte des Bildes füllt.
@@ -72,6 +79,9 @@ export function createRig(camera) {
   }
 
   const parallax = new THREE.Vector2();
+  const orb = new THREE.Spherical();
+  const ORBIT_YAW = THREE.MathUtils.degToRad(11); // Maus ganz links/rechts
+  const ORBIT_PITCH = THREE.MathUtils.degToRad(5); // Maus ganz oben/unten
   function setParallax(x, y) { parallax.set(x, y); }
 
   function update(dt, idle) {
@@ -84,9 +94,13 @@ export function createRig(camera) {
       camera.updateProjectionMatrix();
       if (anim.t >= 1) { const r = anim.resolve; anim = null; r(); }
     } else if (idle && !reduced.matches) {
+      // Übersicht: Kamera kreist mit der Maus um den Tisch (Orbit statt nur Verschieben)
       const base = overview();
-      const goal = base.pos.clone().add(new THREE.Vector3(parallax.x * 0.08, parallax.y * 0.04, 0));
-      camera.position.lerp(goal, Math.min(1, dt * 3));
+      orb.setFromVector3(base.pos.clone().sub(base.target));
+      orb.theta += parallax.x * ORBIT_YAW;
+      orb.phi = THREE.MathUtils.clamp(orb.phi - parallax.y * ORBIT_PITCH, 0.35, 1.45);
+      const goal = new THREE.Vector3().setFromSpherical(orb).add(base.target);
+      camera.position.lerp(goal, Math.min(1, dt * 2.5));
       target.lerp(base.target, Math.min(1, dt * 3));
     }
     camera.lookAt(target);

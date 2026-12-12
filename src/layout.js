@@ -2,26 +2,38 @@
 // p = Position [x, y, z] auf dem Tisch, r = Drehung um Y (rad), s = Skalierung.
 import * as THREE from 'three';
 
+// Goldener Schnitt für die Desktop-Anordnung: Linien bei 0.382 / 0.618 (Hauptlinien) und
+// 0.146 / 0.854 (äussere Linien) der Tischbreite und -tiefe. Hauptobjekte stehen auf den Hauptlinien,
+// Requisiten auf den äusseren.
+const PHI = (1 + Math.sqrt(5)) / 2;
+const DESK = { w: 2.15, d: 1.1 };
+const gold = (size, f) => -size / 2 + size * f;
+const G1 = 1 / PHI ** 2; // 0.382
+const G2 = G1 * G1; // 0.146
+const GX = { outL: gold(DESK.w, G2), L: gold(DESK.w, G1), R: gold(DESK.w, 1 - G1), outR: gold(DESK.w, 1 - G2) };
+const GZ = { back: gold(DESK.d, G2), mid: gold(DESK.d, G1), front: gold(DESK.d, 1 - G1), edge: gold(DESK.d, 1 - G2) };
+
 export const LAYOUTS = {
   // Querformat: breiter Tisch, Monitor rechts, MacBook links, wie in der Skizze
   desktop: {
-    desk: { w: 2.6, d: 1.2 },
+    desk: DESK,
     items: {
-      monitor: { p: [0.35, 0, -0.32] },
-      macbook: { p: [-0.6, 0, -0.05], r: 0.35 },
-      phone: { p: [0.02, 0, 0.4], r: -0.3 },
-      sketchbook: { p: [0.72, 0, 0.36], r: -0.2 },
-      card: { p: [0.3, 0, 0.42], r: 0.12 },
-      lamp: { p: [-0.3, 0, -0.3] },
-      plant: { p: [-1.05, 0, -0.25] },
-      mug: { p: [-0.98, 0, 0.28] },
-      mouse: { p: [0.64, 0, 0.02] },
-      window: { p: [-0.62, 0.24, -0.88], s: 0.8 },
-      cat: { p: [-1.04, 0, -0.03], r: 0.4 },
-      keyboard: { p: [0.33, 0, 0.0] },
-      shelf: { p: [1.32, -0.75, -0.75] },
+      monitor: { p: [GX.R, 0, GZ.back] }, // Hauptobjekt auf der rechten Goldlinie
+      keyboard: { p: [GX.R, 0, GZ.mid] },
+      mouse: { p: [GX.R + 0.33, 0, GZ.mid + 0.03] },
+      macbook: { p: [GX.L - 0.25, 0, GZ.mid], r: 0.35 }, // links neben der Lampe
+      lamp: { p: [GX.L, 0, GZ.back] }, // zwischen MacBook und Monitor, auf der linken Goldlinie
+      plant: { p: [GX.outL - 0.1, 0, GZ.back + 0.06] },
+      cat: { p: [GX.outL - 0.09, 0, GZ.front - 0.13], r: 0.4 },
+      mug: { p: [GX.outL + 0.16, 0, GZ.edge - 0.05] },
+      phone: { p: [GX.L, 0, GZ.front], r: -0.3 },
+      card: { p: [0, 0, GZ.front + 0.1], r: 0.12 },
+      sketchbook: { p: [GX.outR - 0.1, 0, GZ.front + 0.12], r: -0.2 },
+      window: { p: [GX.L - 0.3, 0.24, -0.88], s: 0.8 },
+      shelf: { p: [1.15, -0.75, -0.75] },
     },
-    overview: { pos: [0, 1.05, 1.85], target: [0, 0.22, -0.15], fov: 40 },
+    // lens = Brennweite in mm (Kleinbild). 16 mm = Weitwinkel: Kamera nah am Tisch, mehr Raumgefühl.
+    overview: { pos: [0, 0.76, 1.02], target: [0, 0.2, -0.2], lens: 16 },
   },
 
   // Hochformat: schmaler, tiefer Tisch. Objekte in zwei Reihen gestapelt, damit alles gross genug zum Antippen bleibt.

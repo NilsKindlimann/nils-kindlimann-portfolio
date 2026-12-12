@@ -2,6 +2,14 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – 16-mm-Übersicht, Goldener Schnitt, Orbit
+- **Kamera:** Übersicht mit 16-mm-Weitwinkel (Kleinbild) statt 40° Sichtfeld. Die Brennweite wird je nach Fensterformat in ein Sichtfeld umgerechnet (wie `setFocalLength` in three.js). Die Kamera steht dafür viel näher am Tisch: mehr Raumgefühl, der Tisch wirkt tiefer.
+- **Anordnung:** Tisch schmaler (2.15 statt 2.6 m), Objekte enger zusammen und nach dem Goldenen Schnitt platziert. Linien bei 0.382/0.618 der Tischbreite und -tiefe (Hauptlinien) und bei 0.146/0.854 (äussere Linien). Monitor und Tastatur auf der rechten Hauptlinie, Lampe und Handy auf der linken, Pflanze/Katze/Tasse auf der äusseren linken, Skizzenbuch auf der äusseren rechten. Die Linien stehen als Konstanten in `layout.js` (`GX`, `GZ`).
+- **Orbit:** In der Übersicht kreist die Kamera mit der Maus um den Tisch (±11° seitlich, ±5° in der Höhe) statt sich nur leicht zu verschieben.
+- **Handy-Layout** unverändert.
+
+  ![16 mm, Goldener Schnitt](img/stand-16mm-goldener-schnitt.jpg)
+
 ## 12.12.2026 – Raumfarben nach Concept A, Nacht nach Concept C
 - **Raum:** Wand von fast Schwarz auf warmes Beige, Boden warmes Holz, Tisch hellere Eiche, Fensterrahmen und Vorhangstange aus Holz, Vorhang Leinen statt Rot. Regal in warmem Holz, Bücher in der Concept-Palette (Terrakotta, Creme, Salbei, Braun).
 - **Licht:** Der Hintergrund folgt der Tageszeit (Tag/Abend warm wie A, Nacht dunkles Navy wie C). Die Nacht entsteht ohne eigene Farben: gleiche Materialien, nur blaues Mondlicht und die leuchtenden Bildschirme. Belichtung leicht erhöht, weil helle Wände sonst bräunlich wirken.
