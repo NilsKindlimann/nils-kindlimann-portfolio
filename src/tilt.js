@@ -10,6 +10,8 @@ export function createTilt(onTilt) {
   if (typeof window.DeviceOrientationEvent === 'undefined') return;
   let base = null; // Ruhelage = wie das Handy gehalten wird
   let last = 0;
+  let lastAlpha = null; // Kompassrichtung: Handy drehen (wie bei 360°-Videos)
+  let turn = 0;
   const out = { x: 0, y: 0 };
 
   function onOrient(e) {
@@ -21,6 +23,13 @@ export function createTilt(onTilt) {
     if (angle === 90) { lr = e.beta; fb = -e.gamma; }
     else if (angle === -90 || angle === 270) { lr = -e.beta; fb = e.gamma; }
     else if (angle === 180) { lr = -e.gamma; fb = -e.beta; }
+
+    // Drehen um die Hochachse dazunehmen (alpha springt bei 0/360, darum Differenzen aufsummieren)
+    if (e.alpha != null) {
+      if (lastAlpha != null) turn -= ((e.alpha - lastAlpha + 540) % 360) - 180;
+      lastAlpha = e.alpha;
+      lr += turn;
+    }
 
     const now = performance.now();
     const dt = last ? Math.min(0.2, (now - last) / 1000) : 0;
