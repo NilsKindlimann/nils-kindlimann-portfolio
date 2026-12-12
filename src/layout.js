@@ -38,22 +38,24 @@ export const LAYOUTS = {
 
   // Hochformat: schmaler, tiefer Tisch. Objekte in zwei Reihen gestapelt, damit alles gross genug zum Antippen bleibt.
   mobile: {
+    // Blick aus Augenhöhe: hinten darf es breiter sein, vorne nah an der Mitte, sonst schneidet das Hochformat ab
     desk: { w: 1.25, d: 1.3 },
     items: {
-      monitor: { p: [0.05, 0, -0.42], s: 0.7 },
-      plant: { p: [-0.47, 0, -0.45], s: 0.8 },
-      lamp: { p: [0.46, 0, -0.2] },
-      macbook: { p: [-0.28, 0, -0.02], r: 0.3, s: 0.95 },
-      sketchbook: { p: [0.33, 0, 0.12], r: -0.25, s: 0.8 },
-      phone: { p: [-0.36, 0, 0.28], r: -0.25, s: 1.15 },
-      card: { p: [0.08, 0, 0.34], r: 0.15, s: 1.3 },
-      mug: { p: [0.47, 0, 0.45], s: 0.9 },
+      monitor: { p: [0.02, 0, -0.42], s: 0.7 },
+      plant: { p: [-0.48, 0, -0.42], s: 0.8 },
+      lamp: { p: [0.4, 0, -0.26] },
+      macbook: { p: [-0.27, 0, -0.06], r: 0.35, s: 0.9 },
+      sketchbook: { p: [0.29, 0, 0.02], r: -0.3, s: 0.75 },
+      phone: { p: [-0.18, 0, 0.3], r: -0.2, s: 1.0 },
+      card: { p: [0.07, 0, 0.36], r: 0.12, s: 1.1 },
+      mug: { p: [0.28, 0, 0.3], s: 0.85 },
       mouse: { p: [0, 0, 0], s: 0 }, // auf dem Handy weggelassen
       window: { p: [-0.05, 0.36, -0.88], s: 0.72 },
-      cat: { p: [-0.38, 0, 0.53], r: 0.3, s: 0.7 },
+      cat: { p: [-0.3, 0, 0.5], r: 0.7, s: 0.7 },
       shelf: { p: [0.62, -0.75, -0.76], s: 0.8 },
     },
-    overview: { pos: [0, 1.95, 1.7], target: [0, 0.04, -0.12], fov: 54 },
+    // pov = Blick aus Augenhöhe am Tisch; Handy neigen dreht den Blick statt um den Tisch zu kreisen
+    overview: { pos: [0, 0.62, 1.32], target: [0, 0.1, -0.3], fov: 72, pov: true },
   },
 };
 

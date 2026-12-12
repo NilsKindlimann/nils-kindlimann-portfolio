@@ -2,6 +2,13 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 12.12.2026 – Handy: Blick aus Augenhöhe
+- **Feedback:** Neigen funktionierte, aber die Handy-Übersicht war von schräg oben. Gewünscht war ein Blick wie am Tisch sitzend.
+- **Kamera:** Hochformat-Übersicht auf Augenhöhe (y 0.62 über dem Tisch, 72° Sichtfeld). Neuer Modus `pov`: Neigen und Drehen des Handys dreht den Blick (18° seitlich, 8° hoch/runter), die Kamera bleibt sitzen und lehnt sich nur leicht mit. Am Desktop bleibt der Orbit.
+- **Drehen:** `tilt.js` nimmt jetzt auch die Kompassrichtung (alpha) dazu, also das Drehen um die Hochachse wie bei 360°-Videos. Der Sprung bei 0/360° wird über aufsummierte Differenzen abgefangen.
+- **Layout:** Im Hochformat schneidet ein Blick von vorne an den Seiten ab. Deshalb stehen vorne Handy, Karte und Tasse näher an der Mitte, hinten darf es breiter sein (Pflanze und Lampe zeigen sich beim Umschauen).
+- **Getestet** in einem 390×844-Rahmen im Browser, mit der Maus als Ersatz für das Neigen.
+
 ## 12.12.2026 – Handy neigen bewegt die Kamera
 - **Idee:** Am Handy gibt es kein Hover, die Übersicht wirkte starr. Jetzt kreist die Kamera mit, wenn man das Handy neigt, wie bei 360°-Videos, aber nur in einem kleinen Bereich.
 - **Technik:** `src/tilt.js` liest `deviceorientation` (beta/gamma, im Querformat getauscht) und gibt Werte -1…1 an denselben `rig.setParallax` wie die Maus. Die Begrenzung macht der bestehende Orbit (11° seitlich, 5° hoch/runter). ±18° bzw. ±12° Neigung reichen bis zum Rand.
