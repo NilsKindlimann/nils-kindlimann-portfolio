@@ -53,6 +53,12 @@
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+    <!-- Handy: Umschauen per Handy-Bewegung (360°) oder Wischen -->
+    <div class="look-toggle" id="look-toggle" role="group" aria-label="Umschauen">
+      <button type="button" data-mode="gyro" aria-pressed="true"><span aria-hidden="true">🧭</span> Handy bewegen</button>
+      <button type="button" data-mode="drag" aria-pressed="false"><span aria-hidden="true">✋</span> Wischen</button>
+    </div>
+
     <!-- Mobile: Einladung zum Antippen (ein Gegenstand leuchtet dazu) -->
     <div class="tour-start" id="tour-start">
       <p>Tippe auf einen Gegenstand</p>
