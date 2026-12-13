@@ -2,6 +2,12 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 13.12.2026 – Kontakt als Chat (Nachrichten) mit Mails und Captcha
+- Die Mail-App auf dem MacBook heisst jetzt **Nachrichten** (grün). Kontakt läuft als Chat im iMessage-Stil (`src/chat.js`): Nils fragt nacheinander nach der Nachricht, dem Namen, der E-Mail und einer Rechenaufgabe. Prüfung direkt im Chat, Fehler kommen als Antwort von Nils. Das Handy und das Info-Panel öffnen denselben Chat.
+- **Captcha** wie bei Add Motion (`server/captcha.js`): `GET /api/captcha` gibt eine signierte Aufgabe (HMAC-SHA256, 10 min gültig), der Server speichert nichts ausser benutzten Antworten (keine Wiederverwendung). Dazu weiterhin der Honigtopf und max. 5 Nachrichten pro 10 min und IP.
+- **Mails** (`server/mailer.js`, nodemailer 10.6; die ältere 7.x hat bekannte Lücken): Benachrichtigung an `CONTACT_TO` mit «Antworten» an die Person, Bestätigung an die Person mit ihrer Nachricht. Zugangsdaten nur als Umgebungsvariablen (Coolify), nie im Code. Ohne SMTP wird nur gespeichert. Es reicht, wenn Speichern oder Mail klappt.
+- Lokal getestet mit Mailpit (Mail-Fänger, schickt nichts raus): beide Mails kommen an, falsche Rechenaufgabe → neue Aufgabe. 5 neue Tests (Captcha, Mailer, API).
+
 ## 13.12.2026 – Echte Skizzen im Skizzenbuch
 - 19 Drucker-Scans (PDF, A4) mit pdftoppm in PNG umgewandelt. Jeder Scan ist eine offene Doppelseite, quer aufgelegt: obere Hälfte = rechte Seite, untere = linke. Das Buch (ca. 13 × 21 cm) ist breiter als A4, darum hat der Scanner unten an jeder Seite einen Streifen abgeschnitten; zugeschnitten wird oben bündig.
 - Pro Seite: Papier erkannt, am Falz geteilt, in Buchrichtung gedreht. Quer gezeichnete Skizzen (Strohhut-Gruppe, Stadt, «Catch Use» …) aufrecht gedreht und aufs Papier gesetzt (`fit`), der Rest füllt das Blatt (`full`). Kontrast nur in der Helligkeit verstärkt, damit das Papier nicht verfärbt. 27 JPGs, zusammen 3.2 MB. Skript: `scripts/sketch-export.py`.
@@ -19,6 +25,7 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - Antippen: rechte Hälfte des sichtbaren Bereichs = weiter, linke = zurück. Die Rückseiten sind um 180° gedreht, damit sie nach dem Umblättern aufrecht stehen.
 - Leere Seiten zeigen einen gestrichelten Rahmen «Skizze folgt».
 - **Seiten biegen sich:** Jede Seite ist ein Gitter mit 28 Streifen, die Punkte werden auf einen Kreisbogen ab dem Rücken gelegt. Beim Umblättern hängt die Aussenkante nach (Krümmung ∝ sin des Drehwinkels, bis ~80° Biegung), in Ruhe wölbt sich die Kante leicht nach oben wie echtes Papier. Umblättern etwas langsamer, damit man es sieht.
+
 ## 13.12.2026 – Handy: Umschalter «Handy bewegen / Wischen» und 360°-Raum
 - **Umschalter** unten in der Übersicht (grosse Pille, in Nahansichten ausgeblendet). **Handy bewegen** (Start): der Blick folgt der echten Drehung des Handys, rundherum 360°. **Wischen**: Blick mit dem Finger ziehen, mit leichtem Schwung, ebenfalls 360°.
 - **Gyro-Rechnung** (`src/look-mode.js`): Ausrichtung des Geräts als Quaternion → Blickrichtung der Rückkamera → Himmelsrichtung + Höhenwinkel. Damit springt nichts, wenn man das Handy aufrecht hält (mit Euler-Winkeln kippt es dort um). Die Himmelsrichtung wird aufsummiert, so geht es über 180° hinaus ohne Sprung. Gemessen wird relativ zum Moment des Einschaltens, der Blick bleibt beim Umschalten stehen. In Node mit simulierten Werten geprüft (Drehung 90°/180°, Neigen, Haltung knapp um 90°).

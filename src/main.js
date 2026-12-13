@@ -1,7 +1,7 @@
 // Einstieg: Renderer, Szene, Interaktion (Hover/Klick/Tastatur), Panels.
 import { createLiveSite } from './live-site.js';
 import { createFakeOs } from './fake-os.js';
-import { loadVideos, sendContact, petCat } from './api.js';
+import { loadVideos, petCat } from './api.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -14,6 +14,7 @@ import { loadModels } from './models/gltf.js';
 import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
 import { createGestureHint } from './gesture-hint.js';
+import { createChat } from './chat.js';
 import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
@@ -342,41 +343,17 @@ objects.cat.userData.pet = () => {
   petCat().then((n) => n && toast(`🐾 Schon ${n.toLocaleString('de-CH')}× gestreichelt`));
 };
 
-// Kontaktformular: Dialog über dem Portfolio, sendet an POST /api/contact
+// Kontakt: Chat im Stil der Nachrichten-App (src/chat.js), geöffnet vom MacBook, Handy oder Info-Panel
 const contactDlg = $('#contact');
-const contactForm = $('#contact-form');
+const chat = createChat(contactDlg);
 function openContact() {
-  contactForm.querySelector('.contact-status').textContent = '';
-  contactDlg.showModal();
-  contactForm.elements.name.focus();
+  chat.open();
 }
 contactDlg.addEventListener('click', (e) => {
   if (e.target === contactDlg || e.target.closest('[data-close]')) contactDlg.close();
 });
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-contact]')) openContact();
-});
-contactForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = contactForm.elements;
-  const status = contactForm.querySelector('.contact-status');
-  const btn = contactForm.querySelector('[type=submit]');
-  contactForm.querySelectorAll('[data-err]').forEach((el) => (el.textContent = ''));
-  btn.disabled = true;
-  status.textContent = 'Wird gesendet …';
-  const r = await sendContact({ name: f.name.value, email: f.email.value, message: f.message.value, website: f.website.value });
-  btn.disabled = false;
-  if (r.ok) {
-    contactForm.reset();
-    status.textContent = 'Danke! Deine Nachricht ist angekommen.';
-    setTimeout(() => contactDlg.open && contactDlg.close(), 2200);
-    return;
-  }
-  for (const [k, msg] of Object.entries(r.data.fields ?? {})) {
-    const el = contactForm.querySelector(`[data-err="${k}"]`);
-    if (el) el.textContent = msg;
-  }
-  status.textContent = r.data.error ?? 'Das hat nicht geklappt. Bitte später nochmal.';
 });
 
 // Kamera-App: Blitz und Screenshot der Szene als PNG

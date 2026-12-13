@@ -34,21 +34,20 @@
     <div class="weather-card" id="weather-card" role="dialog" aria-label="Wetter in Zürich" hidden></div>
     <nav class="objnav" id="objnav" aria-label="Bereiche"></nav>
 
-    <!-- Kontaktformular (speichert in PostgreSQL über POST /api/contact) -->
-    <dialog class="contact" id="contact" aria-labelledby="contact-title">
-      <form id="contact-form" novalidate>
-        <button type="button" class="wc-close" data-close aria-label="Schliessen">×</button>
-        <h2 id="contact-title">Nachricht an Nils</h2>
-        <label>Name<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>
-        <small data-err="name"></small>
-        <label>E-Mail<input name="email" type="email" autocomplete="email" required maxlength="160"></label>
-        <small data-err="email"></small>
-        <label>Nachricht<textarea name="message" rows="5" required minlength="10" maxlength="4000"></textarea></label>
-        <small data-err="message"></small>
+    <!-- Kontakt als Chat im Stil der Nachrichten-App (POST /api/contact: speichert und schickt Mails) -->
+    <dialog class="chat" id="contact" aria-labelledby="chat-title">
+      <header class="chat-head">
+        <button type="button" class="chat-close" data-close aria-label="Schliessen">×</button>
+        <span class="chat-avatar" aria-hidden="true">NK</span>
+        <h2 id="chat-title">Nils Kindlimann</h2>
+        <span class="chat-sub">iMessage</span>
+      </header>
+      <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
+      <form class="chat-input" novalidate>
         <!-- Honigtopf gegen Spam-Bots: für Menschen unsichtbar -->
         <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-        <button type="submit" class="btn-contact">Senden</button>
-        <p class="contact-status" role="status" aria-live="polite"></p>
+        <textarea name="text" rows="1" aria-label="Nachricht" placeholder="iMessage"></textarea>
+        <button type="submit" aria-label="Senden">↑</button>
       </form>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

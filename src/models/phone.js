@@ -288,7 +288,7 @@ export function createPhone() {
       bubble('Danke! 😊', 186, true);
       bubble('Hast du Zeit für ein Projekt?', 242, false);
       bubble('Schreib mir einfach.', 298, true);
-      button('Kontakt öffnen', 420, () => hooks().onAction?.('contact'));
+      button('Nils schreiben', 420, () => hooks().onAction?.('contact'));
     } else if (view === 'cat' || view === 'camera') {
       ctx.font = '110px system-ui';
       ctx.textAlign = 'center';

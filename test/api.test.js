@@ -14,10 +14,18 @@ const db = {
   increment: async (k) => (store.counters[k] = (store.counters[k] ?? 0) + 1),
 };
 const quiet = { error() {} };
+const sent = [];
+const mailer = { notify: async (m) => sent.push(['notify', m.email]), confirm: async (m) => sent.push(['confirm', m.email]) };
+// Rechenaufgabe holen und richtig lösen
+async function solved() {
+  const { token, prompt } = await (await fetch(`${base}/api/captcha`)).json();
+  const [a, b] = prompt.split('+').map(Number);
+  return { captchaToken: token, captchaAnswer: a + b };
+}
 let server;
 let base;
 before(async () => {
-  server = createApp({ db, adminToken: 'geheim', log: quiet }).listen(0);
+  server = createApp({ db, mailer, adminToken: 'geheim', log: quiet, contactMax: 50 }).listen(0);
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -38,10 +46,25 @@ test('videos kommen aus der Datenbank', async () => {
   assert.equal((await r.json())[0].title, 'Test');
 });
 
-test('kontakt speichert gültige Nachrichten', async () => {
-  const r = await post('/api/contact', { name: 'Anna', email: 'anna@example.ch', message: 'Hallo Nils, schönes Portfolio!' });
+test('kontakt speichert gültige Nachrichten und schickt beide Mails', async () => {
+  sent.length = 0;
+  const r = await post('/api/contact', { name: 'Anna', email: 'anna@example.ch', message: 'Hallo Nils, schönes Portfolio!', ...(await solved()) });
   assert.equal(r.status, 201);
+  assert.equal((await r.json()).confirmation, true);
   assert.equal(store.messages.at(-1).name, 'Anna');
+  assert.deepEqual(sent, [['notify', 'anna@example.ch'], ['confirm', 'anna@example.ch']]);
+});
+
+test('kontakt ohne oder mit falscher Rechenaufgabe wird abgelehnt', async () => {
+  const msg = { name: 'Anna', email: 'anna@example.ch', message: 'Hallo Nils, schönes Portfolio!' };
+  const none = await post('/api/contact', msg);
+  assert.equal(none.status, 400);
+  assert.ok((await none.json()).fields.captcha);
+  const c = await solved();
+  const wrong = await post('/api/contact', { ...msg, captchaToken: c.captchaToken, captchaAnswer: c.captchaAnswer + 1 });
+  assert.equal(wrong.status, 400);
+  const forged = await post('/api/contact', { ...msg, captchaToken: c.captchaToken.replace(/.$/, 'x'), captchaAnswer: c.captchaAnswer });
+  assert.equal(forged.status, 400);
 });
 
 test('kontakt lehnt ungültige Eingaben mit Feldern ab', async () => {
