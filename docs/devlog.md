@@ -2,6 +2,15 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 13.12.2026 – Handy: Umschalter «Handy bewegen / Wischen» und 360°-Raum
+- **Umschalter** unten in der Übersicht (grosse Pille, in Nahansichten ausgeblendet). **Handy bewegen** (Start): der Blick folgt der echten Drehung des Handys, rundherum 360°. **Wischen**: Blick mit dem Finger ziehen, mit leichtem Schwung, ebenfalls 360°.
+- **Gyro-Rechnung** (`src/look-mode.js`): Ausrichtung des Geräts als Quaternion → Blickrichtung der Rückkamera → Himmelsrichtung + Höhenwinkel. Damit springt nichts, wenn man das Handy aufrecht hält (mit Euler-Winkeln kippt es dort um). Die Himmelsrichtung wird aufsummiert, so geht es über 180° hinaus ohne Sprung. Gemessen wird relativ zum Moment des Einschaltens, der Blick bleibt beim Umschalten stehen. In Node mit simulierten Werten geprüft (Drehung 90°/180°, Neigen, Haltung knapp um 90°).
+- **Kamera:** Im freien Blick werden die Winkel geglättet, nicht der Blickpunkt. Sonst würde eine schnelle 180°-Drehung durch die Kamera schneiden.
+- **Kein Sensor** (Desktop-Browser) oder Erlaubnis abgelehnt: nach 2 s automatisch «Wischen».
+- Ziehen öffnet kein Objekt, Antippen schon. «Zurück zum Tisch» richtet den Blick wieder nach vorn.
+- **Raum** (`src/models/room.js`): Seitenwände, Wand hinter dem Betrachter mit Tür, zwei leeren Bilderrahmen («bald»), Sideboard mit Pflanze, Decke mit Leuchte, Teppich. Ein schwaches Licht ohne Schatten nur hinten. Alles Deko ohne Klick, Inhalte kommen später. Seitenwände bei ±3.4 m, damit sie in der Desktop-Ansicht nicht auftauchen.
+- Prüfskript Antippen: unverändert (Handy MacBook 97 %, Desktop Inhalte 100 %), der Umschalter verdeckt nichts.
+
 ## 13.12.2026 – Nichts blockiert mehr das Antippen
 - **Problem:** Am Handy liess sich das MacBook kaum antippen, die Katze war im Weg.
 - **Ursache 1:** Jedes Objekt hat eine unsichtbare, grössere Trefferbox (damit kleine Dinge leicht zu treffen sind). Der erste Treffer gewann, auch wenn es nur die Box der Katze vor dem MacBook war. Jetzt gewinnt sichtbare Geometrie. Die Boxen zählen nur, wenn man knapp daneben tippt, und dann die kleinste.

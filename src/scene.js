@@ -1,6 +1,7 @@
 // Szene: Raum, Tisch und alle Objekte. Die Platzierung macht layout.js.
 import * as THREE from 'three';
 import { createObject, createDesk, INTERACTIVE_IDS, DECO_IDS } from './objects.js';
+import { createRoom } from './models/room.js';
 
 export function buildScene(scene, models = {}) {
   const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
@@ -15,7 +16,7 @@ export function buildScene(scene, models = {}) {
   wall.receiveShadow = true;
 
   const desk = createDesk();
-  scene.add(floor, wall, desk);
+  scene.add(floor, wall, desk, createRoom()); // Raum rundherum für den 360°-Blick am Handy
 
   const objects = {};
   for (const id of [...INTERACTIVE_IDS, ...DECO_IDS]) {

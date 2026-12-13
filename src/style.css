@@ -445,3 +445,23 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .swipe-home small { font: 600 .68rem/1 system-ui, sans-serif; color: rgba(255, 255, 255, .85); text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
 @keyframes home-nudge { 0%, 60%, 100% { transform: translateY(0); } 75% { transform: translateY(-7px); } }
 @media (prefers-reduced-motion: reduce) { .swipe-home span { animation: none; } }
+
+/* Handy: grosser Umschalter fürs Umschauen (nur Übersicht) */
+.look-toggle { display: none; }
+.layout-mobile .look-toggle {
+  display: flex; position: fixed; z-index: 11; left: 50%; transform: translateX(-50%);
+  bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 1.7rem);
+  padding: .3rem; gap: .25rem; border-radius: 999px;
+  background: rgba(20, 16, 14, .62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(244, 239, 230, .16); transition: opacity .3s;
+}
+.layout-mobile.is-focused .look-toggle { opacity: 0; pointer-events: none; }
+.look-toggle button {
+  border: 0; border-radius: 999px; padding: .7rem 1.05rem; font: 600 .92rem/1 system-ui, sans-serif;
+  color: rgba(244, 239, 230, .75); background: transparent; white-space: nowrap; cursor: pointer;
+}
+.look-toggle button[aria-pressed='true'] { background: #f4efe6; color: #1d1a17; }
+.look-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Gesten-Hinweis «Handy drehen»: kleines Handy, das hin und her kippt */
+.ghint[data-kind='tilt'] .ghint-dot { width: 18px; height: 30px; margin: -15px 0 0 -9px; border-radius: 5px; background: transparent; border: 2.5px solid rgba(255, 255, 255, .95); animation: gh-tilt 2.2s ease-in-out infinite; }
+@keyframes gh-tilt { 0%, 100% { transform: rotate(-22deg) translateX(-10px); } 50% { transform: rotate(22deg) translateX(10px); } }
