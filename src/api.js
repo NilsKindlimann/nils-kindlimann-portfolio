@@ -25,7 +25,13 @@ export async function loadVideos() {
   return r.ok && Array.isArray(r.data) && r.data.length ? r.data : null;
 }
 
-export const sendContact = (form) => request('/contact', { method: 'POST', body: form });
+export const sendContact = (form) => request('/contact', { method: 'POST', body: form, timeout: 20000 });
+
+// Rechenaufgabe gegen Spam: { token, prompt } oder null
+export async function getCaptcha() {
+  const r = await request('/captcha');
+  return r.ok && r.data.token ? r.data : null;
+}
 
 // Katze streicheln: gibt die neue Gesamtzahl zurück (oder null)
 export async function petCat() {

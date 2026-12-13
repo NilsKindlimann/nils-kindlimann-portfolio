@@ -27,7 +27,7 @@ const APPS = [
   { id: 'code', name: 'Code', bg: 'linear-gradient(160deg,#2b2f3a,#12141a)', win: 'code' },
   { id: 'cv', name: 'Vorschau', bg: 'linear-gradient(160deg,#fefefe,#dbdfe3)', win: 'cv' },
   { id: 'term', name: 'Terminal', bg: 'linear-gradient(160deg,#3a3f47,#0d0f12)', win: 'term' },
-  { id: 'mail', name: 'Mail', bg: 'linear-gradient(160deg,#5ab0ff,#1569d6)', action: 'contact' },
+  { id: 'mail', name: 'Nachrichten', bg: 'linear-gradient(160deg,#6fe27a,#22b83a)', action: 'contact' }, // Chat mit Nils (src/chat.js)
 ];
 
 // Dateien auf dem Schreibtisch und im Finder

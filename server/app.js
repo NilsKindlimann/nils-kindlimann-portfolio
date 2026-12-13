@@ -3,15 +3,17 @@ import express from 'express';
 import { existsSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
 import { validateContact, rateLimiter } from './validate.js';
+import { createCaptcha } from './captcha.js';
 
-export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, log = console }) {
+export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, log = console, mailer = null, captcha = createCaptcha(), contactMax = 5 }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // hinter dem Proxy von Coolify die echte IP verwenden
   app.use('/api', express.json({ limit: '16kb' }));
 
-  const contactLimit = rateLimiter({ max: 5, windowMs: 10 * 60_000 });
+  const contactLimit = rateLimiter({ max: contactMax, windowMs: 10 * 60_000 });
   const petLimit = rateLimiter({ max: 20, windowMs: 60_000 });
+  const captchaLimit = rateLimiter({ max: 30, windowMs: 10 * 60_000 });
   const fail = (res, e) => {
     log.error(e);
     res.status(503).json({ error: 'Datenbank gerade nicht erreichbar.' });
@@ -34,17 +36,33 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
     }
   });
 
+  // Rechenaufgabe fürs Kontaktformular (signiert, siehe captcha.js)
+  app.get('/api/captcha', (req, res) => {
+    if (!captchaLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Anfragen. Bitte später nochmal.' });
+    res.set('Cache-Control', 'no-store');
+    res.json(captcha.issue());
+  });
+
   app.post('/api/contact', async (req, res) => {
     if (!contactLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Nachrichten. Bitte später nochmal.' });
     const r = validateContact(req.body);
     if (!r.ok) return res.status(400).json({ error: 'Bitte die markierten Felder prüfen.', fields: r.errors });
     if (r.bot) return res.status(201).json({ ok: true }); // Bots bekommen eine Erfolgsmeldung, gespeichert wird nichts
-    try {
-      await db.addMessage(r.value);
-      res.status(201).json({ ok: true });
-    } catch (e) {
-      fail(res, e);
+    const c = captcha.verify(req.body.captchaToken, req.body.captchaAnswer);
+    if (!c.ok) return res.status(400).json({ error: c.error, fields: { captcha: c.error } });
+    // Speichern und Mail an Nils: es reicht, wenn eins davon klappt
+    let stored = false;
+    let notified = false;
+    try { await db.addMessage(r.value); stored = true; } catch (e) { log.error(e); }
+    if (mailer) {
+      try { await mailer.notify(r.value); notified = true; } catch (e) { log.error(e); }
     }
+    if (!stored && !notified) return res.status(503).json({ error: 'Gerade nicht erreichbar. Bitte später nochmal.' });
+    let confirmed = false;
+    if (mailer) {
+      try { await mailer.confirm(r.value); confirmed = true; } catch (e) { log.error(e); }
+    }
+    res.status(201).json({ ok: true, confirmation: confirmed });
   });
 
   app.get('/api/cat', async (req, res) => {

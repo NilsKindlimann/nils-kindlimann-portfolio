@@ -2,6 +2,12 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 13.12.2026 – Kontakt als Chat (Nachrichten) mit Mails und Captcha
+- Die Mail-App auf dem MacBook heisst jetzt **Nachrichten** (grün). Kontakt läuft als Chat im iMessage-Stil (`src/chat.js`): Nils fragt nacheinander nach der Nachricht, dem Namen, der E-Mail und einer Rechenaufgabe. Prüfung direkt im Chat, Fehler kommen als Antwort von Nils. Das Handy und das Info-Panel öffnen denselben Chat.
+- **Captcha** wie bei Add Motion (`server/captcha.js`): `GET /api/captcha` gibt eine signierte Aufgabe (HMAC-SHA256, 10 min gültig), der Server speichert nichts ausser benutzten Antworten (keine Wiederverwendung). Dazu weiterhin der Honigtopf und max. 5 Nachrichten pro 10 min und IP.
+- **Mails** (`server/mailer.js`, nodemailer 10.6; die ältere 7.x hat bekannte Lücken): Benachrichtigung an `CONTACT_TO` mit «Antworten» an die Person, Bestätigung an die Person mit ihrer Nachricht. Zugangsdaten nur als Umgebungsvariablen (Coolify), nie im Code. Ohne SMTP wird nur gespeichert. Es reicht, wenn Speichern oder Mail klappt.
+- Lokal getestet mit Mailpit (Mail-Fänger, schickt nichts raus): beide Mails kommen an, falsche Rechenaufgabe → neue Aufgabe. 5 neue Tests (Captcha, Mailer, API).
+
 ## 13.12.2026 – Nichts blockiert mehr das Antippen
 - **Problem:** Am Handy liess sich das MacBook kaum antippen, die Katze war im Weg.
 - **Ursache 1:** Jedes Objekt hat eine unsichtbare, grössere Trefferbox (damit kleine Dinge leicht zu treffen sind). Der erste Treffer gewann, auch wenn es nur die Box der Katze vor dem MacBook war. Jetzt gewinnt sichtbare Geometrie. Die Boxen zählen nur, wenn man knapp daneben tippt, und dann die kleinste.
