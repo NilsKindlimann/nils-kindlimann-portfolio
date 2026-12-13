@@ -2,6 +2,12 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 13.12.2026 – Handy: Frage nach dem Bewegungssensor beim Start
+- iPhone/Safari gibt die Ausrichtung des Handys erst nach einer Erlaubnis frei, und fragen darf eine Seite nur nach einem Antippen. Darum erscheint beim Start eine Karte «Schau dich um» mit «Bewegung erlauben» und «Lieber wischen».
+- Erlaubt → der erste Blick folgt der Handy-Bewegung. Abgelehnt oder «Lieber wischen» → sofort Wischen, die Wahl wird gemerkt (localStorage), beim nächsten Besuch kommt keine Frage mehr. Umstellen geht jederzeit über den Umschalter unten (der fragt bei Bedarf erneut).
+- Android und andere Geräte brauchen keine Erlaubnis: keine Karte, direkt Handy bewegen; ohne Sensordaten nach 2 s Wischen.
+- Solange die Karte offen ist, warten Leuchten und Gesten-Hinweise.
+
 ## 13.12.2026 – Kontakt als Chat (Nachrichten) mit Mails und Captcha
 - Die Mail-App auf dem MacBook heisst jetzt **Nachrichten** (grün). Kontakt läuft als Chat im iMessage-Stil (`src/chat.js`): Nils fragt nacheinander nach der Nachricht, dem Namen, der E-Mail und einer Rechenaufgabe. Prüfung direkt im Chat, Fehler kommen als Antwort von Nils. Das Handy und das Info-Panel öffnen denselben Chat.
 - **Captcha** wie bei Add Motion (`server/captcha.js`): `GET /api/captcha` gibt eine signierte Aufgabe (HMAC-SHA256, 10 min gültig), der Server speichert nichts ausser benutzten Antworten (keine Wiederverwendung). Dazu weiterhin der Honigtopf und max. 5 Nachrichten pro 10 min und IP.
