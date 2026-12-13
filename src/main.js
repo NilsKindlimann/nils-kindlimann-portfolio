@@ -283,8 +283,25 @@ function deepTap(x, y) {
 }
 function flipPage(dir) {
   hintTouched('sketchbook');
-  objects.sketchbook.userData.page(dir);
+  const sb = objects.sketchbook;
+  const before = sb.userData.pageInfo();
+  sb.userData.page(dir);
+  const now = sb.userData.pageInfo();
   updateSub();
+  if (now.step === before.step) return;
+  if (ghint.key === 'sketch-next') ghint.hide();
+  // Kamera rahmt den neuen Schritt (andere Seite oder ganze Doppelseite); beim Blättern etwas länger
+  rig.fly(closeup(sb), now.spread !== before.spread ? 0.9 : 0.6).then(() => sketchHint(now));
+}
+// Nach jedem Schritt zeigt das System die nächste Wischgeste (jede Art einmal):
+// «rechte Seite» innerhalb einer Doppelseite, «nächste Doppelseite» beim Umblättern
+const sketchHintsShown = new Set();
+function sketchHint(info) {
+  if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next)) return;
+  sketchHintsShown.add(info.next);
+  const label = info.next === 'right' ? `${touchWord}: rechte Seite` : `${touchWord}: nächste Doppelseite`;
+  ghint.show('sketch-next', 'swipe', label, atScreen(0.5, 0.76));
+  setTimeout(() => { if (ghint.key === 'sketch-next') ghint.hide(); }, 3200);
 }
 $('#fb-sub').addEventListener('click', () => {
   if (focused === objects.monitor) objects.monitor.userData.nextTab();
@@ -469,8 +486,8 @@ function updateBar(id) {
 function updateSub() {
   let sub = '';
   if (focused === objects.sketchbook) {
-    const { i, n } = objects.sketchbook.userData.pageInfo();
-    sub = `Seite ${i + 1} / ${n}`;
+    const { label, n } = objects.sketchbook.userData.pageInfo();
+    sub = `${label} / ${n}`;
   } else if (focused === objects.phone) sub = 'Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
@@ -835,7 +852,7 @@ const nearEl = (sel, dy) => () => {
 };
 const HINTS = {
   card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.66)],
-  sketchbook: () => ['swipe', `${touchWord} zum Blättern`, atScreen(0.5, 0.76)],
+  sketchbook: () => ['swipe', `${touchWord}: weiter`, atScreen(0.5, 0.76)],
   phone: () => ['tap', `App ${tapWord}`, atScreen(0.5, 0.42)],
   macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
   // Handy: Tabs sind zu klein, gewechselt wird über die Zeile in der Leiste unten

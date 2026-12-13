@@ -17,3 +17,6 @@ api/config.php
 
 # Blender autosaves
 *.blend1
+
+# Rohe Skizzen-Scans (PDF), werden zu public/sketches/ konvertiert
+sketch-scans/
