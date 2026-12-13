@@ -12,7 +12,7 @@ PAGES=[('cover','01T',0,'full'),('inside','02B',180,'full'),('back','01B',0,'ful
  ('p10','08B',0,'full'),('p11','08T',0,'full'),('p12','09B',0,'full'),('p13','09T',0,'full'),
  ('p14','10B',0,'full'),('p15','10T',0,'full'),('p16','11B',0,'full'),('p17','11T',90,'fit'),
  ('p18','12B',0,'full'),('p19','12T',0,'full'),('p20','13S',-90,'fit'),('p21','14S',-90,'fit'),
- ('p22','15B',90,'fit'),('p23','15T',90,'fit'),('p24','16S',0,'full')]
+ ('p22','15B',90,'fit'),('p23','15T',90,'fit'),('p24','16S',0,'fit')]
 info={}
 for name,src,rot,mode in PAGES:
     im=Image.open(f'{S}/half/{src}.png').convert('RGB')
@@ -24,7 +24,7 @@ for name,src,rot,mode in PAGES:
         else: im=im.crop((0,0,w,int(w/A)))
         im=im.resize((640,896),Image.LANCZOS)
     else:
-        im.thumbnail((1100,1100),Image.LANCZOS)
+        im.thumbnail((1800,1260),Image.LANCZOS)  # über eine ganze Doppelseite
     im=ImageOps.autocontrast(im,cutoff=0.3,preserve_tone=True) if name not in('cover','inside','back','p01','p14','p16') else im
     a=np.asarray(im).reshape(-1,3); paper='#%02x%02x%02x'%tuple(int(v) for v in np.median(a[a.mean(1)>200],0)) if (a.mean(1)>200).any() else '#f4efe2'
     im.save(f'{OUT}/sb-{name}.jpg',quality=82,optimize=True,progressive=True)

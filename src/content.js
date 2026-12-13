@@ -74,43 +74,31 @@ export const SITES = [
 ];
 
 // Seiten im Skizzenbuch. src = Datei in public/, doodle = gezeichneter Platzhalter.
-// Skizzenbuch: eingescannte Seiten (aus sketch-scans/ zugeschnitten nach public/sketches/).
-// Seite 1 liegt allein rechts (links die Innenseite des Deckels), danach je zwei Seiten pro Doppelseite.
-//  fit: 'full' = Seite füllt das Blatt; 'fit' = quer gezeichnet, aufrecht gedreht aufs Papier gesetzt
-//  blank: true = leere Seite, wird beim Durchgehen einzelner Seiten übersprungen
-const sb = (n, o = {}) => ({ src: `sketches/sb-${n}.jpg`, fit: 'full', ...o });
-export const SKETCH_COVER = { front: 'sketches/sb-cover.jpg', inside: 'sketches/sb-inside.jpg' };
-export const SKETCHES = [
-  sb('p01'), // Titel «Sketchbook 2026»
-  sb('p02'), sb('p03'), // Bleistift: Pferd / Figur
-  sb('p04'), sb('p05'), // Kleiderstudien / Roboter
-  sb('p06'), sb('p07'), // Katze mit Fisch / Frosch-Krieger
-  sb('p08', { fit: 'fit' }), sb('p09', { fit: 'fit' }), // quer gezeichnet
-  sb('p10'), sb('p11'), // Katzen
-  sb('p12'), sb('p13'), // Porträts
-  sb('p14', { blank: true }), sb('p15'),
-  sb('p16', { blank: true }), sb('p17', { fit: 'fit' }),
-  sb('p18', { blank: true }), sb('p19'),
-  sb('p20', { fit: 'fit' }), sb('p21', { fit: 'fit' }), // Stadt
-  sb('p22', { fit: 'fit' }), sb('p23', { fit: 'fit' }), // «Catch Use»
-  sb('p24'), // Raum
-];
-
-// Ansicht pro Doppelseite (ab 2+3): 'double' = ganze Doppelseite, 'single' = erst links, dann rechts.
-// Zusammengehörige Paare als Doppelseite, sonst einzeln. Leere Seiten werden übersprungen.
-export const SKETCH_VIEWS = [
-  'single', // Pferd / Figur
-  'single', // Kleider / Roboter
-  'single', // Katze / Frosch
-  'single', // quer gezeichnet
-  'double', // Katzen
-  'double', // Porträts
-  'single', // (leer) / Porträt
-  'single', // (leer) / Figuren
-  'single', // (leer) / Bank
-  'double', // Stadt
-  'single', // Catch Use
-  'single', // Raum
+// Skizzenbuch: eingescannte Seiten (aus sketch-scans/ zugeschnitten nach public/sketches/, Skript scripts/sketch-export.py).
+// Eine Doppelseite ist eins von:
+//  { right }                         – nur am Anfang: Seite 1 rechts, links die Innenseite des Deckels
+//  { view, left, right }             – zwei Seiten; view 'double' = beide zusammen, 'single' = erst links, dann rechts
+//  { wide }                          – eine Skizze gross über beide Seiten (quer gezeichnet oder einzeln gescannt)
+// Fehlt left/right, bleibt die Seite leer und wird beim Durchgehen übersprungen.
+const sb = (n) => `sketches/sb-${n}.jpg`;
+export const SKETCH_COVER = { front: sb('cover'), inside: sb('inside') };
+export const SKETCH_SPREADS = [
+  { right: sb('p01') }, // Titel «Sketchbook 2026»
+  { view: 'single', left: sb('p02'), right: sb('p03') }, // Bleistift: Pferd / Figur
+  { view: 'single', left: sb('p04'), right: sb('p05') }, // Kleiderstudien / Roboter
+  { view: 'single', left: sb('p06'), right: sb('p07') }, // Katze mit Fisch / Frosch-Krieger
+  { wide: sb('p08') }, // Figur am Tisch (quer)
+  { wide: sb('p09') }, // Strohhut-Gruppe (quer)
+  { view: 'double', left: sb('p10'), right: sb('p11') }, // Katzen + Katzenbus
+  { view: 'double', left: sb('p12'), right: sb('p13') }, // Porträts
+  { view: 'single', right: sb('p15') }, // Porträt mit Zigarettenspitze
+  { wide: sb('p17') }, // Figuren mit Federmantel (quer)
+  { view: 'single', right: sb('p19') }, // Figur auf der Bank
+  { wide: sb('p20') }, // Platz mit Laterne (einzeln gescannt)
+  { wide: sb('p21') }, // Altstadt (einzeln gescannt)
+  { wide: sb('p22') }, // violette Skizze (quer)
+  { wide: sb('p23') }, // «Catch Use» (quer)
+  { wide: sb('p24') }, // Raum (einzeln gescannt)
 ];
 
 export const SECTIONS = {

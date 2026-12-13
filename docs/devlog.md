@@ -8,6 +8,7 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - Deckel aussen: das «Sketchbook 2026»-Titelbild, Rückseite und Kanten orange wie das echte Buch. Innenseite des Deckels: die eingeklebte Fotocollage, rechts daneben der violette Titel.
 - Leere Seiten (`blank`) werden beim Durchgehen übersprungen. Doppelseiten für zusammengehörige Paare (Katzen, Porträts, Stadt), sonst einzeln.
 - Nicht verwendet: Scan 06 (doppelt), 17 (schwarz, leer), 18/19 (Lederhülle).
+- **Gross über beide Seiten:** Quer gezeichnete und einzeln gescannte Skizzen (Strohhut-Gruppe, Figur am Tisch, Federmantel, Platz, Altstadt, violette Skizze, «Catch Use», Raum) bekommen je eine eigene Doppelseite. Das Bild wird auf zwei Leinwänden gezeichnet, jede zeigt ihre Hälfte, der Rücken läuft durch die Mitte. Inhalt neu als Liste von Doppelseiten (`SKETCH_SPREADS`: `{ wide }`, `{ view, left, right }`).
 - Die rohen Scans liegen in `sketch-scans/` (nicht in git).
 
 ## 13.12.2026 – Skizzenbuch: Doppelseiten und Einzelseiten

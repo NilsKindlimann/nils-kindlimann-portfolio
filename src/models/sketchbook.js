@@ -1,7 +1,21 @@
 // Skizzenbuch-Stapel. Das oberste Buch hebt sich beim Fokus, klappt auf und lässt sich durchblättern.
 import * as THREE from 'three';
 import { std, slab, rbox, canvasTex, damp } from './util.js';
-import { SKETCHES, SKETCH_VIEWS, SKETCH_COVER } from '../content.js';
+import { SKETCH_SPREADS, SKETCH_COVER } from '../content.js';
+
+// Doppelseiten → Seitenliste: Seite 0 rechts am Anfang, danach je links/rechts.
+// Eine breite Skizze wird auf die linke und rechte Hälfte verteilt.
+const VIEWS = [];
+const SKETCHES = [{ src: SKETCH_SPREADS[0].right, fit: 'full' }];
+for (const sp of SKETCH_SPREADS.slice(1)) {
+  if (sp.wide) {
+    SKETCHES.push({ wide: sp.wide, half: 0 }, { wide: sp.wide, half: 1 });
+    VIEWS.push('double');
+  } else {
+    SKETCHES.push(sp.left ? { src: sp.left, fit: 'full' } : { blank: true }, sp.right ? { src: sp.right, fit: 'full' } : { blank: true });
+    VIEWS.push(sp.view ?? 'single');
+  }
+}
 
 const BW = 0.2; // Buchbreite
 const BD = 0.28; // Buchtiefe
@@ -77,6 +91,7 @@ function scanTexture(src, fit = 'full') {
   const { ctx, tex } = canvasTex(SW, SH);
   ctx.fillStyle = '#f9fbee';
   ctx.fillRect(0, 0, SW, SH);
+  if (!src) return tex; // leere Seite: nur Papier
   const img = new Image();
   img.onload = () => {
     if (fit === 'full') {
@@ -94,7 +109,34 @@ function scanTexture(src, fit = 'full') {
   return tex;
 }
 
+// Breite Skizze über beide Seiten: gleiches Bild auf zwei Leinwänden, je eine Hälfte
+const wideImgs = {};
+function wideTexture(src, half) {
+  const { ctx, tex } = canvasTex(SW, SH);
+  ctx.fillStyle = '#f9fbee';
+  ctx.fillRect(0, 0, SW, SH);
+  const draw = (img) => {
+    const k = Math.min((SW * 2 - 70) / img.width, (SH - 70) / img.height);
+    const w = img.width * k;
+    const h = img.height * k;
+    ctx.drawImage(img, SW - w / 2 - half * SW, (SH - h) / 2 - 10, w, h);
+    tex.needsUpdate = true;
+  };
+  let entry = wideImgs[src];
+  if (!entry) {
+    const img = new Image();
+    entry = wideImgs[src] = { img, waiting: [] };
+    img.onload = () => entry.waiting.forEach((fn) => fn(img));
+    img.src = import.meta.env.BASE_URL + src;
+  }
+  if (entry.img.complete && entry.img.naturalWidth) draw(entry.img);
+  else entry.waiting.push(draw);
+  return tex;
+}
+
 function pageTexture(sk, n, total) {
+  if (sk.wide) return wideTexture(sk.wide, sk.half);
+  if (sk.blank) return scanTexture(null);
   if (sk.fit) return scanTexture(sk.src, sk.fit);
   const { ctx, tex } = canvasTex(PW, PH);
   const caption = () => {
@@ -230,7 +272,7 @@ export function createSketchbook() {
     const hasLeft = hasPage(2 * d - 1);
     const hasRight = hasPage(2 * d);
     if (!hasLeft && !hasRight) continue;
-    if ((SKETCH_VIEWS[d - 1] ?? 'single') === 'double' && hasLeft && hasRight) STEPS.push({ spread: d, side: 'both' });
+    if (VIEWS[d - 1] === 'double' && hasLeft && hasRight) STEPS.push({ spread: d, side: 'both' });
     else {
       if (hasLeft) STEPS.push({ spread: d, side: 'left' });
       if (hasRight) STEPS.push({ spread: d, side: 'right' });
