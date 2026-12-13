@@ -166,16 +166,19 @@ export function createSketchbook() {
     const y = (L - i) * EPS;
     const a = 2 * i;
     const b = 2 * i + 1;
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pageMat(pageTexture(SKETCHES[a], a + 1, N)));
-    front.rotation.x = -Math.PI / 2;
-    front.position.set(pw / 2, y, 0);
-    const rear = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pageMat(b < N ? pageTexture(SKETCHES[b], b + 1, N) : blank));
-    rear.rotation.set(Math.PI / 2, 0, Math.PI); // um 180° gedreht, damit die Seite nach dem Umblättern aufrecht steht
-    rear.position.set(pw / 2, y - EPS * 0.3, 0);
-    for (const m of [front, rear]) m.userData.noShadow = true;
+    // Geometrie direkt im Drehpunkt-Raum (x = Abstand vom Rücken), damit sie sich biegen lässt
+    const fg = new THREE.PlaneGeometry(pw, pd, 28, 1).rotateX(-Math.PI / 2).translate(pw / 2, y, 0);
+    // Rückseite um 180° gedreht, damit sie nach dem Umblättern aufrecht steht
+    const rg = new THREE.PlaneGeometry(pw, pd, 28, 1).rotateZ(Math.PI).rotateX(Math.PI / 2).translate(pw / 2, y - EPS * 0.3, 0);
+    const front = new THREE.Mesh(fg, pageMat(pageTexture(SKETCHES[a], a + 1, N)));
+    const rear = new THREE.Mesh(rg, pageMat(b < N ? pageTexture(SKETCHES[b], b + 1, N) : blank));
+    for (const m of [front, rear]) {
+      m.userData.noShadow = true;
+      m.userData.flat = m.geometry.attributes.position.array.slice();
+    }
     pivot.add(front, rear);
     book.add(pivot);
-    return { pivot, a: 0 };
+    return { pivot, a: 0, meshes: [front, rear], kappa: null };
   });
 
   const coverPivot = new THREE.Group();
@@ -209,6 +212,33 @@ export function createSketchbook() {
       if (hasRight) STEPS.push({ spread: d, side: 'right' });
     }
   }
+  // Seite biegen: Bogen mit Krümmung kappa ab dem Rücken (x = Bogenlänge, y = Abstand zur Mittelfläche)
+  function bend(leaf, kappa) {
+    if (leaf.kappa !== null && Math.abs(leaf.kappa - kappa) < 0.01) return;
+    leaf.kappa = kappa;
+    for (const m of leaf.meshes) {
+      const src = m.userData.flat;
+      const pos = m.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const u = src[i * 3];
+        const h = src[i * 3 + 1];
+        let x = u;
+        let yy = h;
+        if (Math.abs(kappa) > 1e-3) {
+          const t = kappa * u;
+          x = Math.sin(t) / kappa - h * Math.sin(t);
+          yy = (1 - Math.cos(t)) / kappa + h * Math.cos(t);
+        }
+        pos.setXYZ(i, x, yy, src[i * 3 + 2]);
+      }
+      pos.needsUpdate = true;
+      m.geometry.computeVertexNormals();
+      m.geometry.computeBoundingSphere();
+    }
+  }
+  const CURL = 7.5; // Biegung mitten im Umblättern: Aussenkante hängt nach (~80°)
+  const LIFT = 0.45; // in Ruhe: Aussenkante hebt sich leicht wie echtes Papier
+
   let step = 0;
   let k = 0;
   let coverA = 0;
@@ -244,8 +274,10 @@ export function createSketchbook() {
     coverPivot.rotation.z = coverA;
     leaves.forEach((l, i) => {
       const target = open && coverA > 2.6 && i < cur().spread ? Math.PI * 0.995 : 0;
-      l.a = damp(l.a, target, 9, dt);
+      l.a = damp(l.a, target, 3.6, dt); // etwas langsamer, damit man die Biegung sieht
       l.pivot.rotation.z = l.a;
+      // beim Drehen nachhängen (negativ), in Ruhe links und rechts leicht nach oben gewölbt
+      bend(l, -CURL * Math.sin(l.a) + LIFT * Math.cos(l.a) * (coverA > 0.3 ? 1 : 0));
     });
   };
   g.userData.focusBox = (mobile) => {

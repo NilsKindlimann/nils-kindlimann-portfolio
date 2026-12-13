@@ -9,6 +9,7 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - Nach dem Schritt zeigt das System die nächste Geste: «Wischen: rechte Seite» bzw. «Wischen: nächste Doppelseite» (jede einmal).
 - Antippen: rechte Hälfte des sichtbaren Bereichs = weiter, linke = zurück. Die Rückseiten sind um 180° gedreht, damit sie nach dem Umblättern aufrecht stehen.
 - Leere Seiten zeigen einen gestrichelten Rahmen «Skizze folgt».
+- **Seiten biegen sich:** Jede Seite ist ein Gitter mit 28 Streifen, die Punkte werden auf einen Kreisbogen ab dem Rücken gelegt. Beim Umblättern hängt die Aussenkante nach (Krümmung ∝ sin des Drehwinkels, bis ~80° Biegung), in Ruhe wölbt sich die Kante leicht nach oben wie echtes Papier. Umblättern etwas langsamer, damit man es sieht.
 
 ## 13.12.2026 – Nichts blockiert mehr das Antippen
 - **Problem:** Am Handy liess sich das MacBook kaum antippen, die Katze war im Weg.
