@@ -52,6 +52,17 @@
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+    <!-- Handy (iOS): zuerst fragen, ob der Blick der Handy-Bewegung folgen darf -->
+    <div class="motion-ask" id="motion-ask" role="dialog" aria-modal="true" aria-labelledby="motion-ask-title" hidden>
+      <div class="motion-card">
+        <span class="motion-icon" aria-hidden="true"></span>
+        <h2 id="motion-ask-title">Schau dich um</h2>
+        <p>Erlaube den Bewegungssensor, dann folgt der Blick deinem Handy, rundherum durch den Raum.</p>
+        <button type="button" class="motion-yes">Bewegung erlauben</button>
+        <button type="button" class="motion-no">Lieber wischen</button>
+      </div>
+    </div>
+
     <!-- Handy: Umschauen per Handy-Bewegung (360°) oder Wischen -->
     <div class="look-toggle" id="look-toggle" role="group" aria-label="Umschauen">
       <button type="button" data-mode="gyro" aria-pressed="true"><span aria-hidden="true">🧭</span> Handy bewegen</button>

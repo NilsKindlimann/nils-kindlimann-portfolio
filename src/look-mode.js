@@ -27,7 +27,6 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
   let lastHeading = null;
   let heading = 0; // aufsummiert, ohne Sprung bei ±180°
   let gotData = false;
-  let asked = false;
   // Ziehen
   let drag = null;
   let vel = { x: 0, y: 0 };
@@ -57,17 +56,25 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
   }
   window.addEventListener('deviceorientation', onOrient);
 
-  function askPermission() {
-    if (asked) return;
-    asked = true;
-    const D = window.DeviceOrientationEvent;
-    const req = D && typeof D.requestPermission === 'function' ? D.requestPermission.call(D) : Promise.resolve('granted');
-    req.then((r) => { if (r !== 'granted') setMode('drag'); }).catch(() => setMode('drag'));
+  // iOS fragt nach dem Bewegungssensor nur aus einer Geste heraus (Antippen). Andere Geräte brauchen keine Erlaubnis.
+  const D = window.DeviceOrientationEvent;
+  const needsPermission = !!D && typeof D.requestPermission === 'function';
+  let granted = !needsPermission;
+  function watchForData() {
     // Kein Sensor (Desktop-Browser, alte Geräte): nach kurzer Zeit auf Ziehen umstellen
     setTimeout(() => { if (!gotData && mode === 'gyro') setMode('drag'); }, 2000);
   }
-  // iOS erlaubt die Abfrage nur aus einer Geste heraus: beim ersten Antippen
-  window.addEventListener('pointerup', askPermission, { once: true });
+  async function request() {
+    let r = 'granted';
+    if (needsPermission) {
+      try { r = await D.requestPermission.call(D); } catch { r = 'denied'; }
+    }
+    granted = r === 'granted';
+    if (granted) watchForData();
+    else setMode('drag');
+    return r;
+  }
+  if (!needsPermission) watchForData();
 
   function setMode(m) {
     if (m === mode) return;
@@ -75,7 +82,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     gyroBase = null; // beim Wechsel zu Gyro: aktuelle Blickrichtung bleibt
     lastHeading = null;
     vel = { x: 0, y: 0 };
-    if (m === 'gyro') askPermission();
+    if (m === 'gyro' && !granted) request(); // Umschalter angetippt: das ist eine Geste, iOS darf fragen
     onMode(mode);
   }
 
@@ -110,7 +117,9 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
 
   return {
     get mode() { return mode; },
+    get needsPermission() { return needsPermission && !granted; },
     setMode,
+    request,
     // Blick wieder nach vorn; Gyro nimmt die aktuelle Haltung als neue Mitte
     reset() { yaw = 0; pitch = 0; gyroBase = null; vel = { x: 0, y: 0 }; emit(); },
     // jedes Bild: Schwung nach dem Loslassen

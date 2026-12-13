@@ -795,7 +795,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  const show = !glowDone && !focused && isMobileLayout() && !rig.busy;
+  const show = !glowDone && !focused && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
   if (!lookHintDone) {
@@ -878,6 +878,33 @@ const lookMode = createLookMode({
 });
 // Ohne Bewegungssensor (Maus, Desktop-Browser) direkt mit Ziehen starten
 if (canHover || typeof window.DeviceOrientationEvent === 'undefined') lookMode.setMode('drag');
+
+// iPhone: beim Start fragen, ob der Blick der Handy-Bewegung folgen darf.
+// Erlaubt → Handy bewegen; abgelehnt oder «Lieber wischen» → sofort Wischen (wird gemerkt).
+const motionAsk = $('#motion-ask');
+let motionPending = false;
+const LOOK_KEY = 'nk-look';
+function closeMotionAsk(mode) {
+  motionAsk.hidden = true;
+  motionPending = false;
+  lookMode.setMode(mode);
+  try { localStorage.setItem(LOOK_KEY, mode); } catch { /* privat: egal */ }
+}
+if (!canHover && lookMode.needsPermission) {
+  let saved = null;
+  try { saved = localStorage.getItem(LOOK_KEY); } catch { /* privat */ }
+  if (saved === 'drag') lookMode.setMode('drag');
+  else {
+    motionPending = true;
+    motionAsk.hidden = false;
+    motionAsk.querySelector('.motion-yes').focus({ preventScroll: true });
+  }
+}
+motionAsk.querySelector('.motion-yes').addEventListener('click', async () => {
+  const r = await lookMode.request();
+  closeMotionAsk(r === 'granted' ? 'gyro' : 'drag');
+});
+motionAsk.querySelector('.motion-no').addEventListener('click', () => closeMotionAsk('drag'));
 lookToggle.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-mode]');
   if (b) lookMode.setMode(b.dataset.mode);
