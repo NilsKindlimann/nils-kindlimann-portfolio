@@ -15,6 +15,7 @@ import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js
 import { createTilt } from './tilt.js';
 import { createGestureHint } from './gesture-hint.js';
 import { createChat } from './chat.js';
+import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
@@ -71,7 +72,7 @@ const layouter = createLayouter(objects, desk);
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
-// Touch: Handy neigen statt Maus bewegen
+// Touch: Handy neigen statt Maus bewegen (Nahansicht: leichtes Schwanken)
 if (!canHover) createTilt((x, y) => rig.setParallax(x, y));
 let composer = null;
 let outline = null;
@@ -283,8 +284,25 @@ function deepTap(x, y) {
 }
 function flipPage(dir) {
   hintTouched('sketchbook');
-  objects.sketchbook.userData.page(dir);
+  const sb = objects.sketchbook;
+  const before = sb.userData.pageInfo();
+  sb.userData.page(dir);
+  const now = sb.userData.pageInfo();
   updateSub();
+  if (now.step === before.step) return;
+  if (ghint.key === 'sketch-next') ghint.hide();
+  // Kamera rahmt den neuen Schritt (andere Seite oder ganze Doppelseite); beim Blättern etwas länger
+  rig.fly(closeup(sb), now.spread !== before.spread ? 0.9 : 0.6).then(() => sketchHint(now));
+}
+// Nach jedem Schritt zeigt das System die nächste Wischgeste (jede Art einmal):
+// «rechte Seite» innerhalb einer Doppelseite, «nächste Doppelseite» beim Umblättern
+const sketchHintsShown = new Set();
+function sketchHint(info) {
+  if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next)) return;
+  sketchHintsShown.add(info.next);
+  const label = info.next === 'right' ? `${touchWord}: rechte Seite` : `${touchWord}: nächste Doppelseite`;
+  ghint.show('sketch-next', 'swipe', label, atScreen(0.5, 0.76));
+  setTimeout(() => { if (ghint.key === 'sketch-next') ghint.hide(); }, 3200);
 }
 $('#fb-sub').addEventListener('click', () => {
   if (focused === objects.monitor) objects.monitor.userData.nextTab();
@@ -445,8 +463,8 @@ function updateBar(id) {
 function updateSub() {
   let sub = '';
   if (focused === objects.sketchbook) {
-    const { i, n } = objects.sketchbook.userData.pageInfo();
-    sub = `Seite ${i + 1} / ${n}`;
+    const { label, n } = objects.sketchbook.userData.pageInfo();
+    sub = `${label} / ${n}`;
   } else if (focused === objects.phone) sub = 'Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
@@ -492,6 +510,7 @@ async function back() {
   toggleInfo(false);
   bar.hidden = true;
   ghint.hide();
+  lookMode.reset(); // zurück am Tisch: Blick wieder nach vorn (Gyro nimmt die aktuelle Haltung als Mitte)
   document.body.classList.remove('is-focused');
   hint.textContent = 'Klick auf einen Gegenstand auf dem Tisch';
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
@@ -777,10 +796,17 @@ let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
   const show = !glowDone && !focused && isMobileLayout() && !rig.busy;
-  if (!show) { glow.visible = false; overviewHint(null); return; }
+  if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
+  // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
+  if (!lookHintDone) {
+    lookHintT += dt;
+    const gyro = lookMode.mode === 'gyro';
+    if (ghint.key !== 'look') ghint.show('look', gyro ? 'tilt' : 'swipe', gyro ? 'Handy drehen zum Umschauen' : 'Wischen zum Umschauen', atScreen(0.5, 0.42));
+    if (lookHintT > 4.5) { lookHintDone = true; ghint.hide(); }
+  }
   if (!glowObj) glowObj = byId(GLOW_IDS[Math.floor(Math.random() * GLOW_IDS.length)]);
   if (!glowObj) return;
-  overviewHint(glowObj);
+  if (lookHintDone) overviewHint(glowObj);
   const { center, size } = focusInfo(glowObj);
   const s = Math.max(size.x, size.z) * 2.2;
   glow.position.set(center.x, 0.004, center.z);
@@ -803,7 +829,7 @@ const nearEl = (sel, dy) => () => {
 };
 const HINTS = {
   card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.66)],
-  sketchbook: () => ['swipe', `${touchWord} zum Blättern`, atScreen(0.5, 0.76)],
+  sketchbook: () => ['swipe', `${touchWord}: weiter`, atScreen(0.5, 0.76)],
   phone: () => ['tap', `App ${tapWord}`, atScreen(0.5, 0.42)],
   macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
   // Handy: Tabs sind zu klein, gewechselt wird über die Zeile in der Leiste unten
@@ -834,6 +860,28 @@ function overviewHint(obj) {
     return p.z < 1 ? { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight } : null;
   });
 }
+
+// ---------- Handy: Umschauen per Gyro (360°) oder Wischen, mit grossem Umschalter ----------
+let lookHintDone = false;
+let lookHintT = 0;
+const lookToggle = $('#look-toggle');
+const lookMode = createLookMode({
+  canvas,
+  active: () => isMobileLayout() && !focused && !rig.busy,
+  onLook: (yaw, pitch) => rig.setFree(yaw, pitch),
+  onMode: (m) => {
+    lookToggle.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    lookHintDone = false; // Hinweis zum neuen Modus kurz zeigen
+    lookHintT = 0;
+  },
+  onDragged: () => { swiped = true; setTimeout(() => { swiped = false; }, 0); lookHintDone = true; },
+});
+// Ohne Bewegungssensor (Maus, Desktop-Browser) direkt mit Ziehen starten
+if (canHover || typeof window.DeviceOrientationEvent === 'undefined') lookMode.setMode('drag');
+lookToggle.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mode]');
+  if (b) lookMode.setMode(b.dataset.mode);
+});
 
 // ---------- Resize & Loop ----------
 // Beim Wechsel über den Breakpoint (Fenster schmal ziehen, Tablet drehen) stellt sich der Tisch um.
@@ -898,6 +946,7 @@ renderer.setAnimationLoop(() => {
   fakeOs.update(dt, focused === objects.macbook);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
   updateCard(dt);
+  lookMode.update(dt);
   ghint.update();
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 });
