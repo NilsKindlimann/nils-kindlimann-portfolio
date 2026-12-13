@@ -1,7 +1,7 @@
 // Skizzenbuch-Stapel. Das oberste Buch hebt sich beim Fokus, klappt auf und lässt sich durchblättern.
 import * as THREE from 'three';
 import { std, slab, rbox, canvasTex, damp } from './util.js';
-import { SKETCHES, SKETCH_VIEWS } from '../content.js';
+import { SKETCHES, SKETCH_VIEWS, SKETCH_COVER } from '../content.js';
 
 const BW = 0.2; // Buchbreite
 const BD = 0.28; // Buchtiefe
@@ -70,7 +70,32 @@ function paper(ctx) {
   for (let i = 0; i < 260; i++) ctx.fillRect((i * 193) % PW, (i * 331) % PH, 2, 2);
 }
 
+// Eingescannte Seite: 'full' füllt das Blatt, 'fit' setzt eine quer gezeichnete Skizze aufs Papier
+const SW = 640;
+const SH = 896;
+function scanTexture(src, fit = 'full') {
+  const { ctx, tex } = canvasTex(SW, SH);
+  ctx.fillStyle = '#f9fbee';
+  ctx.fillRect(0, 0, SW, SH);
+  const img = new Image();
+  img.onload = () => {
+    if (fit === 'full') {
+      const k = Math.max(SW / img.width, SH / img.height);
+      ctx.drawImage(img, (SW - img.width * k) / 2, 0, img.width * k, img.height * k);
+    } else {
+      const k = Math.min((SW - 40) / img.width, (SH - 40) / img.height);
+      const w = img.width * k;
+      const h = img.height * k;
+      ctx.drawImage(img, (SW - w) / 2, (SH - h) / 2 - 20, w, h);
+    }
+    tex.needsUpdate = true;
+  };
+  img.src = import.meta.env.BASE_URL + src;
+  return tex;
+}
+
 function pageTexture(sk, n, total) {
+  if (sk.fit) return scanTexture(sk.src, sk.fit);
   const { ctx, tex } = canvasTex(PW, PH);
   const caption = () => {
     ctx.fillStyle = '#4a4238';
@@ -146,7 +171,7 @@ export function createSketchbook() {
   yaw.add(tilt);
   tilt.add(book);
 
-  const coverMat = std('#e2c290', { roughness: 0.9 });
+  const coverMat = std('#b8441f', { roughness: 0.85 }); // Rückseite und Kanten: Orange wie das echte Buch
   const back = slab(BW, BD, 0.004, 0.005, coverMat);
   const block = rbox(BW - 0.008, 0.011, BD - 0.01, 0.002, std('#efe7d6'));
   block.position.set(0.002, 0.0096, 0);
@@ -183,32 +208,31 @@ export function createSketchbook() {
 
   const coverPivot = new THREE.Group();
   coverPivot.position.set(-BW / 2, pivotY, 0);
+  const coverY = (L + 1) * EPS;
   const cover = slab(BW, BD, 0.004, 0.005, coverMat);
-  cover.position.set(BW / 2, (L + 1) * EPS, 0);
-  const { ctx: lctx, tex: ltex } = canvasTex(256, 128);
-  lctx.fillStyle = '#f3ecdd';
-  lctx.fillRect(0, 0, 256, 128);
-  lctx.strokeStyle = '#3d3832';
-  lctx.lineWidth = 4;
-  lctx.strokeRect(8, 8, 240, 112);
-  lctx.fillStyle = '#3d3832';
-  lctx.font = 'italic 44px Georgia, serif';
-  lctx.textAlign = 'center';
-  lctx.fillText('Skizzen', 128, 78);
-  const labelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), std('#ffffff', { map: ltex, roughness: 0.9 }));
-  labelMesh.rotation.x = -Math.PI / 2;
-  labelMesh.position.set(BW / 2, (L + 1) * EPS + 0.0042, -0.04);
-  coverPivot.add(cover, labelMesh);
+  cover.position.set(BW / 2, coverY, 0);
+  // Deckel aussen: eingescanntes Titelbild; innen: die Innenseite (sieht man links, wenn das Buch offen ist)
+  const cw = BW - 0.006;
+  const cd = BD - 0.006;
+  const frontArt = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd).rotateX(-Math.PI / 2), pageMat(scanTexture(SKETCH_COVER.front)));
+  frontArt.position.set(BW / 2, coverY + 0.0042, 0);
+  const insideArt = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd).rotateZ(Math.PI).rotateX(Math.PI / 2), pageMat(scanTexture(SKETCH_COVER.inside)));
+  insideArt.position.set(BW / 2, coverY - 0.0002, 0);
+  for (const m of [frontArt, insideArt]) m.userData.noShadow = true;
+  coverPivot.add(cover, frontArt, insideArt);
   book.add(coverPivot);
 
   // Schritte durchs Buch: Doppelseite d zeigt links Seite 2d-1, rechts Seite 2d.
   // Start: Seite 1 allein; danach je nach SKETCH_VIEWS die ganze Doppelseite oder links, dann rechts.
   const STEPS = [{ spread: 0, side: 'right' }];
+  const hasPage = (i) => i < N && !SKETCHES[i].blank;
   for (let d = 1; 2 * d - 1 < N; d++) {
-    const hasRight = 2 * d < N;
-    if ((SKETCH_VIEWS[d - 1] ?? 'single') === 'double' && hasRight) STEPS.push({ spread: d, side: 'both' });
+    const hasLeft = hasPage(2 * d - 1);
+    const hasRight = hasPage(2 * d);
+    if (!hasLeft && !hasRight) continue;
+    if ((SKETCH_VIEWS[d - 1] ?? 'single') === 'double' && hasLeft && hasRight) STEPS.push({ spread: d, side: 'both' });
     else {
-      STEPS.push({ spread: d, side: 'left' });
+      if (hasLeft) STEPS.push({ spread: d, side: 'left' });
       if (hasRight) STEPS.push({ spread: d, side: 'right' });
     }
   }

@@ -74,26 +74,44 @@ export const SITES = [
 ];
 
 // Seiten im Skizzenbuch. src = Datei in public/, doodle = gezeichneter Platzhalter.
-// Seiten des Skizzenbuchs der Reihe nach. Seite 1 liegt allein rechts (links ist der Deckel),
-// danach immer zwei Seiten pro Doppelseite: 2+3, 4+5, 6+7, …
-// Echte Skizzen: Bild nach public/sketches/ legen und { src: 'sketches/name.jpg', caption: '…' } eintragen.
+// Skizzenbuch: eingescannte Seiten (aus sketch-scans/ zugeschnitten nach public/sketches/).
+// Seite 1 liegt allein rechts (links die Innenseite des Deckels), danach je zwei Seiten pro Doppelseite.
+//  fit: 'full' = Seite füllt das Blatt; 'fit' = quer gezeichnet, aufrecht gedreht aufs Papier gesetzt
+//  blank: true = leere Seite, wird beim Durchgehen einzelner Seiten übersprungen
+const sb = (n, o = {}) => ({ src: `sketches/sb-${n}.jpg`, fit: 'full', ...o });
+export const SKETCH_COVER = { front: 'sketches/sb-cover.jpg', inside: 'sketches/sb-inside.jpg' };
 export const SKETCHES = [
-  { src: 'sketches/skizze-desk.jpg', caption: 'Erste Skizze: der Schreibtisch' },
-  { doodle: 'cube', caption: 'Greybox: erst Klötze, dann Modelle' },
-  { doodle: 'phone', caption: 'Handy mit App-Screen' },
-  { doodle: 'lamp', caption: 'Pilzlampe' },
-  { doodle: 'cat', caption: 'Katze. Muss sein.' },
-  { caption: 'Skizze folgt' },
-  { caption: 'Skizze folgt' },
-  { caption: 'Skizze folgt' },
-  { caption: 'Skizze folgt' },
+  sb('p01'), // Titel «Sketchbook 2026»
+  sb('p02'), sb('p03'), // Bleistift: Pferd / Figur
+  sb('p04'), sb('p05'), // Kleiderstudien / Roboter
+  sb('p06'), sb('p07'), // Katze mit Fisch / Frosch-Krieger
+  sb('p08', { fit: 'fit' }), sb('p09', { fit: 'fit' }), // quer gezeichnet
+  sb('p10'), sb('p11'), // Katzen
+  sb('p12'), sb('p13'), // Porträts
+  sb('p14', { blank: true }), sb('p15'),
+  sb('p16', { blank: true }), sb('p17', { fit: 'fit' }),
+  sb('p18', { blank: true }), sb('p19'),
+  sb('p20', { fit: 'fit' }), sb('p21', { fit: 'fit' }), // Stadt
+  sb('p22', { fit: 'fit' }), sb('p23', { fit: 'fit' }), // «Catch Use»
+  sb('p24'), // Raum
 ];
 
-// Ansicht pro Doppelseite (ab der ersten Doppelseite 2+3):
-//  'double' – ganze Doppelseite auf einmal
-//  'single' – erst die linke Seite nah, dann die rechte, dann weiter zur nächsten Doppelseite
-// Fehlt ein Eintrag, gilt 'single'. Wird festgelegt, sobald die echten Skizzen da sind.
-export const SKETCH_VIEWS = ['double', 'single', 'double', 'single'];
+// Ansicht pro Doppelseite (ab 2+3): 'double' = ganze Doppelseite, 'single' = erst links, dann rechts.
+// Zusammengehörige Paare als Doppelseite, sonst einzeln. Leere Seiten werden übersprungen.
+export const SKETCH_VIEWS = [
+  'single', // Pferd / Figur
+  'single', // Kleider / Roboter
+  'single', // Katze / Frosch
+  'single', // quer gezeichnet
+  'double', // Katzen
+  'double', // Porträts
+  'single', // (leer) / Porträt
+  'single', // (leer) / Figuren
+  'single', // (leer) / Bank
+  'double', // Stadt
+  'single', // Catch Use
+  'single', // Raum
+];
 
 export const SECTIONS = {
   monitor: {

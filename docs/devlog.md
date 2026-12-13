@@ -2,6 +2,14 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 13.12.2026 – Echte Skizzen im Skizzenbuch
+- 19 Drucker-Scans (PDF, A4) mit pdftoppm in PNG umgewandelt. Jeder Scan ist eine offene Doppelseite, quer aufgelegt: obere Hälfte = rechte Seite, untere = linke. Das Buch (ca. 13 × 21 cm) ist breiter als A4, darum hat der Scanner unten an jeder Seite einen Streifen abgeschnitten; zugeschnitten wird oben bündig.
+- Pro Seite: Papier erkannt, am Falz geteilt, in Buchrichtung gedreht. Quer gezeichnete Skizzen (Strohhut-Gruppe, Stadt, «Catch Use» …) aufrecht gedreht und aufs Papier gesetzt (`fit`), der Rest füllt das Blatt (`full`). Kontrast nur in der Helligkeit verstärkt, damit das Papier nicht verfärbt. 27 JPGs, zusammen 3.2 MB. Skript: `scripts/sketch-export.py`.
+- Deckel aussen: das «Sketchbook 2026»-Titelbild, Rückseite und Kanten orange wie das echte Buch. Innenseite des Deckels: die eingeklebte Fotocollage, rechts daneben der violette Titel.
+- Leere Seiten (`blank`) werden beim Durchgehen übersprungen. Doppelseiten für zusammengehörige Paare (Katzen, Porträts, Stadt), sonst einzeln.
+- Nicht verwendet: Scan 06 (doppelt), 17 (schwarz, leer), 18/19 (Lederhülle).
+- Die rohen Scans liegen in `sketch-scans/` (nicht in git).
+
 ## 13.12.2026 – Skizzenbuch: Doppelseiten und Einzelseiten
 - Beide Seiten eines Blatts tragen jetzt eine Skizze (vorher war die Rückseite leer). Seite 1 liegt allein rechts, danach Doppelseiten 2+3, 4+5, …
 - Pro Doppelseite wählbar in `src/content.js` (`SKETCH_VIEWS`): `'double'` zeigt die ganze Doppelseite, `'single'` zuerst die linke Seite nah, nach einem Wischen die rechte, dann weiter zur nächsten Doppelseite. Entschieden wird, wenn die echten Skizzen da sind. Zurzeit: Seite 1 → Doppelseite → links/rechts → Doppelseite → links/rechts.
