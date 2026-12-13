@@ -2,6 +2,14 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 13.12.2026 – Skizzenbuch: Doppelseiten und Einzelseiten
+- Beide Seiten eines Blatts tragen jetzt eine Skizze (vorher war die Rückseite leer). Seite 1 liegt allein rechts, danach Doppelseiten 2+3, 4+5, …
+- Pro Doppelseite wählbar in `src/content.js` (`SKETCH_VIEWS`): `'double'` zeigt die ganze Doppelseite, `'single'` zuerst die linke Seite nah, nach einem Wischen die rechte, dann weiter zur nächsten Doppelseite. Entschieden wird, wenn die echten Skizzen da sind. Zurzeit: Seite 1 → Doppelseite → links/rechts → Doppelseite → links/rechts.
+- Die Kamera rahmt jeden Schritt neu (Seite oder ganze Doppelseite), beim Umblättern etwas langsamer.
+- Nach dem Schritt zeigt das System die nächste Geste: «Wischen: rechte Seite» bzw. «Wischen: nächste Doppelseite» (jede einmal).
+- Antippen: rechte Hälfte des sichtbaren Bereichs = weiter, linke = zurück. Die Rückseiten sind um 180° gedreht, damit sie nach dem Umblättern aufrecht stehen.
+- Leere Seiten zeigen einen gestrichelten Rahmen «Skizze folgt».
+
 ## 13.12.2026 – Nichts blockiert mehr das Antippen
 - **Problem:** Am Handy liess sich das MacBook kaum antippen, die Katze war im Weg.
 - **Ursache 1:** Jedes Objekt hat eine unsichtbare, grössere Trefferbox (damit kleine Dinge leicht zu treffen sind). Der erste Treffer gewann, auch wenn es nur die Box der Katze vor dem MacBook war. Jetzt gewinnt sichtbare Geometrie. Die Boxen zählen nur, wenn man knapp daneben tippt, und dann die kleinste.

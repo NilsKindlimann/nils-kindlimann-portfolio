@@ -74,13 +74,26 @@ export const SITES = [
 ];
 
 // Seiten im Skizzenbuch. src = Datei in public/, doodle = gezeichneter Platzhalter.
+// Seiten des Skizzenbuchs der Reihe nach. Seite 1 liegt allein rechts (links ist der Deckel),
+// danach immer zwei Seiten pro Doppelseite: 2+3, 4+5, 6+7, …
+// Echte Skizzen: Bild nach public/sketches/ legen und { src: 'sketches/name.jpg', caption: '…' } eintragen.
 export const SKETCHES = [
   { src: 'sketches/skizze-desk.jpg', caption: 'Erste Skizze: der Schreibtisch' },
   { doodle: 'cube', caption: 'Greybox: erst Klötze, dann Modelle' },
   { doodle: 'phone', caption: 'Handy mit App-Screen' },
   { doodle: 'lamp', caption: 'Pilzlampe' },
   { doodle: 'cat', caption: 'Katze. Muss sein.' },
+  { caption: 'Skizze folgt' },
+  { caption: 'Skizze folgt' },
+  { caption: 'Skizze folgt' },
+  { caption: 'Skizze folgt' },
 ];
+
+// Ansicht pro Doppelseite (ab der ersten Doppelseite 2+3):
+//  'double' – ganze Doppelseite auf einmal
+//  'single' – erst die linke Seite nah, dann die rechte, dann weiter zur nächsten Doppelseite
+// Fehlt ein Eintrag, gilt 'single'. Wird festgelegt, sobald die echten Skizzen da sind.
+export const SKETCH_VIEWS = ['double', 'single', 'double', 'single'];
 
 export const SECTIONS = {
   monitor: {

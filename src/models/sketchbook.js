@@ -1,7 +1,7 @@
 // Skizzenbuch-Stapel. Das oberste Buch hebt sich beim Fokus, klappt auf und lässt sich durchblättern.
 import * as THREE from 'three';
 import { std, slab, rbox, canvasTex, damp } from './util.js';
-import { SKETCHES } from '../content.js';
+import { SKETCHES, SKETCH_VIEWS } from '../content.js';
 
 const BW = 0.2; // Buchbreite
 const BD = 0.28; // Buchtiefe
@@ -88,6 +88,14 @@ function pageTexture(sk, n, total) {
     ctx.lineJoin = ctx.lineCap = 'round';
     DOODLES[sk.doodle](ctx);
   }
+  if (!sk.src && !sk.doodle) {
+    // leere Seite: dezenter Rahmen als Platzhalter
+    ctx.strokeStyle = 'rgba(61,56,50,0.25)';
+    ctx.setLineDash([12, 10]);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(60, 70, PW - 120, PH - 240);
+    ctx.setLineDash([]);
+  }
   caption();
   if (sk.src) {
     const img = new Image();
@@ -144,22 +152,25 @@ export function createSketchbook() {
   block.position.set(0.002, 0.0096, 0);
   book.add(back, block);
 
-  const N = SKETCHES.length;
+  const N = SKETCHES.length; // Seiten
+  const L = Math.ceil(N / 2); // Blätter: Vorderseite = Seite 2i (rechts), Rückseite = Seite 2i+1 (links nach dem Umblättern)
   const pivotY = 0.0156;
   const { ctx: bctx, tex: blank } = canvasTex(64, 90);
   bctx.fillStyle = '#f3ecdd';
   bctx.fillRect(0, 0, 64, 90);
   const pw = BW - 0.012;
   const pd = BD - 0.014;
-  const leaves = SKETCHES.map((sk, i) => {
+  const leaves = Array.from({ length: L }, (_, i) => {
     const pivot = new THREE.Group();
     pivot.position.set(-BW / 2 + 0.002, pivotY, 0);
-    const y = (N - i) * EPS;
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pageMat(pageTexture(sk, i + 1, N)));
+    const y = (L - i) * EPS;
+    const a = 2 * i;
+    const b = 2 * i + 1;
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pageMat(pageTexture(SKETCHES[a], a + 1, N)));
     front.rotation.x = -Math.PI / 2;
     front.position.set(pw / 2, y, 0);
-    const rear = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pageMat(blank));
-    rear.rotation.x = Math.PI / 2;
+    const rear = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pageMat(b < N ? pageTexture(SKETCHES[b], b + 1, N) : blank));
+    rear.rotation.set(Math.PI / 2, 0, Math.PI); // um 180° gedreht, damit die Seite nach dem Umblättern aufrecht steht
     rear.position.set(pw / 2, y - EPS * 0.3, 0);
     for (const m of [front, rear]) m.userData.noShadow = true;
     pivot.add(front, rear);
@@ -170,7 +181,7 @@ export function createSketchbook() {
   const coverPivot = new THREE.Group();
   coverPivot.position.set(-BW / 2, pivotY, 0);
   const cover = slab(BW, BD, 0.004, 0.005, coverMat);
-  cover.position.set(BW / 2, (N + 1) * EPS, 0);
+  cover.position.set(BW / 2, (L + 1) * EPS, 0);
   const { ctx: lctx, tex: ltex } = canvasTex(256, 128);
   lctx.fillStyle = '#f3ecdd';
   lctx.fillRect(0, 0, 256, 128);
@@ -183,26 +194,45 @@ export function createSketchbook() {
   lctx.fillText('Skizzen', 128, 78);
   const labelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), std('#ffffff', { map: ltex, roughness: 0.9 }));
   labelMesh.rotation.x = -Math.PI / 2;
-  labelMesh.position.set(BW / 2, (N + 1) * EPS + 0.0042, -0.04);
+  labelMesh.position.set(BW / 2, (L + 1) * EPS + 0.0042, -0.04);
   coverPivot.add(cover, labelMesh);
   book.add(coverPivot);
 
-  let page = 0;
+  // Schritte durchs Buch: Doppelseite d zeigt links Seite 2d-1, rechts Seite 2d.
+  // Start: Seite 1 allein; danach je nach SKETCH_VIEWS die ganze Doppelseite oder links, dann rechts.
+  const STEPS = [{ spread: 0, side: 'right' }];
+  for (let d = 1; 2 * d - 1 < N; d++) {
+    const hasRight = 2 * d < N;
+    if ((SKETCH_VIEWS[d - 1] ?? 'single') === 'double' && hasRight) STEPS.push({ spread: d, side: 'both' });
+    else {
+      STEPS.push({ spread: d, side: 'left' });
+      if (hasRight) STEPS.push({ spread: d, side: 'right' });
+    }
+  }
+  let step = 0;
   let k = 0;
   let coverA = 0;
+  const cur = () => STEPS[step];
   g.userData.page = (dir) => {
-    page = Math.min(N - 1, Math.max(0, page + dir));
-    return page;
+    step = Math.min(STEPS.length - 1, Math.max(0, step + dir));
+    return step;
   };
-  g.userData.pageInfo = () => ({ i: page, n: N, caption: SKETCHES[page]?.caption ?? '' });
-  // Klick aufs offene Buch: rechte Seite = weiter, linke = zurück
+  g.userData.pageInfo = () => {
+    const { spread, side } = cur();
+    const left = 2 * spread; // Seitennummer links (Doppelseite d: links 2d, rechts 2d+1; am Anfang nur rechts Seite 1)
+    const label = side === 'both' ? `Seiten ${left}–${left + 1}` : `Seite ${side === 'left' ? left : left + 1}`;
+    const nxt = STEPS[step + 1];
+    return { step, steps: STEPS.length, spread, side, n: N, label, next: !nxt ? null : nxt.spread === spread ? 'right' : 'spread' };
+  };
+  // Klick aufs offene Buch: rechte Hälfte des sichtbaren Bereichs = weiter, linke = zurück
   g.userData.hitPage = (raycaster) => {
     const hit = raycaster.intersectObject(book, true)[0];
     if (!hit) return 0;
-    return book.worldToLocal(hit.point.clone()).x > -BW / 2 ? 1 : -1;
+    const mid = { both: -BW / 2, right: 0, left: -BW }[cur().side];
+    return book.worldToLocal(hit.point.clone()).x > mid ? 1 : -1;
   };
   g.userData.tick = (dt, t, s) => {
-    if (!s.focused) page = 0;
+    if (!s.focused) step = 0;
     k = damp(k, s.focused ? 1 : 0, 4.5, dt);
     const r = g.parent?.rotation.y ?? 0;
     yaw.position.y = 0.0505 + k * 0.3 + (s.hovered && !s.focused ? 0.01 : 0);
@@ -213,7 +243,7 @@ export function createSketchbook() {
     coverA = damp(coverA, open ? Math.PI * 0.995 : 0, open ? 5 : 4, dt);
     coverPivot.rotation.z = coverA;
     leaves.forEach((l, i) => {
-      const target = open && coverA > 2.6 && i < page ? Math.PI * 0.995 : 0;
+      const target = open && coverA > 2.6 && i < cur().spread ? Math.PI * 0.995 : 0;
       l.a = damp(l.a, target, 9, dt);
       l.pivot.rotation.z = l.a;
     });
@@ -222,9 +252,11 @@ export function createSketchbook() {
     const p = g.parent;
     const s = p.scale.x;
     const center = new THREE.Vector3(p.position.x, p.position.y + 0.36 * s, p.position.z);
-    // Handy: nur die rechte Seite (die aktuelle Skizze) füllt das Bild, nicht die ganze Doppelseite
-    if (mobile) return { center: center.add(new THREE.Vector3(BW / 2 * s, 0, 0)), size: new THREE.Vector3(BW * s, BD * 0.9 * s, 0.05), wFill: 0.96 };
-    return { center, size: new THREE.Vector3(BW * 2 * s, BD * 0.9 * s, 0.05), fill: 0.78 };
+    // Die Kamera rahmt den aktuellen Schritt: ganze Doppelseite oder nur die linke/rechte Seite
+    const side = cur().side;
+    if (side === 'both') return { center, size: new THREE.Vector3(BW * 2 * s, BD * 0.9 * s, 0.05), fill: 0.78, wFill: 0.98 };
+    center.x += (side === 'left' ? -BW / 2 : BW / 2) * s;
+    return { center, size: new THREE.Vector3(BW * s, BD * 0.9 * s, 0.05), fill: mobile ? 0.78 : 0.82, wFill: 0.96 };
   };
   return g;
 }
