@@ -14,6 +14,7 @@ import { loadModels } from './models/gltf.js';
 import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
 import { createGestureHint } from './gesture-hint.js';
+import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName } from './layout.js';
 import { SECTIONS } from './content.js';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
@@ -70,7 +71,7 @@ const layouter = createLayouter(objects, desk);
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
-// Touch: Handy neigen statt Maus bewegen
+// Touch: Handy neigen statt Maus bewegen (Nahansicht: leichtes Schwanken)
 if (!canHover) createTilt((x, y) => rig.setParallax(x, y));
 let composer = null;
 let outline = null;
@@ -515,6 +516,7 @@ async function back() {
   toggleInfo(false);
   bar.hidden = true;
   ghint.hide();
+  lookMode.reset(); // zurück am Tisch: Blick wieder nach vorn (Gyro nimmt die aktuelle Haltung als Mitte)
   document.body.classList.remove('is-focused');
   hint.textContent = 'Klick auf einen Gegenstand auf dem Tisch';
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
@@ -800,10 +802,17 @@ let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
   const show = !glowDone && !focused && isMobileLayout() && !rig.busy;
-  if (!show) { glow.visible = false; overviewHint(null); return; }
+  if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
+  // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
+  if (!lookHintDone) {
+    lookHintT += dt;
+    const gyro = lookMode.mode === 'gyro';
+    if (ghint.key !== 'look') ghint.show('look', gyro ? 'tilt' : 'swipe', gyro ? 'Handy drehen zum Umschauen' : 'Wischen zum Umschauen', atScreen(0.5, 0.42));
+    if (lookHintT > 4.5) { lookHintDone = true; ghint.hide(); }
+  }
   if (!glowObj) glowObj = byId(GLOW_IDS[Math.floor(Math.random() * GLOW_IDS.length)]);
   if (!glowObj) return;
-  overviewHint(glowObj);
+  if (lookHintDone) overviewHint(glowObj);
   const { center, size } = focusInfo(glowObj);
   const s = Math.max(size.x, size.z) * 2.2;
   glow.position.set(center.x, 0.004, center.z);
@@ -857,6 +866,28 @@ function overviewHint(obj) {
     return p.z < 1 ? { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight } : null;
   });
 }
+
+// ---------- Handy: Umschauen per Gyro (360°) oder Wischen, mit grossem Umschalter ----------
+let lookHintDone = false;
+let lookHintT = 0;
+const lookToggle = $('#look-toggle');
+const lookMode = createLookMode({
+  canvas,
+  active: () => isMobileLayout() && !focused && !rig.busy,
+  onLook: (yaw, pitch) => rig.setFree(yaw, pitch),
+  onMode: (m) => {
+    lookToggle.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    lookHintDone = false; // Hinweis zum neuen Modus kurz zeigen
+    lookHintT = 0;
+  },
+  onDragged: () => { swiped = true; setTimeout(() => { swiped = false; }, 0); lookHintDone = true; },
+});
+// Ohne Bewegungssensor (Maus, Desktop-Browser) direkt mit Ziehen starten
+if (canHover || typeof window.DeviceOrientationEvent === 'undefined') lookMode.setMode('drag');
+lookToggle.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mode]');
+  if (b) lookMode.setMode(b.dataset.mode);
+});
 
 // ---------- Resize & Loop ----------
 // Beim Wechsel über den Breakpoint (Fenster schmal ziehen, Tablet drehen) stellt sich der Tisch um.
@@ -921,6 +952,7 @@ renderer.setAnimationLoop(() => {
   fakeOs.update(dt, focused === objects.macbook);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
   updateCard(dt);
+  lookMode.update(dt);
   ghint.update();
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 });

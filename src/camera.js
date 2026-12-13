@@ -78,6 +78,8 @@ export function createRig(camera) {
   // delay: Sekunden warten, bevor die Bewegung beginnt (Kamera bleibt so lange stehen)
   function fly(view, duration = 1.1, delay = 0) {
     shift.set(0, 0, 0); // Hover-Versatz verwerfen, Flüge starten und enden ohne Gleiten
+    freeCur.yaw = 0; // freier Blick startet nach dem Flug weich aus der Grundrichtung
+    freeCur.pitch = 0;
     if (reduced.matches) { set(view); return Promise.resolve(); }
     anim?.resolve();
     return new Promise((resolve) => {
@@ -103,6 +105,10 @@ export function createRig(camera) {
   const shift = new THREE.Vector3();
   const shiftGoal = new THREE.Vector3();
   function setLook(point) { look = point ? point.clone() : null; }
+  // Freier Blick am Handy: yaw/pitch (rad) relativ zur Übersichts-Richtung, yaw ohne Grenze (360°)
+  let free = null;
+  const freeCur = { yaw: 0, pitch: 0 };
+  function setFree(yaw, pitch) { free = yaw == null ? null : { yaw, pitch }; }
 
   let rest = null; // Ansicht, auf der die Kamera zuletzt gelandet ist
   const SWAY_YAW = THREE.MathUtils.degToRad(2.5); // Nahansicht am Handy: nur ein Hauch Bewegung
@@ -130,6 +136,21 @@ export function createRig(camera) {
     } else if (idle && !reduced.matches) {
       // Übersicht: Kamera kreist mit der Maus um den Tisch (Orbit statt nur Verschieben)
       const base = overview();
+      if (base.pov && free) {
+        // Handy, freier Blick (Gyro 360° oder Wischen): Winkel weich nachführen, dann Blickpunkt direkt setzen.
+        // Den Punkt selbst zu glätten würde bei schnellen 180°-Drehungen durch die Kamera schneiden.
+        orb.setFromVector3(base.target.clone().sub(base.pos));
+        const k = 1 - Math.exp(-dt * 8);
+        freeCur.yaw += (free.yaw - freeCur.yaw) * k;
+        freeCur.pitch += (free.pitch - freeCur.pitch) * k;
+        orb.theta += freeCur.yaw;
+        orb.phi = THREE.MathUtils.clamp(orb.phi + freeCur.pitch, 0.35, 2.6);
+        orb.radius = 1;
+        camera.position.lerp(base.pos, 1 - Math.exp(-dt * 2.2));
+        target.copy(camera.position).add(new THREE.Vector3().setFromSpherical(orb));
+        camera.lookAt(target);
+        return;
+      }
       if (base.pov) {
         // Handy: Augenhöhe am Tisch. Neigen dreht den Blick (wie 360°-Video), die Kamera bleibt sitzen
         // und lehnt sich nur leicht mit.
@@ -159,5 +180,5 @@ export function createRig(camera) {
     camera.lookAt(target);
   }
 
-  return { set, fly, update, setParallax, setLook, get busy() { return !!anim; } };
+  return { set, fly, update, setParallax, setLook, setFree, get busy() { return !!anim; } };
 }
