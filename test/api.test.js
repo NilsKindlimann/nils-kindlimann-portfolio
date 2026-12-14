@@ -111,3 +111,16 @@ test('unbekannte API-Pfade geben 404 JSON', async () => {
   const r = await fetch(`${base}/api/gibtsnicht`);
   assert.equal(r.status, 404);
 });
+
+test('mit Add Captcha (Cap) zählt nur ein geprüftes Token', async () => {
+  const cap = { endpoint: 'https://captcha.example/key/', verify: async (t) => (t === 'gut' ? 'passed' : t === 'weg' ? 'unavailable' : 'failed') };
+  const s = createApp({ db, mailer, cap, log: quiet, contactMax: 50 }).listen(0);
+  await new Promise((r) => s.once('listening', r));
+  const b = `http://127.0.0.1:${s.address().port}`;
+  const send = (capToken) => fetch(`${b}/api/contact`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Anna', email: 'anna@example.ch', message: 'Hallo Nils, schönes Portfolio!', capToken }) });
+  assert.deepEqual(await (await fetch(`${b}/api/captcha`)).json(), { type: 'cap', endpoint: 'https://captcha.example/key/' });
+  assert.equal((await send('falsch')).status, 400);
+  assert.equal((await send('weg')).status, 503);
+  assert.equal((await send('gut')).status, 201);
+  s.close();
+});

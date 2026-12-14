@@ -55,13 +55,51 @@ export function createChat(dialog) {
       return;
     }
     captcha = r;
+    if (r.type === 'cap') return askCap(intro);
     await nils(`${intro} Was gibt ${r.prompt}?`);
     ask('captcha', 'Zahl', 'number');
   }
 
+  // Add Captcha (Cap): Widget als eigene Blase im Chat; gelöst → Nachricht geht automatisch raus
+  async function askCap(intro) {
+    await nils(`${intro} Tipp auf das Feld.`);
+    step = 'cap';
+    input.placeholder = 'Kurz bestätigen …';
+    input.disabled = true;
+    const origin = new URL(captcha.endpoint).origin;
+    window.CAP_CUSTOM_WASM_URL = `${origin}/assets/cap_wasm_bg.wasm`; // Löser vom eigenen Server statt CDN
+    window.CAP_CUSTOM_HASHWX_URL = `${origin}/assets/hashwx.wasm`;
+    await import('cap-widget');
+    const box = document.createElement('div');
+    box.className = 'bubble them cap-box';
+    const w = document.createElement('cap-widget');
+    w.setAttribute('data-cap-api-endpoint', captcha.endpoint);
+    w.setAttribute('data-cap-lang', 'de');
+    w.setAttribute('data-cap-i18n-initial-state', 'Ich bin ein Mensch');
+    w.setAttribute('data-cap-i18n-verifying-label', 'Wird geprüft …');
+    w.setAttribute('data-cap-i18n-solved-label', 'Bestätigt');
+    w.setAttribute('data-cap-i18n-error-label', 'Fehler – erneut versuchen');
+    const badge = document.createElement('a');
+    badge.className = 'cap-badge';
+    badge.href = 'https://add-use.ch/?ref=add-captcha';
+    badge.target = '_blank';
+    badge.rel = 'noopener';
+    badge.innerHTML = '<span class="cap-mark" aria-hidden="true"></span>Geschützt durch <strong>Add Captcha</strong>';
+    box.append(w, badge);
+    log.append(box);
+    scroll();
+    w.addEventListener('solve', (e) => {
+      data.capToken = e.detail.token;
+      input.disabled = false;
+      box.classList.add('solved');
+      submit();
+    }, { once: true });
+  }
+
   async function submit() {
     busy = true;
-    const r = await sendContact({ ...data, website: form.elements.website.value, captchaToken: captcha?.token, captchaAnswer: data.captchaAnswer });
+    const r = await sendContact({ ...data, website: form.elements.website.value, captchaToken: captcha?.token, captchaAnswer: data.captchaAnswer, capToken: data.capToken });
+    data.capToken = undefined; // Cap-Token gilt nur einmal
     busy = false;
     const mine = log.querySelectorAll('.bubble.me');
     if (r.ok) {
@@ -131,6 +169,7 @@ export function createChat(dialog) {
   function start() {
     log.innerHTML = '';
     data = {};
+    input.disabled = false;
     captcha = null;
     step = 'message';
     input.value = '';

@@ -5,7 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { validateContact, rateLimiter } from './validate.js';
 import { createCaptcha } from './captcha.js';
 
-export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, log = console, mailer = null, captcha = createCaptcha(), contactMax = 5 }) {
+export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, log = console, mailer = null, captcha = createCaptcha(), cap = null, contactMax = 5 }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // hinter dem Proxy von Coolify die echte IP verwenden
@@ -36,11 +36,11 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
     }
   });
 
-  // Rechenaufgabe fürs Kontaktformular (signiert, siehe captcha.js)
+  // Captcha fürs Kontaktformular: Add Captcha (Cap), wenn eingerichtet, sonst die signierte Rechenaufgabe
   app.get('/api/captcha', (req, res) => {
     if (!captchaLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Anfragen. Bitte später nochmal.' });
     res.set('Cache-Control', 'no-store');
-    res.json(captcha.issue());
+    res.json(cap ? { type: 'cap', endpoint: cap.endpoint } : { type: 'math', ...captcha.issue() });
   });
 
   app.post('/api/contact', async (req, res) => {
@@ -48,8 +48,14 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
     const r = validateContact(req.body);
     if (!r.ok) return res.status(400).json({ error: 'Bitte die markierten Felder prüfen.', fields: r.errors });
     if (r.bot) return res.status(201).json({ ok: true }); // Bots bekommen eine Erfolgsmeldung, gespeichert wird nichts
-    const c = captcha.verify(req.body.captchaToken, req.body.captchaAnswer);
-    if (!c.ok) return res.status(400).json({ error: c.error, fields: { captcha: c.error } });
+    if (cap) {
+      const v = await cap.verify(req.body.capToken);
+      if (v === 'unavailable') return res.status(503).json({ error: 'Die Prüfung ist gerade nicht erreichbar. Bitte später nochmal.' });
+      if (v !== 'passed') return res.status(400).json({ error: 'Die Prüfung hat nicht geklappt.', fields: { captcha: 'Die Prüfung hat nicht geklappt.' } });
+    } else {
+      const c = captcha.verify(req.body.captchaToken, req.body.captchaAnswer);
+      if (!c.ok) return res.status(400).json({ error: c.error, fields: { captcha: c.error } });
+    }
     // Speichern und Mail an Nils: es reicht, wenn eins davon klappt
     let stored = false;
     let notified = false;

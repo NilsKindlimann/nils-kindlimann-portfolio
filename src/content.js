@@ -81,9 +81,10 @@ export const SITES = [
 //  { wide }                          – eine Skizze gross über beide Seiten (quer gezeichnet oder einzeln gescannt)
 // Fehlt left/right, bleibt die Seite leer und wird beim Durchgehen übersprungen.
 const sb = (n) => `sketches/sb-${n}.jpg`;
-export const SKETCH_COVER = { front: sb('cover'), inside: sb('inside') };
+export const SKETCH_COVER = { front: sb('cover'), inside: sb('inside') }; // innen: Lederhülle mit Karofutter (Scan 18)
 export const SKETCH_SPREADS = [
   { right: sb('p01') }, // Titel «Sketchbook 2026»
+  { view: 'single', left: sb('collage') }, // eingeklebte Fotocollage
   { view: 'single', left: sb('p02'), right: sb('p03') }, // Bleistift: Pferd / Figur
   { view: 'single', left: sb('p04'), right: sb('p05') }, // Kleiderstudien / Roboter
   { view: 'single', left: sb('p06'), right: sb('p07') }, // Katze mit Fisch / Frosch-Krieger
