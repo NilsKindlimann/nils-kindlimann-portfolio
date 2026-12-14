@@ -69,7 +69,14 @@ export function createChat(dialog) {
     const origin = new URL(captcha.endpoint).origin;
     window.CAP_CUSTOM_WASM_URL = `${origin}/assets/cap_wasm_bg.wasm`; // Löser vom eigenen Server statt CDN
     window.CAP_CUSTOM_HASHWX_URL = `${origin}/assets/hashwx.wasm`;
-    await import('cap-widget');
+    try {
+      await import('cap-widget');
+    } catch {
+      input.disabled = false;
+      await nils('Die Prüfung lädt gerade nicht. Versuch es bitte später nochmal oder schreib mir auf LinkedIn.');
+      step = 'done';
+      return;
+    }
     const box = document.createElement('div');
     box.className = 'bubble them cap-box';
     const w = document.createElement('cap-widget');
@@ -94,6 +101,8 @@ export function createChat(dialog) {
       box.classList.add('solved');
       submit();
     }, { once: true });
+    // Fehler zeigt das Widget selbst («Fehler – erneut versuchen»), ein Tipp startet es neu
+    w.addEventListener('error', () => box.classList.add('cap-error'));
   }
 
   async function submit() {
@@ -101,6 +110,7 @@ export function createChat(dialog) {
     const r = await sendContact({ ...data, website: form.elements.website.value, captchaToken: captcha?.token, captchaAnswer: data.captchaAnswer, capToken: data.capToken });
     data.capToken = undefined; // Cap-Token gilt nur einmal
     busy = false;
+    input.disabled = false;
     const mine = log.querySelectorAll('.bubble.me');
     if (r.ok) {
       note('Zugestellt');
