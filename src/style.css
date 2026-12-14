@@ -518,3 +518,17 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .motion-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @keyframes motion-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .motion-icon, .motion-ask { animation: none; } }
+
+/* Add Captcha (Cap) im Chat: Farben von Add Use, Blase wie eine Nachricht */
+.chat .cap-box { width: min(78%, 300px); padding: .45rem .45rem .35rem; display: grid; gap: .3rem; }
+.chat cap-widget {
+  display: block; --cap-widget-width: 100%; --cap-widget-height: 54px;
+  --cap-background: #fff; --cap-color: #111; --cap-border-color: #d1d1d6; --cap-border-radius: 14px;
+  --cap-checkbox-border: 2px solid #9341e9; --cap-checkbox-border-radius: 7px; --cap-checkbox-background: transparent;
+  --cap-spinner-color: #9341e9; --cap-spinner-background-color: #e5e5ea; --cap-spinner-thickness: 4; --cap-focus-ring: #9341e9;
+  --cap-font: inherit;
+}
+.cap-badge { display: inline-flex; align-items: center; gap: .35rem; font-size: .68rem; color: #6b6b70; text-decoration: none; padding-left: .2rem; }
+.cap-badge strong { font-weight: 700; }
+.cap-mark { width: 13px; height: 13px; border-radius: 4px; background: #9341e9 radial-gradient(circle at 70% 50%, #fffb00 0 2.2px, transparent 2.6px); }
+.chat-input textarea:disabled { background: #f2f2f7; }

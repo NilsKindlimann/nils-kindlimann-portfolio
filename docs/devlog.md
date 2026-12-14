@@ -2,6 +2,11 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 14.12.2026 – Add Captcha (Cap) im Chat, Lederhülle als Deckel innen
+- **Add Captcha:** Kontakt-Chat nutzt jetzt Cap (Proof of Work, selbst gehostet auf captcha.add-use.ch, wie bei Saccu). Der Server sagt über `GET /api/captcha`, was gilt: mit `CAP_ENDPOINT` + `CAP_SECRET` das Cap-Widget (erscheint als Blase im Chat, gelöst → Nachricht geht raus), sonst weiterhin die Rechenaufgabe. Prüfung serverseitig über `siteverify`, Token nur einmal gültig, bei Ausfall von Cap wird nichts gespeichert (503). Widget in den Farben von Add Use mit «Geschützt durch Add Captcha». Löser-WASM vom eigenen Cap-Server statt CDN.
+- **Skizzenbuch:** Innenseite des Deckels = Lederhülle mit Karofutter (Scan 18, gedreht, damit der Prägestempel lesbar ist). Die Fotocollage bleibt als eigene Seite nach dem Titel.
+- Tests: 23 (neu: Cap-Prüfung, API mit Cap).
+
 ## 13.12.2026 – Handy: Frage nach dem Bewegungssensor beim Start
 - iPhone/Safari gibt die Ausrichtung des Handys erst nach einer Erlaubnis frei, und fragen darf eine Seite nur nach einem Antippen. Darum erscheint beim Start eine Karte «Schau dich um» mit «Bewegung erlauben» und «Lieber wischen».
 - Erlaubt → der erste Blick folgt der Handy-Bewegung. Abgelehnt oder «Lieber wischen» → sofort Wischen, die Wahl wird gemerkt (localStorage), beim nächsten Besuch kommt keine Frage mehr. Umstellen geht jederzeit über den Umschalter unten (der fragt bei Bedarf erneut).
