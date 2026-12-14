@@ -989,3 +989,4 @@ requestAnimationFrame(() => {
 
 // Test-Hook für Entwicklung
 window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick };
+if (import.meta.env.DEV) import('./dev-export.js').then((m) => m.installSceneExport(window.__portfolio));

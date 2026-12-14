@@ -2,6 +2,12 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 14.12.2026 – Blender-Szene zum Weiterbauen
+- `blender/scene/desk-scene.blend`: das Desktop-Layout der Website als Blender-Szene (aus three.js mit GLTFExporter exportiert, nicht nachmodelliert). Sammlungen Interaktiv / Deko / Neu / Raum / Licht, Kamera = Website-Blick (16 mm, gleiches Sichtfeld).
+- Regeln für den Nachbau in `blender/README.md` (auch als Textblock «LIESMICH» in der Datei): ein oberstes Objekt pro Ding mit festem Namen, Ursprung unten Mitte, Meter, nur um Z drehen, Teilnamen, die der Code braucht (`screen`, `keys`, `cap`, `card`).
+- Rückweg `blender/export.py`: `layout.json` (three.js-Achsen) + jedes Objekt als eigenes GLB in `blender/out/`. Round Trip geprüft: unveränderte Szene ergibt exakt das Layout der Website.
+- `.blend`/`.glb` (≈ 28 MB) nicht im Git; `__portfolio.exportScene()` (nur Dev-Server) erzeugt den Export neu.
+
 ## 13.12.2026 – Handy: Frage nach dem Bewegungssensor beim Start
 - iPhone/Safari gibt die Ausrichtung des Handys erst nach einer Erlaubnis frei, und fragen darf eine Seite nur nach einem Antippen. Darum erscheint beim Start eine Karte «Schau dich um» mit «Bewegung erlauben» und «Lieber wischen».
 - Erlaubt → der erste Blick folgt der Handy-Bewegung. Abgelehnt oder «Lieber wischen» → sofort Wischen, die Wahl wird gemerkt (localStorage), beim nächsten Besuch kommt keine Frage mehr. Umstellen geht jederzeit über den Umschalter unten (der fragt bei Bedarf erneut).
