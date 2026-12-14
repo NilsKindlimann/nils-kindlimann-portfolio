@@ -2,6 +2,17 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 15.12.2026 – Blender Phase 2: lokale Vorschau
+- Nils hat die Modelle ersetzt; Grössen auf echte Masse gebracht, Bonsai und Tasse von BlenderKit, alte Modelle in «Alt (ersetzt)».
+- `blender/web-prep.py`: leichte Web-Kopie aus der .blend (ersetzte Modelle und Rig-Hilfen raus, Katze nur 4 Animationen, Bonsai-Nadeln 700 statt 5000, Unterteilung aus, schwere Teile vereinfacht, Texturen ≤ 1024 px als WebP, Texturen ohne Bild entfernt). Ergebnis ≈ 314 000 Dreiecke, 23 MB.
+- `preview.html` (nur lokal): Szene mit Abendlicht, Umschauen per Maus/Finger, Katze sitzt/schläft, putzt sich oder gähnt beim Antippen.
+- Noch offen für Phase 2: Licht backen, Materialien (Regal-Rauheit, Nadeln, Katzenfell, Vorhang-Shape-Keys), Teile benennen, Nachbau in der echten Szene.
+
+## Idee (Nils, 15.12.2026): Startauswahl am Handy
+- Vor der 3D-Szene ein Startbildschirm mit zwei Karten: «Handy bewegen» und «Wischen», je mit kleiner Animation (Handy dreht sich / Finger zieht), damit sofort klar ist, wie man sich umschaut.
+- Tippt man «Handy bewegen», kommt sofort die Abfrage von Safari/Chrome für die Bewegungssensoren (statt spät, wenn die Szene schon sichtbar ist). Abgelehnt → automatisch Wischen.
+- Ersetzt die heutige Karte «Schau dich um» (#29).
+
 ## 14.12.2026 – Blender-Szene zum Weiterbauen
 - `blender/scene/desk-scene.blend`: das Desktop-Layout der Website als Blender-Szene (aus three.js mit GLTFExporter exportiert, nicht nachmodelliert). Sammlungen Interaktiv / Deko / Neu / Raum / Licht, Kamera = Website-Blick (16 mm, gleiches Sichtfeld).
 - Regeln für den Nachbau in `blender/README.md` (auch als Textblock «LIESMICH» in der Datei): ein oberstes Objekt pro Ding mit festem Namen, Ursprung unten Mitte, Meter, nur um Z drehen, Teilnamen, die der Code braucht (`screen`, `keys`, `cap`, `card`).

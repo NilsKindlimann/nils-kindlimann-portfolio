@@ -25,3 +25,8 @@ sketch-scans/
 blender/scene/*.glb
 blender/scene/*.blend
 blender/out/
+
+# Lokale Vorschau aus Blender (gross, wird mit blender/web-prep.py erzeugt)
+public/preview/
+blender/scene/assets/
+blender/scene/*.png
