@@ -50,7 +50,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12; // helle Wände brauchen etwas mehr Belichtung, sonst wirkt der Tag bräunlich
+renderer.toneMappingExposure = 1.0; // eher dunkel: Stimmung kommt von Fenster und Lampe
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#c9a98a');

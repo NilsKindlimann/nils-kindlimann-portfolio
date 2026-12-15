@@ -110,7 +110,8 @@ const ADOPT = {
       const sc = screen.getWorldScale(new THREE.Vector3()).x;
       return { center, size: new THREE.Vector3(1.0 * sc, 0.6 * sc, 0.05), fill: 0.74 };
     };
-    return [model, coded];
+    coded.add(model);
+    return coded;
   },
   // MacBook: Deckel des Blender-Modells in den gecodeten Deckel hängen, damit er weiter aufklappt
   macbook(coded, model) {
@@ -139,7 +140,8 @@ const ADOPT = {
       screen.scale.set((sw * 0.93) / 0.316, (h * 0.86) / 0.207, 1);
       screen.position.set(0, bb.max.z - hinge.z + 0.0006, -h * 0.53);
     }
-    return [model, coded];
+    coded.add(model);
+    return coded;
   },
   // Handy: Blender-Handy in die gecodete Kipp-Gruppe, damit es sich beim Antippen weiter aufrichtet
   phone(coded, model) {
@@ -154,7 +156,7 @@ const ADOPT = {
     tilt.add(model);
     const gs = gb.getSize(new THREE.Vector3());
     screen.scale.set((gs.x * 0.94) / 0.0695, (gs.z * 0.96) / 0.1506, 1);
-    return [coded];
+    return coded;
   },
 };
 
@@ -254,13 +256,8 @@ export async function loadBlenderScene(file = 'models/desk-scene.glb') {
     if (!models[id]) continue;
     const model = models[id];
     const size = sizes[id];
-    model.userData.adopt = (coded) => {
-      const parts = ADOPT[id](coded, model, size);
-      const g = new THREE.Group();
-      g.add(...parts);
-      Object.assign(g.userData, coded.userData);
-      return g;
-    };
+    // gecodetes Modell bleibt die Wurzel (seine Hooks rechnen mit g.parent = Objekt-Gruppe)
+    model.userData.adopt = (coded) => ADOPT[id](coded, model, size);
   }
   return { models, layout, deskSize: sizes.desk };
 }

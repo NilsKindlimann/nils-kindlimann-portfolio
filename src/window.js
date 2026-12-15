@@ -256,11 +256,15 @@ export function createWindow() {
     const key = photoKey(weather?.state);
     if (key === photoFor) return;
     photoFor = key;
-    Promise.all([loadPhoto(`${key}-day`), loadPhoto(`${key}-night`)]).then(([day, night]) => {
-      if (photoFor !== key) return;
-      photo = day && night ? { day, night } : null;
-      draw();
-    });
+    const pair = (k) => Promise.all([loadPhoto(`${k}-day`), loadPhoto(`${k}-night`)]);
+    pair(key)
+      // fehlt ein Paar (z. B. Frühling noch nicht generiert), nimm dasselbe Wetter im Sommer
+      .then(([day, night]) => (day && night ? [day, night] : pair(key.replace(/^\w+-/, 'summer-'))))
+      .then(([day, night]) => {
+        if (photoFor !== key) return;
+        photo = day && night ? { day, night } : null;
+        draw();
+      });
   }
   // Bild füllt die Fläche (wie CSS object-fit: cover), Ausschnitt etwas oberhalb der Mitte (Türme)
   function cover(img) {

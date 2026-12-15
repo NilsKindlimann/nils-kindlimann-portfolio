@@ -64,14 +64,14 @@ export const LAYOUTS = {
 
 // Hochformat mit den Blender-Modellen (echte Grössen, daher andere Skalierung als die gecodeten)
 export const MOBILE_BLENDER = {
-  monitor: { p: [0.02, 0, -0.42], s: 1 },
+  monitor: { p: [0.06, 0, -0.42], s: 0.78 },
   macstudio: { p: [0.42, 0, -0.45], s: 0 },
   keyboard: { p: [0.02, 0, -0.18], s: 0 },
   plant: { p: [-0.95, -0.75, -0.55], r: 0.3, s: 1 },
-  lamp: { p: [0.42, 0, -0.3], s: 1 },
-  macbook: { p: [-0.3, 0, -0.08], r: 0.35, s: 1 },
-  mug: { p: [0.36, 0, 0.36], s: 1 },
-  cat: { p: [-0.3, 0, 0.5], r: 0.7, s: 1 },
+  lamp: { p: [0.42, 0, -0.26], s: 1 },
+  macbook: { p: [-0.24, 0, -0.1], r: 0.35, s: 0.95 },
+  mug: { p: [0.27, 0, 0.18], s: 1 },
+  cat: { p: [-0.26, 0, 0.22], r: 0.6, s: 0.85 },
   shelf: { p: [0.95, -0.75, -0.62], s: 1 },
 };
 
