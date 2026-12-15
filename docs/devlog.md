@@ -7,7 +7,7 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 - Ursache für den «glitchenden» Tisch: `web-prep.py` hat jedes Mesh über 4000 Dreiecke vereinfacht (Tisch 7608 → 3000), das hat die UVs zerrissen. Jetzt nur noch über 15 000 und sanft.
 - Ambient Occlusion pro Objekt gebacken (nur Selbstverschattung, sonst gäbe es am Handy Geisterschatten, weil die Dinge dort anders stehen). Kompression mit gltf-transform (Meshopt + WebP): 28.8 → 13.4 MB.
 - Licht: dunkler und wärmer, Sonne scheint durchs Fenster (hinten links), Umgebung nur für Spiegelungen. Die Lichtstrahlen gibt es jetzt auch tagsüber und in der Dämmerung (warm), nachts als Mondlicht, mit schwebendem Staub. Vorhang zu = kein Strahl.
-- Fenster: 26 geplante Fotos vom Blick über die Altstadt (Grossmünster, See, Alpen), mit Gemini aus einem Grundbild abgeleitet, damit der Ausschnitt gleich bleibt. Jahreszeit × Wetter × Tag/Nacht; Tag und Nacht werden nach Tageslicht überblendet, in der Dämmerung kommt warmes Licht dazu. Regen und Schnee fallen weiterhin animiert davor. Frühling fehlt noch (Gemini-Limit), bis dahin nimmt das Fenster den Sommer.
+- Fenster: 26 geplante Fotos vom Blick über die Altstadt (Grossmünster, See, Alpen), mit Gemini aus einem Grundbild abgeleitet, damit der Ausschnitt gleich bleibt. Jahreszeit × Wetter × Tag/Nacht; Tag und Nacht werden nach Tageslicht überblendet, in der Dämmerung kommt warmes Licht dazu. Regen und Schnee fallen weiterhin animiert davor. Alle vier Jahreszeiten sind da; fehlt ein Paar, nimmt das Fenster den Sommer.
 - Rückfall: `?alt` zeigt die alte gecodete Szene; fehlt die Datei, bleibt sie automatisch.
 
 ## 15.12.2026 – Blender Phase 2: lokale Vorschau
