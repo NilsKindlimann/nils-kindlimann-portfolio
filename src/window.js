@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { daylight, nowMinutes } from './weather.js';
 
-const W = 384;
-const H = 256;
+const W = 768;
+const H = 512;
 
 // fester Zufall, damit die Skyline bei jedem Laden gleich aussieht
 function rng(seed) {
@@ -18,6 +18,30 @@ const mix = (c1, c2, k) => {
   const b = new THREE.Color(c2);
   return `#${a.lerp(b, k).getHexString()}`;
 };
+
+// Fotos vom Ausblick über die Zürcher Altstadt (generiert, alle aus derselben Perspektive):
+// public/window/<jahreszeit>-<wetter>-<day|night>.jpg. Geladen wird nur das aktuelle Paar.
+const base = import.meta.env.BASE_URL;
+const SEASONS = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
+const HAVE = { winter: ['clear', 'cloudy', 'rain', 'snow'], spring: ['clear', 'cloudy', 'rain'], summer: ['clear', 'cloudy', 'rain'], autumn: ['clear', 'cloudy', 'rain'] };
+function photoKey(state, month = new Date().getMonth()) {
+  const season = SEASONS[month];
+  let kind = state === 'clear' ? 'clear' : ['rain', 'storm', 'fog'].includes(state) ? 'rain' : state === 'snow' ? 'snow' : 'cloudy';
+  if (!HAVE[season].includes(kind)) kind = kind === 'snow' ? 'cloudy' : 'cloudy';
+  return `${season}-${kind}`;
+}
+const photoCache = new Map();
+function loadPhoto(name) {
+  if (!photoCache.has(name)) {
+    photoCache.set(name, new Promise((res) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => res(null);
+      img.src = `${base}window/${name}.jpg`;
+    }));
+  }
+  return photoCache.get(name);
+}
 
 export function createWindow() {
   const g = new THREE.Group();
@@ -225,6 +249,80 @@ export function createWindow() {
   let time = 0;
   let flash = 0;
   let acc = 0;
+  // aktuelles Fotopaar (Tag/Nacht); null = gezeichneter Ausblick als Rückfall
+  let photo = null;
+  let photoFor = '';
+  function pickPhoto() {
+    const key = photoKey(weather?.state);
+    if (key === photoFor) return;
+    photoFor = key;
+    Promise.all([loadPhoto(`${key}-day`), loadPhoto(`${key}-night`)]).then(([day, night]) => {
+      if (photoFor !== key) return;
+      photo = day && night ? { day, night } : null;
+      draw();
+    });
+  }
+  // Bild füllt die Fläche (wie CSS object-fit: cover), Ausschnitt etwas oberhalb der Mitte (Türme)
+  function cover(img) {
+    const k = Math.max(W / img.width, H / img.height);
+    const w = img.width * k;
+    const h = img.height * k;
+    ctx.drawImage(img, (W - w) / 2, (H - h) * 0.4, w, h);
+  }
+  function drawPhoto(d, dusk) {
+    ctx.globalAlpha = 1;
+    cover(photo.day);
+    // Nacht über den Tag blenden; in der Dämmerung zusätzlich warmes Licht am Horizont
+    ctx.globalAlpha = Math.min(1, Math.max(0, 1 - d));
+    cover(photo.night);
+    ctx.globalAlpha = 1;
+    if (dusk > 0.02) {
+      const g = ctx.createLinearGradient(0, 0, 0, H * 0.7);
+      g.addColorStop(0, `rgba(70,50,110,${0.25 * dusk})`);
+      g.addColorStop(1, `rgba(255,140,70,${0.35 * dusk})`);
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function drawWeatherFx(d, state) {
+    // Niederschlag
+    if (state === 'rain' || state === 'storm') {
+      ctx.strokeStyle = d > 0.3 ? 'rgba(220,230,240,0.55)' : 'rgba(160,180,210,0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (const f of flakes) {
+        const fy = (f.y * 2 + time * 520 * f.s) % H;
+        const fx = (f.x * 2 + time * 60) % W;
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(fx - 6, fy + 22 * f.s);
+      }
+      ctx.stroke();
+    }
+    if (state === 'snow') {
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      for (const f of flakes) {
+        const fy = (f.y * 2 + time * 44 * f.s) % H;
+        const fx = (f.x * 2 + Math.sin(time + f.y) * 16) % W;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.2 * f.s + 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (state === 'fog') {
+      ctx.fillStyle = `rgba(200,205,210,${(photo ? 0.18 : 0.45) + d * 0.2})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (state === 'storm') {
+      if (flash <= 0 && Math.random() < 0.004) flash = 0.25;
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${flash * 2})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+  }
 
   function draw() {
     if (!weather) return;
@@ -234,6 +332,13 @@ export function createWindow() {
     const tMin = nowMinutes(weather);
     const dusk = Math.max(0, 1 - Math.min(Math.abs(tMin - weather.sunrise), Math.abs(tMin - weather.sunset)) / 70) * (1 - cloud * 0.6);
     const grey = Math.min(1, cloud * 0.8 + (['rain', 'snow', 'storm', 'fog'].includes(state) ? 0.35 : 0));
+
+    if (photo) {
+      drawPhoto(d, dusk);
+      drawWeatherFx(d, state);
+      tex.needsUpdate = true;
+      return;
+    }
 
     // Himmel
     const topDay = mix('#4a90c2', '#8d96a0', grey);
@@ -324,40 +429,7 @@ export function createWindow() {
       ctx.fill();
     }
 
-    // Niederschlag
-    if (state === 'rain' || state === 'storm') {
-      ctx.strokeStyle = d > 0.3 ? 'rgba(220,230,240,0.55)' : 'rgba(160,180,210,0.45)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (const f of flakes) {
-        const fy = (f.y + time * 260 * f.s) % H;
-        const fx = (f.x + time * 30) % W;
-        ctx.moveTo(fx, fy);
-        ctx.lineTo(fx - 3, fy + 10 * f.s);
-      }
-      ctx.stroke();
-    }
-    if (state === 'snow') {
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      for (const f of flakes) {
-        const fy = (f.y + time * 22 * f.s) % H;
-        const fx = (f.x + Math.sin(time + f.y) * 8) % W;
-        ctx.beginPath();
-        ctx.arc(fx, fy, 1.2 * f.s + 0.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    if (state === 'fog') {
-      ctx.fillStyle = `rgba(200,205,210,${0.45 + d * 0.2})`;
-      ctx.fillRect(0, 0, W, H);
-    }
-    if (state === 'storm') {
-      if (flash <= 0 && Math.random() < 0.004) flash = 0.25;
-      if (flash > 0) {
-        ctx.fillStyle = `rgba(255,255,255,${flash * 2})`;
-        ctx.fillRect(0, 0, W, H);
-      }
-    }
+    drawWeatherFx(d, state);
     tex.needsUpdate = true;
   }
 
@@ -369,7 +441,9 @@ export function createWindow() {
     flash = Math.max(0, flash - dt);
     acc += dt;
     // ~24 fps reichen für den Ausblick
-    if (acc >= 1 / 24) {
+    // Fotos ohne Niederschlag ändern sich kaum: dann nur alle paar Sekunden neu zeichnen
+    const animated = !photo || ['rain', 'storm', 'snow'].includes(weather?.state);
+    if (acc >= (animated ? 1 / 24 : 4)) {
       acc = 0;
       draw();
     }
@@ -377,11 +451,12 @@ export function createWindow() {
 
   function setWeather(w) {
     weather = w;
+    pickPhoto();
     draw();
     drawDisplay();
   }
 
-  setCurtain(0.12);
+  setCurtain(0.5); // halb offen: Ausblick und Lichtstrahlen sind gleich sichtbar
   g.userData.update = update;
   g.userData.setWeather = setWeather;
   g.userData.setCurtain = setCurtain;

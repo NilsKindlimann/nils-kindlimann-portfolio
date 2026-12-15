@@ -30,3 +30,4 @@ blender/out/
 public/preview/
 blender/scene/assets/
 blender/scene/*.png
+blender/window-views/
