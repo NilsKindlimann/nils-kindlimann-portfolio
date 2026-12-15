@@ -67,11 +67,16 @@ new GLTFLoader().load(
   (gltf) => {
     const root = gltf.scene;
     // Materialien, die ohne Backen im Web falsch aussehen (wird in Phase 2 durch gebackene Texturen ersetzt)
+    const chrome = (m) => { m.map = m.metalnessMap = m.roughnessMap = null; m.color.set('#d4d6d8'); m.metalness = 1; m.roughness = 0.3; };
     const FIX = {
       'Bookcase wood': (m) => { m.roughnessMap = null; m.roughness = 0.75; },
       needle: (m) => { m.color.set('#3f5a2c'); m.roughness = 0.85; },
       'cat fur ': (m) => { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.side = THREE.DoubleSide; },
       'cat body': (m) => { m.transparent = false; m.depthWrite = true; },
+      // USM-Chrom steckt in Blender in einer Node-Gruppe, Backen gibt Schwarz
+      'Barres métal.001_baked': (m) => chrome(m),
+      'Poignée_baked': (m) => chrome(m),
+      'Serrure_baked': (m) => chrome(m),
     };
     root.traverse((o) => {
       if (!o.isMesh) return;
@@ -131,3 +136,4 @@ renderer.setAnimationLoop(() => {
   controls.update();
   renderer.render(scene, camera);
 });
+window.__preview = { scene, camera, controls, renderer };

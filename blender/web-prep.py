@@ -100,6 +100,123 @@ for o in [o for o in D.objects if o.type == 'MESH' and o.visible_get()]:
     total += tris(o)
 print('[web-prep] Dreiecke gesamt:', total)
 
+# 4b) Prozedurale Materialien backen: Farbe, Rauheit, Metall, Leuchten → eigene Texturen pro Objekt, ein einfaches Material
+CAT_FUR = 'BaseColor_white mail lion_lion 9(making mail hair )_new hai.063'
+if CAT_FUR in D.objects: D.objects.remove(D.objects[CAT_FUR], do_unlink=True)  # Fell-Streifen: im Web unruhig
+
+def principled_in(mat):
+    return next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if mat and mat.use_nodes else None
+
+def is_procedural(mat):
+    if not mat or not mat.use_nodes: return False
+    nt = mat.node_tree
+    out = next((n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL' and n.is_active_output), None)
+    if not out or not out.inputs['Surface'].links: return False
+    sh = out.inputs['Surface'].links[0].from_node
+    if sh.type != 'BSDF_PRINCIPLED': return True
+    for name in ('Base Color', 'Roughness', 'Metallic'):
+        l = sh.inputs[name].links
+        if l and l[0].from_node.type not in ('TEX_IMAGE', 'SEPARATE_COLOR', 'SEPRGB'): return True
+    return any(n.type == 'TEX_IMAGE' and n.image and n.image.source == 'TILED' for n in nt.nodes)
+
+# Vorhangringe: hängen an Constraints, die der Export verliert (schweben sonst), und sind kaum sichtbar → weg
+for o in [o for o in D.objects if o.name.startswith('Anneau')]: D.objects.remove(o, do_unlink=True)
+# Vorhangringe (40 Kopien eines Meshes) vorher zu einem Objekt zusammenfassen
+rings = [o for o in D.objects if o.type == 'MESH' and o.name.startswith('Anneau') and o.visible_get()]
+if len(rings) > 1:
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in rings: o.select_set(True)
+    bpy.context.view_layer.objects.active = rings[0]
+    bpy.ops.object.make_single_user(object=True, obdata=True)
+    bpy.ops.object.join()
+
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 4
+scene.cycles.use_denoising = False
+try:
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    prefs.compute_device_type = 'METAL'; prefs.get_devices()
+    for d in prefs.devices: d.use = True
+    scene.cycles.device = 'GPU'
+except Exception as e:
+    print('[web-prep] GPU nicht verfügbar, CPU', e)
+scene.render.bake.margin = 4
+
+def size_for(o):
+    d = max(o.dimensions)
+    return 1024 if d > 0.25 else 512
+
+def bake_object(o):
+    mats = [s.material for s in o.material_slots if s.material]
+    if not mats: return
+    if o.data.users > 1: o.data = o.data.copy()
+    res = size_for(o)
+    uv = o.data.uv_layers.new(name='bake')
+    o.data.uv_layers.active = uv
+    activate(o)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.003)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    imgs = {k: D.images.new(f'{o.name}_{k}', res, res, alpha=(k == 'color')) for k in ('color', 'rough', 'metal', 'emit')}
+    for k in ('rough', 'metal'): imgs[k].colorspace_settings.name = 'Non-Color'
+    # Ziel-Bildknoten in jedes Material (aktiv), Original-UV der Texturen bleibt erhalten
+    holders = []
+    for m in set(mats):
+        n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.name = '_bake'
+        m.node_tree.nodes.active = n; holders.append((m, n))
+    def run(kind, img, **kw):
+        for m, n in holders: n.image = img; m.node_tree.nodes.active = n
+        bpy.ops.object.bake(type=kind, use_clear=True, margin=4, **kw)
+    scene.render.bake.use_pass_direct = False; scene.render.bake.use_pass_indirect = False; scene.render.bake.use_pass_color = True
+    run('DIFFUSE', imgs['color'], pass_filter={'COLOR'})
+    run('ROUGHNESS', imgs['rough'])
+    run('EMIT', imgs['emit'])
+    # Metall: Metallic-Wert jedes Materials kurz als Leuchten ausgeben und backen
+    swaps = []
+    for m, n in holders:
+        nt = m.node_tree; out = next(x for x in nt.nodes if x.type == 'OUTPUT_MATERIAL' and x.is_active_output)
+        old = out.inputs['Surface'].links[0].from_socket if out.inputs['Surface'].links else None
+        em = nt.nodes.new('ShaderNodeEmission'); bsdf = principled_in(m)
+        if bsdf and bsdf.inputs['Metallic'].links: nt.links.new(bsdf.inputs['Metallic'].links[0].from_socket, em.inputs['Strength'])
+        else: em.inputs['Strength'].default_value = bsdf.inputs['Metallic'].default_value if bsdf else 0.0
+        em.inputs['Color'].default_value = (1, 1, 1, 1)
+        nt.links.new(em.outputs[0], out.inputs['Surface']); swaps.append((nt, out, old, em))
+    run('EMIT', imgs['metal'])
+    for nt, out, old, em in swaps:
+        nt.nodes.remove(em)
+        if old: nt.links.new(old, out.inputs['Surface'])
+    for m, n in holders: m.node_tree.nodes.remove(n)
+    for img in imgs.values(): img.pack()
+    # Neues, einfaches Material mit den gebackenen Texturen
+    nm = D.materials.new(f'{o.name}_baked'); nm.use_nodes = True
+    nt = nm.node_tree; b = principled_in(nm)
+    def tex(img, x):
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; t.location = (x, 0)
+        uvn = nt.nodes.new('ShaderNodeUVMap'); uvn.uv_map = 'bake'; nt.links.new(uvn.outputs[0], t.inputs['Vector'])
+        return t
+    nt.links.new(tex(imgs['color'], -600).outputs['Color'], b.inputs['Base Color'])
+    nt.links.new(tex(imgs['rough'], -900).outputs['Color'], b.inputs['Roughness'])
+    nt.links.new(tex(imgs['metal'], -1200).outputs['Color'], b.inputs['Metallic'])
+    px = imgs['emit'].pixels[:]
+    emit_used = any(max(px[i], px[i + 1], px[i + 2]) > 0.02 for i in range(0, len(px), 4 * 37))  # nur RGB, nicht Alpha
+    if emit_used:
+        nt.links.new(tex(imgs['emit'], -1500).outputs['Color'], b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = 1.0
+    else:
+        D.images.remove(imgs['emit'])
+    o.data.materials.clear(); o.data.materials.append(nm)
+    # Nur die Bake-UV behalten (glTF nimmt sonst die erste)
+    for l in [l for l in o.data.uv_layers if l.name != 'bake']: o.data.uv_layers.remove(l)
+    print(f'[web-prep] gebacken: {o.name} ({res}px, {len(set(mats))} Materialien{", leuchtet" if emit_used else ""})')
+
+targets = [o for o in D.objects if o.type == 'MESH' and o.visible_get() and o.name != 'bonsai-needles' and any(is_procedural(s.material) for s in o.material_slots)]
+needles = D.objects.get('bonsai-needles')
+if needles: targets.append(needles)
+print('[web-prep] zu backen:', len(targets))
+for o in targets:
+    try: bake_object(o)
+    except Exception as e: print('[web-prep] Backen fehlgeschlagen', o.name, e)
+
 # 5) Texturen verkleinern (UDIM geht im Web nicht, bleibt fürs Backen)
 for img in D.images:
     if img.source == 'TILED' or not img.has_data and img.size[0] == 0: continue
