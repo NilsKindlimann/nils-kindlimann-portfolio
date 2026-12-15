@@ -3,39 +3,58 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.VSMShadowMap; // weiche Schatten
 document.body.append(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#2a2019');
+scene.background = new THREE.Color('#16100c');
+scene.fog = new THREE.FogExp2('#16100c', 0.11); // Tiefe: der Raum verliert sich nach hinten
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
+scene.environmentIntensity = 0.12; // nur für Spiegelungen auf Metall/Glas, kein Grundlicht
 
-// Licht wie im Testrender: Abendsonne durchs Fenster, warme Lampe, weiches Fülllicht
-scene.add(new THREE.HemisphereLight('#ffe2c4', '#3a2a1e', 0.6));
-const sun = new THREE.DirectionalLight('#ffd3a0', 2.2);
-sun.position.set(-1.6, 2.2, -1.2);
-sun.target.position.set(0, 0, 0);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: 0.1, far: 6 });
-sun.shadow.bias = -0.0004;
-scene.add(sun, sun.target);
-const lamp = new THREE.PointLight('#ffb866', 1.6, 2.5, 1.6);
-lamp.position.set(-0.254, 0.17, -0.39);
+// Stimmung «Abend in Zürich»: dunkler warmer Raum, die Lampe ist das Hauptlicht,
+// kühles Dämmerlicht vom Fenster, bläulicher Schein vom Bildschirm
+RectAreaLightUniformsLib.init();
+scene.add(new THREE.HemisphereLight('#6d6488', '#2a1b12', 0.32));
+
+const dusk = new THREE.DirectionalLight('#ff9c62', 0.9); // tiefe Abendsonne durchs Fenster
+dusk.position.set(-1.2, 1.3, -2.6);
+dusk.target.position.set(0.1, 0, 0);
+dusk.castShadow = true;
+dusk.shadow.mapSize.set(2048, 2048);
+dusk.shadow.radius = 5;
+dusk.shadow.blurSamples = 16;
+Object.assign(dusk.shadow.camera, { left: -1.5, right: 1.5, top: 1.2, bottom: -1.2, near: 0.5, far: 6 });
+dusk.shadow.bias = -0.0005;
+scene.add(dusk, dusk.target);
+
+const windowGlow = new THREE.RectAreaLight('#9fb0e6', 2.2, 0.8, 1.1); // Himmel vor dem Fenster
+windowGlow.position.set(-0.585, 0.55, -0.8);
+windowGlow.lookAt(-0.4, 0.1, 0.4);
+scene.add(windowGlow);
+
+const lamp = new THREE.PointLight('#ffae5c', 2.6, 3, 2);
+lamp.position.set(-0.254, 0.15, -0.39);
 lamp.castShadow = true;
+lamp.shadow.mapSize.set(1024, 1024);
+lamp.shadow.radius = 6;
+lamp.shadow.blurSamples = 16;
+lamp.shadow.bias = -0.002;
 scene.add(lamp);
-const fill = new THREE.DirectionalLight('#ffe7cc', 0.8);
-fill.position.set(0.2, 1.3, 1.4);
-scene.add(fill);
+
+const screenGlow = new THREE.RectAreaLight('#8fb0ff', 1.6, 0.6, 0.34); // Bildschirm strahlt auf Tastatur und Tisch
+screenGlow.position.set(0.32, 0.3, -0.25);
+screenGlow.lookAt(0.32, 0.05, 0.6);
+scene.add(screenGlow);
 
 // Kamera wie auf der Website (Desktop-Blick); im Hochformat gleiche Breite, also mehr Höhe
 const camera = new THREE.PerspectiveCamera(63.2, innerWidth / innerHeight, 0.01, 40);
@@ -80,9 +99,14 @@ new GLTFLoader().load(
     };
     root.traverse((o) => {
       if (!o.isMesh) return;
-      o.castShadow = o.receiveShadow = true;
+      o.receiveShadow = true;
+      // Raumhülle und Vorhang werfen keine Schatten (sonst harte Kanten quer über den Tisch)
+      let p = o, shell = false;
+      while (p) { if (/^(room|wall|floor|Curtain|Rideau|Plane\.004|window)/i.test(p.name)) shell = true; p = p.parent; }
+      o.castShadow = !shell;
       for (const m of [o.material].flat()) {
         (FIX[m.name] ?? (m.name.startsWith('needle') ? FIX.needle : null))?.(m);
+        if (m.aoMap) m.aoMapIntensity = 1;
         m.needsUpdate = true;
       }
     });

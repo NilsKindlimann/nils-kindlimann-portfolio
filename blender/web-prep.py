@@ -33,6 +33,8 @@ for a in list(D.actions):
 
 # 3) Bonsai-Nadeln: weniger Partikel, einfachere Nadel, dann echte Geometrie
 def activate(o):
+    if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')  # nach einem Fehler nicht im Edit-Modus hängen bleiben
     bpy.ops.object.select_all(action='DESELECT')
     o.hide_set(False); o.select_set(True)
     bpy.context.view_layer.objects.active = o
@@ -89,8 +91,9 @@ for o in [o for o in D.objects if o.type == 'MESH' and o.visible_get()]:
 total = 0
 for o in [o for o in D.objects if o.type == 'MESH' and o.visible_get()]:
     t = tris(o)
-    if t > 4000 and o.name not in KEEP_FULL:
-        target = max(3000, min(12000, t * 0.2))
+    # Nur wirklich schwere Modelle vereinfachen, und sanft: zu starkes Vereinfachen zerreisst die UVs (Tisch!)
+    if t > 15000 and o.name not in KEEP_FULL:
+        target = max(10000, t * 0.35)
         m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = target / t
         try:
             with bpy.context.temp_override(object=o, active_object=o):
@@ -216,6 +219,78 @@ print('[web-prep] zu backen:', len(targets))
 for o in targets:
     try: bake_object(o)
     except Exception as e: print('[web-prep] Backen fehlgeschlagen', o.name, e)
+
+# 4c) Ambient Occlusion backen: weiche Kontaktschatten pro Objekt, passt zu jedem Licht (Tag/Nacht bleibt dynamisch)
+def gltf_output_group():
+    g = D.node_groups.get('glTF Material Output')
+    if g: return g
+    g = D.node_groups.new('glTF Material Output', 'ShaderNodeTree')
+    g.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat')
+    return g
+
+def top_root(x):
+    while x.parent: x = x.parent
+    return x
+
+def bake_ao(o):
+    if o.data.users > 1: o.data = o.data.copy()
+    # eigenes Material pro Objekt (die AO-Textur gehört zu diesem Objekt)
+    for i, sl in enumerate(o.material_slots):
+        if sl.material and sl.material.users > 1:
+            o.material_slots[i].material = sl.material.copy()
+    uvname = 'bake' if 'bake' in o.data.uv_layers else 'ao'
+    if uvname == 'ao':
+        if len(o.data.uv_layers) >= 2:
+            for l in list(o.data.uv_layers)[1:]: o.data.uv_layers.remove(l)
+        if len(o.data.uv_layers) == 0: o.data.uv_layers.new(name='UVMap')
+        uv = o.data.uv_layers.new(name='ao')
+        o.data.uv_layers.active = uv
+        activate(o)
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.004)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        o.data.uv_layers[0].active_render = True
+    else:
+        activate(o)
+    res = 1024 if max(o.dimensions) > 0.6 else 512
+    img = D.images.new(f'{o.name}_ao', res, res); img.colorspace_settings.name = 'Non-Color'
+    holders = []
+    for sl in o.material_slots:
+        m = sl.material
+        if not m or not m.use_nodes: continue
+        nt = m.node_tree
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; t.name = '_ao'
+        uvn = nt.nodes.new('ShaderNodeUVMap'); uvn.uv_map = uvname; nt.links.new(uvn.outputs[0], t.inputs['Vector'])
+        nt.nodes.active = t; holders.append((m, t))
+    if not holders: return
+    o.data.uv_layers.active = o.data.uv_layers[uvname]
+    # Nur Selbstverschattung: andere Modelle ausblenden. Am Handy stehen die Dinge anders,
+    # mitgebackene Kontaktschatten wären dort Geisterschatten. Kontakt macht das Echtzeitlicht.
+    me = top_root(o)
+    hidden = [x for x in scene.objects if top_root(x) is not me and not x.hide_render]
+    for x in hidden: x.hide_render = True
+    try:
+        bpy.ops.object.bake(type='AO', use_clear=True, margin=4)
+    finally:
+        for x in hidden: x.hide_render = False
+    img.pack()
+    grp = gltf_output_group()
+    for m, t in holders:
+        nt = m.node_tree
+        gn = nt.nodes.new('ShaderNodeGroup'); gn.node_tree = grp
+        sep = nt.nodes.new('ShaderNodeSeparateColor')
+        nt.links.new(t.outputs['Color'], sep.inputs['Color']); nt.links.new(sep.outputs[0], gn.inputs['Occlusion'])
+
+scene.cycles.samples = 48
+scene.world.light_settings.distance = 0.25 if hasattr(scene.world, 'light_settings') else 0
+ao_targets = [o for o in D.objects if o.type == 'MESH' and o.visible_get() and len(o.data.polygons) and max(o.dimensions) > 0.03
+              and not any(m.type == 'ARMATURE' for m in o.modifiers) and max(o.dimensions) < 8]
+print('[web-prep] AO für', len(ao_targets), 'Objekte')
+for o in ao_targets:
+    try: bake_ao(o)
+    except Exception as e:
+        print('[web-prep] AO fehlgeschlagen', o.name, e)
+        if bpy.context.object and bpy.context.object.mode != 'OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
 
 # 5) Texturen verkleinern (UDIM geht im Web nicht, bleibt fürs Backen)
 for img in D.images:
