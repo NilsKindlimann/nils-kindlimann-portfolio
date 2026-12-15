@@ -2,6 +2,31 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 15.12.2026 – Neuer Look live: Blender-Szene, Lichtstrahlen, Zürich im Fenster
+- Die gebackene Blender-Szene ersetzt die gecodeten Modelle (`src/models/blender-scene.js`). Jedes Objekt wird aus der Szene gelöst und normalisiert, seine Blender-Lage wird zum Desktop-Layout. Monitor, MacBook und Handy behalten die gecodete Logik; nur deren Bildschirm wird auf den Bildschirm des Blender-Modells gesetzt (der MacBook-Deckel hängt im gecodeten Deckel und klappt weiter auf, das iPhone hebt sich beim Antippen).
+- Ursache für den «glitchenden» Tisch: `web-prep.py` hat jedes Mesh über 4000 Dreiecke vereinfacht (Tisch 7608 → 3000), das hat die UVs zerrissen. Jetzt nur noch über 15 000 und sanft.
+- Ambient Occlusion pro Objekt gebacken (nur Selbstverschattung, sonst gäbe es am Handy Geisterschatten, weil die Dinge dort anders stehen). Kompression mit gltf-transform (Meshopt + WebP): 28.8 → 13.4 MB.
+- Licht: dunkler und wärmer, Sonne scheint durchs Fenster (hinten links), Umgebung nur für Spiegelungen. Die Lichtstrahlen gibt es jetzt auch tagsüber und in der Dämmerung (warm), nachts als Mondlicht, mit schwebendem Staub. Vorhang zu = kein Strahl.
+- Fenster: 26 geplante Fotos vom Blick über die Altstadt (Grossmünster, See, Alpen), mit Gemini aus einem Grundbild abgeleitet, damit der Ausschnitt gleich bleibt. Jahreszeit × Wetter × Tag/Nacht; Tag und Nacht werden nach Tageslicht überblendet, in der Dämmerung kommt warmes Licht dazu. Regen und Schnee fallen weiterhin animiert davor. Alle vier Jahreszeiten sind da; fehlt ein Paar, nimmt das Fenster den Sommer.
+- Rückfall: `?alt` zeigt die alte gecodete Szene; fehlt die Datei, bleibt sie automatisch.
+
+## 15.12.2026 – Blender Phase 2: lokale Vorschau
+- Nils hat die Modelle ersetzt; Grössen auf echte Masse gebracht, Bonsai und Tasse von BlenderKit, alte Modelle in «Alt (ersetzt)».
+- `blender/web-prep.py`: leichte Web-Kopie aus der .blend (ersetzte Modelle und Rig-Hilfen raus, Katze nur 4 Animationen, Bonsai-Nadeln 700 statt 5000, Unterteilung aus, schwere Teile vereinfacht, Texturen ≤ 1024 px als WebP, Texturen ohne Bild entfernt). Ergebnis ≈ 314 000 Dreiecke, 23 MB.
+- `preview.html` (nur lokal): Szene mit Abendlicht, Umschauen per Maus/Finger, Katze sitzt/schläft, putzt sich oder gähnt beim Antippen.
+- Noch offen für Phase 2: Licht backen, Materialien (Regal-Rauheit, Nadeln, Katzenfell, Vorhang-Shape-Keys), Teile benennen, Nachbau in der echten Szene.
+
+## Idee (Nils, 15.12.2026): Startauswahl am Handy
+- Vor der 3D-Szene ein Startbildschirm mit zwei Karten: «Handy bewegen» und «Wischen», je mit kleiner Animation (Handy dreht sich / Finger zieht), damit sofort klar ist, wie man sich umschaut.
+- Tippt man «Handy bewegen», kommt sofort die Abfrage von Safari/Chrome für die Bewegungssensoren (statt spät, wenn die Szene schon sichtbar ist). Abgelehnt → automatisch Wischen.
+- Ersetzt die heutige Karte «Schau dich um» (#29).
+
+## 14.12.2026 – Blender-Szene zum Weiterbauen
+- `blender/scene/desk-scene.blend`: das Desktop-Layout der Website als Blender-Szene (aus three.js mit GLTFExporter exportiert, nicht nachmodelliert). Sammlungen Interaktiv / Deko / Neu / Raum / Licht, Kamera = Website-Blick (16 mm, gleiches Sichtfeld).
+- Regeln für den Nachbau in `blender/README.md` (auch als Textblock «LIESMICH» in der Datei): ein oberstes Objekt pro Ding mit festem Namen, Ursprung unten Mitte, Meter, nur um Z drehen, Teilnamen, die der Code braucht (`screen`, `keys`, `cap`, `card`).
+- Rückweg `blender/export.py`: `layout.json` (three.js-Achsen) + jedes Objekt als eigenes GLB in `blender/out/`. Round Trip geprüft: unveränderte Szene ergibt exakt das Layout der Website.
+- `.blend`/`.glb` (≈ 28 MB) nicht im Git; `__portfolio.exportScene()` (nur Dev-Server) erzeugt den Export neu.
+
 ## 13.12.2026 – Handy: Frage nach dem Bewegungssensor beim Start
 - iPhone/Safari gibt die Ausrichtung des Handys erst nach einer Erlaubnis frei, und fragen darf eine Seite nur nach einem Antippen. Darum erscheint beim Start eine Karte «Schau dich um» mit «Bewegung erlauben» und «Lieber wischen».
 - Erlaubt → der erste Blick folgt der Handy-Bewegung. Abgelehnt oder «Lieber wischen» → sofort Wischen, die Wahl wird gemerkt (localStorage), beim nächsten Besuch kommt keine Frage mehr. Umstellen geht jederzeit über den Umschalter unten (der fragt bei Bedarf erneut).

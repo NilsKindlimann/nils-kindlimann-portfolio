@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Vorschau · Blender-Szene</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1a1410; overflow: hidden; font: 14px/1.4 -apple-system, system-ui, sans-serif; color: #f3e9dc; }
+    canvas { display: block; touch-action: none; }
+    #tag { position: fixed; left: 12px; top: 12px; padding: 6px 10px; border-radius: 999px; background: #000a; backdrop-filter: blur(8px); font-size: 12px; }
+    #load { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; }
+    #hint { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: #000a; font-size: 13px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div id="load">Lade Szene … <span id="pct"></span></div>
+  <div id="tag">Vorschau aus Blender · Abendstimmung</div>
+  <div id="hint">Ziehen: umschauen · Katze antippen</div>
+  <script type="module" src="/src/preview.js"></script>
+</body>
+</html>

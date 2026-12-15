@@ -36,6 +36,7 @@ const BUILDERS = {
   cat: createCat,
   shelf: createShelf,
   window: () => createWindow(),
+  macstudio: () => new THREE.Group(), // nur als Blender-Modell vorhanden
 };
 
 // Unsichtbare, etwas grössere Trefferbox: kleine Objekte (Phone, Karte) lassen sich so auch auf dem Handy gut antippen.
@@ -53,7 +54,7 @@ function addHitProxy(group, pad) {
 }
 
 export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window', 'lamp', 'cat'];
-export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf'];
+export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf', 'macstudio'];
 
 /**
  * Erzeugt ein Objekt. Später: wenn ein glTF für die id geladen ist, wird dieses statt der Greybox verwendet.
@@ -63,12 +64,13 @@ export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf'];
 export function createObject(id, model) {
   const g = new THREE.Group();
   g.name = id;
-  const inner = model ?? BUILDERS[id]();
+  // Blender-Modelle mit Bildschirm übernehmen die Logik des gecodeten Modells (siehe blender-scene.js)
+  const inner = model?.userData.adopt ? model.userData.adopt(BUILDERS[id]()) : (model ?? BUILDERS[id]());
   g.add(inner);
   // Hooks des Modells (tick, tap, setWeather …) an der Group verfügbar machen
   Object.assign(g.userData, inner.userData);
   g.traverse((m) => {
-    if (m.isMesh && !m.userData.noShadow) m.castShadow = m.receiveShadow = true;
+    if (m.isMesh && !m.userData.noShadow && !model) m.castShadow = m.receiveShadow = true;
   });
   const interactive = INTERACTIVE_IDS.includes(id);
   if (interactive) {
@@ -79,9 +81,18 @@ export function createObject(id, model) {
 }
 
 // Tisch mit variabler Grösse (pro Layout)
-export function createDesk() {
+export function createDesk(model) {
   const g = new THREE.Group();
   g.name = 'desk';
+  if (model) {
+    // Blender-Tisch: Grösse pro Layout durch Skalieren (Desktop = Originalgrösse)
+    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    model.position.y = -size.y;
+    g.add(model);
+    g.userData.natural = { w: size.x, d: size.z };
+    g.userData.setSize = (w, d) => model.scale.set(w / size.x, 1, d / size.z);
+    return g;
+  }
   // Holzmaserung als Canvas-Textur
   const { ctx, tex } = canvasTex(512, 256);
   ctx.fillStyle = '#b8814f'; // Eiche, warm (Concept A)

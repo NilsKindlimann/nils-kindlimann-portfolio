@@ -15,7 +15,7 @@ export function buildScene(scene, models = {}) {
   wall.position.set(0, 2, -0.9);
   wall.receiveShadow = true;
 
-  const desk = createDesk();
+  const desk = createDesk(models.desk);
   scene.add(floor, wall, desk, createRoom()); // Raum rundherum für den 360°-Blick am Handy
 
   const objects = {};

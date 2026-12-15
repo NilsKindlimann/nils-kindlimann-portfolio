@@ -3,6 +3,7 @@ import { createLiveSite } from './live-site.js';
 import { createFakeOs } from './fake-os.js';
 import { loadVideos, petCat } from './api.js';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
@@ -11,12 +12,13 @@ import { buildScene } from './scene.js';
 import { focusInfo } from './objects.js';
 import { createScreenCursor } from './screen-cursor.js';
 import { loadModels } from './models/gltf.js';
+import { loadBlenderScene } from './models/blender-scene.js';
 import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
 import { createGestureHint } from './gesture-hint.js';
 import { createChat } from './chat.js';
 import { createLookMode } from './look-mode.js';
-import { createLayouter, layoutName } from './layout.js';
+import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER } from './layout.js';
 import { SECTIONS } from './content.js';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 
@@ -48,25 +50,42 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12; // helle Wände brauchen etwas mehr Belichtung, sonst wirkt der Tag bräunlich
+renderer.toneMappingExposure = 1.0; // eher dunkel: Stimmung kommt von Fenster und Lampe
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#c9a98a');
-scene.fog = new THREE.Fog('#c9a98a', 4, 9);
+scene.fog = new THREE.FogExp2('#c9a98a', 0.08); // Luft im Raum: hinten wird es diesig
+// Umgebung nur für Spiegelungen (Metall, Glas der Geräte), nicht als Grundlicht
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.2;
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
 const rig = createRig(camera);
 
 const hemi = new THREE.HemisphereLight('#fff1dc', '#2a2421', 0.9);
 const sun = new THREE.DirectionalLight('#ffe2c0', 1.6);
-sun.position.set(-1.5, 3, 2);
+sun.position.set(-1.3, 1.5, -2.6); // Sonne steht draussen, scheint durchs Fenster (hinten links)
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -1.7, right: 2.1, top: 2.2, bottom: -1.4 });
+Object.assign(sun.shadow.camera, { left: -1.8, right: 1.8, top: 1.6, bottom: -1.6, near: 0.5, far: 7 });
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 3;
+sun.target.position.set(0.1, 0, 0.2);
+scene.add(sun.target);
 scene.add(hemi, sun);
 
 // Blender-Modelle zuerst laden (klein, parallel); was fehlt, bleibt gecodet
-const models = await loadModels(['lamp']);
+// Neue Szene aus Blender (gebackene Texturen). Fehlt sie, bleibt alles gecodet (+ Lampe als Einzelmodell).
+const blender = new URLSearchParams(location.search).has('alt') ? null : await loadBlenderScene();
+const models = blender ? blender.models : await loadModels(['lamp']);
+if (blender) {
+  // Desktop: alles steht dort, wo es in Blender steht
+  const L = LAYOUTS.desktop;
+  for (const [id, l] of Object.entries(blender.layout)) if (id !== 'desk') L.items[id] = { ...l, s: 1 };
+  L.desk = { w: blender.deskSize.x, d: blender.deskSize.z };
+  Object.assign(LAYOUTS.mobile.items, MOBILE_BLENDER);
+}
 const { objects, interactive, desk, lampLight } = buildScene(scene, models);
 const layouter = createLayouter(objects, desk);
 
@@ -600,7 +619,44 @@ const moonBeam = (() => {
   grp.position.z = 0.03;
   grp.visible = false;
   objects.window.add(grp);
-  return { grp, mat };
+  // Staub im Lichtstrahl: langsam schwebende Punkte, nur im Strahl sichtbar
+  const N = 260;
+  const pos = new Float32Array(N * 3);
+  const seed = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const t = Math.random();
+    pos[i * 3] = (Math.random() - 0.5) * w * 0.9 + end.x * t;
+    pos[i * 3 + 1] = 0.05 + Math.random() * (h - 0.1) + end.y * t;
+    pos[i * 3 + 2] = end.z * t;
+    seed[i] = Math.random() * 100;
+  }
+  const dgeo = new THREE.BufferGeometry();
+  dgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const base = pos.slice();
+  const dotC = document.createElement('canvas');
+  dotC.width = dotC.height = 32;
+  const dc = dotC.getContext('2d');
+  const rg = dc.createRadialGradient(16, 16, 0, 16, 16, 16);
+  rg.addColorStop(0, 'rgba(255,255,255,1)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  dc.fillStyle = rg;
+  dc.fillRect(0, 0, 32, 32);
+  const dmat = new THREE.PointsMaterial({ size: 0.006, map: new THREE.CanvasTexture(dotC), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: '#fff2dc' });
+  const dust = new THREE.Points(dgeo, dmat);
+  dust.raycast = () => {};
+  grp.add(dust);
+  const tick = (t) => {
+    if (!grp.visible) return;
+    const a = dgeo.attributes.position.array;
+    for (let i = 0; i < N; i++) {
+      const s0 = seed[i];
+      a[i * 3] = base[i * 3] + Math.sin(t * 0.13 + s0) * 0.03;
+      a[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 0.09 + s0 * 1.7) * 0.025;
+      a[i * 3 + 2] = base[i * 3 + 2] + Math.cos(t * 0.11 + s0 * 0.6) * 0.03;
+    }
+    dgeo.attributes.position.needsUpdate = true;
+  };
+  return { grp, mat, dmat, tick };
 })();
 
 const C = (h) => new THREE.Color(h);
@@ -608,7 +664,9 @@ const PAL = {
   hemiNight: C('#56618a'), hemiDusk: C('#e0a27a'), hemiDay: C('#fff1dc'),
   winNight: C('#6d7fb8'), winDusk: C('#ff9a55'), winDay: C('#d8ebff'), winGrey: C('#d9dde2'),
   bgBlack: C('#020203'),
-  bgNight: C('#0b1020'), bgDusk: C('#6a4232'), bgDay: C('#c9a98a'), // A tagsüber/abends, C nachts
+  bgNight: C('#0b1020'), bgDusk: C('#4a2e22'), bgDay: C('#a88a6e'), // A tagsüber/abends, C nachts
+  sunDay: C('#ffe6c4'), sunDusk: C('#ff8a45'),
+  rayNight: C('#a9c0ff'), rayDusk: C('#ffab66'), rayDay: C('#fff0d6'),
 };
 const tmp = new THREE.Color();
 function tone(night, duskC, day, d, k) {
@@ -623,8 +681,11 @@ function updateLighting() {
   const curtain = 0.2 + 0.8 * objects.window.userData.getCurtain();
 
   hemi.color.copy(tone(PAL.hemiNight, PAL.hemiDusk, PAL.hemiDay, d, k));
-  hemi.intensity = 0.14 + d * 1.0 * (1 - grey * 0.25) * (0.65 + 0.35 * curtain) + (lampOn ? 0.25 : 0);
-  sun.intensity = 0.15 + d * 1.1 * (0.6 + 0.4 * curtain) + (lampOn ? 0.45 : 0);
+  // Stimmung: eher dunkel und warm, das Licht kommt vom Fenster und von der Lampe
+  hemi.intensity = 0.1 + d * 0.55 * (1 - grey * 0.25) * (0.6 + 0.4 * curtain) + (lampOn ? 0.12 : 0);
+  sun.color.copy(tone(PAL.winNight, PAL.sunDusk, PAL.sunDay, d, k));
+  sun.intensity = (d * 1.6 * (1 - grey * 0.7) + k * 1.4) * curtain;
+  scene.environmentIntensity = 0.08 + d * 0.25;
   windowLight.color.copy(d > 0.6 && grey > 0.5 ? PAL.winGrey : tone(PAL.winNight, PAL.winDusk, PAL.winDay, d, k));
   windowLight.intensity = (0.15 + d * 1.5 + k * 0.8) * (1 - grey * 0.45) * curtain;
   // Nachts ist die Lampe die Hauptlichtquelle
@@ -646,9 +707,15 @@ function updateLighting() {
   // Mondstrahl: nur nachts, breiter je weiter der Vorhang offen ist, bei Wolken schwächer
   const open = objects.window.userData.getCurtain();
   // Vorhang zu = kein Strahl; vorher blieb ein Rest sichtbar und schien durch den Stoff
-  moonBeam.grp.visible = night > 0.05 && open > 0.02;
+  // Lichtstrahlen durchs Fenster: tagsüber warm-weiss, in der Dämmerung orange, nachts Mondlicht.
+  // Bei Wolken schwächer (diffuses Licht wirft kaum Strahlen), Vorhang zu = kein Strahl.
+  const sunRay = (d * 0.09 * (1 - grey * 0.85) + k * 0.2) * open;
+  const moonRay = night * 0.14 * open * (lampOn ? 0.45 : 1) * (1 - grey * 0.4);
+  moonBeam.grp.visible = sunRay + moonRay > 0.004 && open > 0.02;
   moonBeam.grp.scale.x = 0.12 + 0.88 * open;
-  moonBeam.mat.opacity = night * 0.14 * open * (lampOn ? 0.45 : 1) * (1 - grey * 0.4);
+  moonBeam.mat.color.copy(tone(PAL.rayNight, PAL.rayDusk, PAL.rayDay, d, k));
+  moonBeam.mat.opacity = sunRay + moonRay;
+  moonBeam.dmat.opacity = Math.min(0.8, (sunRay + moonRay) * 5);
   windowLight.intensity += dark * 0.55 * (0.15 + 0.85 * open) * (1 - grey * 0.4);
   scene.fog.color.copy(scene.background);
 }
@@ -948,6 +1015,7 @@ renderer.setAnimationLoop(() => {
   layouter.update(dt);
   objects.window.userData.update(dt);
   for (const o of Object.values(objects)) o.userData.tick?.(dt, elapsed, { focused: focused === o, hovered: hovered === o });
+  moonBeam.tick(elapsed);
   if (party > 0) {
     party -= dt;
     lampLight.color.setHSL((elapsed * 0.9) % 1, 1, 0.6);
@@ -989,3 +1057,4 @@ requestAnimationFrame(() => {
 
 // Test-Hook für Entwicklung
 window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick };
+if (import.meta.env.DEV) import('./dev-export.js').then((m) => m.installSceneExport(window.__portfolio));

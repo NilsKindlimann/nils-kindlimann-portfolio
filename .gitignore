@@ -20,3 +20,14 @@ api/config.php
 
 # Rohe Skizzen-Scans (PDF), werden zu public/sketches/ konvertiert
 sketch-scans/
+
+# Blender-Szene: wird aus dem Website-Export erzeugt (zu gross fürs Git), Rückgabe landet in out/
+blender/scene/*.glb
+blender/scene/*.blend
+blender/out/
+
+# Lokale Vorschau aus Blender (gross, wird mit blender/web-prep.py erzeugt)
+public/preview/
+blender/scene/assets/
+blender/scene/*.png
+blender/window-views/

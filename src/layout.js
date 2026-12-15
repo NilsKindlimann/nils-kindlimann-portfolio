@@ -62,6 +62,19 @@ export const LAYOUTS = {
   },
 };
 
+// Hochformat mit den Blender-Modellen (echte Grössen, daher andere Skalierung als die gecodeten)
+export const MOBILE_BLENDER = {
+  monitor: { p: [0.06, 0, -0.42], s: 0.78 },
+  macstudio: { p: [0.42, 0, -0.45], s: 0 },
+  keyboard: { p: [0.02, 0, -0.18], s: 0 },
+  plant: { p: [-0.95, -0.75, -0.55], r: 0.3, s: 1 },
+  lamp: { p: [0.42, 0, -0.26], s: 1 },
+  macbook: { p: [-0.24, 0, -0.1], r: 0.35, s: 0.95 },
+  mug: { p: [0.44, 0, -0.04], s: 1 },
+  cat: { p: [-0.26, 0, 0.22], r: 0.6, s: 0.85 },
+  shelf: { p: [0.95, -0.75, -0.62], s: 1 },
+};
+
 export const layoutName = () => (window.innerWidth / window.innerHeight < 0.85 ? 'mobile' : 'desktop');
 
 // Wendet ein Layout an. Mit duration > 0 gleiten die Objekte an den neuen Platz (z. B. beim Drehen des Tablets).
