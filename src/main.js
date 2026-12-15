@@ -77,7 +77,19 @@ scene.add(hemi, sun);
 
 // Blender-Modelle zuerst laden (klein, parallel); was fehlt, bleibt gecodet
 // Neue Szene aus Blender (gebackene Texturen). Fehlt sie, bleibt alles gecodet (+ Lampe als Einzelmodell).
-const blender = new URLSearchParams(location.search).has('alt') ? null : await loadBlenderScene();
+const query = new URLSearchParams(location.search);
+// ?debug: kleine Statuszeile (auch am Handy sichtbar), z. B. ob die Blender-Szene geladen wurde
+const debugBox = query.has('debug') ? document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'debug-box' })) : null;
+if (debugBox) debugBox.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;margin:0;max-width:92vw;padding:6px 8px;font:11px/1.35 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.72);border-radius:6px;white-space:pre-wrap;pointer-events:none';
+const debug = (msg) => { if (debugBox) debugBox.textContent += `${msg}\n`; };
+addEventListener('error', (e) => debug(`Fehler: ${e.message}`));
+addEventListener('unhandledrejection', (e) => debug(`Fehler: ${e.reason?.message ?? e.reason}`));
+canvas.addEventListener('webglcontextlost', () => debug('WebGL-Kontext verloren (zu wenig Grafikspeicher?)'));
+// Touch-Geräte bekommen die leichte Szene (kleinere Texturen)
+const lite = query.has('lite') || (!query.has('full') && (matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700));
+debug(`Gerät: ${lite ? 'leicht (Touch)' : 'voll'} · max. Textur ${renderer.capabilities.maxTextureSize}px · DPR ${devicePixelRatio}`);
+const blender = query.has('alt') ? null : await loadBlenderScene({ lite, onStatus: debug });
+if (lite) sun.shadow.mapSize.set(1024, 1024);
 const models = blender ? blender.models : await loadModels(['lamp']);
 if (blender) {
   // Desktop: alles steht dort, wo es in Blender steht
