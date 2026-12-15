@@ -2,6 +2,12 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 15.12.2026 – Leichte Szene fürs Handy
+- Am iPhone erschienen nach dem Go-live die alten gecodeten Modelle. Vermutung: Grafikspeicher. Die Szene hat ~240 Texturen, entpackt ≈ 700 MB; iOS Safari bricht das Laden ab, die Seite fällt still auf die gecodeten Modelle zurück.
+- Zweite Datei `desk-scene-mobile.glb` (`blender/shrink-textures.mjs`, dann gltf-transform): Farbtexturen 512 px, Rauheit/Metall/AO 256 px, Tisch/Skizzenbuch/Karte doppelt so gross. ≈ 160 MB Grafikspeicher, 9.4 MB Download. Touch-Geräte laden diese Datei (`?lite` / `?full` erzwingt eine Variante).
+- Am Handy zusätzlich: kein Schatten vom Lampen-Punktlicht (sechs Schattenkarten), Sonnenschatten 1024 statt 2048.
+- `?debug` zeigt unten eine Statuszeile: welche Szene geladen wurde, Ladefehler, verlorener WebGL-Kontext.
+
 ## 15.12.2026 – Neuer Look live: Blender-Szene, Lichtstrahlen, Zürich im Fenster
 - Die gebackene Blender-Szene ersetzt die gecodeten Modelle (`src/models/blender-scene.js`). Jedes Objekt wird aus der Szene gelöst und normalisiert, seine Blender-Lage wird zum Desktop-Layout. Monitor, MacBook und Handy behalten die gecodete Logik; nur deren Bildschirm wird auf den Bildschirm des Blender-Modells gesetzt (der MacBook-Deckel hängt im gecodeten Deckel und klappt weiter auf, das iPhone hebt sich beim Antippen).
 - Ursache für den «glitchenden» Tisch: `web-prep.py` hat jedes Mesh über 4000 Dreiecke vereinfacht (Tisch 7608 → 3000), das hat die UVs zerrissen. Jetzt nur noch über 15 000 und sanft.

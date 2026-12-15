@@ -202,14 +202,18 @@ function catHooks(model, clips) {
  * Lädt die Blender-Szene. Ergebnis: { models, layout, adopt, deskSize } oder null.
  * models[id] = normalisiertes Modell, layout[id] = Desktop-Platz aus Blender.
  */
-export async function loadBlenderScene(file = 'models/desk-scene.glb') {
+export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {}) {
+  // lite = Handy/Tablet: kleinere Texturen (≈ 160 statt 700 MB Grafikspeicher), sonst bricht iOS Safari ab
+  const file = lite ? 'models/desk-scene-mobile.glb' : 'models/desk-scene.glb';
   let gltf;
   try {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     gltf = await loader.loadAsync(`${base}${file}`);
+    onStatus(`Blender-Szene geladen: ${file}`);
   } catch (err) {
     console.warn('[blender] Szene nicht geladen, bleibe beim gecodeten Modell', err);
+    onStatus(`Blender-Szene NICHT geladen (${file}): ${err?.message ?? err}`);
     return null;
   }
   const root = gltf.scene;
@@ -220,7 +224,7 @@ export async function loadBlenderScene(file = 'models/desk-scene.glb') {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       (FIX[m.name] ?? (m.name.startsWith('needle') ? FIX.needle : null))?.(m);
-      if (m.map) m.map.anisotropy = 4;
+      if (m.map) m.map.anisotropy = lite ? 1 : 4;
     }
   });
   // Dünne Nadeln und Haare: keine Schatten (spart viel, sieht gleich aus)
@@ -244,7 +248,7 @@ export async function loadBlenderScene(file = 'models/desk-scene.glb') {
   if (models.lamp) {
     const light = new THREE.PointLight('#ffb866', 1.2, 3, 1.6);
     light.position.set(0, sizes.lamp.y * 0.72, 0);
-    light.castShadow = true;
+    light.castShadow = !lite; // Punktlicht-Schatten = 6 Schattenkarten, am Handy zu teuer
     light.shadow.mapSize.set(512, 512);
     light.shadow.bias = -0.003;
     light.shadow.radius = 4;
