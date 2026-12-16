@@ -65,7 +65,6 @@ export const LAYOUTS = {
 // Hochformat mit den Blender-Modellen (echte Grössen, daher andere Skalierung als die gecodeten)
 export const MOBILE_BLENDER = {
   monitor: { p: [0.06, 0, -0.42], s: 0.78 },
-  macstudio: { p: [0.42, 0, -0.45], s: 0 },
   keyboard: { p: [0.02, 0, -0.18], s: 0 },
   plant: { p: [-0.95, -0.75, -0.55], r: 0.3, s: 1 },
   lamp: { p: [0.42, 0, -0.26], s: 1 },

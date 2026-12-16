@@ -36,7 +36,6 @@ const BUILDERS = {
   cat: createCat,
   shelf: createShelf,
   window: () => createWindow(),
-  macstudio: () => new THREE.Group(), // nur als Blender-Modell vorhanden
 };
 
 // Unsichtbare, etwas grössere Trefferbox: kleine Objekte (Phone, Karte) lassen sich so auch auf dem Handy gut antippen.
@@ -54,7 +53,7 @@ function addHitProxy(group, pad) {
 }
 
 export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window', 'lamp', 'cat'];
-export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf', 'macstudio'];
+export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf'];
 
 /**
  * Erzeugt ein Objekt. Später: wenn ein glTF für die id geladen ist, wird dieses statt der Greybox verwendet.

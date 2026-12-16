@@ -2,6 +2,11 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 16.12.2026 – Bildschirme exakt eingepasst, Mac Studio entfernt
+- Bildflächen in Blender gemessen statt geschätzt: MacBook am Material «SCREAN IMAGE» (98.7 % der Deckelbreite, 92.6 % der Höhe, Unterkante 6.5 % über dem Scharnier), iPhone am Material «Touch screen» (96.05 % × 98.14 % des Glases). Der Monitor hat nur ein Material, dort gelten die Masse des Studio Display (Bild 59.67 cm von 62.3 cm Breite, mittig im Gehäuse).
+- Die Bildfläche des MacBook schwebte vorher ~7 mm vor dem Glas (Vorderkante des Deckels = Scharnierwulst). Jetzt liegt sie auf Glastiefe, damit verschiebt sich beim Schwenken nichts mehr.
+- Mac Studio aus der Szene genommen (wird nicht mehr aus der Datei gelöst).
+
 ## 15.12.2026 – Leichte Szene fürs Handy
 - Am iPhone erschienen nach dem Go-live die alten gecodeten Modelle. Vermutung: Grafikspeicher. Die Szene hat ~240 Texturen, entpackt ≈ 700 MB; iOS Safari bricht das Laden ab, die Seite fällt still auf die gecodeten Modelle zurück.
 - Zweite Datei `desk-scene-mobile.glb` (`blender/shrink-textures.mjs`, dann gltf-transform): Farbtexturen 512 px, Rauheit/Metall/AO 256 px, Tisch/Skizzenbuch/Karte doppelt so gross. ≈ 160 MB Grafikspeicher, 9.4 MB Download. Touch-Geräte laden diese Datei (`?lite` / `?full` erzwingt eine Variante).
