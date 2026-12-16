@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { makeSteam, addFur, makeDeepView } from './scene-fx.js';
+import { makeSteam, addFur, addWhiskers, makeDeepView } from './scene-fx.js';
 
 const base = import.meta.env.BASE_URL;
 
@@ -311,7 +311,7 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {
     Object.assign(models.cat.userData, catHooks(models.cat, gltf.animations));
     const body = [];
     models.cat.traverse((o) => { if (o.isSkinnedMesh) { o.frustumCulled = false; body.push(o); } });
-    for (const b of body) if (b.material.name === 'cat body') addFur(b, { shells: lite ? 7 : 14 }); // nicht auf die Haar-Karten
+    for (const b of body) if (b.material.name === 'cat body') { addFur(b, { shells: lite ? 14 : 24 }); addWhiskers(b); } // nicht auf die Haar-Karten
   }
   if (models.mug) {
     const steam = makeSteam();
