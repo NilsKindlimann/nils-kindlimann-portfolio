@@ -2,6 +2,13 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 16.12.2026 – Eigener Mauszeiger, Finger-Blob am Handy
+- Ein Zeiger-Set (Pfeil, Zeigehand, Greifhand) einmal als Pfad gezeichnet (`src/cursor-art.js`) und zweimal gebraucht: als CSS-Zeiger über der ganzen Seite (Szene, Leisten, Panel, Chat, macOS auf dem MacBook) und als Textur für den Zeiger im Monitor. Vorher: System-Zeiger überall, im Monitor ein unscharfes 128-px-Bild.
+- Technik: echter CSS-`cursor` mit Bild (1x und 2x, `image-set`), kein nachgezogenes DOM-Element → keine Verzögerung, funktioniert auch über Dialogen. Nur mit Maus (`hover` + `pointer: fine`); sonst gelten die System-Zeiger.
+- Grenze: In eingebetteten fremden Seiten (ankstudios.ch, motion.add-use.ch, YouTube) bestimmt die fremde Seite den Zeiger; von aussen lässt er sich nicht setzen, ohne die Klicks zu blockieren. Für die eigenen Seiten ginge es nur, wenn sie denselben Zeiger selbst einbinden.
+- Handy: Der Punkt der Gesten-Hinweise ist jetzt ein Blob, der dem Finger folgt (zieht leicht nach, streckt sich in Wischrichtung) und nach dem Loslassen zum Hinweis zurückgleitet. Nach 7 s ohne Berührung in einer Nahansicht macht er die passende Geste nochmals still vor (ohne Text), höchstens zweimal pro Objekt.
+- Entscheid: kein zweites Element, sondern derselbe Punkt für «Geste vormachen» und «Finger folgen»; so lernt man ihn als den eigenen Finger lesen.
+
 ## 16.12.2026 – Drei Skizzenbücher, immer Doppelseite
 - Aus einem Buch mit zwei Attrappen wurden drei gleich gebaute Bücher (`SKETCH_BOOKS` in `content.js`). Ein durchgesehenes Buch schliesst sich und legt sich neben den Stapel, das nächste hebt ab und öffnet sich; zurückwischen am Anfang holt das vorige Buch wieder. In der Übersicht öffnet ein Tipp auf ein bestimmtes Buch genau dieses.
 - Die Kamera bleibt immer auf der ganzen Doppelseite; die Schritte «erst links, dann rechts» sind weg. Entscheid: am Desktop klar besser (kein Springen). Am Handy wird jede Seite dadurch nur etwa halb so breit; noch lesbar, aber klein.

@@ -11,6 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene } from './scene.js';
 import { focusInfo } from './objects.js';
 import { createScreenCursor } from './screen-cursor.js';
+import { installCursors } from './cursor-art.js';
 import { loadModels } from './models/gltf.js';
 import { loadBlenderScene } from './models/blender-scene.js';
 import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
@@ -23,6 +24,7 @@ import { SECTIONS } from './content.js';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 
 const $ = (s) => document.querySelector(s);
+installCursors(); // eigener Mauszeiger über der ganzen Seite (nur mit Maus), schon während des Ladens
 const canvas = $('#scene');
 const panel = $('#panel');
 const panelBody = $('#panel-body');
@@ -165,7 +167,7 @@ function setHover(obj) {
   hovered = obj;
   if (outline) outline.selectedObjects = outlineMeshes(obj);
   obj?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base + 0.15; });
-  canvas.style.cursor = obj ? 'pointer' : 'default';
+  canvas.style.cursor = obj ? HAND : '';
   nav.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', obj?.userData.id === b.dataset.id));
   label.textContent = obj ? SECTIONS[obj.userData.id].label : '';
   label.classList.toggle('show', !!obj && !focused);
@@ -240,6 +242,7 @@ function animateCurtain(to) { curtainAnim = { from: objects.window.userData.getC
 
 // Zeiger im Monitor: über dem Bildschirm verschwindet der echte Zeiger, ein gezeichneter erscheint
 // auf der Bildschirmfläche. Gibt zurück, ob die Maus gerade auf dem Bildschirm ist.
+const HAND = 'var(--cur-hand, pointer)'; // eigener Zeiger (cursor-art.js), sonst die System-Hand
 let lastMouse = null;
 let cursorKind = 'arrow';
 function monitorCursor(e, clickable) {
@@ -258,7 +261,7 @@ function monitorCursor(e, clickable) {
   }
   if (screenCursor.visible) {
     screenCursor.hide();
-    canvas.style.cursor = focused ? '' : hovered ? 'pointer' : '';
+    canvas.style.cursor = focused ? '' : hovered ? HAND : '';
   }
   return null;
 }
@@ -979,6 +982,21 @@ addEventListener('pointerdown', (e) => {
   if (!focused || e.target.closest?.('#focusbar')) return;
   if (ghint.key === focused.userData.id) setTimeout(() => hintTouched(focused?.userData.id), 400);
 }, true);
+// Handy, Nahansicht: Nach ein paar Sekunden ohne Berührung macht der Punkt die Geste nochmals still vor
+// (ohne Text). Jede Berührung beendet das; so bleibt es eine leise Einladung und kein Tutorial.
+let idleT = 0;
+const nudges = new Map(); // höchstens zweimal pro Objekt: in eingebetteten Seiten sieht man Berührungen nicht
+function nudge(dt) {
+  if (canHover && !isMobileLayout()) return;
+  if (ghint.touching || !focused || rig.busy) { idleT = 0; if (ghint.key === 'nudge') ghint.hide(); return; }
+  idleT += dt;
+  const id = focused.userData.id;
+  if (idleT < 7 || ghint.key || !HINTS[id] || panel.classList.contains('open') || (nudges.get(id) ?? 0) >= 2) return;
+  nudges.set(id, (nudges.get(id) ?? 0) + 1);
+  const [kind, , anchor] = HINTS[id]();
+  ghint.show('nudge', kind, '', anchor);
+  setTimeout(() => { if (ghint.key === 'nudge') { ghint.hide(); idleT = -10; } }, 4200); // danach länger Ruhe
+}
 // Übersicht am Handy: beim leuchtenden Gegenstand «Antippen»
 function overviewHint(obj) {
   if (!obj) { if (ghint.key === 'overview') ghint.hide(); return; }
@@ -1100,12 +1118,13 @@ renderer.setAnimationLoop(() => {
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObject(monitorScreen, false)[0];
     if (hit && !rig.busy) screenCursor.show(hit.uv, cursorKind);
-    else { screenCursor.hide(); canvas.style.cursor = focused ? '' : hovered ? 'pointer' : ''; }
+    else { screenCursor.hide(); canvas.style.cursor = focused ? '' : hovered ? HAND : ''; }
   }
   fakeOs.update(dt, focused === objects.macbook);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
   updateCard(dt);
   lookMode.update(dt);
+  nudge(dt);
   ghint.update();
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 });
