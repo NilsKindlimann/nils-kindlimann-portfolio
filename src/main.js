@@ -287,6 +287,7 @@ canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
   if (focused && deepTap(e.clientX, e.clientY)) return;
   const obj = pick(e.clientX, e.clientY);
+  if (obj === objects.sketchbook && !focused) obj.userData.choose(raycaster); // welches der drei Bücher
   if (obj) activate(obj);
   else if (focused) back();
 });
@@ -322,18 +323,18 @@ function flipPage(dir) {
   sb.userData.page(dir);
   const now = sb.userData.pageInfo();
   updateSub();
-  if (now.step === before.step) return;
+  if (now.key === before.key) return;
   if (ghint.key === 'sketch-next') ghint.hide();
-  // Kamera rahmt den neuen Schritt (andere Seite oder ganze Doppelseite); beim Blättern etwas länger
-  rig.fly(closeup(sb), now.spread !== before.spread ? 0.9 : 0.6).then(() => sketchHint(now));
+  // Die Kamera bleibt auf der Doppelseite stehen; nur das Buch blättert (oder wechselt)
+  setTimeout(() => sketchHint(now), now.book !== before.book ? 1600 : 700);
 }
-// Nach jedem Schritt zeigt das System die nächste Wischgeste (jede Art einmal):
-// «rechte Seite» innerhalb einer Doppelseite, «nächste Doppelseite» beim Umblättern
+// Nach dem Blättern zeigt das System die nächste Wischgeste (jede Art einmal):
+// «nächste Doppelseite» und am Ende eines Buchs «nächstes Buch»
 const sketchHintsShown = new Set();
 function sketchHint(info) {
   if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next)) return;
   sketchHintsShown.add(info.next);
-  const label = info.next === 'right' ? `${touchWord}: rechte Seite` : `${touchWord}: nächste Doppelseite`;
+  const label = info.next === 'book' ? `${touchWord}: nächstes Buch` : `${touchWord}: nächste Doppelseite`;
   ghint.show('sketch-next', 'swipe', label, atScreen(0.5, 0.76));
   setTimeout(() => { if (ghint.key === 'sketch-next') ghint.hide(); }, 3200);
 }
@@ -496,8 +497,8 @@ function updateBar(id) {
 function updateSub() {
   let sub = '';
   if (focused === objects.sketchbook) {
-    const { label, n } = objects.sketchbook.userData.pageInfo();
-    sub = `${label} / ${n}`;
+    const { label, n, book, books } = objects.sketchbook.userData.pageInfo();
+    sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${label} / ${n}`;
   } else if (focused === objects.phone) sub = 'Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';

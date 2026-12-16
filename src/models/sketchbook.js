@@ -1,21 +1,28 @@
-// Skizzenbuch-Stapel. Das oberste Buch hebt sich beim Fokus, klappt auf und lässt sich durchblättern.
+// Stapel aus drei Skizzenbüchern. Das oberste hebt sich beim Fokus, klappt auf und lässt sich durchblättern.
+// Ist ein Buch durchgesehen, legt es sich neben den Stapel und das nächste kommt hoch.
 import * as THREE from 'three';
 import { std, slab, rbox, canvasTex, damp } from './util.js';
-import { SKETCH_SPREADS, SKETCH_COVER } from '../content.js';
+import { SKETCH_BOOKS } from '../content.js';
 
 // Doppelseiten → Seitenliste: Seite 0 rechts am Anfang, danach je links/rechts.
 // Eine breite Skizze wird auf die linke und rechte Hälfte verteilt.
-const VIEWS = [];
-const SKETCHES = [{ src: SKETCH_SPREADS[0].right, fit: 'full' }];
-for (const sp of SKETCH_SPREADS.slice(1)) {
-  if (sp.wide) {
-    SKETCHES.push({ wide: sp.wide, half: 0 }, { wide: sp.wide, half: 1 });
-    VIEWS.push('double');
-  } else {
-    SKETCHES.push(sp.left ? { src: sp.left, fit: 'full' } : { blank: true }, sp.right ? { src: sp.right, fit: 'full' } : { blank: true });
-    VIEWS.push(sp.view ?? 'single');
+const pageDef = (v) => (!v ? { blank: true } : typeof v === 'string' ? { src: v, fit: 'full' } : v);
+function pagesOf(spreads) {
+  if (!spreads.length) return [];
+  const list = [pageDef(spreads[0].right)];
+  for (const sp of spreads.slice(1)) {
+    if (sp.wide) list.push({ wide: sp.wide, half: 0 }, { wide: sp.wide, half: 1 });
+    else list.push(pageDef(sp.left), pageDef(sp.right));
   }
+  return list;
 }
+// Zum Ausprobieren ohne Scans: ?buecher füllt leere Bücher mit gezeichneten Platzhaltern
+const DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('buecher');
+const DEMO_SPREADS = [
+  { right: { doodle: 'cube', caption: 'Platzhalter' } },
+  { left: { doodle: 'phone', caption: 'Scans folgen' }, right: { doodle: 'cat', caption: 'Scans folgen' } },
+  { left: { doodle: 'lamp', caption: 'Scans folgen' }, right: { doodle: 'cube', caption: 'Scans folgen' } },
+];
 
 const BW = 0.2; // Buchbreite
 const BD = 0.28; // Buchtiefe
@@ -189,41 +196,51 @@ function pageTexture(sk, n, total) {
 // Papier leuchtet leicht selbst, damit die Skizzen auch nachts lesbar sind
 const pageMat = (tex) => std('#ffffff', { map: tex, roughness: 0.95, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.4 });
 
-export function createSketchbook() {
-  const g = new THREE.Group();
-  // zwei geschlossene Bücher unten
-  [['#2f4858', 0.25, 0.33, -0.1], ['#a23b2a', 0.23, 0.31, 0.08]].forEach(([c, w, d, r], i) => {
-    const b = new THREE.Group();
-    const cover = slab(w, d, 0.025, 0.006, std(c, { roughness: 0.85 }));
-    const pages = rbox(w - 0.008, 0.019, d - 0.008, 0.002, std('#efe7d6'));
-    pages.position.set(0.004, 0.0125, 0);
-    b.add(cover, pages);
-    b.position.y = i * 0.0252;
-    b.rotation.y = r;
-    g.add(b);
-  });
+// Einband ohne Scan: Farbe des Buchs mit dem Titel als Schrift
+function titleTexture(title, color) {
+  const { ctx, tex } = canvasTex(SW / 2, SH / 2);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, SW / 2, SH / 2);
+  ctx.fillStyle = 'rgba(255,244,224,0.9)';
+  ctx.textAlign = 'center';
+  ctx.font = 'italic 34px Georgia, serif';
+  ctx.fillText(title, SW / 4, SH / 4 - 10, SW / 2 - 40);
+  ctx.fillRect(SW / 4 - 50, SH / 4 + 12, 100, 2);
+  return tex;
+}
 
-  // oberstes Buch: yaw (Höhe, zur Kamera drehen) > tilt (aufrichten) > Buch
-  const yaw = new THREE.Group();
+const LIFT_Y = 0.3505; // Höhe des offenen Buchs über dem Tisch
+const CURL = 7.5; // Biegung mitten im Umblättern: Aussenkante hängt nach (~80°)
+const LIFT = 0.45; // in Ruhe: Aussenkante hebt sich leicht wie echtes Papier
+const PILE_ROT = [0.14, 0.08, -0.1];
+// Ablage neben dem Stapel: erstes Buch links, zweites rechts [x, z, Drehung]
+const ASIDE = [[-0.24, 0.012, 0.1], [0.228, -0.01, -0.08]];
+
+// Ein Buch: root (Ruhelage → offene Lage) > tilt (aufrichten) > book
+function makeBook(def, idx) {
+  const spreads = def.spreads.length ? def.spreads : DEMO ? DEMO_SPREADS : [];
+  const pages = pagesOf(spreads);
+  const N = pages.length; // Seiten
+  const L = Math.ceil(N / 2); // Blätter: Vorderseite = Seite 2i (rechts), Rückseite = Seite 2i+1 (links nach dem Umblättern)
+  const thick = Math.max(L, 12) * EPS; // Dicke des Seitenstapels (leere Bücher: wie 12 Blätter)
+  const root = new THREE.Group();
   const tilt = new THREE.Group();
   const book = new THREE.Group();
-  yaw.position.y = 0.0505;
-  yaw.rotation.y = 0.14;
-  g.add(yaw);
-  yaw.add(tilt);
+  root.add(tilt);
   tilt.add(book);
 
-  const coverMat = std('#b8441f', { roughness: 0.85 }); // Rückseite und Kanten: Orange wie das echte Buch
+  const coverMat = std(def.color, { roughness: 0.85 });
   const back = slab(BW, BD, 0.004, 0.005, coverMat);
   const block = rbox(BW - 0.008, 0.011, BD - 0.01, 0.002, std('#efe7d6'));
   block.position.set(0.002, 0.0096, 0);
-  book.add(back, block);
-
-  const N = SKETCHES.length; // Seiten
-  const L = Math.ceil(N / 2); // Blätter: Vorderseite = Seite 2i (rechts), Rückseite = Seite 2i+1 (links nach dem Umblättern)
   const pivotY = 0.0156;
+  // geschlossen: ein Block statt der einzelnen Blätter (spart Zeichenaufrufe)
+  const filler = rbox(BW - 0.008, thick, BD - 0.01, 0.001, std('#efe7d6'));
+  filler.position.set(0.002, pivotY + thick / 2, 0);
+  book.add(back, block, filler);
+
   const { ctx: bctx, tex: blank } = canvasTex(64, 90);
-  bctx.fillStyle = '#f3ecdd';
+  bctx.fillStyle = '#f9fbee';
   bctx.fillRect(0, 0, 64, 90);
   const pw = BW - 0.012;
   const pd = BD - 0.014;
@@ -231,53 +248,63 @@ export function createSketchbook() {
     const pivot = new THREE.Group();
     pivot.position.set(-BW / 2 + 0.002, pivotY, 0);
     const y = (L - i) * EPS;
-    const a = 2 * i;
-    const b = 2 * i + 1;
     // Geometrie direkt im Drehpunkt-Raum (x = Abstand vom Rücken), damit sie sich biegen lässt
     const fg = new THREE.PlaneGeometry(pw, pd, 28, 1).rotateX(-Math.PI / 2).translate(pw / 2, y, 0);
     // Rückseite um 180° gedreht, damit sie nach dem Umblättern aufrecht steht
     const rg = new THREE.PlaneGeometry(pw, pd, 28, 1).rotateZ(Math.PI).rotateX(Math.PI / 2).translate(pw / 2, y - EPS * 0.3, 0);
-    const front = new THREE.Mesh(fg, pageMat(pageTexture(SKETCHES[a], a + 1, N)));
-    const rear = new THREE.Mesh(rg, pageMat(b < N ? pageTexture(SKETCHES[b], b + 1, N) : blank));
+    const front = new THREE.Mesh(fg, pageMat(blank));
+    const rear = new THREE.Mesh(rg, pageMat(blank));
     for (const m of [front, rear]) {
       m.userData.noShadow = true;
       m.userData.flat = m.geometry.attributes.position.array.slice();
     }
     pivot.add(front, rear);
+    pivot.visible = false;
     book.add(pivot);
     return { pivot, a: 0, meshes: [front, rear], kappa: null };
   });
 
   const coverPivot = new THREE.Group();
   coverPivot.position.set(-BW / 2, pivotY, 0);
-  const coverY = (L + 1) * EPS;
+  const coverY = thick + EPS;
   const cover = slab(BW, BD, 0.004, 0.005, coverMat);
   cover.position.set(BW / 2, coverY, 0);
-  // Deckel aussen: eingescanntes Titelbild; innen: die Innenseite (sieht man links, wenn das Buch offen ist)
+  // Deckel aussen: Titelbild; innen: die Innenseite (sieht man links, wenn das Buch offen ist)
   const cw = BW - 0.006;
   const cd = BD - 0.006;
-  const frontArt = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd).rotateX(-Math.PI / 2), pageMat(scanTexture(SKETCH_COVER.front)));
+  const frontArt = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd).rotateX(-Math.PI / 2), pageMat(def.cover?.front ? scanTexture(def.cover.front) : titleTexture(def.title, def.color)));
   frontArt.position.set(BW / 2, coverY + 0.0042, 0);
-  const insideArt = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd).rotateZ(Math.PI).rotateX(Math.PI / 2), pageMat(scanTexture(SKETCH_COVER.inside)));
+  const insideArt = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd).rotateZ(Math.PI).rotateX(Math.PI / 2), pageMat(scanTexture(def.cover?.inside ?? null)));
   insideArt.position.set(BW / 2, coverY - 0.0002, 0);
   for (const m of [frontArt, insideArt]) m.userData.noShadow = true;
   coverPivot.add(cover, frontArt, insideArt);
   book.add(coverPivot);
 
-  // Schritte durchs Buch: Doppelseite d zeigt links Seite 2d-1, rechts Seite 2d.
-  // Start: Seite 1 allein; danach je nach SKETCH_VIEWS die ganze Doppelseite oder links, dann rechts.
-  const STEPS = [{ spread: 0, side: 'right' }];
-  const hasPage = (i) => i < N && !SKETCHES[i].blank;
-  for (let d = 1; 2 * d - 1 < N; d++) {
-    const hasLeft = hasPage(2 * d - 1);
-    const hasRight = hasPage(2 * d);
-    if (!hasLeft && !hasRight) continue;
-    if (VIEWS[d - 1] === 'double' && hasLeft && hasRight) STEPS.push({ spread: d, side: 'both' });
-    else {
-      if (hasLeft) STEPS.push({ spread: d, side: 'left' });
-      if (hasRight) STEPS.push({ spread: d, side: 'right' });
-    }
+  // Seitentexturen erst laden, wenn das Buch gebraucht wird, und danach wieder freigeben (jede Seite ≈ 2 MB).
+  // Die Materialien werden über das Mesh angesprochen: main.js klont sie beim Start für den Hover.
+  let textures = null;
+  const setMap = (mesh, tex) => {
+    mesh.material.map = mesh.material.emissiveMap = tex;
+    mesh.material.needsUpdate = true;
+  };
+  function load() {
+    if (textures || !N) return;
+    textures = [];
+    leaves.forEach((l, i) => l.meshes.forEach((m, side) => {
+      const n = 2 * i + side;
+      if (n >= N) return;
+      const tex = pageTexture(pages[n], n + 1, N);
+      textures.push(tex);
+      setMap(m, tex);
+    }));
   }
+  function unload() {
+    if (!textures) return;
+    leaves.forEach((l) => l.meshes.forEach((m) => setMap(m, blank)));
+    textures.forEach((t) => t.dispose());
+    textures = null;
+  }
+
   // Seite biegen: Bogen mit Krümmung kappa ab dem Rücken (x = Bogenlänge, y = Abstand zur Mittelfläche)
   function bend(leaf, kappa) {
     if (leaf.kappa !== null && Math.abs(leaf.kappa - kappa) < 0.01) return;
@@ -302,59 +329,113 @@ export function createSketchbook() {
       m.geometry.computeBoundingSphere();
     }
   }
-  const CURL = 7.5; // Biegung mitten im Umblättern: Aussenkante hängt nach (~80°)
-  const LIFT = 0.45; // in Ruhe: Aussenkante hebt sich leicht wie echtes Papier
 
-  let step = 0;
-  let k = 0;
-  let coverA = 0;
-  const cur = () => STEPS[step];
+  const b = {
+    idx, root, book, N,
+    height: pivotY + thick + EPS + 0.0045, // Höhe des geschlossenen Buchs
+    spreads: N ? Math.floor(N / 2) + 1 : 0, // Doppelseite d: links Seite 2d-1, rechts Seite 2d; Doppelseite 0: Deckel innen + Seite 0
+    step: 0,
+    k: 0,
+    coverA: 0,
+    rest: null, // Ruhelage {x, y, z, rot}, läuft dem Ziel nach
+    update(dt, { isOpen, target, r, hover, preload }) {
+      if (isOpen || preload) load();
+      b.rest ??= { ...target };
+      for (const key of ['x', 'y', 'z', 'rot']) b.rest[key] = damp(b.rest[key], target[key], 5, dt);
+      const k = (b.k = damp(b.k, isOpen ? 1 : 0, 4.5, dt));
+      root.position.set(b.rest.x * (1 - k), b.rest.y * (1 - k) + LIFT_Y * k + hover, b.rest.z * (1 - k));
+      root.rotation.y = b.rest.rot * (1 - k) - r * k;
+      tilt.rotation.x = k * 1.05;
+      book.position.x = k * (BW / 2);
+      const open = isOpen && k > 0.7;
+      b.coverA = damp(b.coverA, open ? Math.PI * 0.995 : 0, open ? 5 : 4, dt);
+      coverPivot.rotation.z = b.coverA;
+      const shut = b.coverA < 0.004;
+      filler.visible = shut;
+      if (shut && !isOpen && !preload) unload();
+      leaves.forEach((l, i) => {
+        l.pivot.visible = !shut;
+        if (shut) { l.a = 0; return; }
+        const target2 = open && b.coverA > 2.6 && i < b.step ? Math.PI * 0.995 : 0;
+        l.a = damp(l.a, target2, 3.6, dt); // etwas langsamer, damit man die Biegung sieht
+        l.pivot.rotation.z = l.a;
+        // beim Drehen nachhängen (negativ), in Ruhe links und rechts leicht nach oben gewölbt
+        bend(l, -CURL * Math.sin(l.a) + LIFT * Math.cos(l.a) * (b.coverA > 0.3 ? 1 : 0));
+      });
+    },
+  };
+  return b;
+}
+
+export function createSketchbook() {
+  const g = new THREE.Group();
+  const books = SKETCH_BOOKS.map(makeBook);
+  for (const b of books) g.add(b.root);
+  const readable = books.filter((b) => b.N);
+  let active = books.indexOf(readable[0]); // dieses Buch liegt oben und öffnet sich
+
+  // Ruhelage: Bücher vor dem aktiven liegen neben dem Stapel, die übrigen gestapelt (aktives zuoberst)
+  function restOf(b) {
+    if (b.idx < active) {
+      const [x, z, rot] = ASIDE[b.idx % ASIDE.length];
+      return { x, y: 0, z, rot };
+    }
+    let y = 0;
+    for (const o of books) if (o.idx > b.idx) y += o.height;
+    return { x: 0, y, z: 0, rot: PILE_ROT[b.idx % PILE_ROT.length] };
+  }
+  const cur = () => books[active];
+  const neighbour = (dir) => readable[readable.indexOf(cur()) + dir];
+
+  // Blättern: am Ende eines Buchs weiter zum nächsten, am Anfang zurück ins vorherige
   g.userData.page = (dir) => {
-    step = Math.min(STEPS.length - 1, Math.max(0, step + dir));
-    return step;
+    const b = cur();
+    const to = b.step + dir;
+    if (to >= 0 && to < b.spreads) b.step = to;
+    else {
+      const nb = neighbour(dir);
+      if (nb) {
+        active = nb.idx;
+        nb.step = dir > 0 ? 0 : nb.spreads - 1;
+      }
+    }
+    return b.step;
   };
   g.userData.pageInfo = () => {
-    const { spread, side } = cur();
-    const left = 2 * spread; // Seitennummer links (Doppelseite d: links 2d, rechts 2d+1; am Anfang nur rechts Seite 1)
-    const label = side === 'both' ? `Seiten ${left}–${left + 1}` : `Seite ${side === 'left' ? left : left + 1}`;
-    const nxt = STEPS[step + 1];
-    return { step, steps: STEPS.length, spread, side, n: N, label, next: !nxt ? null : nxt.spread === spread ? 'right' : 'spread' };
+    const b = cur();
+    const left = 2 * b.step; // Seitennummern der Doppelseite d: links 2d, rechts 2d+1; am Anfang nur rechts Seite 1
+    const label = b.step === 0 ? 'Seite 1' : left + 1 > b.N ? `Seite ${left}` : `Seiten ${left}–${left + 1}`;
+    const next = b.step < b.spreads - 1 ? 'spread' : neighbour(1) ? 'book' : null;
+    return { book: readable.indexOf(b), books: readable.length, step: b.step, steps: b.spreads, n: b.N, label, next, key: `${b.idx}:${b.step}` };
   };
-  // Klick aufs offene Buch: rechte Hälfte des sichtbaren Bereichs = weiter, linke = zurück
+  // Klick aufs offene Buch: rechte Seite = weiter, linke = zurück
   g.userData.hitPage = (raycaster) => {
-    const hit = raycaster.intersectObject(book, true)[0];
+    const hit = raycaster.intersectObject(cur().book, true)[0];
     if (!hit) return 0;
-    const mid = { both: -BW / 2, right: 0, left: -BW }[cur().side];
-    return book.worldToLocal(hit.point.clone()).x > mid ? 1 : -1;
+    return cur().book.worldToLocal(hit.point.clone()).x > -BW / 2 ? 1 : -1;
+  };
+  // Übersicht: ein bestimmtes Buch antippen öffnet genau dieses
+  g.userData.choose = (raycaster) => {
+    const hit = raycaster.intersectObject(g, true)[0];
+    const b = hit && readable.find((o) => { let m = hit.object; while (m && m !== o.root) m = m.parent; return !!m; });
+    if (!b) return;
+    if (b.idx !== active && b.step === b.spreads - 1) b.step = 0; // ein fertig gelesenes Buch beginnt wieder vorn
+    active = b.idx;
   };
   g.userData.tick = (dt, t, s) => {
-    if (!s.focused) step = 0;
-    k = damp(k, s.focused ? 1 : 0, 4.5, dt);
     const r = g.parent?.rotation.y ?? 0;
-    yaw.position.y = 0.0505 + k * 0.3 + (s.hovered && !s.focused ? 0.01 : 0);
-    yaw.rotation.y = 0.14 * (1 - k) - r * k;
-    tilt.rotation.x = k * 1.05;
-    book.position.x = k * (BW / 2);
-    const open = s.focused && k > 0.7;
-    coverA = damp(coverA, open ? Math.PI * 0.995 : 0, open ? 5 : 4, dt);
-    coverPivot.rotation.z = coverA;
-    leaves.forEach((l, i) => {
-      const target = open && coverA > 2.6 && i < cur().spread ? Math.PI * 0.995 : 0;
-      l.a = damp(l.a, target, 3.6, dt); // etwas langsamer, damit man die Biegung sieht
-      l.pivot.rotation.z = l.a;
-      // beim Drehen nachhängen (negativ), in Ruhe links und rechts leicht nach oben gewölbt
-      bend(l, -CURL * Math.sin(l.a) + LIFT * Math.cos(l.a) * (coverA > 0.3 ? 1 : 0));
-    });
+    // das nächste Buch hebt erst ab, wenn das vorige fast liegt
+    const busy = books.some((b) => b.idx !== active && b.k > 0.45);
+    for (const b of books) {
+      const mine = b.idx === active;
+      b.update(dt, { isOpen: s.focused && mine && !busy, target: restOf(b), r, hover: mine && s.hovered && !s.focused ? 0.01 : 0, preload: mine && (s.hovered || s.focused) });
+    }
   };
-  g.userData.focusBox = (mobile) => {
+  g.userData.focusBox = () => {
     const p = g.parent;
-    const s = p.scale.x;
-    const center = new THREE.Vector3(p.position.x, p.position.y + 0.36 * s, p.position.z);
-    // Die Kamera rahmt den aktuellen Schritt: ganze Doppelseite oder nur die linke/rechte Seite
-    const side = cur().side;
-    if (side === 'both') return { center, size: new THREE.Vector3(BW * 2 * s, BD * 0.9 * s, 0.05), fill: 0.78, wFill: 0.98 };
-    center.x += (side === 'left' ? -BW / 2 : BW / 2) * s;
-    return { center, size: new THREE.Vector3(BW * s, BD * 0.9 * s, 0.05), fill: mobile ? 0.78 : 0.82, wFill: 0.96 };
+    const sc = p.scale.x;
+    const center = new THREE.Vector3(p.position.x, p.position.y + 0.36 * sc, p.position.z);
+    return { center, size: new THREE.Vector3(BW * 2 * sc, BD * 0.9 * sc, 0.05), fill: 0.78, wFill: 0.98 };
   };
   return g;
 }
