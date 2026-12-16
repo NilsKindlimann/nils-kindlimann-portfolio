@@ -2,6 +2,13 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 16.12.2026 – Drei Skizzenbücher, immer Doppelseite
+- Aus einem Buch mit zwei Attrappen wurden drei gleich gebaute Bücher (`SKETCH_BOOKS` in `content.js`). Ein durchgesehenes Buch schliesst sich und legt sich neben den Stapel, das nächste hebt ab und öffnet sich; zurückwischen am Anfang holt das vorige Buch wieder. In der Übersicht öffnet ein Tipp auf ein bestimmtes Buch genau dieses.
+- Die Kamera bleibt immer auf der ganzen Doppelseite; die Schritte «erst links, dann rechts» sind weg. Entscheid: am Desktop klar besser (kein Springen). Am Handy wird jede Seite dadurch nur etwa halb so breit; noch lesbar, aber klein.
+- Bücher 2 und 3 haben noch keine Scans: sie bleiben geschlossen im Stapel und werden übersprungen. Zum Testen füllt `?buecher` sie mit Platzhaltern.
+- Speicher: Seitentexturen (je ≈ 2 MB) werden erst geladen, wenn ein Buch angefasst wird, und nach dem Schliessen freigegeben. Geschlossene Bücher zeigen einen Block statt der einzelnen Blätter.
+- Stolperstein: `main.js` klont beim Start alle Materialien für den Hover; Texturen werden deshalb über `mesh.material` getauscht, nicht über die ursprüngliche Referenz.
+
 ## 16.12.2026 – Katze mit langem Fell (Norwegische Waldkatze)
 - Vorlage: Foto einer Norwegischen Waldkatze. Das Fell bleibt «shell fur» (24 Schalen, Handy 10), die Animationen laufen unverändert.
 - Länge je Körperstelle aus der Ruhepose berechnet: Halskrause und Schwanz lang, Gesicht, Ohren und Pfoten kurz. Äussere Schichten sinken nach unten ab, damit das Fell hängt statt absteht.

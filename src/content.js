@@ -73,32 +73,36 @@ export const SITES = [
   { title: 'NK Studios · Watch', sub: 'Meine Video-Projekte', host: 'nkstudios.ch', kind: 'watch', dot: '#ff5a3c' },
 ];
 
-// Seiten im Skizzenbuch. src = Datei in public/, doodle = gezeichneter Platzhalter.
-// Skizzenbuch: eingescannte Seiten (aus sketch-scans/ zugeschnitten nach public/sketches/, Skript scripts/sketch-export.py).
-// Eine Doppelseite ist eins von:
-//  { right }                         – nur am Anfang: Seite 1 rechts, links die Innenseite des Deckels
-//  { view, left, right }             – zwei Seiten; view 'double' = beide zusammen, 'single' = erst links, dann rechts
-//  { wide }                          – eine Skizze gross über beide Seiten (quer gezeichnet oder einzeln gescannt)
-// Fehlt left/right, bleibt die Seite leer und wird beim Durchgehen übersprungen.
+// Skizzenbücher: eingescannte Seiten (aus sketch-scans/ zugeschnitten nach public/sketches/, Skript scripts/sketch-export.py).
+// Jedes Buch zeigt immer die ganze Doppelseite. Eine Doppelseite ist eins von:
+//  { right }          – nur am Anfang: Seite 1 rechts, links die Innenseite des Deckels
+//  { left, right }    – zwei Seiten; fehlt eine, bleibt sie leer
+//  { wide }           – eine Skizze gross über beide Seiten (quer gezeichnet oder einzeln gescannt)
+// Ein Buch ohne spreads bleibt geschlossen im Stapel, bis seine Scans da sind (Dateien sb2-…, sb3-…).
 const sb = (n) => `sketches/sb-${n}.jpg`;
-export const SKETCH_COVER = { front: sb('cover'), inside: sb('inside') };
-export const SKETCH_SPREADS = [
+const SKETCH_SPREADS = [
   { right: sb('p01') }, // Titel «Sketchbook 2026»
-  { view: 'single', left: sb('p02'), right: sb('p03') }, // Bleistift: Pferd / Figur
-  { view: 'single', left: sb('p04'), right: sb('p05') }, // Kleiderstudien / Roboter
-  { view: 'single', left: sb('p06'), right: sb('p07') }, // Katze mit Fisch / Frosch-Krieger
+  { left: sb('p02'), right: sb('p03') }, // Bleistift: Pferd / Figur
+  { left: sb('p04'), right: sb('p05') }, // Kleiderstudien / Roboter
+  { left: sb('p06'), right: sb('p07') }, // Katze mit Fisch / Frosch-Krieger
   { wide: sb('p08') }, // Figur am Tisch (quer)
   { wide: sb('p09') }, // Strohhut-Gruppe (quer)
-  { view: 'double', left: sb('p10'), right: sb('p11') }, // Katzen + Katzenbus
-  { view: 'double', left: sb('p12'), right: sb('p13') }, // Porträts
-  { view: 'single', right: sb('p15') }, // Porträt mit Zigarettenspitze
+  { left: sb('p10'), right: sb('p11') }, // Katzen + Katzenbus
+  { left: sb('p12'), right: sb('p13') }, // Porträts
+  { right: sb('p15') }, // Porträt mit Zigarettenspitze
   { wide: sb('p17') }, // Figuren mit Federmantel (quer)
-  { view: 'single', right: sb('p19') }, // Figur auf der Bank
+  { right: sb('p19') }, // Figur auf der Bank
   { wide: sb('p20') }, // Platz mit Laterne (einzeln gescannt)
   { wide: sb('p21') }, // Altstadt (einzeln gescannt)
   { wide: sb('p22') }, // violette Skizze (quer)
   { wide: sb('p23') }, // «Catch Use» (quer)
   { wide: sb('p24') }, // Raum (einzeln gescannt)
+];
+// Reihenfolge = Stapel von oben nach unten. color = Einband, cover = Scans von Titel und Innenseite (sonst Titel als Schrift).
+export const SKETCH_BOOKS = [
+  { title: 'Sketchbook 2026', color: '#b8441f', cover: { front: sb('cover'), inside: sb('inside') }, spreads: SKETCH_SPREADS },
+  { title: 'Sketchbook II', color: '#a23b2a', spreads: [] },
+  { title: 'Sketchbook III', color: '#2f4858', spreads: [] },
 ];
 
 export const SECTIONS = {
