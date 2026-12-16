@@ -26,6 +26,22 @@ for o in list(D.objects):
     if o.name.startswith('WGT-') or o.name == 'metarig':
         D.objects.remove(o, do_unlink=True)
 
+# 1b) Mac Studio wird nicht gebraucht
+ms = D.objects.get('empty_macstudio')
+if ms: remove_tree(ms)
+
+# 1c) Fensterglas entfernen: das Glas ist im Original nur über den Alpha-Kanal durchsichtig, das geht beim
+# Backen verloren. Ohne Glasflächen sieht man durch das Fenster auf den Ausblick dahinter.
+win = D.objects.get('window.001')
+if win:
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(win.data)
+    glass = [f for f in bm.faces if abs(f.normal.z) > 0.98 and f.calc_center_median().z < 0.0108
+             and abs(f.calc_center_median().x) < 0.4 and 0.11 < f.calc_center_median().y < 1.6]
+    print('[web-prep] Fensterglas:', len(glass), 'Flächen entfernt')
+    bmesh.ops.delete(bm, geom=glass, context='FACES')
+    bm.to_mesh(win.data); bm.free()
+
 # 2) Katze: nur die Animationen behalten, die die Website braucht
 for a in list(D.actions):
     if a.name.startswith(('Cat', 'cat', 'FP', 'P cat', 'feline')) and a.name not in CAT_ACTIONS:
