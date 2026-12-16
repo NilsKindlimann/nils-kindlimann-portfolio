@@ -16,7 +16,6 @@ const base = import.meta.env.BASE_URL;
 // id → Knoten in der Blender-Szene
 const NODES = {
   monitor: ['empty_display_pro'],
-  macstudio: ['empty_macstudio'],
   keyboard: ['empty_magic_keyboard'],
   mouse: ['empty_magic_mouse'],
   macbook: ['Apple MacBook Pro 14 M4'],
@@ -95,15 +94,16 @@ const ADOPT = {
   monitor(coded, model, size) {
     const screen = coded.getObjectByName('screen');
     hideCoded(coded, [screen]);
-    const w = size.x * 0.925;
+    // Masse des Studio Display (Gehäuse 62.3 × 36.2 cm, Bild 59.67 × 33.57 cm, Rand rundum gleich):
+    // Bildbreite = 95.8 % der Gehäusebreite, Bildmitte = Gehäusemitte
+    const w = size.x * (59.67 / 62.3);
     const k = w / 0.965;
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
-    // Panel: oberer Teil des Modells; Mitte des Bildschirms knapp über der Panelmitte
-    const cy = box.max.y - (0.545 * k) / 2 - size.x * 0.037;
+    const cy = box.max.y - (size.x * (36.2 / 62.3)) / 2;
     const z = surfaceZ(model, 0, cy) ?? box.max.z;
     screen.scale.setScalar(k);
-    screen.position.set(0, cy, z + 0.0015);
+    screen.position.set(0, cy, z + 0.0004); // knapp vor dem Glas, sonst verschiebt sich das Bild beim Schwenken
     coded.userData.focusBox = () => {
       screen.updateWorldMatrix(true, false);
       const center = screen.getWorldPosition(new THREE.Vector3());
@@ -135,10 +135,13 @@ const ADOPT = {
       // Unterteil so verschieben, dass die Scharniere übereinander liegen
       model.position.copy(lid.position).sub(hinge);
       // Blender (x, y, z) → Deckel (x, z, -y)
+      // Bildfläche des Modells (in Blender am Material «SCREAN IMAGE» gemessen), als Anteil des Deckels:
+      // Breite 98.7 %, Höhe 92.6 %, Unterkante 6.5 % über dem Scharnier, Glas 60 % der Deckeldicke hinter der Vorderkante
       const h = bb.max.y - bb.min.y;
       const sw = bb.max.x - bb.min.x;
-      screen.scale.set((sw * 0.93) / 0.316, (h * 0.86) / 0.207, 1);
-      screen.position.set(0, bb.max.z - hinge.z + 0.0006, -h * 0.53);
+      const d = bb.max.z - bb.min.z;
+      screen.scale.set((sw * 0.9872) / 0.316, (h * 0.9259) / 0.207, 1);
+      screen.position.set(0, bb.max.z - d * 0.585 - hinge.z, -h * (0.0651 + 0.9259 / 2));
     }
     coded.add(model);
     return coded;
@@ -154,8 +157,9 @@ const ADOPT = {
     const gc = gb.getCenter(new THREE.Vector3());
     model.position.set(-gc.x, screen.position.y - gb.max.y - 0.0004, -gc.z);
     tilt.add(model);
+    // Bildfläche = Material «Touch screen» im Glas: 96.05 % der Breite, 98.14 % der Höhe
     const gs = gb.getSize(new THREE.Vector3());
-    screen.scale.set((gs.x * 0.94) / 0.0695, (gs.z * 0.96) / 0.1506, 1);
+    screen.scale.set((gs.x * 0.9605) / 0.0695, (gs.z * 0.9814) / 0.1506, 1);
     return coded;
   },
 };
