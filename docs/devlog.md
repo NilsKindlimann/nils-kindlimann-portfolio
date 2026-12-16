@@ -2,6 +2,19 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 16.12.2026 – Fenster aus Blender, Ausblick mit Tiefe, Fell, Dampf
+- Fenster und Vorhang kommen jetzt aus der Blender-Szene (Rundbogenfenster, Stoffbahnen). Die gecodete Logik bleibt: Wetterbild, Vorhang ziehen/klicken. Zum Öffnen wird jede Stoffbahn zur Aussenkante hin zusammengeschoben.
+- Problem: Das Fensterglas war nur über den Alpha-Kanal durchsichtig, das geht beim Backen verloren → Glasflächen im Export-Skript gelöscht.
+- Ausblick mit Parallaxe: Das Foto liegt auf einem gewölbten Gitter hinter der Wand (Dächer nah, Horizont weit), vom Blickpunkt der Übersicht aus projiziert. Eine unsichtbare Fläche in der Fensteröffnung schreibt nur Tiefe, damit die Wand den Ausblick dort nicht verdeckt. Pro Layout (Desktop/Handy) wird neu projiziert.
+- Lichtstrahlen: statt harter Streifen 16 fast durchsichtige Schichten mit weichen Rändern und langsam ziehendem Dunst (Shader).
+- Katze: Fell als «shell fur» – 14 Schalen über dem Körper (Handy 7), die dem Skelett folgen; ein Rauschmuster lässt einzelne Haare stehen. Problem: Der Hover-Code klonte die Materialien und verlor dabei den Fell-Shader → Effekt-Meshes werden übersprungen.
+- Dampf über der Tasse: eine zur Kamera gedrehte Fläche mit aufsteigendem Rauschen.
+- Bonsai entfernt (kippte, Nadeln schwarz), dafür Bogenhanf von BlenderKit. Gefalteter Hoodie unter der Katze selbst modelliert (BlenderKit hat nur getragene). Mac Studio auch aus dem Export entfernt.
+- Szene neu gebacken: 11.1 MB (voll), 7.5 MB (Handy).
+- Vorhang hing in der Blender-Datei 4.5 cm neben der Fenstermitte → wird beim Laden auf den Rahmen zentriert.
+- Handy: Kamera näher an den Tisch (Katze und Skizzenbuch am Bildrand, Lampe und Tasse ausserhalb). So bringt das Umsehen neue Objekte ins Bild, statt ins Leere zu führen.
+- KI-Einsatz: Umsetzung mit Claude Code (Blender über MCP, Shader in three.js).
+
 ## 16.12.2026 – Bildschirme exakt eingepasst, Mac Studio entfernt
 - Bildflächen in Blender gemessen statt geschätzt: MacBook am Material «SCREAN IMAGE» (98.7 % der Deckelbreite, 92.6 % der Höhe, Unterkante 6.5 % über dem Scharnier), iPhone am Material «Touch screen» (96.05 % × 98.14 % des Glases). Der Monitor hat nur ein Material, dort gelten die Masse des Studio Display (Bild 59.67 cm von 62.3 cm Breite, mittig im Gehäuse).
 - Die Bildfläche des MacBook schwebte vorher ~7 mm vor dem Glas (Vorderkante des Deckels = Scharnierwulst). Jetzt liegt sie auf Glastiefe, damit verschiebt sich beim Schwenken nichts mehr.

@@ -56,7 +56,8 @@ export const LAYOUTS = {
     },
     // pov = Blick aus Augenhöhe am Tisch; Handy neigen dreht den Blick statt um den Tisch zu kreisen
     // tief am Tisch: man sieht knapp alles und schaut mit dem Handy hoch/runter
-    overview: { pos: [0, 0.34, 1.3], target: [0, 0.14, -0.4], fov: 72, pov: true },
+    // nah am Tisch: Katze links und Skizzenbuch rechts liegen knapp ausserhalb, Umsehen bringt sie ins Bild
+    overview: { pos: [0, 0.38, 1.0], target: [0, 0.13, -0.4], fov: 64, pov: true },
     // Start: von oben auf den Tisch, dann gleitet die Kamera auf Augenhöhe
     intro: { pos: [0, 1.95, 1.7], target: [0, 0.04, -0.12], fov: 54 },
   },

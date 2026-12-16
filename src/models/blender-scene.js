@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { makeSteam, addFur, makeDeepView } from './scene-fx.js';
 
 const base = import.meta.env.BASE_URL;
 
@@ -22,17 +23,19 @@ const NODES = {
   phone: ['Iphone 17 Pro Max'],
   lamp: ['Bell Portable Moss Table Lamp'],
   mug: ['Speckled Ceramic Mug - Sub-D PBR Ready'],
-  plant: ['Modern USM Bedside table', 'Bonsai', 'bonsai-needles'],
+  plant: ['Modern USM Bedside table', 'Snake Plant | Potted Indoor Plant'],
   shelf: ['Antique Bookcase'],
-  cat: ['White Cat Animated AAA'],
+  cat: ['White Cat Animated AAA', 'Hoodie'],
+  window: ['window.001', 'Curtain Parametric'],
   desk: ['1920s Wooden Office Desk'],
 };
 
 // Materialien, die das Backen nicht richtig trifft (Werte aus der Vorschau abgestimmt)
 const FIX = {
   'cat fur ': (m) => { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.side = THREE.DoubleSide; },
-  'cat body': (m) => { m.transparent = false; m.depthWrite = true; },
+  'cat body': (m) => { m.transparent = false; m.depthWrite = true; m.alphaTest = 0.5; }, // Schnurrhaare sind Karten mit Alpha
   'Bookcase wood': (m) => { m.roughnessMap = null; m.roughness = 0.72; m.metalness = 0; }, // Rauheits-Map ist fast spiegelnd
+  'Snake Plant | Potted Indoor Plant_baked': (m) => { m.metalnessMap = null; m.metalness = 0; m.roughnessMap = null; m.roughness = 0.7; },
   needle: (m) => { m.color?.set('#4c6a3a'); m.roughness = 0.9; },
   'Barres métal.001_baked': (m) => { m.color.set('#c9ccd1'); m.metalness = 1; m.roughness = 0.28; },
   'Poignée_baked': (m) => { m.color.set('#c9ccd1'); m.metalness = 1; m.roughness = 0.3; },
@@ -146,6 +149,65 @@ const ADOPT = {
     coded.add(model);
     return coded;
   },
+  // Fenster: Blender-Rahmen und -Vorhang; die gecodete Logik (Wetterbild, Vorhang auf/zu) bleibt
+  window(coded, model) {
+    hideCoded(coded, []);
+    const tex = coded.getObjectByName('screen').material.map;
+    model.scale.multiplyScalar(0.86); // etwas kleiner, damit der Rundbogen in der Übersicht ganz im Bild ist
+    model.updateMatrixWorld(true);
+    const frame = byName(model, 'window.001');
+    const fb = new THREE.Box3().setFromObject(frame);
+    // Vorhang mittig vors Fenster: in der Blender-Datei hängt er ein paar Zentimeter versetzt
+    const rail = byName(model, 'Curtain Parametric');
+    if (rail) {
+      const cb = new THREE.Box3().setFromObject(rail);
+      const wp = rail.getWorldPosition(new THREE.Vector3());
+      wp.x += (fb.min.x + fb.max.x) / 2 - (cb.min.x + cb.max.x) / 2;
+      rail.position.copy(rail.parent.worldToLocal(wp));
+      rail.updateMatrixWorld(true);
+    }
+    const W = fb.max.x - fb.min.x;
+    const H = fb.max.y - fb.min.y;
+    // Öffnung im Rahmen (in Blender gemessen, als Anteil der Aussenmasse): Rechteck mit Rundbogen
+    const halfW = W * 0.338;
+    const archY = fb.min.y + H * 0.71;
+    const opening = { cx: (fb.min.x + fb.max.x) / 2, y0: fb.min.y + H * 0.068, y1: archY + halfW, halfW, archY, z: fb.min.z + 0.006 };
+    const { view, seal, setEye } = makeDeepView(tex, opening, [0.6, 0.8, 1.9]);
+    coded.add(view, seal, model);
+    coded.userData.setEye = setEye;
+    coded.userData.opening = opening;
+
+    // Vorhang: beide Stoffbahnen zur Aussenkante hin zusammenschieben (Falten rücken zusammen und werden tiefer)
+    const panels = [byName(model, 'Rideau'), byName(model, 'Plane.004')].filter(Boolean)
+      .map((m) => { model.attach(m); return m; })
+      .map((m) => ({ m, box: new THREE.Box3().setFromObject(m) }))
+      .sort((a, b) => a.box.min.x - b.box.min.x);
+    panels.forEach((c, i) => {
+      const side = i === 0 ? -1 : 1;
+      c.m.updateMatrix();
+      c.m0 = c.m.matrix.clone();
+      c.m.matrixAutoUpdate = false;
+      c.pivot = new THREE.Vector3(side < 0 ? c.box.min.x : c.box.max.x, 0, (c.box.min.z + c.box.max.z) / 2);
+      c.m.userData.curtain = side;
+      c.m.traverse((o) => { if (o.isMesh) o.userData.curtain = side; });
+    });
+    const T = new THREE.Matrix4();
+    const S = new THREE.Matrix4();
+    const apply = (open) => {
+      for (const c of panels) {
+        S.makeScale(1 - open * 0.74, 1, 1 + open * 1.2);
+        c.m.matrix.makeTranslation(c.pivot.x, 0, c.pivot.z).multiply(S).multiply(T.makeTranslation(-c.pivot.x, 0, -c.pivot.z)).multiply(c.m0);
+        c.m.matrixWorldNeedsUpdate = true;
+      }
+    };
+    const setCoded = coded.userData.setCurtain;
+    coded.userData.setCurtain = (a) => { setCoded(a); apply(coded.userData.getCurtain()); };
+    const grab = [];
+    for (const c of panels) c.m.traverse((o) => { if (o.isMesh) grab.push(o); });
+    if (grab.length) coded.userData.curtains = grab;
+    apply(coded.userData.getCurtain());
+    return coded;
+  },
   // Handy: Blender-Handy in die gecodete Kipp-Gruppe, damit es sich beim Antippen weiter aufrichtet
   phone(coded, model) {
     const screen = coded.getObjectByName('screen');
@@ -247,7 +309,15 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {
   }
   if (models.cat) {
     Object.assign(models.cat.userData, catHooks(models.cat, gltf.animations));
-    models.cat.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    const body = [];
+    models.cat.traverse((o) => { if (o.isSkinnedMesh) { o.frustumCulled = false; body.push(o); } });
+    for (const b of body) if (b.material.name === 'cat body') addFur(b, { shells: lite ? 7 : 14 }); // nicht auf die Haar-Karten
+  }
+  if (models.mug) {
+    const steam = makeSteam();
+    steam.position.y = sizes.mug.y * 0.86;
+    models.mug.add(steam);
+    models.mug.userData.tick = (dt, t) => steam.userData.tick(t);
   }
   if (models.lamp) {
     const light = new THREE.PointLight('#ffb866', 1.2, 3, 1.6);

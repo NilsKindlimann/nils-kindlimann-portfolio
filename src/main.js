@@ -97,6 +97,8 @@ if (blender) {
   for (const [id, l] of Object.entries(blender.layout)) if (id !== 'desk') L.items[id] = { ...l, s: 1 };
   L.desk = { w: blender.deskSize.x, d: blender.deskSize.z };
   Object.assign(LAYOUTS.mobile.items, MOBILE_BLENDER);
+  // Fenster am Handy: gleiche Höhe und Wand wie in Blender, nur weiter zur Mitte
+  if (blender.layout.window) LAYOUTS.mobile.items.window = { p: [-0.42, blender.layout.window.p[1], blender.layout.window.p[2]], s: 1 };
 }
 const { objects, interactive, desk, lampLight } = buildScene(scene, models);
 const layouter = createLayouter(objects, desk);
@@ -123,7 +125,7 @@ if (canHover) {
 // Umriss nur um sichtbare Meshes (ohne die unsichtbare Trefferbox)
 function outlineMeshes(obj) {
   const list = [];
-  obj?.traverse((m) => { if (m.isMesh && !m.userData.hitProxy && m.visible) list.push(m); });
+  obj?.traverse((m) => { if (m.isMesh && !m.userData.hitProxy && !m.userData.fx && m.visible) list.push(m); }); // fx: Lichtschächte, Ausblick, Fell
   return list;
 }
 
@@ -174,7 +176,7 @@ function setHover(obj) {
 // Nur Materialien mit Emissive (Standard/Physical) werden hervorgehoben – andere (z. B. gebackene, unbeleuchtete
 // glTF-Materialien oder die unsichtbare Trefferbox) werden übersprungen.
 for (const obj of interactive) obj.traverse((m) => {
-  if (!m.isMesh || m.userData.hitProxy || Array.isArray(m.material) || !m.material.emissive) return;
+  if (!m.isMesh || m.userData.hitProxy || m.userData.fx || Array.isArray(m.material) || !m.material.emissive) return; // fx: eigene Shader (Fell), Klonen würde sie verlieren
   const glowing = m.material.emissive.getHex() !== 0;
   m.material = m.material.clone();
   if (!glowing) m.material.emissive.set('#6b4a22');
@@ -596,55 +598,101 @@ const screenLights = [
 
 // Mondstrahl durchs Fenster: Lichtschacht aus halbtransparenten Flächen, hängt am Fenster
 const moonBeam = (() => {
-  const w = 0.9;
-  const h = 0.62;
-  const end = new THREE.Vector3(0.42, -0.62, 1.25); // Richtung und Länge des Strahls
-  const cv = document.createElement('canvas');
-  cv.width = 8;
-  cv.height = 128;
-  const c = cv.getContext('2d');
-  const gr = c.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, '#ffffff');
-  gr.addColorStop(1, '#000000');
-  c.fillStyle = gr;
-  c.fillRect(0, 0, 8, 128);
-  const fade = new THREE.CanvasTexture(cv);
-  const mat = new THREE.MeshBasicMaterial({ color: '#a9c0ff', alphaMap: fade, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-  const quad = (a, b) => {
-    // a, b = Punkte am Fenster; die Fläche läuft von dort entlang des Strahls
-    const pos = [a.x, a.y, 0, b.x, b.y, 0, a.x + end.x, a.y + end.y, end.z, b.x + end.x, b.y + end.y, end.z];
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2));
-    geo.setIndex([0, 2, 1, 1, 2, 3]);
-    const m = new THREE.Mesh(geo, mat);
-    m.raycast = () => {};
-    return m;
-  };
+  // Öffnung des Fensters (Blender-Fenster: Rundbogen; gecodetes Fenster: Rechteck)
+  const o = objects.window.userData.opening ?? { cx: 0, y0: 0.02, y1: 0.62, halfW: 0.45, z: 0.03 };
+  const w = o.halfW * 2 * 0.94;
+  const h = o.y1 - o.y0;
+  const end = new THREE.Vector3(0.42, -0.62, 1.25).multiplyScalar(Math.max(1, h / 0.62) * 0.95); // Richtung und Länge des Strahls
+  // Weiche Lichtschächte: mehrere übereinander liegende, fast durchsichtige Schichten vom Fenster in den Raum.
+  // Jede Schicht ist zum Rand hin weich, wird mit der Entfernung schwächer und hat langsam ziehenden Dunst.
+  const K = 16;
+  const pos = [];
+  const uvs = [];
+  const wgt = [];
+  const idx = [];
+  for (let k = 0; k < K; k++) {
+    const f = (k + 0.5) / K;
+    const y = o.y0 + f * h;
+    // oben im Bogen ist die Öffnung schmaler
+    const half = (w / 2) * (y > (o.archY ?? 1e9) ? Math.sqrt(Math.max(0.05, 1 - ((y - o.archY) / o.halfW) ** 2)) : 1);
+    const i0 = pos.length / 3;
+    pos.push(-half, y, 0, half, y, 0, -half + end.x, y + end.y, end.z, half + end.x, y + end.y, end.z);
+    uvs.push(0, 1, 1, 1, 0, 0, 1, 0);
+    const wk = Math.sin(Math.PI * f) * 0.75 + 0.25;
+    wgt.push(wk, k * 1.37, wk, k * 1.37, wk, k * 1.37, wk, k * 1.37);
+    idx.push(i0, i0 + 2, i0 + 1, i0 + 1, i0 + 2, i0 + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('aLayer', new THREE.Float32BufferAttribute(wgt, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const uni = { uColor: { value: new THREE.Color('#a9c0ff') }, uOpacity: { value: 0 }, uTime: { value: 0 } };
+  const shaft = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: uni,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec2 aLayer;
+      varying vec2 vUv;
+      varying vec2 vLayer;
+      varying float vFacing;
+      void main() {
+        vUv = uv; vLayer = aLayer;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        // flach von der Seite gesehen würde eine Schicht als Strich erscheinen → dort ausblenden
+        vFacing = abs(dot(normalize(normalMatrix * normal), normalize(mv.xyz)));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity, uTime;
+      varying vec2 vUv;
+      varying vec2 vLayer;
+      varying float vFacing;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+      }
+      void main() {
+        float side = smoothstep(0.0, 0.32, vUv.x) * (1.0 - smoothstep(0.68, 1.0, vUv.x)); // weiche Ränder
+        float along = pow(max(vUv.y, 0.0001), 1.6) * (1.0 - smoothstep(0.94, 1.0, vUv.y)); // pow(0) ist undefiniert → schwarze Linie am Ende             // wird in den Raum hinein schwächer
+        // breite Bahnen (Sprossen, Vorhangfalten) plus langsam ziehender Dunst
+        float bands = 0.55 + 0.45 * noise(vec2(vUv.x * 5.0 + vLayer.y * 0.15, vLayer.y));
+        float haze = 0.6 + 0.4 * noise(vec2(vUv.x * 2.5 + vLayer.y, vUv.y * 3.0 - uTime * 0.04));
+        gl_FragColor = vec4(uColor, side * along * bands * haze * vLayer.x * smoothstep(0.03, 0.3, vFacing) * uOpacity);
+      }`,
+  }));
+  shaft.raycast = () => {};
+  shaft.userData.fx = true;
+  shaft.frustumCulled = false;
   const grp = new THREE.Group();
-  const V = (x, y) => new THREE.Vector2(x, y);
-  const x0 = -w / 2;
-  const x1 = w / 2;
-  grp.add(quad(V(x0, h), V(x1, h)), quad(V(x0, 0.02), V(x1, 0.02)), quad(V(x0, 0.02), V(x0, h)), quad(V(x1, 0.02), V(x1, h)));
-  // Streifen im Inneren (Sprossen werfen «Schatten», dazwischen Licht)
-  for (const x of [-0.27, -0.1, 0.12, 0.3]) grp.add(quad(V(x, 0.02), V(x, h)));
-  grp.position.z = 0.03;
+  grp.add(shaft);
+  grp.position.set(o.cx, 0, o.z + 0.03);
   grp.visible = false;
   objects.window.add(grp);
+  // gleiche Schnittstelle wie vorher: mat.color und mat.opacity
+  const mat = { color: uni.uColor.value, get opacity() { return uni.uOpacity.value; }, set opacity(v) { uni.uOpacity.value = v * 0.55; } };
+  const y0 = o.y0;
   // Staub im Lichtstrahl: langsam schwebende Punkte, nur im Strahl sichtbar
   const N = 260;
-  const pos = new Float32Array(N * 3);
+  const dpos = new Float32Array(N * 3);
   const seed = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     const t = Math.random();
-    pos[i * 3] = (Math.random() - 0.5) * w * 0.9 + end.x * t;
-    pos[i * 3 + 1] = 0.05 + Math.random() * (h - 0.1) + end.y * t;
-    pos[i * 3 + 2] = end.z * t;
+    dpos[i * 3] = (Math.random() - 0.5) * w * 0.9 + end.x * t;
+    dpos[i * 3 + 1] = y0 + 0.05 + Math.random() * (h - 0.1) + end.y * t;
+    dpos[i * 3 + 2] = end.z * t;
     seed[i] = Math.random() * 100;
   }
   const dgeo = new THREE.BufferGeometry();
-  dgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const base = pos.slice();
+  dgeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
+  const base = dpos.slice();
   const dotC = document.createElement('canvas');
   dotC.width = dotC.height = 32;
   const dc = dotC.getContext('2d');
@@ -659,6 +707,7 @@ const moonBeam = (() => {
   grp.add(dust);
   const tick = (t) => {
     if (!grp.visible) return;
+    uni.uTime.value = t;
     const a = dgeo.attributes.position.array;
     for (let i = 0; i < N; i++) {
       const s0 = seed[i];
@@ -724,7 +773,7 @@ function updateLighting() {
   const sunRay = (d * 0.09 * (1 - grey * 0.85) + k * 0.2) * open;
   const moonRay = night * 0.14 * open * (lampOn ? 0.45 : 1) * (1 - grey * 0.4);
   moonBeam.grp.visible = sunRay + moonRay > 0.004 && open > 0.02;
-  moonBeam.grp.scale.x = 0.12 + 0.88 * open;
+  moonBeam.grp.scale.x = 0.2 + 0.8 * open;
   moonBeam.mat.color.copy(tone(PAL.rayNight, PAL.rayDusk, PAL.rayDay, d, k));
   moonBeam.mat.opacity = sunRay + moonRay;
   moonBeam.dmat.opacity = Math.min(0.8, (sunRay + moonRay) * 5);
@@ -1004,6 +1053,8 @@ function resize() {
     currentLayout = name;
     layouter.apply(name);
     scene.updateMatrixWorld(true);
+    // Ausblick auf den Blickpunkt dieser Ansicht ausrichten (von dort sieht das Foto unverzerrt aus)
+    objects.window.userData.setEye?.(objects.window.worldToLocal(overview().pos));
     if (focused) {
       rig.set(closeup(focused));
       setSheet(name === 'mobile' ? 'peek' : 'full');
