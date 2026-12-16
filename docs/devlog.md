@@ -2,6 +2,20 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 16.12.2026 – Katze mit langem Fell (Norwegische Waldkatze)
+- Vorlage: Foto einer Norwegischen Waldkatze. Das Fell bleibt «shell fur» (24 Schalen, Handy 10), die Animationen laufen unverändert.
+- Länge je Körperstelle aus der Ruhepose berechnet: Halskrause und Schwanz lang, Gesicht, Ohren und Pfoten kurz. Äussere Schichten sinken nach unten ab, damit das Fell hängt statt absteht.
+- Farbe im Shader statt als Textur: getigerter Rücken (Rauschen + Streifen), Brust, Bauch, Pfoten und Schnauze weiss. Augen und Nase behalten die Originaltextur.
+- Problem: erste Version war durchscheinend und fast weiss → mehr Haare bis in die äusseren Schichten, kürzere Länge, Weiss-Bereiche enger gefasst.
+- Grenze der Technik: von der Seite sieht man die Schichten als feine Stufen; einzelne lange Strähnen wie im Foto gehen damit nicht.
+- Danach auf meine eigene Katze umgefärbt (blue tabby point): cremefarbener Körper mit grau-beigem Rücken, graue Gesichtsmaske, weisse Schnauze und Halskrause, dunkelgrauer Schwanz, blaue Augen.
+- Problem: Farben wirkten fast weiss → das Originalmaterial leuchtete weiss (Emission) und das Szenenlicht hellt stark auf; Emission entfernt, Farbwerte deutlich dunkler gewählt.
+- Problem: Augen blieben schwarz → die Augen-Texel sind schwarz und halb durchsichtig; Iris wird jetzt im Shader an der gemessenen Augenposition gezeichnet und deckend gemacht.
+- Kopf nach Nahaufnahme überarbeitet: rundum längeres Fell mit Wangenmähne, kurz nur um Augen, Nase und Maul; Maske mit Stirnstreifen, dunkler Augenumrandung, hellem Fleck über den Augen, braunem Nasenrücken. Problem: hängendes Fell verdeckte die Augen → am Kopf sinkt das Fell kaum ab.
+- Augen neu: Mandelform mit dunklem Lidrand, Iris mit feinen Strahlen und dunklem Rand, runde Pupille, Schatten unter dem Oberlid, Glanzpunkt. Problem: Pupille war schräg verzerrt, weil die Augenfläche schief im Kopf liegt → Mittelpunkt und Achsen des Auges werden beim Laden aus dem Mesh gemessen (Hauptachsen der dunklen Augen-Vertices).
+- Schnurrhaare und Tasthaare über den Augen als dünne Röhren. Problem: an einem einzelnen Kopfknochen befestigt lösten sie sich in Animationen von der Schnauze → jedes Haar übernimmt die Knochengewichte des nächsten Hautpunkts und läuft als SkinnedMesh am selben Skelett mit.
+- Gesichtszeichnung nach Nahaufnahme verfeinert: getickte Maske mit Haarstrich von der Nase weg, Brauenlinien über den Augen, helle «Brille» und heller Fleck über jedem Auge, Tränenstrich, zwei Wangenstreifen, beiger Nasenrücken, Punkte am Schnurrhaarkissen; Augen graublau mit braunem Rand. Problem: feine Linien verschwanden → das Fell verschiebt die Farbe bei schrägem Blick (Parallaxe der Schalen); Fell auf der Maske gekürzt, Linien breiter und dunkler. Mit Debugfarben geprüft, dass die Marken an der richtigen Stelle liegen.
+
 ## 16.12.2026 – Fenster aus Blender, Ausblick mit Tiefe, Fell, Dampf
 - Fenster und Vorhang kommen jetzt aus der Blender-Szene (Rundbogenfenster, Stoffbahnen). Die gecodete Logik bleibt: Wetterbild, Vorhang ziehen/klicken. Zum Öffnen wird jede Stoffbahn zur Aussenkante hin zusammengeschoben.
 - Problem: Das Fensterglas war nur über den Alpha-Kanal durchsichtig, das geht beim Backen verloren → Glasflächen im Export-Skript gelöscht.
