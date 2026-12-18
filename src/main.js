@@ -195,7 +195,23 @@ for (const obj of interactive) obj.traverse((m) => {
   m.material.emissiveIntensity = m.userData.base;
 });
 
-function pick(clientX, clientY) {
+// tol = Toleranz in Pixeln: liegt der Finger knapp daneben, zählt das nächstliegende Objekt (immer genau eines)
+function pick(clientX, clientY, tol = 0) {
+  const direct = pickAt(clientX, clientY);
+  if (direct || tol <= 0) return direct;
+  const votes = new Map();
+  for (const [r, w] of [[tol * 0.5, 2], [tol, 1]]) { // innerer Ring zählt doppelt
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const o = pickAt(clientX + Math.cos(a) * r, clientY + Math.sin(a) * r);
+      if (o) votes.set(o, (votes.get(o) ?? 0) + w);
+    }
+  }
+  let best = null;
+  for (const [o, v] of votes) if (!best || v > votes.get(best)) best = o;
+  return best;
+}
+function pickAt(clientX, clientY) {
   pointer.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(interactive, true);
@@ -227,6 +243,9 @@ function windowPx() {
 canvas.addEventListener('pointerdown', (e) => {
   const m = curtainHit(e.clientX, e.clientY);
   if (!m) return;
+  // Liegt etwas anderes Anklickbares davor (Lampe, MacBook), ist das gemeint und nicht der Vorhang
+  const front = pickAt(e.clientX, e.clientY);
+  if (front && front !== objects.window) return;
   drag = { side: m.userData.curtain, x: e.clientX, start: objects.window.userData.getCurtain(), px: windowPx(), moved: false };
   canvas.setPointerCapture(e.pointerId);
   curtainAnim = null;
@@ -298,8 +317,9 @@ document.addEventListener('pointerleave', () => lookAt(null));
 canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
   if (focused && deepTap(e.clientX, e.clientY)) return;
-  const obj = pick(e.clientX, e.clientY);
-  if (obj === objects.sketchbook && !focused) obj.userData.choose(raycaster); // welches der drei Bücher
+  // Übersicht: knapp daneben zählt auch (Finger grosszügiger als Maus). In der Nahansicht genau, dort heisst daneben «zurück».
+  const obj = pick(e.clientX, e.clientY, focused ? 0 : e.pointerType === 'mouse' ? 6 : 26);
+  if (obj === objects.sketchbook && !focused) { pickAt(e.clientX, e.clientY); obj.userData.choose(raycaster); } // welches der drei Bücher
   if (obj) activate(obj);
   else if (focused) back();
 });
