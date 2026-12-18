@@ -25,7 +25,7 @@ const NODES = {
   mug: ['Speckled Ceramic Mug - Sub-D PBR Ready'],
   plant: ['Modern USM Bedside table', 'Snake Plant | Potted Indoor Plant'],
   shelf: ['Antique Bookcase'],
-  cat: ['White Cat Animated AAA', 'Hoodie'],
+  cat: ['White Cat Animated AAA'], // sitzt direkt auf der Schneidematte (models/room-decor.js)
   window: ['window.001', 'Curtain Parametric'],
   desk: ['1920s Wooden Office Desk'],
 };
@@ -326,6 +326,7 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {
     layout[id] = l;
     sizes[id] = size;
   }
+  if (layout.cat) layout.cat.p[1] = 0; // in der Datei sass die Katze noch auf dem gefalteten Hoodie
   if (models.cat) {
     const hooks = catHooks(models.cat, gltf.animations);
     const body = [];

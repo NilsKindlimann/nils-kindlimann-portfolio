@@ -52,3 +52,14 @@ Das legt in `blender/out/` ab:
 - `<name>.glb`: jedes Objekt einzeln
 
 Dann sag Claude Bescheid. Die Szene gilt fürs Desktop-Layout; das Handy-Layout leite ich daraus ab.
+
+## Deko im Raum (Möbel, Teppich, Kleinteile)
+
+Neue Deko-Modelle einfach in die Szene legen, eine Sammlung pro Gegenstand. Die Drahtbox «Raum-Hülle (Code)» zeigt die Wände, den Boden (−0.75) und die Decke der Website. Damit ein Modell ins Web kommt, braucht es einen Eintrag in `PROPS` in `blender/decor-prep.py` (Name, Dreiecke, Texturgrösse) und in `src/models/room-decor.js`. Dann:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b blender/scene/desk-scene.blend --python blender/decor-prep.py -- /tmp/decor-raw.glb
+npx @gltf-transform/cli optimize /tmp/decor-raw.glb public/models/room-decor.glb --compress meshopt --texture-compress webp --texture-size 1024 --simplify false --join false --flatten false --instance false --palette false --weld false
+```
+
+Dauert rund eine Minute. Das Skript vereinfacht jedes Modell stark und backt eine kleine Farbtextur; die .blend-Datei bleibt unverändert.

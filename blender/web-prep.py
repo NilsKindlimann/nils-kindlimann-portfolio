@@ -17,7 +17,11 @@ tris = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons) if o.type == 
 def remove_tree(o):
     for x in [*o.children_recursive, o]:
         D.objects.remove(x, do_unlink=True)
-for cname in ['Alt (ersetzt)']:
+# Deko-Sammlungen kommen über blender/decor-prep.py in eine eigene, leichte Datei (room-decor.glb)
+DECOR = ['Mansion Door', 'Leather Chesterfield Treble Sofa', 'Green Wood Accent Cabinet', 'Old Lamp Table', 'Drafting Table',
+         'Persian Carpet', 'Binder Notebook', 'Pencil and pen holder', 'Individual Book Collection 1', 'Cutting Mat',
+         'Classic Interior Door', 'Hilfslinien Raum']
+for cname in ['Alt (ersetzt)', *DECOR]:
     c = D.collections.get(cname)
     if c:
         for o in list(c.all_objects):

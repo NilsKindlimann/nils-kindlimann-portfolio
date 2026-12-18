@@ -108,5 +108,7 @@ export function createRoom() {
   g.add(rug);
 
   g.traverse((m) => { if (m.isMesh) m.raycast = () => {}; }); // Deko: fängt keine Klicks
+  // Platzhalter, die verschwinden, sobald die Deko aus Blender geladen ist (models/room-decor.js)
+  g.userData.placeholders = [door, board, pot, rug];
   return g;
 }

@@ -2,6 +2,47 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 19.12.2026 – Katze auf der Schneidematte, Antippen, Handy-Szene schlanker
+- **Feedback (Nils, Sprachnachricht):** Katze soll direkt auf der Schneidematte sitzen, nicht auf dem gefalteten Hoodie. Antippen prüfen: ein Tipp wählt genau ein Objekt, auch wenn er knapp daneben liegt. Am iPhone hält die realistische Szene nicht mit (Texturen laden). Offen gelassen: ob der Stil insgesamt geändert werden soll.
+- **Katze:** Hoodie in Blender nach «Alt (ersetzt)», Katze 4.5 cm tiefer. Im Code wird der Hoodie nicht mehr zur Katze gezählt; die Katze steht auf Tischhöhe, die Matte hängt an ihr und wandert im Handy-Layout mit.
+- **Antippen, mit Trefferkarte geprüft** (Raster über den Bildschirm, pro Punkt gefragt, welches Objekt gewählt würde):
+  - Problem: Die unsichtbare Trefferbox des Monitors reichte über einen Teil des Bücherregals und der Wand, die des Fensters weit nach links. Ursache: Die Box wurde um *alles* im Objekt gelegt, auch um unsichtbare Träger (gecodetes Modell unter dem Blender-Modell) und den Ausblick hinter der Wand. → Box nur noch um sichtbare, antippbare Teile. Monitor-Fläche im Raster 1584 → 613 Punkte.
+  - Toleranz: Trifft der Tipp nichts, werden zwei Ringe um den Punkt abgefragt (Finger 26 px, Maus 6 px); das Objekt mit den meisten Treffern gewinnt, der innere Ring zählt doppelt. Es wird immer genau ein Objekt gewählt. In der Nahansicht bleibt es genau, dort heisst daneben «zurück».
+  - Vorhang: Ein Druck auf Lampe oder MacBook vor dem Vorhang startete einen Vorhang-Zug. Jetzt gilt, was vorne liegt.
+- **Handy-Szene** (`blender/slim-lite.mjs`, ohne neu zu backen): praktisch einfarbige Texturen werden zu einem Farbwert im Material (16), Rauheit/Metall ausserhalb der Hauptobjekte zu Mittelwerten (32), Selbstverschattung auf 128 px (108 Texturen). 221 → 184 Texturen, Grafikspeicher ≈ 146 → 89 MB, Datei 7.5 → 6.8 MB. Nicht gebrauchte Teile der Szene (Hoodie) geben ihren Speicher nach dem Laden frei.
+- **Messen am Handy:** `?debug` zeigt oben links jede Sekunde Bildrate, Zeichenaufrufe, Dreiecke und Texturen. `?fur=0` (bis 36) stellt die Zahl der Fell-Schalen ein, um zu sehen, wie viel das Fell kostet.
+- **Geprüft:** Trefferkarte vorher/nachher (Desktop-Layout), Katze auf der Matte in beiden Layouts, schlanke Handy-Szene lädt und sieht gleich aus, keine Konsolenfehler, Tests und Build. **Nicht geprüft:** echtes iPhone; die Ursache des Problems dort ist noch nicht bekannt.
+- **Offen:** Raum und Tisch in Blender weiter ausbauen (was genau, ist noch zu klären); Stilfrage erst nach der Messung am iPhone entscheiden.
+
+## 18.12.2026 – Raum-Deko aus Blender: Tür, Sofa, Teppich und Kleinteile
+- **Ausgangslage:** Nils hat neue Modelle in die Blender-Szene gelegt (Flügeltür, Chesterfield-Sofa, grüner Schrank mit Orchidee, Beistelltisch, Zeichentisch, Perserteppich, Ringbuch, Stiftebecher, Bücher, Schneidematte). Vorgabe: Leistung am Handy und Desktop bleibt hoch, Deko darf grob sein.
+- **Platzierung:** Die Wände des Raums stehen im Code (`room.js`: ±3.4 m seitlich, 2.6 m hinter dem Tisch, Boden −0.75). In Blender gibt es dafür jetzt eine Drahtbox «Raum-Hülle (Code)». Tür an die Rückwand (auf 2.33 m Höhe skaliert, vorher 3.35 m), Sofa an die linke Wand mit Beistelltisch daneben, Zeichentisch an die rechte Wand, Schrank rechts an die Rückwand, Teppich unter Tisch und Stuhl. Mehrere Modelle standen 13 cm unter dem Boden oder auf Tischhöhe.
+- **Eigene, leichte Datei:** `blender/decor-prep.py` erzeugt `public/models/room-decor.glb` (804 KB). Pro Gegenstand: alle Teile zu einem Gitter, stark vereinfacht, eine kleine Farbtextur. Die Farbe aller Materialien und die Selbstverschattung werden vom Original auf das vereinfachte Gitter gebacken (Cycles, «selected to active»). Keine Normal-, Rauheits- oder Metall-Texturen, keine Schatten von der Deko.
+
+  | Gegenstand | Dreiecke vorher → nachher | Textur |
+  |---|---|---|
+  | Tür | 11 927 → 2 498 | 512 px |
+  | Sofa | 45 556 → 5 995 | 512 px |
+  | Schrank | 18 467 → 3 496 | 512 px |
+  | Orchidee | 49 310 → 1 499 | keine (Farbe pro Fläche) |
+  | Beistelltisch | 49 493 → 1 799 | 256 px |
+  | Zeichentisch | 12 010 → 2 494 | 256 px |
+  | Teppich | 758 → 60 | 1024 px |
+  | Ringbuch | 9 052 → 700 | 256 px |
+  | Stiftebecher | 318 454 (mit Unterteilung) → 2 500 | 256 px |
+  | Bücher | 2 768 → 700 | 256 px |
+  | Schneidematte | 472 → 8 | 512 px |
+
+  Zusammen 21 749 Dreiecke und 10 Texturen.
+- **Probleme:** Der Stiftebecher ist ein Drahtgitter aus tausenden Einzelteilen und liess sich nicht vereinfachen → jedes Teil wird durch seine konvexe Hülle ersetzt (Becher = Zylinder, Stifte = Stäbe), das Gitter landet in der Textur. Die Orchidee backte schwarz (Blätter zu dünn für die Strahlen) → eigener Gegenstand mit Materialfarbe pro Fläche statt Textur. Das Glas des Beistelltischs hat keinen Principled-Shader → vor dem Backen durch eine helle Fläche ersetzt.
+- **In der Seite:** `src/models/room-decor.js` lädt die Datei parallel zur Szene. Möbel stehen fest im Raum (Desktop und Handy gleich). Bücher hängen am Regal, die Schneidematte an der Katze, damit sie im Handy-Layout mitwandern. Ringbuch und Stiftebecher gibt es nur im Desktop-Layout (der Handy-Tisch ist schmaler). Die gecodeten Platzhalter (Tür, Sideboard mit Pflanze, roter Teppich) verschwinden, sobald die Deko geladen ist; ohne Datei bleiben sie.
+- **Gemessen** (lokal, `?full` und `?lite`, Blick vom Handy-Standpunkt nach hinten, links, rechts): +3 bis +6 Zeichenaufrufe und +6 000 bis +10 000 Dreiecke pro Blick (von ≈ 1.1 Mio. voll bzw. ≈ 0.42 Mio. leicht; das meiste davon ist das Katzenfell). Bildrate in der Desktop-Übersicht mit Deko 25.5, ohne 24–25 Bilder/s (gleiche Maschine wie am 17.12.). Keine Konsolenfehler.
+- **Geprüft:** Ansichten bei Tag (13 Uhr) und Nacht (22 Uhr); Skizzenbuch öffnen und blättern, Katze streicheln; Wechsel ins Handy-Layout (Fenstergrösse per Skript auf 500 × 950 gesetzt, das Browserfenster liess sich nicht schmal ziehen): Ringbuch und Stiftebecher verschwinden, Bücher bleiben im Regal, Matte bleibt unter der Katze. **Nicht geprüft:** echtes Handy.
+- **Nacht:** Tür und Sofa waren nachts fast schwarz (dunkles Holz und Leder, schwaches Raumlicht). Die Farbe wird jetzt beim Backen angehoben (Tür ×1.9, Sofa ×1.7, Schrank und Zeichentisch ×1.5), das kostet zur Laufzeit nichts. Sofa und Zeichentisch stehen am Rand der Reichweite des Raumlichts und bleiben nachts dunkel.
+- **Offen:** Die Möbel werfen keinen Schatten und stehen dadurch etwas lose auf dem Boden. In Blender wurden Sofa (0.53 → 0.8) und Tür (1 → 0.687) skaliert; Sicherung vor den Änderungen: `desk-scene-backup-1218.blend`. Die Sammlung «Classic Interior Door» in Blender ist leer, nur die «Mansion Door» ist angekommen. Die zwei «bald»-Rahmen hängen noch.
+- **Export:** `web-prep.py` überspringt die Deko-Sammlungen und die Drahtbox, damit sie nicht doppelt in der Hauptszene landen (Änderung noch nicht ausgeführt, die Hauptszene wurde nicht neu gebacken).
+- KI-Einsatz: Umsetzung mit Claude Code (Blender über MCP, Backen per Skript).
+
 ## 17.12.2026 – Katze: Sibirisches Fell, Haar-Physik, Schnurrhaare, Streichel-Sperre
 - **Fell nach Rassestandard (Sibirische Waldkatze):** dreifaches Fell = zwei Haar-Raster im Shader, dichte kurze Unterwolle plus weniger, lange Deckhaare. Länger an Halskrause (jetzt rund um den Hals), Brust, Bauch, «Hosen» an den Hinterbeinen und Schwanz; kürzer über den Schulterblättern; Büschel an den Pfoten. Lange Stellen sind ungleich lang (zottiger Umriss), Haare neigen sich zur Spitze. Fell insgesamt ≈ 30 % länger, am Desktop 36 statt 24 Schalen (Handy weiter 14). Gesicht bleibt so kurz wie vorher, damit Augen und Zeichnung frei bleiben.
 - **Ohren:** «Luchspinsel» an der Spitze und helle Büschel im Ohr als einzelne Haare (die Schalen lassen das Ohr-Innere aus). Die Ohrspitze wird im Mesh gesucht.
