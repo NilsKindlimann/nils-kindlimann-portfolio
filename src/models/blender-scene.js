@@ -332,7 +332,10 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {
     const body = [];
     models.cat.traverse((o) => { if (o.isSkinnedMesh) { o.frustumCulled = false; body.push(o); } });
     for (const b of body) if (b.material.name === 'cat body') { // nicht auf die Haar-Karten
-      addFur(b, { shells: lite ? 14 : 36 });
+      // ?fur=0…36 zum Testen der Leistung (0 = ohne Fell)
+      const q = new URLSearchParams(location.search);
+      const shells = q.has('fur') ? Math.max(0, Math.min(36, +q.get('fur') || 0)) : lite ? 14 : 36;
+      if (shells > 0) addFur(b, { shells });
       addWhiskers(b);
       // Fell und Schnurrhaare schwingen der Bewegung nach; beim Streicheln läuft eine Welle über den Rücken
       const dyn = makeCatDynamics(b);
@@ -366,5 +369,17 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {
     // gecodetes Modell bleibt die Wurzel (seine Hooks rechnen mit g.parent = Objekt-Gruppe)
     model.userData.adopt = (coded) => ADOPT[id](coded, model, size);
   }
+  // Was nicht gebraucht wird (z. B. der Hoodie), gibt seinen Speicher frei: am Handy zählt jede Textur
+  const texturesOf = (m) => Object.values(m).filter((v) => v?.isTexture);
+  const used = new Set();
+  for (const model of Object.values(models)) model.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) for (const t of texturesOf(m)) used.add(t.source); });
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.dispose();
+    for (const m of [o.material].flat()) {
+      for (const t of texturesOf(m)) if (!used.has(t.source)) { t.dispose(); t.source.data?.close?.(); }
+      m.dispose();
+    }
+  });
   return { models, layout, deskSize: sizes.desk };
 }
