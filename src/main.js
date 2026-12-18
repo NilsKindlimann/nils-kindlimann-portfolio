@@ -1128,7 +1128,25 @@ renderer.setAnimationLoop(() => {
   nudge(dt);
   ghint.update();
   if (composer) composer.render(dt); else renderer.render(scene, camera);
+  debugStats();
 });
+// ?debug: einmal pro Sekunde Bildrate, Zeichenaufrufe, Dreiecke und Texturen (zum Testen am Handy)
+let statN = 0;
+let statT = performance.now();
+const statLine = debugBox ? debugBox.parentNode.insertBefore(Object.assign(document.createElement('pre'), { id: 'debug-stats' }), debugBox) : null;
+if (statLine) renderer.info.autoReset = false;
+if (statLine) statLine.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99;margin:0;padding:4px 8px;font:11px/1.35 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.72);border-radius:6px;pointer-events:none';
+function debugStats() {
+  if (!statLine) return;
+  statN++;
+  const now = performance.now();
+  const r = { ...renderer.info.render }; // über alle Durchgänge des Bildes gezählt (Umriss-Effekt am Desktop)
+  renderer.info.reset();
+  if (now - statT < 1000) return;
+  statLine.textContent = `${Math.round((statN * 1000) / (now - statT))} fps · ${r.calls} Aufrufe · ${Math.round(r.triangles / 1000)}k Dreiecke · ${renderer.info.memory.textures} Texturen · DPR ${renderer.getPixelRatio()}`;
+  statN = 0;
+  statT = now;
+}
 
 // ---------- Loader ----------
 const loadBar = $('#loader-progress');
