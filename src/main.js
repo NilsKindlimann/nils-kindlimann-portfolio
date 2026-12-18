@@ -14,6 +14,7 @@ import { createScreenCursor } from './screen-cursor.js';
 import { installCursors } from './cursor-art.js';
 import { loadModels } from './models/gltf.js';
 import { loadBlenderScene } from './models/blender-scene.js';
+import { loadRoomDecor } from './models/room-decor.js';
 import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
 import { createGestureHint } from './gesture-hint.js';
@@ -90,7 +91,9 @@ canvas.addEventListener('webglcontextlost', () => debug('WebGL-Kontext verloren 
 // Touch-Geräte bekommen die leichte Szene (kleinere Texturen)
 const lite = query.has('lite') || (!query.has('full') && (matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700));
 debug(`Gerät: ${lite ? 'leicht (Touch)' : 'voll'} · max. Textur ${renderer.capabilities.maxTextureSize}px · DPR ${devicePixelRatio}`);
-const blender = query.has('alt') ? null : await loadBlenderScene({ lite, onStatus: debug });
+const [blender, decorFile] = query.has('alt') ? [null, null]
+  : await Promise.all([loadBlenderScene({ lite, onStatus: debug }), loadRoomDecor({ lite, onStatus: debug })]);
+const decor = blender ? decorFile : null; // Deko gehört zur Blender-Szene
 if (lite) sun.shadow.mapSize.set(1024, 1024);
 const models = blender ? blender.models : await loadModels(['lamp']);
 if (blender) {
@@ -104,6 +107,12 @@ if (blender) {
 }
 const { objects, interactive, desk, lampLight } = buildScene(scene, models);
 const layouter = createLayouter(objects, desk);
+if (decor) {
+  // Deko aus Blender ersetzt die Platzhalter im Raum (Tür, Sideboard, Teppich)
+  for (const o of scene.getObjectByName('room').userData.placeholders) o.removeFromParent();
+  scene.add(decor.room, decor.desktopOnly);
+  decor.attach(objects, blender.layout);
+}
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
@@ -1072,6 +1081,7 @@ function resize() {
   if (name !== currentLayout) {
     currentLayout = name;
     layouter.apply(name);
+    if (decor) decor.desktopOnly.visible = name === 'desktop';
     scene.updateMatrixWorld(true);
     // Ausblick auf den Blickpunkt dieser Ansicht ausrichten (von dort sieht das Foto unverzerrt aus)
     objects.window.userData.setEye?.(objects.window.worldToLocal(overview().pos));
