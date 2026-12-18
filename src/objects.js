@@ -40,7 +40,19 @@ const BUILDERS = {
 
 // Unsichtbare, etwas grössere Trefferbox: kleine Objekte (Phone, Karte) lassen sich so auch auf dem Handy gut antippen.
 function addHitProxy(group, pad) {
-  const b = new THREE.Box3().setFromObject(group);
+  // Nur was man sieht und antippen kann: unsichtbare Träger (gecodete Modelle unter den Blender-Modellen),
+  // der Ausblick hinter dem Fenster und Effekte würden die Box sonst weit über das Objekt hinaus aufblähen.
+  group.updateMatrixWorld(true);
+  const b = new THREE.Box3();
+  const part = new THREE.Box3();
+  const shown = (m) => { for (let o = m; o && o !== group.parent; o = o.parent) if (!o.visible) return false; return true; };
+  group.traverse((m) => {
+    if (!m.isMesh || m.userData.fx || m.raycast !== Object.getPrototypeOf(m).raycast || !shown(m)) return;
+    if (m.isSkinnedMesh) m.computeBoundingBox(); // Box in der aktuellen Pose, nicht in der Bindepose
+    else if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    b.union(part.copy(m.isSkinnedMesh ? m.boundingBox : m.geometry.boundingBox).applyMatrix4(m.matrixWorld));
+  });
+  if (b.isEmpty()) b.setFromObject(group);
   const size = b.getSize(new THREE.Vector3());
   const center = b.getCenter(new THREE.Vector3());
   const proxy = new THREE.Mesh(
