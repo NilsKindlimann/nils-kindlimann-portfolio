@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { makeSteam, addFur, addWhiskers, makeDeepView } from './scene-fx.js';
+import { makeSteam, addFur, addWhiskers, makeCatDynamics, makeDeepView } from './scene-fx.js';
 
 const base = import.meta.env.BASE_URL;
 
@@ -250,16 +250,35 @@ function catHooks(model, clips) {
   };
   let timer = 0;
   let trickN = 0;
-  mixer.addEventListener('finished', () => { go(seated, 0.5); timer = 0; });
+  // Sperre: solange eine Antipp-Animation läuft (plus Überblenden zurück), zählt kein weiteres Streicheln
+  let lock = 0;
+  let onPet = null;
+  mixer.addEventListener('finished', () => { go(seated, 0.5); timer = 0; lock = 0.5; });
   return {
-    pet() { go(tricks[trickN++ % tricks.length], 0.35); timer = 0; },
+    // true = angenommen, false = Katze ist noch beschäftigt
+    pet() {
+      if (lock > 0) return false;
+      const a = tricks[trickN % tricks.length];
+      if (a) {
+        trickN++;
+        lock = a.getClip().duration + 0.6; // Reserve, falls «finished» ausbleibt
+        go(a, 0.35);
+      } else lock = 1.5;
+      timer = 0;
+      onPet?.();
+      return true;
+    },
     tick(dt) {
       mixer.update(dt);
       timer += dt;
+      lock = Math.max(0, lock - dt);
       // ohne Zutun: nach einer Weile einschlafen, später wieder aufsetzen
       if (current === seated && timer > 16) { go(sleeping, 1.2); timer = 0; }
       else if (current === sleeping && timer > 22) { go(seated, 1.2); timer = 0; }
     },
+    // Stimmung für die Schnurrhaare: schläft, sitzt ruhig, oder gerade aktiv (putzt sich, gähnt)
+    mood: () => (current === sleeping ? 'sleep' : current === seated ? 'calm' : 'active'),
+    onPet(fn) { onPet = fn; },
     setDark() {},
   };
 }
@@ -308,10 +327,19 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {
     sizes[id] = size;
   }
   if (models.cat) {
-    Object.assign(models.cat.userData, catHooks(models.cat, gltf.animations));
+    const hooks = catHooks(models.cat, gltf.animations);
     const body = [];
     models.cat.traverse((o) => { if (o.isSkinnedMesh) { o.frustumCulled = false; body.push(o); } });
-    for (const b of body) if (b.material.name === 'cat body') { addFur(b, { shells: lite ? 14 : 24 }); addWhiskers(b); } // nicht auf die Haar-Karten
+    for (const b of body) if (b.material.name === 'cat body') { // nicht auf die Haar-Karten
+      addFur(b, { shells: lite ? 14 : 36 });
+      addWhiskers(b);
+      // Fell und Schnurrhaare schwingen der Bewegung nach; beim Streicheln läuft eine Welle über den Rücken
+      const dyn = makeCatDynamics(b);
+      const tick = hooks.tick;
+      hooks.tick = (dt, t) => { tick(dt); dyn.tick(dt, t, hooks.mood()); };
+      hooks.onPet(dyn.stroke);
+    }
+    Object.assign(models.cat.userData, hooks);
   }
   if (models.mug) {
     const steam = makeSteam();

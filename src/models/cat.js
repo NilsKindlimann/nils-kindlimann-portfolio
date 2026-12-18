@@ -139,8 +139,10 @@ export function createCat() {
   let darkness = 0;
   g.userData.setDark = (k) => { darkness = k; };
   g.userData.pet = () => {
+    if (awake > 0) return false; // noch wach vom letzten Streicheln
     awake = 4.5;
     purr();
+    return true;
   };
   g.userData.tick = (dt, t) => {
     awake = Math.max(0, awake - dt);

@@ -376,8 +376,9 @@ function toast(text) {
 }
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.pet = () => {
-  petLocal();
+  if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
   petCat().then((n) => n && toast(`🐾 Schon ${n.toLocaleString('de-CH')}× gestreichelt`));
+  return true;
 };
 
 // Kontakt: Chat im Stil der Nachrichten-App (src/chat.js), geöffnet vom MacBook, Handy oder Info-Panel

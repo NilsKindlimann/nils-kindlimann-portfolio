@@ -59,11 +59,25 @@ export function makeSteam(width = 0.1, height = 0.22) {
   return g;
 }
 
-// ---------- Fell: langes Fell wie bei einer Norwegischen Waldkatze ----------
+// ---------- Fell: langes, dichtes Fell wie bei einer Sibirischen Waldkatze ----------
 // Schalen über dem Körper (shell fur), die dem Skelett folgen. Jede Schale ist dasselbe Mesh, entlang der
 // Normalen nach aussen geschoben; ein Rauschmuster lässt nur einzelne Haare stehen.
-// Länge und Farbe hängen vom Ort am Körper ab (Ruhepose: +z Kopf, −z Schwanz, +y oben):
-// Halskrause und Schwanz lang, Gesicht und Pfoten kurz; Rücken getigert, Brust, Bauch und Pfoten weiss.
+// Länge und Farbe hängen vom Ort am Körper ab (Ruhepose: +z Kopf, −z Schwanz, +y oben).
+// Nach dem Rassestandard: volle Halskrause rund um den Hals, «Hosen» an den Hinterbeinen, buschiger Schwanz,
+// langes Bauchfell, Büschel zwischen den Zehen; über den Schulterblättern kürzer. Dreifaches Fell = dichte
+// kurze Unterwolle plus weniger, lange Deckhaare (zwei Haar-Raster im Fragment-Shader).
+
+// Bewegte Werte, von allen Fell-Schalen und den Schnurrhaaren geteilt (makeCatDynamics schreibt sie pro Bild).
+// Als feste Objekte ausserhalb von onBeforeCompile: so bleiben sie auch nach Neu-Kompilieren und Klonen verbunden.
+const CAT_U = {
+  uFurLag: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, // Kopf, Rumpf, Schwanz
+  uFurTime: { value: 0 },
+  uFurPet: { value: -1 },   // Streichel-Welle: 0 (Kopf) … 1 (Schwanz), −1 = aus
+  uWhiskLag: { value: new THREE.Vector3() },
+  uWhiskLag2: { value: new THREE.Vector3() },
+  uWhiskSweep: { value: 0 }, // + = nach vorn gestellt, − = angelegt
+  uWhiskTime: { value: 0 },
+};
 const FUR_COMMON = /* glsl */ `
   uniform vec3 uEyeC, uEyeA, uEyeB;
   uniform vec2 uEyeSize;
@@ -83,12 +97,15 @@ const FUR_COMMON = /* glsl */ `
   }
   float furLength(vec3 p) {
     float l = 1.0;
-    l = mix(l, 1.5, smoothstep(0.2, 0.42, p.z) * (1.0 - smoothstep(0.62, 0.74, p.z)) * (1.0 - smoothstep(0.1, 0.34, p.y))); // Halskrause, Brust
+    l = mix(l, 0.82, smoothstep(0.2, 0.34, p.y) * smoothstep(0.05, 0.2, p.z) * (1.0 - smoothstep(0.4, 0.52, p.z)));          // Schulterblätter kürzer
+    l = mix(l, 1.3, (1.0 - smoothstep(-0.08, 0.06, p.y)) * smoothstep(-0.5, -0.3, p.z) * (1.0 - smoothstep(0.2, 0.34, p.z))); // Bauch
+    l = mix(l, 1.4, smoothstep(0.44, 0.54, p.z) * (1.0 - smoothstep(0.64, 0.74, p.z)));                                    // Kragen rund um den Hals
+    l = mix(l, 1.75, smoothstep(0.2, 0.42, p.z) * (1.0 - smoothstep(0.62, 0.74, p.z)) * (1.0 - smoothstep(0.1, 0.34, p.y))); // Halskrause, Brust
     // Kopf: rundum flauschig, Wangen als Mähne, nur um Augen, Nase und Maul kurz
     float ax = abs(p.x);
     float hd = smoothstep(0.64, 0.74, p.z);
     l = mix(l, 0.5, hd);
-    l = mix(l, 0.95, hd * smoothstep(0.07, 0.11, ax) * (1.0 - smoothstep(0.3, 0.36, p.y)));            // Wangen
+    l = mix(l, 1.1, hd * smoothstep(0.07, 0.11, ax) * (1.0 - smoothstep(0.3, 0.36, p.y)));             // Wangen
     l = mix(l, 0.32, hd * smoothstep(0.34, 0.38, p.y) * smoothstep(0.86, 0.92, p.z));                // Stirn
     l = mix(l, 0.3, smoothstep(0.41, 0.45, p.y) * step(0.5, p.z));                                   // Ohren
     // Gesichtsmaske kurz, sonst verwischt die Zeichnung bei schrägem Blick
@@ -97,8 +114,12 @@ const FUR_COMMON = /* glsl */ `
     l = mix(l, 0.06, (1.0 - smoothstep(0.036, 0.07, eyeD)) * smoothstep(0.86, 0.9, p.z));             // um die Augen
     l = mix(l, 0.14, smoothstep(0.9, 0.95, p.z) * (1.0 - smoothstep(0.035, 0.07, ax)) * (1.0 - smoothstep(0.3, 0.35, p.y))); // Nase, Maul
     l = mix(l, 0.65, 1.0 - smoothstep(-0.3, -0.12, p.y));            // Beine
-    l = mix(l, 0.15, 1.0 - smoothstep(-0.46, -0.36, p.y));           // Pfoten
-    l = mix(l, 1.25, 1.0 - smoothstep(-0.72, -0.56, p.z));           // Schwanz
+    // «Hosen»: langes Fell hinten an den Oberschenkeln
+    l = mix(l, 1.5, (1.0 - smoothstep(-0.34, -0.2, p.z)) * smoothstep(-0.36, -0.26, p.y) * (1.0 - smoothstep(0.0, 0.14, p.y)));
+    l = mix(l, 0.3, 1.0 - smoothstep(-0.46, -0.36, p.y));            // Pfoten, mit Büscheln zwischen den Zehen
+    l = mix(l, 1.75, 1.0 - smoothstep(-0.72, -0.56, p.z));           // Schwanz
+    // Gesicht bleibt so kurz wie vor der Verlängerung des ganzen Fells, damit Augen und Zeichnung frei bleiben
+    l *= 1.0 - 0.24 * smoothstep(0.84, 0.9, p.z) * (1.0 - smoothstep(0.11, 0.14, ax)) * smoothstep(0.2, 0.24, p.y);
     return l;
   }
   // Fellfarbe nach Nils' eigener Katze (blue tabby point): Körper cremefarben mit grau-beigem Rücken,
@@ -234,26 +255,49 @@ function furPatch(mat, { layer, len, density, key, eye }) {
     sh.uniforms.uLayer = { value: layer };
     sh.uniforms.uLen = { value: len };
     sh.uniforms.uDensity = { value: density };
+    sh.uniforms.uFurLag = CAT_U.uFurLag;
+    sh.uniforms.uFurTime = CAT_U.uFurTime;
+    sh.uniforms.uFurPet = CAT_U.uFurPet;
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', /* glsl */ `uniform float uLayer, uLen;
-        varying vec3 vBind; varying vec3 vBindN; varying float vFurL;
+      .replace('void main() {', /* glsl */ `uniform float uLayer, uLen, uFurTime, uFurPet;
+        uniform vec3 uFurLag[3];
+        varying vec3 vBind; varying vec3 vBindN; varying vec3 vFurCol; varying float vFurL;
         ${FUR_COMMON}
         void main() {`)
       .replace('#include <begin_vertex>', /* glsl */ `
         vBind = position; vBindN = normalize(normal); vFurL = furLength(position);
-        vec3 transformed = position + vBindN * uLen * uLayer * vFurL;`)
+        vFurCol = furColor(position, vBindN); // Körperfarbe je Eckpunkt (billig); nur der Kopf wird je Bildpunkt gerechnet
+        // Büschel: lange Stellen sind ungleich lang, damit der Umriss zottig wird statt glatt
+        float furTuft = mix(1.0, 0.8 + 0.4 * furNoise(position.zy * 16.0 + position.x * 11.0), smoothstep(0.5, 1.0, vFurL));
+        float furReach = uLen * uLayer * vFurL * furTuft;
+        vec3 transformed = position + vBindN * furReach;
+        // Streicheln: eine Welle läuft vom Kopf zum Schwanz, drückt das Fell flach und nach hinten
+        if (uFurPet >= 0.0) {
+          float zc = mix(0.72, -0.9, uFurPet);
+          float dz = (position.z - zc) / 0.2;
+          float press = exp(-dz * dz) * smoothstep(0.0, 0.18, position.y) * smoothstep(0.3, 0.9, vFurL) * sin(uFurPet * 3.1416);
+          transformed += (vBindN * -0.55 + vec3(0.0, 0.0, -0.6)) * furReach * press;
+        }`)
       // lange Haare hängen nach unten: äussere Schichten sinken stärker ab (nach dem Skelett, in Weltrichtung)
       .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
         {
           float ws = length((modelMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
-          float droop = uLen * ws * vFurL * uLayer * uLayer * 0.5 * smoothstep(0.45, 1.0, vFurL)
-            * (1.0 - 0.85 * smoothstep(0.64, 0.74, position.z)); // am Kopf kaum hängen lassen, sonst verdeckt das Fell die Augen
-          mvPosition.xyz += (viewMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz * droop;
+          float furHead = smoothstep(0.64, 0.74, position.z);
+          float droop = uLen * ws * vFurL * uLayer * uLayer * 0.36 * smoothstep(0.45, 1.0, vFurL)
+            * (1.0 - 0.85 * furHead); // am Kopf kaum hängen lassen, sonst verdeckt das Fell die Augen
+          // Trägheit: Haarspitzen bleiben hinter der Bewegung zurück und federn nach (Kopf, Rumpf, Schwanz getrennt)
+          float furTail = 1.0 - smoothstep(-0.7, -0.4, position.z);
+          vec3 lag = uFurLag[1] * (1.0 - furHead) * (1.0 - furTail) + uFurLag[0] * furHead + uFurLag[2] * furTail;
+          // leises Wogen, damit das Fell auch im Sitzen lebt
+          vec3 air = vec3(sin(uFurTime * 1.1 + position.z * 5.0 + position.y * 3.0), 0.0, sin(uFurTime * 0.8 + position.x * 6.0 + 1.7)) * 0.045;
+          float flex = uLen * ws * vFurL * uLayer * uLayer * smoothstep(0.25, 0.9, vFurL); // kurzes Fell bleibt steif
+          vec3 furMove = vec3(0.0, -1.0, 0.0) * droop + (lag + air) * flex;
+          mvPosition.xyz += (viewMatrix * vec4(furMove, 0.0)).xyz;
           gl_Position = projectionMatrix * mvPosition;
         }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', /* glsl */ `uniform float uLayer, uDensity;
-        varying vec3 vBind; varying vec3 vBindN; varying float vFurL;
+        varying vec3 vBind; varying vec3 vBindN; varying vec3 vFurCol; varying float vFurL;
         float furEye;
         vec3 furEyeColor;
         ${FUR_COMMON}
@@ -269,7 +313,34 @@ function furPatch(mat, { layer, len, density, key, eye }) {
           float lum = dot(diffuseColor.rgb, vec3(0.333));
           float sat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
           bool skin = lum < 0.45 || sat > 0.16;
-          if (!skin) diffuseColor.rgb *= furColor(vBind, vBindN);
+          // Haar-Test zuerst: die meisten Bildpunkte einer Schale fallen weg, bevor die teure Fellfarbe gerechnet wird
+          float furShade = 1.0;
+          if (uLayer > 0.0) {
+            if (skin) discard;
+            // Haare wachsen nicht gerade: sie neigen sich zur Spitze hin in Strähnen (Verschiebung wächst mit der Höhe)
+            vec2 lean = (vec2(furNoise(vMapUv * 11.0), furNoise(vMapUv * 11.0 + 17.3)) - 0.5) * uLayer * uLayer * 0.007 * smoothstep(0.3, 1.0, vFurL);
+            // Deckhaare: wenige, lang, in Büscheln (Mitte je Zelle leicht verschoben, Büschel unterschiedlich dicht)
+            vec2 cell = (vMapUv + lean) * uDensity;
+            vec2 id = floor(cell);
+            float h = furHash(id);                       // Länge dieses Haars
+            vec2 c = fract(cell) - 0.5 - (vec2(furHash(id + 1.3), furHash(id + 2.1)) - 0.5) * 0.5;
+            float r = length(c) * 2.0;
+            float clump = 0.75 + 0.5 * furNoise(vMapUv * uDensity * 0.12);
+            bool guard = !(sqrt(h) * clump < uLayer * 0.95 || r > 1.3 - uLayer * 0.6);
+            // Unterwolle: feineres, dichtes Raster, reicht nur etwa bis zur halben Höhe
+            vec2 cell2 = (vMapUv + lean * 0.4) * uDensity * 2.3 + 31.7;
+            vec2 id2 = floor(cell2);
+            float h2 = furHash(id2);
+            vec2 c2 = fract(cell2) - 0.5 - (vec2(furHash(id2 + 5.1), furHash(id2 + 7.9)) - 0.5) * 0.4;
+            bool wool = uLayer < 0.45 + 0.35 * h2 && length(c2) * 2.0 < 1.3 - uLayer * 0.8;
+            if (!guard && !wool) discard;
+            // unten dunkler (Eigenschatten), Spitzen heller, jedes Haar leicht anders; Unterwolle heller und matter
+            furShade = guard
+              ? mix(0.42, 1.1, uLayer) * (0.8 + 0.4 * furHash(id + 3.7))
+              : mix(0.5, 0.95, uLayer * 1.6) * (0.92 + 0.16 * h2);
+          }
+          // Die feine Gesichtszeichnung braucht jeden Bildpunkt; am Körper reicht die Farbe aus den Eckpunkten
+          if (!skin) diffuseColor.rgb *= vBind.z > 0.6 ? furColor(vBind, vBindN) : vFurCol;
           // Augen: Texel sind im Original schwarz und halb durchsichtig → blaue Iris, deckend
           // (die Originaltextur hat in der Augenmitte einen grauen Fleck, daher die Schwelle nahe der Mitte höher)
           float eyeNear = length((vec2(abs(vBind.x), vBind.y) - EYE_CENTER) * vec2(1.15, 1.0));
@@ -277,19 +348,7 @@ function furPatch(mat, { layer, len, density, key, eye }) {
             diffuseColor = vec4(eyeColor(vBind, diffuseColor.rgb), 1.0);
             furEye = 1.0;
           }
-          if (uLayer > 0.0) {
-            if (skin) discard;
-            vec2 cell = vMapUv * uDensity;
-            vec2 id = floor(cell);
-            float h = furHash(id);                       // Länge dieses Haars
-            // Haare stehen in Büscheln: Mitte je Zelle leicht verschoben, Büschel unterschiedlich dicht
-            vec2 c = fract(cell) - 0.5 - (vec2(furHash(id + 1.3), furHash(id + 2.1)) - 0.5) * 0.5;
-            float r = length(c) * 2.0;
-            float clump = 0.75 + 0.5 * furNoise(vMapUv * uDensity * 0.12);
-            if (sqrt(h) * clump < uLayer * 0.95 || r > 1.3 - uLayer * 0.75) discard;
-            // unten dunkler (Eigenschatten), Spitzen heller, jedes Haar leicht anders
-            diffuseColor.rgb *= mix(0.42, 1.1, uLayer) * (0.8 + 0.4 * furHash(id + 3.7));
-          }
+          diffuseColor.rgb *= furShade;
         }`);
   };
   mat.customProgramCacheKey = () => key;
@@ -366,7 +425,7 @@ function eyeFrame(skinned) {
   return { c, a, b, size: new THREE.Vector2(ha, hb) };
 }
 
-export function addFur(skinned, { shells = 24, length = 0.034, density = 230 } = {}) {
+export function addFur(skinned, { shells = 36, length = 0.044, density = 230 } = {}) {
   const geo = skinned.geometry;
   geo.computeBoundingBox();
   const size = geo.boundingBox.getSize(new THREE.Vector3());
@@ -377,7 +436,7 @@ export function addFur(skinned, { shells = 24, length = 0.034, density = 230 } =
     const mat = THREE.Material.prototype.clone.call(skinned.material);
     mat.name = `fur-${i}`;
     plain(mat);
-    furPatch(mat, { layer: i / shells, len, density, key: `fur-${i}-${shells}`, eye });
+    furPatch(mat, { layer: i / shells, len, density, key: 'cat-fur', eye }); // ein Programm für alle Schalen: die Schicht ist ein Uniform
     const shell = new THREE.SkinnedMesh(geo, mat);
     shell.bind(skinned.skeleton, skinned.bindMatrix);
     shell.position.copy(skinned.position);
@@ -387,21 +446,28 @@ export function addFur(skinned, { shells = 24, length = 0.034, density = 230 } =
     shell.castShadow = false;
     shell.receiveShadow = true;
     shell.raycast = () => {};
+    // aussen zuerst zeichnen: was unter schon gezeichneten Haaren liegt, fällt durch den Tiefentest und wird nicht mehr
+    // beleuchtet (die Beleuchtung je Bildpunkt ist das Teure am Fell)
+    shell.renderOrder = shells + 1 - i;
     shell.userData.fx = true;
     made.push(shell);
   }
   skinned.parent.add(...made);
+  skinned.renderOrder = shells + 1;
   // Körper darunter: gleiche Fellfarbe, etwas dunkler, damit zwischen den Haaren Tiefe entsteht
   plain(skinned.material);
-  furPatch(skinned.material, { layer: 0, len, density, key: 'fur-body', eye });
+  furPatch(skinned.material, { layer: 0, len, density, key: 'cat-fur', eye });
   skinned.material.color.multiplyScalar(0.7);
   skinned.material.needsUpdate = true;
   return made;
 }
 
-// ---------- Schnurrhaare: feine helle Röhren, die wie die Haut am Skelett hängen ----------
+// ---------- Schnurrhaare: feine, spitz zulaufende Haare, die wie die Haut am Skelett hängen ----------
 // Jedes Haar übernimmt die Knochengewichte des nächstgelegenen Punkts auf der Haut. So sitzt es in jeder
 // Animation fest an der Schnauze (auch beim Gähnen und Lecken), statt nur einem einzelnen Knochen zu folgen.
+// Dazu bewegt es sich wie ein echtes Tasthaar: an der Wurzel steif, zur Spitze hin biegsam (Auslenkung wächst
+// mit dem Quadrat der Länge), federt nach Kopfbewegungen kurz nach, wird je nach Stimmung nach vorn gestellt
+// oder angelegt (Drehung um die Wurzel) und zuckt ab und zu.
 // Positionen in der Ruhepose des Katzen-Meshes: +z vorn, +y oben, x seitlich.
 export function addWhiskers(skinned) {
   const src = skinned.geometry;
@@ -420,36 +486,109 @@ export function addWhiskers(skinned) {
   };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const parts = [];
-  const hair = (from, dir, len, sag, r = 0.0013) => {
+  let seedN = 0;
+  // sweep: wie stark das Haar der Stimmung folgt (Schnurrhaare 1, Brauen wenig, Ohrbüschel gar nicht)
+  const hair = (from, dir, len, sag, { r = 0.0013, sweep = 1, tint = 1, snap = false } = {}) => {
+    const root = nearest(from);
+    if (snap) from = new THREE.Vector3().fromBufferAttribute(pos, root); // Wurzel genau auf die Haut setzen
     const end = from.clone().addScaledVector(dir.clone().normalize(), len);
     const mid = from.clone().lerp(end, 0.5).add(V(0, sag * -0.35, 0.02)); // leicht nach vorn und unten gebogen
     end.y -= sag;
-    const g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, mid, end), 10, r, 4, false);
-    const n = g.attributes.position.count;
-    const root = nearest(from);
+    const curve = new THREE.QuadraticBezierCurve3(from, mid, end);
+    const SEG = 12;
+    const RAD = 4;
+    const g = new THREE.TubeGeometry(curve, SEG, r, RAD, false);
+    const gp = g.attributes.position;
+    const n = gp.count;
     const idx = new Uint16Array(n * 4);
     const wgt = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
-      idx[i * 4 + k] = si.getComponent(root, k);
-      wgt[i * 4 + k] = sw.getComponent(root, k);
+    const aRoot = new Float32Array(n * 3);
+    const aHair = new Float32Array(n * 4);
+    const col = new Float32Array(n * 3);
+    const seed = (seedN++ * 0.6180339) % 1;
+    const P = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      // spitz zulaufend: jeder Ring rückt zur Mittellinie
+      const t = Math.floor(i / (RAD + 1)) / SEG;
+      curve.getPointAt(t, P);
+      const k = 1 - 0.85 * t ** 1.4;
+      v.fromBufferAttribute(gp, i).sub(P).multiplyScalar(k).add(P);
+      gp.setXYZ(i, v.x, v.y, v.z);
+      for (let c = 0; c < 4; c++) {
+        idx[i * 4 + c] = si.getComponent(root, c);
+        wgt[i * 4 + c] = sw.getComponent(root, c);
+      }
+      aRoot.set([from.x, from.y, from.z], i * 3);
+      aHair.set([t, seed, len, sweep], i * 4);
+      col.set([tint, tint, tint], i * 3);
     }
     g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(wgt, 4));
+    g.setAttribute('aRoot', new THREE.BufferAttribute(aRoot, 3));
+    g.setAttribute('aHair', new THREE.BufferAttribute(aHair, 4));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.deleteAttribute('uv');
     parts.push(g);
   };
   for (const s of [-1, 1]) {
-    // Schnurrhaarkissen neben der Nase: mehrere Reihen, fächern nach aussen
-    const pad = [[0.03, 0.262, 0.952], [0.036, 0.25, 0.948], [0.03, 0.238, 0.945], [0.04, 0.268, 0.944], [0.043, 0.256, 0.94], [0.038, 0.243, 0.938], [0.046, 0.262, 0.934]];
-    const dirs = [[1, 0.2, 0.12], [1, 0.05, 0.1], [1, -0.12, 0.05], [1, 0.32, 0.0], [1, 0.12, -0.02], [1, -0.05, -0.05], [1, 0.42, -0.1]];
-    const lens = [0.19, 0.22, 0.18, 0.21, 0.23, 0.19, 0.16];
-    pad.forEach((q, i) => hair(V(q[0] * s, q[1], q[2]), V(dirs[i][0] * s, dirs[i][1], dirs[i][2]), lens[i], 0.02 + (i % 3) * 0.008));
+    // Schnurrhaarkissen neben der Nase: vier Reihen, fächern nach aussen; die hinteren Haare sind die längsten
+    const pad = [[0.03, 0.262, 0.952], [0.036, 0.25, 0.948], [0.03, 0.238, 0.945], [0.04, 0.268, 0.944], [0.043, 0.256, 0.94], [0.038, 0.243, 0.938], [0.046, 0.262, 0.934],
+      [0.033, 0.256, 0.95], [0.034, 0.244, 0.946], [0.041, 0.262, 0.942], [0.0405, 0.2495, 0.939]];
+    const dirs = [[1, 0.2, 0.12], [1, 0.05, 0.1], [1, -0.12, 0.05], [1, 0.32, 0.0], [1, 0.12, -0.02], [1, -0.05, -0.05], [1, 0.42, -0.1],
+      [1, 0.13, 0.16], [1, -0.04, 0.12], [1, 0.22, -0.01], [1, 0.03, -0.04]];
+    const lens = [0.19, 0.22, 0.18, 0.21, 0.23, 0.19, 0.16, 0.13, 0.14, 0.17, 0.2];
+    pad.forEach((q, i) => hair(V(q[0] * s, q[1], q[2]), V(dirs[i][0] * s, dirs[i][1], dirs[i][2]), lens[i], 0.02 + (i % 3) * 0.008, { r: i < 7 ? 0.0014 : 0.0011 }));
     // Tasthaare über den Augen
-    hair(V(0.05 * s, 0.356, 0.925), V(0.35 * s, 1, 0.25), 0.1, -0.01, 0.0011);
-    hair(V(0.06 * s, 0.354, 0.92), V(0.6 * s, 1, 0.1), 0.085, -0.005, 0.0011);
+    hair(V(0.05 * s, 0.356, 0.925), V(0.35 * s, 1, 0.25), 0.1, -0.01, { r: 0.0011, sweep: 0.3 });
+    hair(V(0.06 * s, 0.354, 0.92), V(0.6 * s, 1, 0.1), 0.085, -0.005, { r: 0.0011, sweep: 0.3 });
+    // Ohren (Rassemerkmal): «Luchspinsel» an der Spitze und helle Büschel, die aus dem Ohr wachsen.
+    // Die Ohrspitze wird im Mesh gesucht: höchster Punkt der jeweiligen Kopfseite.
+    let tip = null;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      if (v.x * s > 0.02 && v.z > 0.5 && (!tip || v.y > tip.y)) tip = v.clone();
+    }
+    if (tip) {
+      for (let k = 0; k < 4; k++) {
+        hair(tip.clone().add(V(-s * 0.002 * k, -0.003 * k, 0)), V(s * (0.25 - k * 0.12), 1, -0.15 + k * 0.08), 0.042 - k * 0.006, -0.004, { r: 0.0012, sweep: 0, tint: 0.5, snap: true });
+      }
+      for (let k = 0; k < 6; k++) {
+        const q = tip.clone().add(V(-s * (0.012 + k * 0.006), -0.03 - k * 0.011, 0.012));
+        hair(q, V(s * (0.75 - k * 0.07), 0.5 - k * 0.07, 0.55), 0.034 + (k % 2) * 0.008, 0.014, { r: 0.0013, sweep: 0, tint: 0.78, snap: true }); // kurz, gebogen, gedeckt: Büschel, keine zweiten Schnurrhaare
+      }
+    }
   }
   const geo = mergeGeometries(parts);
-  const mat = new THREE.MeshStandardMaterial({ color: '#f6f3ee', roughness: 0.5, emissive: '#b9b4ac', emissiveIntensity: 0.15 });
+  const mat = new THREE.MeshStandardMaterial({ color: '#f6f3ee', roughness: 0.5, emissive: '#b9b4ac', emissiveIntensity: 0.15, vertexColors: true });
+  mat.onBeforeCompile = (sh) => {
+    for (const k of ['uWhiskLag', 'uWhiskLag2', 'uWhiskSweep', 'uWhiskTime']) sh.uniforms[k] = CAT_U[k];
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', /* glsl */ `attribute vec3 aRoot; attribute vec4 aHair; // aHair = (Lage 0..1, Zufall, Länge, Stimmungs-Anteil)
+        uniform vec3 uWhiskLag, uWhiskLag2; uniform float uWhiskSweep, uWhiskTime;
+        void main() {`)
+      // um die Wurzel drehen (in der Ruhepose, vor dem Skelett): Stimmung, gelegentliches Zucken einer Seite, feines Zittern
+      .replace('#include <begin_vertex>', /* glsl */ `
+        vec3 transformed = position;
+        {
+          float side = sign(aRoot.x);
+          float pulse = smoothstep(0.94, 1.0, sin(uWhiskTime * 0.83 + side * 1.9));
+          float ang = uWhiskSweep + pulse * 0.07 * sin(uWhiskTime * 31.0 + aHair.y * 3.0) + 0.01 * sin(uWhiskTime * 2.3 + aHair.y * 40.0);
+          ang *= -side * aHair.w;
+          vec3 rel = position - aRoot;
+          float ca = cos(ang), sa = sin(ang);
+          transformed = aRoot + vec3(rel.x * ca + rel.z * sa, rel.y, rel.z * ca - rel.x * sa);
+        }`)
+      // biegen (nach dem Skelett, in Weltrichtung): Spitze bleibt hinter der Kopfbewegung zurück und federt nach
+      .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+        {
+          float ws = length((modelMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+          vec3 lag = mix(uWhiskLag, uWhiskLag2, aHair.y);      // zwei Federn: die Haare schwingen nicht im Gleichtakt
+          float bend = aHair.x * aHair.x * aHair.z * ws * (0.75 + 0.5 * fract(aHair.y * 7.3));
+          mvPosition.xyz += (viewMatrix * vec4(lag, 0.0)).xyz * bend;
+          gl_Position = projectionMatrix * mvPosition;
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'cat-whiskers';
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.bind(skinned.skeleton, skinned.bindMatrix);
   mesh.position.copy(skinned.position);
@@ -461,6 +600,76 @@ export function addWhiskers(skinned) {
   mesh.userData.fx = true;
   skinned.parent.add(mesh);
   return mesh;
+}
+
+// ---------- Haar-Physik: Fell und Schnurrhaare schwingen der Bewegung nach ----------
+// Die Katze steht still, nur ihr Skelett bewegt sich. Darum werden drei Punkte auf der Haut pro Bild verfolgt
+// (Schnauze, Rücken, Schwanz). An jedem hängt eine gedämpfte Feder: die «Haarspitze» folgt dem Punkt verzögert
+// und schwingt leicht über. Der Abstand zwischen beiden geht als Auslenkung in die Shader.
+export function makeCatDynamics(skinned) {
+  const pos = skinned.geometry.attributes.position;
+  const v = new THREE.Vector3();
+  const nearest = (x, y, z) => {
+    const q = new THREE.Vector3(x, y, z);
+    let best = 0;
+    let bd = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const d = v.fromBufferAttribute(pos, i).distanceToSquared(q);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  };
+  const anchors = [nearest(0, 0.26, 0.95), nearest(0, 0.3, 0), nearest(0, 0.1, -0.85)].map((i) => ({ i, p: new THREE.Vector3(), ok: false }));
+  // Feder: w = Eigenfrequenz (rad/s), z = Dämpfung (< 1 schwingt über), sens = Auslenkung pro Rückstand,
+  // max = grösste Auslenkung (Anteil der Haarlänge), out = Ziel-Uniform
+  const spring = (anchor, w, z, sens, max, out) => ({ a: anchors[anchor], w, z, sens, max, out, p: new THREE.Vector3(), vel: new THREE.Vector3() });
+  const springs = [
+    spring(0, 15, 0.42, 0.55, 0.55, CAT_U.uFurLag.value[0]),
+    spring(1, 12, 0.4, 0.9, 0.9, CAT_U.uFurLag.value[1]),
+    spring(2, 10, 0.35, 1.0, 1.0, CAT_U.uFurLag.value[2]),
+    // Schnurrhaare: steifer als Fell, federn schneller und länger nach; höchstens knapp die halbe Länge ausgelenkt
+    spring(0, 20, 0.3, 1.4, 0.45, CAT_U.uWhiskLag.value),
+    spring(0, 26, 0.24, 1.6, 0.45, CAT_U.uWhiskLag2.value),
+  ];
+  const acc = new THREE.Vector3();
+  let ref = 0;     // Bezugslänge in der Welt: so weit zurück = volle Auslenkung
+  let petT = -1;
+  let sweep = 0;
+  const SWEEP = { sleep: -0.14, calm: 0, active: 0.24 }; // schlafend leicht angelegt, aktiv nach vorn gestellt
+  return {
+    stroke() { petT = 0; },
+    tick(dt, t, mood = 'calm') {
+      CAT_U.uFurTime.value = t;
+      CAT_U.uWhiskTime.value = t;
+      if (petT >= 0) { petT += dt / 0.95; if (petT >= 1) petT = -1; }
+      CAT_U.uFurPet.value = petT;
+      sweep += ((SWEEP[mood] ?? 0) - sweep) * (1 - Math.exp(-dt * 3));
+      CAT_U.uWhiskSweep.value = sweep;
+      if (!ref) {
+        skinned.geometry.computeBoundingBox();
+        const s = skinned.geometry.boundingBox.getSize(v);
+        ref = Math.max(s.x, s.y, s.z) * skinned.getWorldScale(new THREE.Vector3()).x * 0.03;
+        if (!ref) return;
+      }
+      for (const a of anchors) {
+        skinned.getVertexPosition(a.i, v).applyMatrix4(skinned.matrixWorld);
+        a.jump = !a.ok || v.distanceTo(a.p) > ref * 12; // erster Aufruf oder Sprung (z. B. Layoutwechsel): nicht nachschwingen
+        a.p.copy(v);
+        a.ok = true;
+      }
+      const steps = Math.max(1, Math.ceil(dt / 0.008));
+      const h = dt / steps;
+      for (const sp of springs) {
+        if (sp.a.jump) { sp.p.copy(sp.a.p); sp.vel.set(0, 0, 0); }
+        for (let k = 0; k < steps; k++) {
+          acc.copy(sp.a.p).sub(sp.p).multiplyScalar(sp.w * sp.w).addScaledVector(sp.vel, -2 * sp.z * sp.w);
+          sp.vel.addScaledVector(acc, h);
+          sp.p.addScaledVector(sp.vel, h);
+        }
+        sp.out.copy(sp.p).sub(sp.a.p).multiplyScalar(sp.sens / ref).clampLength(0, sp.max);
+      }
+    },
+  };
 }
 
 // ---------- Ausblick mit Tiefe ----------
