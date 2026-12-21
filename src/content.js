@@ -42,6 +42,17 @@ export const VIDEOS = [
   { title: 'Hermès', tag: 'Brand-Kampagne · Markenstudie', text: 'Ein Promovideo rund um die Birkin-Bag und die ikonischen Seidenscarfs – konzipiert als High-End-Markenstudie.', img: 'videos/hermes.webp', yt: '-LxYmhg8IkY', url: 'https://www.youtube.com/watch?v=-LxYmhg8IkY' },
 ];
 
+// NK Reels (App im Handy): senkrechte Videos zum Durchscrollen. src = MP4 in public/reels/ (9:16, H.264,
+// möglichst < 8 MB); ohne src zeigt die App das Vorschaubild. Videos laden erst, wenn der Reel sichtbar ist.
+export const REELS = [
+  { title: 'Fashion Fish', tag: 'Kampagne · Animation', poster: 'videos/fashion-fish.webp', src: null },
+  { title: 'Amore Magazine', tag: 'Motion Graphics · Opener', poster: 'videos/amore-magazine.webp', src: null },
+  { title: '3D Logos', tag: '3D · Eigenprojekt', poster: 'videos/logo-variations.webp', src: null },
+  { title: 'Traumoffice', tag: '3D · Konzeptstudie', poster: 'videos/office-space.webp', src: null },
+  { title: 'Hermès', tag: 'Brand-Kampagne', poster: 'videos/hermes.webp', src: null },
+  { title: 'Nachts im Medienhaus', tag: 'Kurzfilm · NK Studios', poster: 'videos/yt-0lEJQ6AR5vk.jpg', src: null },
+];
+
 // Skills & Lebenslauf: Quelle für das macOS auf dem MacBook und das Info-Panel.
 // Nur belegte Angaben (LinkedIn, Agentur-Seiten). TODO Nils: Jahre und weitere Stationen ergänzen.
 export const SKILLS = [
@@ -67,42 +78,99 @@ export const CV = {
 };
 
 // Browser-Tabs auf dem Monitor: meine zwei Agenturen (img = Screenshot in public/) und die Video-Ansicht.
+// Reihenfolge = Tabs beim Start (und Lesezeichen im neuen Tab)
 export const SITES = [
+  { title: 'NK Studios · Watch', sub: 'Meine Video-Projekte', host: 'nkstudios.ch', kind: 'watch', dot: '#ff5a3c' },
   { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
   { title: 'Add Motion', sub: 'Motion Design & Video · Wald ZH', host: 'motion.add-use.ch', url: 'https://motion.add-use.ch', img: 'sites/addmotion.jpg', dot: '#a855f7' },
-  { title: 'NK Studios · Watch', sub: 'Meine Video-Projekte', host: 'nkstudios.ch', kind: 'watch', dot: '#ff5a3c' },
 ];
 
-// Skizzenbücher: eingescannte Seiten (aus sketch-scans/ zugeschnitten nach public/sketches/, Skript scripts/sketch-export.py).
-// Jedes Buch zeigt immer die ganze Doppelseite. Eine Doppelseite ist eins von:
-//  { right }          – nur am Anfang: Seite 1 rechts, links die Innenseite des Deckels
-//  { left, right }    – zwei Seiten; fehlt eine, bleibt sie leer
-//  { wide }           – eine Skizze gross über beide Seiten (quer gezeichnet oder einzeln gescannt)
-// Ein Buch ohne spreads bleibt geschlossen im Stapel, bis seine Scans da sind (Dateien sb2-…, sb3-…).
-const sb = (n) => `sketches/sb-${n}.jpg`;
-const SKETCH_SPREADS = [
-  { right: sb('p01') }, // Titel «Sketchbook 2026»
-  { left: sb('p02'), right: sb('p03') }, // Bleistift: Pferd / Figur
-  { left: sb('p04'), right: sb('p05') }, // Kleiderstudien / Roboter
-  { left: sb('p06'), right: sb('p07') }, // Katze mit Fisch / Frosch-Krieger
-  { wide: sb('p08') }, // Figur am Tisch (quer)
-  { wide: sb('p09') }, // Strohhut-Gruppe (quer)
-  { left: sb('p10'), right: sb('p11') }, // Katzen + Katzenbus
-  { left: sb('p12'), right: sb('p13') }, // Porträts
-  { right: sb('p15') }, // Porträt mit Zigarettenspitze
-  { wide: sb('p17') }, // Figuren mit Federmantel (quer)
-  { right: sb('p19') }, // Figur auf der Bank
-  { wide: sb('p20') }, // Platz mit Laterne (einzeln gescannt)
-  { wide: sb('p21') }, // Altstadt (einzeln gescannt)
-  { wide: sb('p22') }, // violette Skizze (quer)
-  { wide: sb('p23') }, // «Catch Use» (quer)
-  { wide: sb('p24') }, // Raum (einzeln gescannt)
+// Skizzenbücher: eingescannte Seiten (Scans vom 21.12.2026, zugeschnitten mit scripts/sketch-export.py → public/sketches/).
+// Ein Scan = eine echte Doppelseite { left, right } (die erste: nur right, links ist der Deckel).
+// turn: ±90 = quer übers Buch gezeichnet, das offene Buch dreht sich dafür. { src, fit: 'fit' } = Seite quer zur Nachbarseite.
+// Weggelassen: leere Seiten, Seiten mit privaten Notizen/To-dos/Telefonnummern und das linierte Notizbuch
+// (die Zuschnitte davon liegen nur lokal, nicht im Repo).
+const S = (n) => `sketches/${n}.jpg`;
+// Buch 1: 50 Doppelseiten  
+const B1 = [
+  { right: S('b1-01') }, // Scan 001
+  { left: { src: S('b1-03'), fit: 'fit' }, right: S('b1-02') }, // Scan 003
+  { left: S('b1-05'), right: S('b1-04') }, // Scan 004
+  { left: S('b1-07'), right: { src: S('b1-06'), fit: 'fit' } }, // Scan 005
+  { left: S('b1-09'), right: S('b1-08'), turn: 90 }, // Scan 006
+  { left: S('b1-11'), right: S('b1-10'), turn: 90 }, // Scan 007
+  { left: { src: S('b1-13'), fit: 'fit' }, right: S('b1-12') }, // Scan 008
+  { left: S('b1-15'), right: S('b1-14'), turn: 90 }, // Scan 009
+  { left: S('b1-17'), right: S('b1-16') }, // Scan 010
+  { left: S('b1-19'), right: { src: S('b1-18'), fit: 'fit' } }, // Scan 011
+  { left: S('b1-21'), right: S('b1-20') }, // Scan 012
+  { left: S('b1-23'), right: S('b1-22') }, // Scan 013
+  { right: S('b1-24'), turn: 90 }, // Scan 014
+  { left: S('b1-26'), right: S('b1-25'), turn: 90 }, // Scan 015
+  { left: S('b1-28'), right: S('b1-27'), turn: 90 }, // Scan 016
+  { left: S('b1-30'), right: S('b1-29'), turn: 90 }, // Scan 017
+  { left: S('b1-32'), right: S('b1-31'), turn: 90 }, // Scan 018
+  { right: S('b1-33'), turn: 90 }, // Scan 019
+  { left: S('b1-35'), right: S('b1-34'), turn: 90 }, // Scan 020
+  { left: S('b1-37'), right: S('b1-36'), turn: 90 }, // Scan 021
+  { left: S('b1-39'), right: S('b1-38'), turn: 90 }, // Scan 022
+  { right: S('b1-40') }, // Scan 023
+  { left: S('b1-42'), right: S('b1-41'), turn: 90 }, // Scan 024
+  { left: S('b1-44'), right: S('b1-43'), turn: 90 }, // Scan 025
+  { left: S('b1-45'), turn: 90 }, // Scan 026
+  { left: S('b1-47'), right: S('b1-46'), turn: 90 }, // Scan 027
+  { left: S('b1-49'), right: S('b1-48'), turn: 90 }, // Scan 028
+  { left: S('b1-51'), right: S('b1-50'), turn: 90 }, // Scan 029
+  { left: S('b1-53'), right: S('b1-52'), turn: 90 }, // Scan 030
+  { right: { src: S('b1-54'), fit: 'fit' }, turn: 90 }, // Scan 032
+];
+const B2 = [
+  {  },
+  { left: { src: S('b2-02'), fit: 'fit' }, right: S('b2-01') }, // Scan 034
+  { left: S('b2-04'), right: S('b2-03'), turn: 90 }, // Scan 035
+  { left: S('b2-06'), right: S('b2-05') }, // Scan 036
+  { left: S('b2-08'), right: S('b2-07') }, // Scan 038
+  { left: S('b2-10'), right: S('b2-09'), turn: 90 }, // Scan 039
+  { left: S('b2-12'), right: S('b2-11') }, // Scan 042
+  { right: S('b2-13') }, // Scan 043
+  { left: { src: S('b2-14'), fit: 'fit' } }, // Scan 044
+  { right: { src: S('b2-15'), fit: 'fit' } }, // Scan 045
+  { left: S('b2-16') }, // Scan 046
+  { left: { src: S('b2-17'), fit: 'fit' } }, // Scan 047
+  { right: S('b2-18'), turn: 90 }, // Scan 048
+  { right: S('b2-19') }, // Scan 049
+  { right: S('b2-20'), turn: 90 }, // Scan 050
+  { left: { src: S('b2-21'), fit: 'fit' } }, // Scan 051
+  { right: S('b2-22'), turn: 90 }, // Scan 052
+  { left: S('b2-23'), turn: 90 }, // Scan 053
+];
+const B3 = [
+  { right: S('b3-03') },
+  { left: S('b3-05'), right: S('b3-04'), turn: 90 }, // Scan 056
+  { left: S('b3-07'), right: S('b3-06'), turn: 90 }, // Scan 060
+  { left: { src: S('b3-08'), fit: 'fit' }, right: S('b3-09') }, // Scan 061
+  { left: S('b3-10'), right: S('b3-11') }, // Scan 062
+  { left: S('b3-13'), right: S('b3-12') }, // Scan 063
+  { left: S('b3-14'), right: S('b3-15') }, // Scan 064
+  { left: { src: S('b3-17'), fit: 'fit' }, right: S('b3-16') }, // Scan 065
+  { left: S('b3-18'), right: S('b3-19') }, // Scan 066
+  { left: S('b3-20'), right: S('b3-21') }, // Scan 067
+  { left: S('b3-22'), right: S('b3-23') }, // Scan 068
+  { right: S('b3-24') }, // Scan 069
+  { right: S('b3-25') }, // Scan 070
+  { right: S('b3-26') }, // Scan 071
+  { right: S('b3-27') }, // Scan 072
+  { left: S('b3-28'), turn: 90 }, // Scan 073
+  { left: S('b3-29'), turn: -90 }, // Scan 074
+  { left: S('b3-31'), right: S('b3-30'), turn: 90 }, // Scan 075
+  { left: S('b3-32'), turn: 90 }, // Scan 076
+  { left: S('b3-33') }, // Scan 078
 ];
 // Reihenfolge = Stapel von oben nach unten. color = Einband, cover = Scans von Titel und Innenseite (sonst Titel als Schrift).
 export const SKETCH_BOOKS = [
-  { title: 'Sketchbook 2026', color: '#b8441f', cover: { front: sb('cover'), inside: sb('inside') }, spreads: SKETCH_SPREADS },
-  { title: 'Sketchbook II', color: '#a23b2a', spreads: [] },
-  { title: 'Sketchbook III', color: '#2f4858', spreads: [] },
+  { title: 'Sketchbook 2026', color: '#b8441f', cover: { front: S('b3-01'), inside: S('b3-02') }, spreads: B3 },
+  { title: 'Skizzenbuch', color: '#2e2d2b', spreads: B1 },
+  { title: 'Notizen & Skizzen', color: '#171717', spreads: B2 },
 ];
 
 export const SECTIONS = {
@@ -164,8 +232,11 @@ export const SECTIONS = {
     html: '<p>Das Fenster zeigt das aktuelle Wetter und die Tageszeit in Zürich (Open-Meteo API).</p>',
   },
   cat: {
-    label: 'Schläft … streicheln?',
+    label: 'Hope · Sibirische Waldkatze – streicheln?',
+    name: 'Hope',
+    breed: 'Sibirische Waldkatze',
     nav: false,
+    outline: false, // Umriss scheint durchs Fell; Hover zeigt nur Name und Zeigehand
     title: null,
   },
   lamp: {

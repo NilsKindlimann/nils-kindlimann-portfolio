@@ -1,6 +1,8 @@
 // Einstieg: Renderer, Szene, Interaktion (Hover/Klick/Tastatur), Panels.
 import { createLiveSite } from './live-site.js';
 import { createFakeOs } from './fake-os.js';
+import { createFakeIos } from './fake-ios.js';
+import { createCables } from './models/cables.js';
 import { loadVideos, petCat } from './api.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -107,6 +109,7 @@ if (blender) {
 }
 const { objects, interactive, desk, lampLight } = buildScene(scene, models);
 const layouter = createLayouter(objects, desk);
+const cables = createCables(scene, objects, desk);
 if (decor) {
   // Deko aus Blender ersetzt die Platzhalter im Raum (Tür, Sideboard, Teppich)
   for (const o of scene.getObjectByName('room').userData.placeholders) o.removeFromParent();
@@ -174,8 +177,8 @@ function setHover(obj) {
   if (hovered === obj) return;
   hovered?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base; });
   hovered = obj;
-  if (outline) outline.selectedObjects = outlineMeshes(obj);
-  obj?.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base + 0.15; });
+  if (outline) outline.selectedObjects = obj && SECTIONS[obj.userData.id].outline !== false ? outlineMeshes(obj) : [];
+  if (obj && SECTIONS[obj.userData.id].outline !== false) obj.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base + 0.15; });
   canvas.style.cursor = obj ? HAND : '';
   nav.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', obj?.userData.id === b.dataset.id));
   label.textContent = obj ? SECTIONS[obj.userData.id].label : '';
@@ -376,7 +379,42 @@ $('#fb-sub').addEventListener('click', () => {
 const liveSite = createLiveSite(camera, objects.monitor);
 const monitorScreen = objects.monitor.getObjectByName('screen');
 const screenCursor = createScreenCursor(monitorScreen);
-const fakeOs = createFakeOs(camera, objects.macbook, { onContact: () => openContact() });
+const fakeOs = createFakeOs(camera, objects.macbook, { onGo: (id) => activate(byId(id)) });
+// iOS auf dem iPhone (echtes HTML in der Nahansicht): Apps bleiben im Handy, Kontakt = Nachrichten-App
+const fakeIos = createFakeIos(camera, objects.phone, {
+  onPet: async () => {
+    if (objects.cat.userData.pet() === false) return false;
+    return true;
+  },
+  snapshot: () => Promise.resolve(snapshot()),
+  onInteract: () => hintTouched('phone'),
+});
+// Bild der Szene aus der Übersicht (Sucher und Foto der Kamera-App): kleines eigenes Renderziel,
+// damit es nur einen Bruchteil eines normalen Bildes kostet
+const snapRT = new THREE.WebGLRenderTarget(390, 520, { samples: 2 });
+const snapPx = new Uint8Array(390 * 520 * 4);
+const snapCanvas = document.createElement('canvas');
+snapCanvas.width = 390;
+snapCanvas.height = 520;
+function snapshot() {
+  const o = overview();
+  const cam = camera.clone();
+  cam.position.copy(o.pos);
+  cam.fov = o.fov;
+  cam.aspect = 390 / 520;
+  cam.updateProjectionMatrix();
+  cam.lookAt(o.target);
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(snapRT);
+  renderer.render(scene, cam);
+  renderer.readRenderTargetPixels(snapRT, 0, 0, 390, 520, snapPx);
+  renderer.setRenderTarget(prev);
+  const ctx = snapCanvas.getContext('2d');
+  const img = ctx.createImageData(390, 520);
+  for (let y = 0; y < 520; y++) img.data.set(snapPx.subarray((519 - y) * 390 * 4, (520 - y) * 390 * 4), y * 390 * 4); // Zeilen von unten nach oben
+  ctx.putImageData(img, 0, 0);
+  return snapCanvas.toDataURL('image/jpeg', 0.85);
+}
 // Monitor: Klick auf die Seite öffnet die Website, Tab-Wechsel aktualisiert die Leiste
 objects.monitor.userData.onAction = (type, v) => {
   if (type === 'link' && v) window.open(v, '_blank', 'noopener');
@@ -384,7 +422,6 @@ objects.monitor.userData.onAction = (type, v) => {
 objects.monitor.userData.onChange = () => updateSub();
 // Aktionen aus den Handy-Apps
 objects.phone.userData.onAction = (type, v) => {
-  if (type === 'link' && v) window.open(v, '_blank', 'noopener');
   if (type === 'section') activate(byId(v));
   if (type === 'contact') openContact();
   if (type === 'cat') objects.cat.userData.pet();
@@ -406,15 +443,18 @@ function toast(text) {
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.pet = () => {
   if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
-  petCat().then((n) => n && toast(`🐾 Schon ${n.toLocaleString('de-CH')}× gestreichelt`));
+  const { name, breed } = SECTIONS.cat;
+  petCat().then((n) => toast(n ? `🐾 ${name} (${breed}) · schon ${n.toLocaleString('de-CH')}× gestreichelt` : `🐾 ${name} · ${breed}`));
   return true;
 };
 
 // Kontakt: Chat im Stil der Nachrichten-App (src/chat.js), geöffnet vom MacBook, Handy oder Info-Panel
 const contactDlg = $('#contact');
 const chat = createChat(contactDlg);
+// Kontakt läuft im Handy: hinfliegen und die Nachrichten-App öffnen (das Popup bleibt nur als Rückfall)
 function openContact() {
-  chat.open();
+  if (focused !== objects.phone) activate(objects.phone);
+  fakeIos.openMessages();
 }
 contactDlg.addEventListener('click', (e) => {
   if (e.target === contactDlg || e.target.closest('[data-close]')) contactDlg.close();
@@ -532,7 +572,7 @@ function updateSub() {
   if (focused === objects.sketchbook) {
     const { label, n, book, books } = objects.sketchbook.userData.pageInfo();
     sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${label} / ${n}`;
-  } else if (focused === objects.phone) sub = 'Apps antippen';
+  } else if (focused === objects.phone) sub = 'Wischen und Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
   $('#fb-sub').textContent = sub;
@@ -554,6 +594,7 @@ async function activate(obj) {
   setHover(null);
   label.classList.remove('show');
   document.body.classList.add('is-focused');
+  document.body.dataset.focus = obj.userData.id; // z. B. Handy: eigener Home-Balken statt «nach oben wischen»
   hint.textContent = SECTIONS[id].label;
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.id === id ? 'true' : 'false'));
   const s = SECTIONS[id];
@@ -579,6 +620,7 @@ async function back() {
   ghint.hide();
   lookMode.reset(); // zurück am Tisch: Blick wieder nach vorn (Gyro nimmt die aktuelle Haltung als Mitte)
   document.body.classList.remove('is-focused');
+  delete document.body.dataset.focus;
   hint.textContent = 'Klick auf einen Gegenstand auf dem Tisch';
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
   await rig.fly(overview(), 0.9);
@@ -861,6 +903,7 @@ async function loadWeather() {
 function applyWeather() {
   objects.window.userData.setWeather(weather);
   objects.phone.userData.setWeather(weather);
+  fakeIos.setWeather(weather);
   updateLighting();
   updateWeatherChip();
   if (!card.hidden) renderWeatherCard();
@@ -882,26 +925,55 @@ loadWeather().then(() => {
 setInterval(loadWeather, 15 * 60 * 1000);
 setInterval(updateLighting, 60 * 1000);
 
-// ---------- Visitenkarte: mit Wischen/Ziehen drehen (mit Schwung), landet flach auf einer Seite ----------
-const spin = { a: 0, v: 0, lift: 0, drag: null };
-function flipCard() { spin.v = -14; } // beim Öffnen einmal Schwung geben
+// ---------- Visitenkarte: frei um alle Achsen drehen (mit Schwung), bleibt liegen, wo man sie loslässt ----------
+// Ziehen nach links/rechts dreht um die Hochachse der Kamera, nach oben/unten um ihre Querachse.
+// Der Schwung (Winkelgeschwindigkeit in Weltkoordinaten) läuft sanft aus. Ohne Fokus legt sich die Karte
+// wieder flach mit der Vorderseite nach oben hin.
+const spin = { w: new THREE.Vector3(), lift: 0, drag: null, intro: 1 };
+const _q = new THREE.Quaternion();
+const _pq = new THREE.Quaternion();
+const _axis = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const FLAT = new THREE.Quaternion();
+const _zAxis = new THREE.Vector3(0, 0, 1);
+function flipCard() {
+  // beim Öffnen einmal ganz um die Längsachse drehen, landet mit der Vorderseite oben
+  spin.w.set(0, 0, 0);
+  spin.intro = 0;
+}
 canvas.addEventListener('pointerdown', (e) => {
   if (focused !== objects.card) return;
-  spin.drag = { x: e.clientX, t: performance.now(), moved: 0 };
+  spin.drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+  spin.w.set(0, 0, 0); // festhalten
+  spin.intro = 1;
 });
 addEventListener('pointermove', (e) => {
   const d = spin.drag;
   if (!d) return;
+  const card = objects.card.getObjectByName('card');
+  if (!card) return;
   const now = performance.now();
   const dx = e.clientX - d.x;
+  const dy = e.clientY - d.y;
   const step = Math.max(0.008, (now - d.t) / 1000);
-  d.x = e.clientX;
-  d.t = now;
-  d.moved += Math.abs(dx);
-  const da = -dx * 0.013; // nach rechts wischen = rechte Kante geht runter
-  spin.a += da;
-  spin.v = da / step;
+  Object.assign(d, { x: e.clientX, y: e.clientY, t: now });
+  d.moved += Math.hypot(dx, dy);
+  const k = 0.011; // Bogenmass pro Pixel
+  camera.matrixWorld.extractBasis(_right, _up, _axis);
+  _axis.copy(_up).multiplyScalar(dx * k).addScaledVector(_right, dy * k); // Drehachse in Weltkoordinaten
+  const angle = _axis.length();
+  if (angle < 1e-6) return;
+  rotateCardWorld(card, _axis.clone().divideScalar(angle), angle);
+  spin.w.copy(_axis).divideScalar(step).clampLength(0, 18);
 });
+function rotateCardWorld(card, axis, angle) {
+  // Drehung in Weltkoordinaten in das Koordinatensystem der Karte umrechnen
+  card.parent.getWorldQuaternion(_pq);
+  _q.setFromAxisAngle(axis, angle);
+  _q.premultiply(_pq.clone().invert()).multiply(_pq);
+  card.quaternion.premultiply(_q).normalize();
+}
 function endSpin() {
   if (spin.drag?.moved > 6) { swiped = true; setTimeout(() => { swiped = false; }, 0); hintTouched('card'); }
   spin.drag = null;
@@ -912,19 +984,20 @@ function updateCard(dt) {
   const card = objects.card.getObjectByName('card');
   if (!card) return;
   const on = focused === objects.card;
-  if (!spin.drag) {
-    spin.a += spin.v * dt;
-    spin.v *= Math.exp(-dt * 2.2);
-    if (Math.abs(spin.v) < 1.5) {
-      // ausrollen auf die nächste Seite (offen: Vorder- oder Rückseite, zu: immer Vorderseite)
-      const unit = on ? Math.PI : Math.PI * 2;
-      const goal = Math.round(spin.a / unit) * unit;
-      spin.a += (goal - spin.a) * (1 - Math.exp(-dt * 6));
-      spin.v *= Math.exp(-dt * 6);
-    }
+  if (spin.intro < 1 && !spin.drag) {
+    spin.intro = Math.min(1, spin.intro + dt / 1.1);
+    const e = 1 - (1 - spin.intro) ** 3;
+    card.quaternion.setFromAxisAngle(_zAxis, -Math.PI * 2 * e);
+  } else if (!spin.drag) {
+    const speed = spin.w.length();
+    if (speed > 1e-3) rotateCardWorld(card, _axis.copy(spin.w).divideScalar(speed), speed * dt);
+    spin.w.multiplyScalar(Math.exp(-dt * (on ? 2.4 : 6))); // sanft auslaufen, dann ruhig halten
+    if (!on) card.quaternion.slerp(FLAT, 1 - Math.exp(-dt * 5)); // ohne Fokus: wieder flach, Vorderseite oben
   }
-  spin.lift += ((on ? 0.05 : 0) - spin.lift) * (1 - Math.exp(-dt * 6)); // angehoben, damit sie beim Drehen nicht in den Tisch taucht
-  card.rotation.z = spin.a;
+  // Angehoben, damit die Karte beim Drehen nicht in den Tisch taucht (halbe Diagonale ≈ 5 cm);
+  // beim Hover schwebt sie leicht, wie das iPhone.
+  const goal = on ? 0.065 : hovered === objects.card ? 0.012 : 0;
+  spin.lift += (goal - spin.lift) * (1 - Math.exp(-dt * 6));
   card.position.y = spin.lift;
 }
 
@@ -992,7 +1065,7 @@ const nearEl = (sel, dy) => () => {
 const HINTS = {
   card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.66)],
   sketchbook: () => ['swipe', `${touchWord}: weiter`, atScreen(0.5, 0.76)],
-  phone: () => ['tap', `App ${tapWord}`, atScreen(0.5, 0.42)],
+  // Handy: kein eigener Hinweis, der Sperrbildschirm zeigt «nach oben wischen» (src/fake-ios.js)
   macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
   // Handy: Tabs sind zu klein, gewechselt wird über die Zeile in der Leiste unten
   monitor: () => (isMobileLayout() ? ['tap', 'Tab wechseln', nearEl('#fb-sub', -54)] : ['tap', `Tab ${tapWord}`, atScreen(0.5, 0.3)]),
@@ -1152,6 +1225,8 @@ renderer.setAnimationLoop(() => {
     else { screenCursor.hide(); canvas.style.cursor = focused ? '' : hovered ? HAND : ''; }
   }
   fakeOs.update(dt, focused === objects.macbook);
+  fakeIos.update(dt, focused === objects.phone);
+  cables.update(dt);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
   updateCard(dt);
   lookMode.update(dt);

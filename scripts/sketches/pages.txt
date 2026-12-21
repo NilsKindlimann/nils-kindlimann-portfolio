@@ -1,0 +1,162 @@
+# Scan+Hälfte  Drehung(Grad gegen Uhrzeiger, PIL)  ;  x = weglassen (leer / privat / nicht eigene Arbeit)
+# Buch 1: weisses Skizzenbuch
+001T -90
+001B x
+003T -90
+003B 180
+004T -90
+004B -90
+005T 0
+005B -90
+006T 0
+006B 0
+007T 0
+007B 0
+008T -90
+008B 0
+009T 0
+009B 0
+010T -90
+010B -90
+011T 0
+011B -90
+012T -90
+012B -90
+013T -90
+013B -90
+014T 0
+014B x
+015T 0
+015B 180
+016T 0
+016B 0
+017T 0
+017B 180
+018T 0
+018B 0
+019T 0
+019B x
+020T 0
+020B 0
+021T 0
+021B 0
+022T 0
+022B 0
+023T x
+023B 90
+024T 0
+024B 0
+025T 0
+025B 0
+026T x
+026B 0
+027T 0
+027B 0
+028T 0
+028B 0
+029T 0
+029B 0
+030T 0
+030B 0
+032S 0
+# Buch 2: Moleskine (creme)
+034T -90
+034B 0
+035T 0
+035B 0
+036T -90
+036B -90
+038T -90
+038B -90
+039T 0
+039B 0
+040T -90 privat
+040B 180 privat
+041T 90 privat
+041B 90 privat
+042T -90
+042B -90
+043T -90
+043B x
+044T 0
+044B 90 privat
+045T 0
+045B -90 privat
+046T x
+046B -90
+047T 0
+047B 90 privat
+048T 0
+048B x
+049S 90
+050T 0
+050B x
+051T 0
+051B 90 privat
+052T 0
+052B x
+053T 0 privat
+053B 0
+# Buch 3: Sketchbook 2026 (orange)
+055T 0 useronly
+055B 90 cover-front
+054T 0 collage
+054B 90 title
+056T 0
+056B 0
+059T x
+059B x
+060T 0
+060B 0
+061T 0
+061B 90
+062T 90
+062B 90
+063T -90
+063B -90
+064T 90
+064B 90
+065T -90
+065B 180
+066T 90
+066B 90
+067T 90
+067B 90
+068T 90
+068B 90
+069T x
+069B 90
+070T x
+070B 90
+071T x
+071B 90
+072T x
+072B 90
+073T x
+073B 0
+074T x
+074B 180
+075T 0
+075B 180
+076T x
+076B 0
+077T x
+077B 90 useronly
+078T 90
+078B 90 useronly
+# Notizbuch liniert (To-dos)
+079T x
+079B 90 privat
+080T x
+080B 90 privat
+081T x
+081B 90 privat
+083T x
+083B 90 privat
+084T -90 privat
+084B 180 privat
+085T 90 privat
+085B 90 privat
+086T -90 privat
+086B 0
+087S 0

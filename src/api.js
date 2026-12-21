@@ -33,6 +33,12 @@ export async function getCaptcha() {
   return r.ok && r.data.token ? r.data : null;
 }
 
+// Wie oft die Katze schon gestreichelt wurde (oder null)
+export async function getCatCount() {
+  const r = await request('/cat', { timeout: 4000 });
+  return r.ok ? r.data.pets : null;
+}
+
 // Katze streicheln: gibt die neue Gesamtzahl zurück (oder null)
 export async function petCat() {
   const r = await request('/cat/pet', { method: 'POST', timeout: 4000 });

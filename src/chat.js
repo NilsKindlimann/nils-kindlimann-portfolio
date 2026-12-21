@@ -5,7 +5,14 @@ import { sendContact, getCaptcha } from './api.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export function createChat(dialog) {
+// root = <dialog> (Popup) oder ein beliebiges Element (z. B. die Nachrichten-App im Handy).
+// isOpen sagt, ob die Unterhaltung gerade sichtbar ist (dann bekommt das Eingabefeld den Fokus).
+export function createChat(root, { isOpen } = {}) {
+  const dialog = root;
+  const modal = root.tagName === 'DIALOG';
+  const visible = () => (isOpen ? isOpen() : dialog.open);
+  // Auf Touch-Geräten nicht von selbst fokussieren, sonst springt die Tastatur auf
+  const autoFocus = () => visible() && matchMedia('(hover: hover)').matches && input.focus({ preventScroll: true });
   const log = dialog.querySelector('.chat-log');
   const form = dialog.querySelector('.chat-input');
   const input = form.elements.text;
@@ -44,7 +51,7 @@ export function createChat(dialog) {
     input.placeholder = placeholder;
     input.inputMode = type === 'email' ? 'email' : type === 'number' ? 'numeric' : 'text';
     input.autocomplete = type === 'email' ? 'email' : next === 'name' ? 'name' : 'off';
-    if (dialog.open) input.focus();
+    autoFocus();
   }
 
   async function askCaptcha(intro = 'Kurzer Check, dass du kein Bot bist:') {
@@ -141,8 +148,8 @@ export function createChat(dialog) {
   return {
     open() {
       if (step === 'done' || !log.children.length) start();
-      dialog.showModal();
-      input.focus();
+      if (modal) dialog.showModal();
+      autoFocus();
     },
   };
 }
