@@ -12,12 +12,14 @@ Ein interaktives 3D-Portfolio aus der Ich-Perspektive am eigenen Schreibtisch. J
 
 | Objekt (Skizze) | Inhalt | Interaktion |
 |---|---|---|
-| Monitor | Portfolio-Arbeiten & Websites | Screen zeigt Projektliste (aus Datenbank), Klick → Detail, Link live |
-| MacBook | Skillset & CV | Screen mit Skills, Lebenslauf, CV-Download (PDF) |
-| Smartphone | Kontakt & Socials | Kontaktformular (Node.js → PostgreSQL), Social-Links |
-| Skizzenbücher | Fotogalerie | Blättern durch Bilder/Skizzen |
-| Visitenkarte | Kurz-Intro «Wer bin ich» | Karte dreht sich, vCard-Download |
+| Monitor | Portfolio-Arbeiten & Websites | Browser mit Tabs: echte Websites live, Videos aus der Datenbank |
+| MacBook | Skillset & CV | kleines macOS mit Lebenslauf, `skills.js`, Terminal |
+| Smartphone | Kontakt & Socials | Kontakt-Chat mit Captcha (Node.js → PostgreSQL, Mails), Instagram/LinkedIn |
+| Skizzenbücher | Galerie | drei Bücher, Doppelseiten mit echten Skizzen-Scans |
+| Visitenkarte | Kurz-Intro «Wer bin ich» | Karte mit Schwung drehen |
 | Lampe | Licht an/aus (Easter Egg, Tag/Nacht) | Toggle |
+| Fenster | Live-Wetter Zürich | Ausblick nach Jahreszeit/Wetter/Tageszeit, Vorhang ziehen |
+| Katze | Easter Egg | streicheln, Zähler über alle Besucher (DB) |
 
 ## Technik (mit Bezug zum Bewertungsraster)
 
@@ -25,22 +27,22 @@ Ein interaktives 3D-Portfolio aus der Ich-Perspektive am eigenen Schreibtisch. J
 |---|---|---|
 | HTML/CSS/JavaScript (Vite) | Oberfläche, Overlays, Responsive | +2 |
 | three.js / WebGL, glTF, gebackenes Licht aus Blender | 3D-Szene | +2 (nicht im IM besprochen) |
-| Node.js + PostgreSQL | REST-API für Projekte/Galerie, Kontaktformular speichert Nachrichten, kleines Admin zum Pflegen (Raster nennt «PHP/DB»; Node + Postgres als gleichwertiges Backend mit DB, wird im Abgabeformular erwähnt) | +5 |
-| externe APIs: Open-Meteo (Live-Wetter Zürich im Fenster, umgesetzt) + GitHub REST API (Repos auf dem Monitor) | +2 |
+| Node.js + PostgreSQL | REST-API (Videos, Kontakt, Captcha, Katzen-Zähler), Nachrichten lesen mit Admin-Token (Raster nennt «PHP/DB»; Node + Postgres als gleichwertiges Backend mit DB, wird im Abgabeformular erwähnt) | +5 |
+| externe API: Open-Meteo (Live-Wetter Zürich im Fenster) | | +2 |
 | **Summe** | | **11 → Maximum 10** |
 
-Hosting: eigener Hetzner-Server, Domain nkstudios.ch.
-Sicherheit: Zugangsdaten nur in `.env` (nicht im Repo), Prepared Statements, Validierung serverseitig, Honeypot + Rate-Limit gegen Spam, Admin geschützt.
+Hosting: eigener Hetzner-Server (Coolify), live auf https://nkstudios.ch.
+Sicherheit: Zugangsdaten nur in `.env` bzw. Coolify (nicht im Repo), Prepared Statements, Validierung serverseitig, Captcha + Honeypot + Rate-Limit gegen Spam, Nachrichten nur mit Admin-Token.
 
 ## Bewertungsraster → was wir dafür tun
 
 | Kriterium (Punkte) | Massnahmen |
 |---|---|
 | Technische Umsetzung & Tiefe (10) | saubere Modulstruktur (scene / interactions / ui / api), valides HTML, Eigenleistung im Devlog belegt |
-| Funktionalität & Zuverlässigkeit (5) | alle 6 Objekte funktionieren, Fehlerfälle abgefangen (API offline → Fallback-Daten), Tests auf Chrome/Safari/iOS |
+| Funktionalität & Zuverlässigkeit (5) | alle 8 Objekte funktionieren, Fehlerfälle abgefangen (API offline → Fallback-Daten), Tests auf Chrome/Safari/iOS |
 | UX & Usability (5) | Ladebildschirm mit Fortschritt, Hover-Labels, Zurück-Button + Esc, Formular-Feedback (Erfolg/Fehler), Tastaturbedienung, `prefers-reduced-motion`, 2D-Fallback ohne WebGL |
-| Aufwand & Projekttiefe (10) | eigene Blender-Szene mit gebackenem Licht, zwei Layouts, Backend + Admin, Performance-Optimierung (Draco/KTX2) |
-| Originalität (5) | eigene Szene nach eigener Skizze, keine Vorlage, persönlicher Stil |
+| Aufwand & Projekttiefe (10) | Blender-Szene mit gebackener Verschattung, eigene Handy-Szene, zwei Layouts, Backend mit DB und Mails, Performance-Optimierung (Meshopt + WebP) |
+| Originalität (5) | eigenes Konzept nach eigener Skizze, keine Vorlage; Modelle von BlenderKit (Quellen im README), selbst ausgewählt, angeordnet und für das Web aufbereitet |
 | Komplexität Technologien (10) | siehe Tabelle oben |
 
 ## Meilensteine
@@ -59,22 +61,33 @@ Sicherheit: Zugangsdaten nur in `.env` (nicht im Repo), Prepared Statements, Val
 - [x] Idee + Skizze, Objekt-Mapping
 - [x] Repo anlegen (public)
 - [x] Vite-Projekt + three.js
-- [ ] erster Deploy (Hetzner)
+- [x] erster Deploy (Hetzner/Coolify, nkstudios.ch) – 12.12.2026
 - [x] Greybox: Tisch, Monitor, MacBook, Phone, Skizzenbücher, Visitenkarte, Lampe
 - [x] Raycasting Hover/Klick, Kamerafahrt, Overlay-System, Zurück/Esc
-- [x] Mobile-Layout (Kamera, Touch, UI)
-- [ ] Blender: Modellieren, UV, Licht backen, Export glTF
+- [x] Mobile-Layout (Kamera, Touch, Bewegungssensor/Wischen, UI)
+- [x] Blender: Modelle, Verschattung backen, Export glTF (Meshopt + WebP) – 15.12.2026
+- [x] Leichte Handy-Szene – 15./19.12.2026
 - [x] Node-API + PostgreSQL-Schema (videos, messages, counters) – 10.12.2026
-- [ ] Kontaktformular mit Validierung + Feedback
-- [ ] Admin-Seite (geschützt) zum Pflegen
-- [ ] GitHub-API-Feed auf dem Monitor
+- [x] Kontakt als Chat mit Validierung, Captcha, Mails, Feedback – 13.12.2026
 - [x] Fenster mit Live-Wetter Zürich (Open-Meteo)
 - [x] Eigenes Tisch-Layout fürs Handy (Layouts als Daten)
-- [ ] Inhalte: Projekte, CV-PDF, Fotos, Texte
-- [ ] Loader, Fallback ohne WebGL, reduced motion
-- [ ] Tests Chrome/Safari/Firefox, iOS/Android
-- [ ] README final, Screenshots, Learnings, Schwierigkeiten, Ressourcen
+- [x] Inhalte: Websites, Videos, Lebenslauf, Skizzen-Scans (Buch 1), Socials
+- [x] Loader, Fallback ohne WebGL, reduced motion
+- [x] Tests (API, Validierung, Captcha, Mailer) + Build in GitHub Actions
+- [x] README final, Screenshots, Learnings, Schwierigkeiten, Ressourcen – 21.12.2026
+- [x] Alle Skizzenbücher neu gescannt, automatisch zugeschnitten, 3 Bücher (Doppelseiten wie im Original) – 21.12.2026
+- [x] iOS im iPhone und macOS-Überarbeitung nach Apple HIG, keine Sackgassen – 21.12.2026
+- [x] Quest «Wo ist Hope?» (Handy → Katze → Visitenkarte → Terminal) – 21.12.2026
+- [x] Gästebuch: Notizblock zum Zeichnen, Pinnwand, Freigabe über `/admin.html` – 21.12.2026
+- [ ] Inhalte statt Platzhalter: Visitenkarte, Reels, Foto von Hope, Jahre im CV, Belohnung der Quest
+- [ ] `ADMIN_TOKEN` in Coolify setzen, Tabelle `notes` nach dem ersten Deploy prüfen
+- [ ] Test auf echtem iPhone (`?debug`) und in Firefox/Android
 - [ ] Moodle «Abgabe Projektarbeit» aktiv abgeben
+
+**Gestrichen** (bewusst, Stand 21.12.2026): GitHub-API-Feed auf dem Monitor, Admin-Seite zum Pflegen der Inhalte (gebaut wurde nur die Freigabe fürs Gästebuch), Galerie aus der Datenbank, vCard- und CV-PDF-Download. Grund: Die Zeit ging in Blender-Szene, Handy-Leistung und Interaktion; das Technik-Raster ist mit Open-Meteo (API) und Node + PostgreSQL (DB) auch ohne diese Punkte erfüllt.
+
+## Stand (21.12.2026)
+M0–M3 erledigt, M4 grösstenteils (Feinschliff, Quest, Gästebuch). Feature-Freeze 02.01.2027, danach nur noch Fehler, Inhalte und Tests auf echten Geräten. Die Seite ist seit 12.12. live und wird nach jedem Merge neu ausgeliefert. Ziel: fertig vor dem 04.01.2027 (Abschluss Major Media Applications II), Abgabe spätestens 08.01.
 
 ## Entscheid Licht (M2)
 Tisch ohne Objekte backen, jedes Objekt mit eigenem gebackenem Schatten. Kein vollständiger Licht-Bake der Szene: Lampe (an/aus) und Tageslicht aus dem Wetter-Fenster bleiben dynamische Lichter, sonst passen sie nicht mehr zusammen.

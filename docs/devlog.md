@@ -2,6 +2,16 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 21.12.2026 – Quest «Wo ist Hope?», macOS nach HIG, Gästebuch, Doku
+- **Ziel:** Besucher sollen mehr erreichen als nur schauen. Die Quest verbindet die Gegenstände: Nachricht von «Unbekannt» aufs iPhone (nach 3 Objekten oder 2 Min. aktiver Zeit) → Hope streicheln und mit der Kamera-App finden (Sucher lässt sich schwenken) → Code auf der Rückseite der Visitenkarte → im MacBook-Terminal eingeben → «Geheimprojekt». Zustand in `src/quest.js`, nur `localStorage`; 11 Tests.
+- **iPhone:** Nachrichten mit Liste, Thread «Unbekannt», Mitteilung auf dem Sperrbildschirm, Banner, Badge. Die 3D-Bildfläche hat jetzt runde Ecken (vorher ragten die eckigen über den Rahmen). Kamera-Sucher nachts aufgehellt.
+- **MacBook:** gleiche Gestaltung wie das iPhone, Regel «jedes Element führt irgendwohin oder fliegt raus» (Liste in `docs/macos-audit.md`), Esc schliesst nur das Oberste, Quest-Menü mit Zurücksetzen.
+- **Gästebuch:** Notizblock mit Stiftbecher auf dem Tisch (Desktop und Handy). Gezeichnet wird per Raycast direkt in die Textur des obersten Zettels; gespeichert werden Striche (JSON, Koordinaten 0–255), nicht Pixel, damit der Server sie vollständig prüfen kann. «Ankleben» schickt die Notiz an `/api/notes` (Status `pending`, Rate-Limit, Obergrenze 300) und hängt sie sofort an die Pinnwand, aber nur auf dem eigenen Gerät. Freigabe über `/admin.html` mit `ADMIN_TOKEN`. Die zwei leeren «bald»-Rahmen sind weg (hingen hinter dem Betrachter).
+- **Arbeitsweise:** mehrere Claude-Agenten parallel mit strikter Datei-Zuteilung (Quest-Kern, iPhone, MacBook, Inhalts-Audit; danach Backend + 3D-Gästebuch), ein unabhängiger Review, Fehler daraus behoben. Quest auf Desktop und Handy mit echten Eingaben durchgespielt.
+- **Doku:** README (Quest, Gästebuch, neue Screenshots), Projektplan, Platzhalterliste im Vault.
+- **Offen:** echte Inhalte (Karte, Reels, Hope, CV-Jahre, Belohnung), SQL der Tabelle `notes` erst beim Deploy geprüft, Push (fehlende Rechte), Test auf echtem iPhone.
+- KI-Einsatz: Umsetzung mit Claude Code.
+
 ## 21.12.2026 – Skizzenbücher: Doppelseiten bleiben zusammen, kein Spalt, mehr Kontrast
 - **Ein Scan = eine Doppelseite.** Vorher wurden quer gezeichnete Seiten einzeln über das ganze Buch gezogen und von ihrer Nachbarseite getrennt. Jetzt liegen beide Seiten eines Scans nebeneinander wie im echten Buch; Zeichnungen über den Bund bleiben ganz. Das Buch dreht sich nicht (kurz ausprobiert, wieder verworfen): quer gezeichnete Seiten bleiben quer wie im echten Skizzenbuch, wichtig ist nur, dass beide Seiten eines Scans zusammenbleiben.
 - **Kein Spalt mehr im Bund:** Die Blätter sassen in der Höhe gestaffelt (bis 1 cm Abstand bei 100 Seiten) und der Deckel deutlich tiefer. Jetzt laufen die Seiten im Bund zum Rücken hinunter (Viertelkreis über 3 cm) und stossen links und rechts nahtlos aneinander; der offene Deckel liegt auf Rückenhöhe.
