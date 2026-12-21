@@ -426,6 +426,7 @@ function hopeInShot(yaw = 0) {
   const ndc = p.project(snapCamera(yaw));
   return Math.abs(ndc.x) < 0.85 && Math.abs(ndc.y) < 0.85 && ndc.z < 1;
 }
+const SNAP_LUT = Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** 0.55));
 function snapshot(yaw = 0) {
   const cam = snapCamera(yaw);
   const prev = renderer.getRenderTarget();
@@ -436,6 +437,9 @@ function snapshot(yaw = 0) {
   const ctx = snapCanvas.getContext('2d');
   const img = ctx.createImageData(390, 520);
   for (let y = 0; y < 520; y++) img.data.set(snapPx.subarray((519 - y) * 390 * 4, (520 - y) * 390 * 4), y * 390 * 4); // Zeilen von unten nach oben
+  // Handykamera hellt auf: dunkle Töne anheben, damit Hope auch nachts auf dem Foto zu sehen ist
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) { d[i] = SNAP_LUT[d[i]]; d[i + 1] = SNAP_LUT[d[i + 1]]; d[i + 2] = SNAP_LUT[d[i + 2]]; }
   ctx.putImageData(img, 0, 0);
   return snapCanvas.toDataURL('image/jpeg', 0.85);
 }
