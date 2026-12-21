@@ -228,11 +228,8 @@ function makeBook(def, idx) {
   const root = new THREE.Group();
   const tilt = new THREE.Group();
   const book = new THREE.Group();
-  const turnG = new THREE.Group(); // dreht das offene Buch, wenn quer gezeichnet wurde (wie ein echtes Buch drehen)
   root.add(tilt);
-  tilt.add(turnG);
-  turnG.add(book);
-  const turns = spreads.map((sp) => THREE.MathUtils.degToRad(sp.turn ?? 0));
+  tilt.add(book);
 
   const coverMat = std(def.color, { roughness: 0.85 });
   const back = slab(BW, BD, 0.004, 0.005, coverMat);
@@ -347,7 +344,6 @@ function makeBook(def, idx) {
     step: 0,
     k: 0,
     coverA: 0,
-    turn: 0,
     rest: null, // Ruhelage {x, y, z, rot}, läuft dem Ziel nach
     update(dt, { isOpen, target, r, hover, preload }) {
       if (isOpen || preload) load();
@@ -360,10 +356,6 @@ function makeBook(def, idx) {
       book.position.x = k * (BW / 2);
       const open = isOpen && k > 0.7;
       b.coverA = damp(b.coverA, open ? Math.PI : 0, open ? 5 : 4, dt);
-      // quer gezeichnete Doppelseite: Buch drehen und etwas kleiner, damit es ins Bild passt
-      b.turn = damp(b.turn, open ? turns[b.step] ?? 0 : 0, 4, dt);
-      turnG.rotation.y = b.turn;
-      turnG.scale.setScalar(1 - 0.36 * Math.abs(Math.sin(b.turn)));
       coverPivot.rotation.z = b.coverA;
       coverBody.position.y = (thick + EPS) * (1 + Math.cos(b.coverA)) / 2;
       const shut = b.coverA < 0.004;

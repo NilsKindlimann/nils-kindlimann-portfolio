@@ -2,6 +2,7 @@
 import { createLiveSite } from './live-site.js';
 import { createFakeOs } from './fake-os.js';
 import { createFakeIos } from './fake-ios.js';
+import { createQuest, QUEST_CODE, QUEST_TEXT } from './quest.js';
 import { createCables } from './models/cables.js';
 import { loadVideos, petCat } from './api.js';
 import * as THREE from 'three';
@@ -379,15 +380,24 @@ $('#fb-sub').addEventListener('click', () => {
 const liveSite = createLiveSite(camera, objects.monitor);
 const monitorScreen = objects.monitor.getObjectByName('screen');
 const screenCursor = createScreenCursor(monitorScreen);
-const fakeOs = createFakeOs(camera, objects.macbook, { onGo: (id) => activate(byId(id)) });
+// Quest «Wo ist Hope?» (src/quest.js): Module melden Ereignisse, die Quest schaltet Stufen weiter
+const quest = createQuest();
+{
+  const j = new URLSearchParams(location.search).get('quest');
+  if (j === 'reset') quest.reset();
+  else if (j) quest.jump(Number(j));
+}
+const fakeOs = createFakeOs(camera, objects.macbook, { onGo: (id) => activate(byId(id)), quest });
 // iOS auf dem iPhone (echtes HTML in der Nahansicht): Apps bleiben im Handy, Kontakt = Nachrichten-App
 const fakeIos = createFakeIos(camera, objects.phone, {
   onPet: async () => {
     if (objects.cat.userData.pet() === false) return false;
     return true;
   },
-  snapshot: () => Promise.resolve(snapshot()),
+  snapshot: (yaw) => Promise.resolve(snapshot(yaw)),
+  hopeInShot: (yaw) => hopeInShot(yaw),
   onInteract: () => hintTouched('phone'),
+  quest,
 });
 // Bild der Szene aus der Übersicht (Sucher und Foto der Kamera-App): kleines eigenes Renderziel,
 // damit es nur einen Bruchteil eines normalen Bildes kostet
@@ -396,7 +406,7 @@ const snapPx = new Uint8Array(390 * 520 * 4);
 const snapCanvas = document.createElement('canvas');
 snapCanvas.width = 390;
 snapCanvas.height = 520;
-function snapshot() {
+function snapCamera(yaw = 0) {
   const o = overview();
   const cam = camera.clone();
   cam.position.copy(o.pos);
@@ -404,6 +414,19 @@ function snapshot() {
   cam.aspect = 390 / 520;
   cam.updateProjectionMatrix();
   cam.lookAt(o.target);
+  cam.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), yaw); // Sucher schwenken (Wischen in der Kamera-App)
+  cam.updateMatrixWorld();
+  return cam;
+}
+// Ist Hope auf dem Foto der Kamera-App? Ihr Mittelpunkt muss gut im Bild liegen.
+// (Kein Verdeckungstest: das Blender-Modell der Katze hängt nicht unter objects.cat, und auf dem Tisch verdeckt sie nichts.)
+function hopeInShot(yaw = 0) {
+  const p = new THREE.Box3().setFromObject(objects.cat).getCenter(new THREE.Vector3());
+  const ndc = p.project(snapCamera(yaw));
+  return Math.abs(ndc.x) < 0.85 && Math.abs(ndc.y) < 0.85 && ndc.z < 1;
+}
+function snapshot(yaw = 0) {
+  const cam = snapCamera(yaw);
   const prev = renderer.getRenderTarget();
   renderer.setRenderTarget(snapRT);
   renderer.render(scene, cam);
@@ -443,6 +466,7 @@ function toast(text) {
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.pet = () => {
   if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
+  quest.emit('pet');
   const { name, breed } = SECTIONS.cat;
   petCat().then((n) => toast(n ? `🐾 ${name} (${breed}) · schon ${n.toLocaleString('de-CH')}× gestreichelt` : `🐾 ${name} · ${breed}`));
   return true;
@@ -492,6 +516,53 @@ addEventListener('keydown', (e) => {
     objects.cat.userData.pet();
   }
 });
+
+// ---------- Quest «Wo ist Hope?» auf dem Schreibtisch ----------
+// Zählt nur aktive Zeit: Tab sichtbar und in den letzten 20 s eine Eingabe (Zeiger, Touch, Taste, Rad).
+// Capture auf window, damit auch Eingaben in den HTML-Oberflächen (MacBook, iPhone) zählen.
+let lastInput = -Infinity;
+for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+  addEventListener(t, () => { lastInput = performance.now(); }, { capture: true, passive: true });
+}
+const visitorActive = () => document.visibilityState === 'visible' && performance.now() - lastInput < 20000;
+const QUEST_NOTICE = { title: QUEST_TEXT.sender, text: 'Hey, sorry für die fremde Nummer 🙈' };
+// Erinnerung in Stufe 1: alle 45 s aktive Zeit ein leises Brummen, höchstens 3×, nicht in der Handy-Nahansicht
+const questNag = { t: 0, n: 0 };
+function buzzPhone() {
+  objects.phone.userData.buzz?.();
+  navigator.vibrate?.([70, 60, 70]);
+}
+quest.on(({ stage, reason }) => {
+  // Zustand: gilt immer, auch beim Laden ('restore') und Zurücksetzen
+  objects.card.getObjectByName('card')?.userData.setQuestCode?.(stage >= 2 ? QUEST_CODE : null);
+  objects.phone.userData.setNotice?.(stage === 1 ? QUEST_NOTICE : null);
+  questNag.t = 0;
+  questNag.n = 0;
+  if (reason === 'restore' || reason === 'reset') return;
+  // Effekte: nur bei einem echten Wechsel
+  if (stage === 1) {
+    buzzPhone();
+    if (focused !== objects.phone) toast(`📱 Neue Nachricht von ${QUEST_TEXT.sender}`);
+  }
+  if (stage === 3) {
+    petLocal(); // nur die Animation, zählt nicht als Streicheln
+    party = Math.max(party, 4);
+    setLamp(true);
+    toast('🧡 Hope ist gefunden. Danke!');
+  }
+});
+function updateQuest(dt) {
+  if (!visitorActive()) return;
+  quest.emit('tick', { dt });
+  if (quest.stage !== 1 || focused === objects.phone) { questNag.t = 0; return; }
+  questNag.t += dt;
+  if (questNag.t >= 45 && questNag.n < 3) {
+    questNag.t = 0;
+    questNag.n++;
+    buzzPhone();
+    toast(`📱 ${QUEST_TEXT.sender}: Bist du noch da?`);
+  }
+}
 
 // ---------- Mobile: Wisch-Tour ----------
 // Reihenfolge der Tour. Die Lampe ist kein Inhalt, sie hat oben einen eigenen Button.
@@ -589,6 +660,7 @@ async function activate(obj) {
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
   if (focused === obj) return;
+  quest.emit('open', { id });
   stopPulse();
   focused = obj;
   setHover(null);
@@ -937,6 +1009,9 @@ const _right = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const FLAT = new THREE.Quaternion();
 const _zAxis = new THREE.Vector3(0, 0, 1);
+const _cardPos = new THREE.Vector3();
+const _cardN = new THREE.Vector3();
+const _q2 = new THREE.Quaternion();
 function flipCard() {
   // beim Öffnen einmal ganz um die Längsachse drehen, landet mit der Vorderseite oben
   spin.w.set(0, 0, 0);
@@ -996,6 +1071,16 @@ function updateCard(dt) {
   }
   // Angehoben, damit die Karte beim Drehen nicht in den Tisch taucht (halbe Diagonale ≈ 5 cm);
   // beim Hover schwebt sie leicht, wie das iPhone.
+  // Quest: Rückseite zeigt zur Kamera (einmal pro Nahansicht melden)
+  if (!on) spin.sawBack = false;
+  else if (!spin.sawBack && spin.intro >= 1) {
+    card.getWorldPosition(_cardPos);
+    _cardN.set(0, -1, 0).applyQuaternion(card.getWorldQuaternion(_q2));
+    if (_cardN.dot(_cardPos.sub(camera.position).negate().normalize()) > 0.5) {
+      spin.sawBack = true;
+      quest.emit('card');
+    }
+  }
   const goal = on ? 0.065 : hovered === objects.card ? 0.012 : 0;
   spin.lift += (goal - spin.lift) * (1 - Math.exp(-dt * 6));
   card.position.y = spin.lift;
@@ -1198,6 +1283,7 @@ let elapsed = 0;
 renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   elapsed += dt;
+  updateQuest(dt);
   layouter.update(dt);
   objects.window.userData.update(dt);
   for (const o of Object.values(objects)) o.userData.tick?.(dt, elapsed, { focused: focused === o, hovered: hovered === o });
@@ -1263,5 +1349,8 @@ requestAnimationFrame(() => {
 });
 
 // Test-Hook für Entwicklung
-window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick };
+// Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden
+quest.restore();
+
+window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, hopeInShot, snapCamera };
 if (import.meta.env.DEV) import('./dev-export.js').then((m) => m.installSceneExport(window.__portfolio));

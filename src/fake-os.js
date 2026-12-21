@@ -1,11 +1,13 @@
 // Kleines macOS auf dem MacBook-Bildschirm (Nahansicht): HTML wird wie die Websites auf dem
 // Monitor perspektivisch auf den Bildschirm gelegt, also echte Klicks, scharfe Schrift und
-// verschiebbare Fenster. Aufbau nach dem Screen-Prop «Edu Zone» (Add Movie Prop): Menüleiste,
-// Fenster mit Ampel, Dock mit Vergrösserung. Inhalte kommen aus content.js (SKILLS, CV).
+// verschiebbare Fenster. Gleiche Gestaltung wie das iPhone (fake-ios.js): Systemschrift, Blau
+// #007aff, dieselben Nachrichten-Blasen. Regel: jedes sichtbare Element tut etwas, jedes Fenster
+// und jedes Menü hat einen Weg zurück (Ampel, Esc, Klick daneben). Übersicht: docs/macos-audit.md
 import * as THREE from 'three';
 import { homography, cssMatrix, unproject, screenCorners } from './homography.js';
 import { SKILLS, CV, LINKS, VIDEOS, SITES } from './content.js';
 import { createChat } from './chat.js';
+import { QUEST_TEXT } from './quest.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -15,9 +17,10 @@ const ICON = {
   code: '<svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"/></svg>',
   cv: '<svg viewBox="0 0 24 24" fill="none" stroke="#c25a34" stroke-width="1.8"><path d="M6 3h8l5 5v13H6z" fill="#fff"/><path d="M9 12h7M9 15.5h7M9 8.5h3"/></svg>',
   term: '<svg viewBox="0 0 24 24" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round"><path d="m5 8 4 4-4 4M12 16h7"/></svg>',
-  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6.5L20.5 7"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 4C6.8 4 3 7.3 3 11.4c0 2.3 1.2 4.3 3.1 5.7-.1 1.2-.7 2.4-1.6 3.2 1.9 0 3.6-.8 4.6-1.7 1 .3 1.9.4 2.9.4 5.2 0 9-3.3 9-7.6S17.2 4 12 4z"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="#4b5563" stroke-width="1.6"><path d="M5 7h14l-1.2 13H6.2z" fill="#e5e7eb"/><path d="M9 7V4.5h6V7M3.5 7h17"/></svg>',
   folder: '<svg viewBox="0 0 24 24"><path d="M2.5 6.5a2 2 0 0 1 2-2h5l2 2.2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#6cb8f5"/><path d="M2.5 9h19v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#8fcaf8"/></svg>',
+  secret: '<svg viewBox="0 0 24 24"><path d="M2.5 6.5a2 2 0 0 1 2-2h5l2 2.2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#f0a35e"/><path d="M2.5 9h19v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#f7c08a"/><g fill="#a4452a"><ellipse cx="12" cy="15.6" rx="2.2" ry="1.8"/><circle cx="9.3" cy="12.6" r=".9"/><circle cx="11" cy="11.6" r=".9"/><circle cx="13" cy="11.6" r=".9"/><circle cx="14.7" cy="12.6" r=".9"/></g></svg>',
   pdf: '<svg viewBox="0 0 24 24"><path d="M5 2.5h10l4.5 4.5v14.5H5z" fill="#fff" stroke="#cfd4da" stroke-width=".8"/><path d="M15 2.5V7h4.5" fill="#e5e8eb"/><rect x="7" y="14" width="10" height="4.5" rx="1" fill="#e5484d"/><text x="12" y="17.6" font-size="3.6" font-weight="700" text-anchor="middle" fill="#fff" font-family="system-ui">PDF</text></svg>',
   js: '<svg viewBox="0 0 24 24"><path d="M5 2.5h10l4.5 4.5v14.5H5z" fill="#fff" stroke="#cfd4da" stroke-width=".8"/><path d="M15 2.5V7h4.5" fill="#e5e8eb"/><rect x="7" y="13.5" width="10" height="5.5" rx="1" fill="#f7df1e"/><text x="12" y="17.8" font-size="4" font-weight="800" text-anchor="middle" fill="#1d1a17" font-family="system-ui">JS</text></svg>',
   md: '<svg viewBox="0 0 24 24"><path d="M5 2.5h10l4.5 4.5v14.5H5z" fill="#fff" stroke="#cfd4da" stroke-width=".8"/><path d="M15 2.5V7h4.5" fill="#e5e8eb"/><path d="M8 11h8M8 13.5h8M8 16h5" stroke="#9aa3ad" stroke-width="1"/></svg>',
@@ -25,23 +28,36 @@ const ICON = {
   img: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="#fff" stroke="#cfd4da" stroke-width=".8"/><path d="m5 17 4.5-5 3.5 3.5 2.5-2.5L19 17z" fill="#7fb3e6"/><circle cx="15.5" cy="9" r="1.6" fill="#f5b13d"/></svg>',
   web: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="#4a9ef0"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17" stroke="#fff" stroke-width="1" fill="none"/></svg>',
   film: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="#2b2f3a"/><path d="m10 9 5 3-5 3z" fill="#fff"/></svg>',
+  paw: '<svg width="15" height="14" viewBox="0 0 24 22" fill="currentColor"><ellipse cx="12" cy="15.5" rx="5.2" ry="4.6"/><ellipse cx="4.2" cy="9.6" rx="2.2" ry="2.7"/><ellipse cx="8.6" cy="4.6" rx="2.2" ry="2.8"/><ellipse cx="15.4" cy="4.6" rx="2.2" ry="2.8"/><ellipse cx="19.8" cy="9.6" rx="2.2" ry="2.7"/></svg>',
 };
 
-// Apps im Dock: id → Fenster
+// Apps im Dock: Fenster und App-Name (für den Punkt «läuft» unter dem Icon)
 const APPS = [
-  { id: 'files', name: 'Dateien', bg: 'linear-gradient(160deg,#6cb8f5,#2b73c8)', win: 'files' },
+  { id: 'files', name: 'Finder', bg: 'linear-gradient(160deg,#6cb8f5,#2b73c8)', win: 'files' },
   { id: 'code', name: 'Code', bg: 'linear-gradient(160deg,#2b2f3a,#12141a)', win: 'code' },
   { id: 'cv', name: 'Vorschau', bg: 'linear-gradient(160deg,#fefefe,#dbdfe3)', win: 'cv' },
   { id: 'term', name: 'Terminal', bg: 'linear-gradient(160deg,#3a3f47,#0d0f12)', win: 'term' },
   { id: 'mail', name: 'Nachrichten', bg: 'linear-gradient(160deg,#6fe27a,#22b83a)', win: 'msgs' }, // Chat mit Nils (src/chat.js)
 ];
 
-// Dateien auf dem Schreibtisch und im Finder
+// Dateien auf dem Schreibtisch und im Finder; das Geheimprojekt erscheint erst nach der Quest
 const FILES = [
   { name: 'Lebenslauf.pdf', icon: 'pdf', open: 'cv' },
   { name: 'skills.js', icon: 'js', open: 'code' },
   { name: 'Projekte', icon: 'folder', open: 'proj' },
 ];
+const SECRET = { name: 'Geheimprojekt', icon: 'secret', open: 'finale' };
+
+// Belohnung nach der Quest «Wo ist Hope?». PLATZHALTER: Nils liefert die Inhalte noch nach.
+// null = sichtbare Platzhalter-Karte, sonst Pfad unter public/ bzw. Text.
+const FINALE = {
+  video: null, // PLATZHALTER: Making-of / Behind the Scenes, z. B. 'videos/making-of.mp4'
+  poster: null, // PLATZHALTER: Standbild fürs Video, z. B. 'videos/making-of.jpg'
+  wallpaper: null, // PLATZHALTER: Hope-Hintergrundbild zum Herunterladen, z. B. 'window/hope-wallpaper.jpg'
+  note: null, // PLATZHALTER: persönliche Notiz von Nils an alle, die Hope gefunden haben
+};
+
+const DEADLINE = new Date(2027, 0, 8); // Abgabe IM5
 
 // ---------- Inhalte der Fenster ----------
 function cvHtml() {
@@ -49,7 +65,6 @@ function cvHtml() {
     <div class="cv-row"><span class="cv-when">${esc(e.when || '')}</span>
       <div><strong>${esc(e.what)}</strong><span>${e.url ? `<a href="${e.url}" target="_blank" rel="noopener">${esc(e.where)}</a>` : esc(e.where)}</span></div></div>`;
   return `
-    <div class="pv-tools"><span>Lebenslauf.pdf</span><span class="pv-page">Seite 1 von 1</span><span>100 %</span></div>
     <div class="pv-scroll"><article class="paper">
       <header><div class="cv-mark">NK</div><div><h1>${esc(CV.name)}</h1><p>${esc(CV.role)} · ${esc(CV.place)}</p></div></header>
       <p class="cv-about">${esc(CV.about)}</p>
@@ -61,7 +76,7 @@ function cvHtml() {
       <p class="cv-links"><a href="${LINKS.website}" target="_blank" rel="noopener">nkstudios.ch</a>
         <a href="${LINKS.github}" target="_blank" rel="noopener">GitHub</a>
         <a href="${LINKS.linkedin}" target="_blank" rel="noopener">LinkedIn</a>
-        <button type="button" data-contact>Nachricht schreiben</button></p>
+        <button type="button" data-mac-msg>Nachricht schreiben</button></p>
     </article></div>`;
 }
 
@@ -86,10 +101,11 @@ function codeLines() {
     `${k('export default')} nils;`,
   ];
 }
+// Seitenleiste und Tab sind echte Knöpfe: skills.js tippt den Code neu, die anderen öffnen Fenster
 const codeHtml = () => `
   <div class="ed">
-    <aside class="ed-side"><b>PORTFOLIO</b><span>▾ src</span><span class="on">${ICON.js} skills.js</span><button type="button" data-open="cv">${ICON.pdf} Lebenslauf.pdf</button><button type="button" data-open="plan">${ICON.md} Projektplan.md</button></aside>
-    <div class="ed-main"><div class="ed-tab">${ICON.js} skills.js</div>
+    <aside class="ed-side"><b>PORTFOLIO</b><button type="button" class="on" data-replay>${ICON.js} skills.js</button><button type="button" data-open="cv">${ICON.pdf} Lebenslauf.pdf</button><button type="button" data-open="plan">${ICON.md} Projektplan.md</button></aside>
+    <div class="ed-main"><button type="button" class="ed-tab" data-replay title="Neu abspielen">${ICON.js} skills.js</button>
       <pre class="ed-code">${codeLines().map((l, i) => `<div class="ln" style="--d:${i}"><em>${i + 1}</em><span>${l}</span></div>`).join('')}<span class="caret"></span></pre></div>
   </div>`;
 
@@ -98,16 +114,6 @@ const PROJECTS = [
   ...SITES.filter((s) => s.url).map((s) => ({ name: `${s.title}.webloc`, icon: 'web', title: s.title, text: `${s.sub}. Läuft live auf dem Monitor.`, img: s.img, go: 'monitor' })),
   ...VIDEOS.map((v) => ({ name: `${v.title}.mp4`, icon: 'film', title: v.title, text: `${v.tag}. ${v.text}`, img: v.img, go: 'monitor' })),
 ];
-const FOLDERS = {
-  desk: { name: 'Schreibtisch', items: () => FILES.map((f) => ({ name: f.name, icon: f.icon, open: f.open })) },
-  docs: { name: 'Dokumente', items: () => [
-    { name: 'Lebenslauf.pdf', icon: 'pdf', open: 'cv' },
-    { name: 'skills.js', icon: 'js', open: 'code' },
-    { name: 'Projektplan.md', icon: 'md', open: 'plan' },
-  ] },
-  proj: { name: 'Projekte', items: () => PROJECTS.map((p, i) => ({ name: p.name, icon: p.icon, quick: i })) },
-  trash: { name: 'Papierkorb', items: () => TRASH.map((t, i) => ({ name: t.name, icon: t.icon, trash: i })) },
-};
 // Papierkorb: kleine Geschichten statt leerer Ordner
 const TRASH = [
   { name: 'logo_final_v17_FINAL_wirklich.ai', icon: 'doc', text: 'Version 17 war es dann doch nicht. Version 23 ist das Logo, das heute auf der Visitenkarte liegt.' },
@@ -115,12 +121,6 @@ const TRASH = [
   { name: 'katze-ohne-fell.png', icon: 'img', text: 'Hope vor dem Fell-Shader. Wir reden nicht darüber.' },
   { name: 'meine-erste-website.html', icon: 'doc', text: '<marquee>Willkommen auf meiner Homepage!</marquee> – mit Besucherzähler. Ein Klassiker.' },
 ];
-const filesHtml = () => `
-  <div class="fi">
-    <aside class="fi-side"><b>Favoriten</b>${Object.entries(FOLDERS).map(([id, f]) => `<button type="button" class="fi-nav${id === 'desk' ? ' on' : ''}" data-folder="${id}">${ICON[id === 'trash' ? 'trash' : 'folder']} ${f.name}</button>`).join('')}</aside>
-    <div class="fi-grid"></div>
-  </div>`;
-const folderHtml = (id) => FOLDERS[id].items().map((f) => `<button type="button" class="fi-item"${f.open ? ` data-open="${f.open}"` : ''}${f.quick !== undefined ? ` data-quick="${f.quick}"` : ''}${f.trash !== undefined ? ` data-trash="${f.trash}"` : ''}>${ICON[f.icon] ?? ICON.doc}<span>${esc(f.name)}</span></button>`).join('');
 
 const planHtml = () => `
   <div class="pv-scroll md"><article class="paper"><h1>Projektplan</h1><p>Desk Portfolio · Interaktive Medien V · Abgabe 08.01.2027</p>
@@ -129,65 +129,124 @@ const planHtml = () => `
   </article></div>`;
 const aboutHtml = () => `
   <div class="ab"><div class="ab-logo">NK</div><h2>MacBook von Nils</h2><p>PortfolioOS 26.12</p>
-    <dl>${[['Chip', 'three.js r187 (WebGL)'], ['Speicher', '6.8 MB Szene am Handy, 11 MB am Desktop'], ['Grafik', 'Blender, gebackene Verschattung'], ['Backend', 'Node.js + PostgreSQL'], ['Seriennummer', 'IM5-HS26'], ['Kaffee', 'genug']].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
+    <dl>${[['Chip', 'three.js r187 (WebGL)'], ['Speicher', '6.8 MB Szene am Handy, 11 MB am Desktop'], ['Grafik', 'Blender, gebackene Verschattung'], ['Backend', 'Node.js + PostgreSQL'], ['Seriennummer', 'IM5-HS26'], ['Kaffee', 'genug']].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    <div class="fos-btns"><button type="button" class="fos-btn" data-open="cv">Lebenslauf</button><button type="button" class="fos-btn primary" data-mac-msg>Nils schreiben</button></div></div>`;
+// Nachrichten wie am iPhone: eine Unterhaltung mit Nils, Eingabe unten
 const msgsHtml = () => `
-  <div class="ms"><aside class="ms-side"><div class="ms-thread on"><span class="chat-avatar">NK</span><div><b>Nils Kindlimann</b><small>Schreib mir hier</small></div></div></aside>
-    <div class="ms-main"><div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
+  <div class="ms"><aside class="ms-side"><button type="button" class="ms-thread on" data-focus-chat><span class="chat-avatar">NK</span><span><b>Nils Kindlimann</b><small>Schreib mir hier</small></span></button></aside>
+    <div class="ms-main"><div class="ms-head"><span class="chat-avatar">NK</span><b>Nils Kindlimann</b></div><div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
       <form class="chat-input" novalidate><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
         <textarea name="text" rows="1" aria-label="Nachricht" placeholder="iMessage"></textarea><button type="submit" aria-label="Senden">↑</button></form></div></div>`;
-const quickHtml = () => '<div class="ql"><img alt=""><div><h3></h3><p></p><button type="button" class="ql-go">Auf dem Monitor ansehen</button></div></div>';
-const trashNoteHtml = () => '<div class="ql tn"><div><h3></h3><p></p><button type="button" class="ql-restore">Zurücklegen</button></div></div>';
+const quickHtml = () => '<div class="ql"><img alt=""><div><h3></h3><p></p><div class="fos-btns"><button type="button" class="fos-btn primary ql-go">Auf dem Monitor ansehen</button></div></div></div>';
+const trashNoteHtml = () => '<div class="ql tn"><div><h3></h3><p></p><div class="fos-btns"><button type="button" class="fos-btn primary" data-act="close">OK</button></div></div></div>';
+const termHtml = () => '<div class="tm"><pre class="tm-out"></pre><label class="tm-line"><span>nils@macbook ~ %</span><input aria-label="Terminal-Eingabe" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></label></div>';
+
+// Geheimprojekt: Abschluss der Quest. Platzhalter-Karten sind beschriftet und nicht klickbar.
+function finaleHtml() {
+  const ph = (what) => `<div class="fz-ph"><b>Platzhalter</b><span>${what}</span></div>`;
+  const video = FINALE.video
+    ? `<video controls preload="none" playsinline src="${import.meta.env.BASE_URL + FINALE.video}"${FINALE.poster ? ` poster="${import.meta.env.BASE_URL + FINALE.poster}"` : ''}></video>`
+    : ph('Making-of-Video folgt');
+  const wall = FINALE.wallpaper
+    ? `<a class="fos-btn" href="${import.meta.env.BASE_URL + FINALE.wallpaper}" download>Herunterladen</a>`
+    : '<small class="fz-hint">Download folgt (Platzhalter)</small>';
+  return `
+    <div class="fz"><div class="fz-scroll">
+      <header class="fz-head"><span class="fz-badge">${ICON.paw}</span><div><h2>Geheimprojekt</h2><p>${esc(QUEST_TEXT.done)}</p></div></header>
+      <section class="fz-card"><h3>Behind the Scenes</h3>${video}</section>
+      <section class="fz-card fz-row"><div><h3>Hope als Hintergrundbild</h3>${wall}</div><button type="button" class="fos-btn" data-wall-hope>Als Hintergrund setzen</button></section>
+      <section class="fz-card"><h3>Eine Notiz von Nils</h3>${FINALE.note ? `<p>${esc(FINALE.note)}</p>` : ph('Persönliche Notiz folgt')}</section>
+      <div class="fz-cta"><p>Danke fürs Mitspielen! Erzähl mir, wie du Hope gefunden hast.</p><div class="fos-btns"><button type="button" class="fos-btn" data-act="close">Schliessen</button><button type="button" class="fos-btn primary" data-mac-msg>Nils schreiben</button></div></div>
+    </div></div>`;
+}
 
 // ---------- Terminal ----------
-const HELP = 'Befehle: whoami · skills · cv · code · kontakt · ls · clear';
+const CAT = String.raw`
+   /\_/\
+  ( o.o )   Hope ist gefunden!
+   > ^ <    Das Geheimprojekt öffnet sich …`;
+const HOPE_HINT = [
+  'Hope schläft irgendwo auf dem Schreibtisch … 💤 Schau dich ein bisschen um.',
+  'Psst – schau mal aufs iPhone. Da wartet eine Nachricht.',
+  'Der Code steht hinten auf der Visitenkarte. Tipp ihn einfach hier ein.',
+  'Hope ist gefunden 🧡 Mit «geheim» öffnest du das Geheimprojekt nochmal.',
+];
+const help = (stage) => `Befehle: whoami · skills · ls · open <datei> · projekte · kontakt · hope · clear · exit${stage >= 2 ? ' · unlock <code>' : ''}`;
+// Antwort als Text, null = Bildschirm leeren
 function runCommand(cmd, api) {
-  const c = cmd.trim().toLowerCase();
+  const raw = cmd.trim();
+  const c = raw.toLowerCase();
+  const stage = api.quest?.stage ?? 0;
   if (!c) return '';
-  if (c === 'help') return HELP;
+  if (c === 'help') return help(stage);
   if (c === 'whoami') return `${CV.name} – ${CV.role}, ${CV.place}`;
   if (c === 'skills') return SKILLS.map((g) => `${g.label.padEnd(12)} ${g.items.join(', ')}`).join('\n');
-  if (c === 'ls') return FILES.map((f) => f.name).join('    ');
+  if (c === 'ls') return api.files().map((f) => f.name).join('    ');
+  if (c === 'clear') return null;
+  if (c === 'exit') { api.closeTerm(); return ''; }
+  if ((c === 'geheim' || c === 'open geheimprojekt') && stage >= 3) { api.finale(); return 'öffne Geheimprojekt …'; }
+  if (c === 'projekte' || c === 'open projekte') { api.open('proj'); return 'öffne Projekte …'; }
   if (c === 'cv' || c === 'open lebenslauf.pdf') { api.open('cv'); return 'öffne Lebenslauf.pdf …'; }
   if (c === 'code' || c === 'open skills.js') { api.open('code'); return 'öffne skills.js …'; }
-  if (c === 'kontakt' || c === 'mail') { api.contact(); return 'öffne Nachricht …'; }
-  if (c === 'clear') return null;
-  return `zsh: command not found: ${cmd.trim()}\n${HELP}`;
+  if (c === 'kontakt' || c === 'mail') { api.contact(); return 'öffne Nachrichten …'; }
+  if (c.startsWith('open ')) return `open: ${raw.slice(5)}: Datei nicht gefunden. Probier «ls».`;
+  if (c === 'hope') return HOPE_HINT[stage] ?? HOPE_HINT[0];
+  // Quest-Code: «unlock XYZ» oder etwas, das wie ein Code aussieht (hope-1234). Alles andere bleibt unbekannt.
+  const m = raw.match(/^unlock\s+(.+)$/i);
+  const code = m ? m[1] : /^hope[-\s_]*\d+$/i.test(raw) ? raw : null;
+  if (code !== null) {
+    const r = api.quest?.emit('code', { text: code });
+    if (r === 'ok') { setTimeout(api.finale, 900); return CAT; }
+    if (r === 'wrong') return 'Hm, das ist nicht der Code. Schau nochmal genau hinten auf die Visitenkarte. 🐾';
+  }
+  return `zsh: command not found: ${raw}\n${help(stage)}`;
 }
 
 // ---------- Fenster ----------
-// x/y/w/h in Prozent der Arbeitsfläche, damit es auch in der schmalen Variante passt
+// x/y/w/h in Prozent der Arbeitsfläche, damit es auch in der schmalen Variante passt.
+// lights: 3 = Schliessen/Ablegen/Vollbild (Apps im Dock), 1 = nur Schliessen (Fenster ohne Dock-App)
 const WINS = {
-  msgs: { title: 'Nachrichten', app: 'Nachrichten', r: [18, 12, 52, 72], open: false, cls: 'w-msgs', html: msgsHtml },
-  about: { title: '', app: 'Finder', r: [33, 14, 34, 66], open: false, cls: 'w-about', html: aboutHtml },
-  plan: { title: 'Projektplan.md', app: 'Vorschau', r: [10, 8, 44, 80], open: false, cls: 'w-cv', html: planHtml },
-  quick: { title: 'Übersicht', app: 'Finder', r: [26, 14, 48, 64], open: false, cls: 'w-quick', html: quickHtml },
-  note: { title: 'Papierkorb', app: 'Finder', r: [30, 24, 40, 40], open: false, cls: 'w-quick', html: trashNoteHtml },
-  cv: { title: 'Lebenslauf.pdf', app: 'Vorschau', r: [3, 6, 47, 85], open: true, cls: 'w-cv', html: cvHtml },
-  code: { title: 'skills.js — portfolio', app: 'Code', r: [41, 10, 50, 60], open: true, cls: 'w-code dark', html: codeHtml },
-  files: { title: 'Schreibtisch', app: 'Dateien', r: [24, 18, 46, 50], open: false, cls: 'w-files', html: filesHtml },
-  term: { title: 'nils — zsh — 80×24', app: 'Terminal', r: [30, 38, 46, 46], open: false, cls: 'w-term dark', html: () => '<div class="tm"><pre class="tm-out"></pre><label class="tm-line"><span>nils@macbook ~ %</span><input aria-label="Terminal-Eingabe" spellcheck="false" autocomplete="off"></label></div>' },
+  msgs: { title: 'Nachrichten', app: 'Nachrichten', r: [18, 12, 52, 72], cls: 'w-msgs', html: msgsHtml, lights: 3 },
+  about: { title: 'Über diesen Mac', app: 'Finder', r: [33, 14, 34, 70], cls: 'w-about', html: aboutHtml, lights: 1 },
+  plan: { title: 'Projektplan.md', app: 'Vorschau', r: [10, 8, 44, 80], cls: 'w-cv', html: planHtml, lights: 1 },
+  quick: { title: 'Übersicht', app: 'Finder', r: [26, 14, 48, 64], cls: 'w-quick', html: quickHtml, lights: 1 },
+  note: { title: 'Papierkorb', app: 'Finder', r: [30, 24, 40, 40], cls: 'w-quick', html: trashNoteHtml, lights: 1 },
+  cv: { title: 'Lebenslauf.pdf', app: 'Vorschau', r: [3, 6, 47, 85], open: true, cls: 'w-cv', html: cvHtml, lights: 3 },
+  code: { title: 'skills.js — portfolio', app: 'Code', r: [41, 10, 50, 60], open: true, cls: 'w-code dark', html: codeHtml, lights: 3 },
+  files: { title: 'Schreibtisch', app: 'Finder', r: [24, 18, 46, 50], cls: 'w-files', html: () => '<div class="fi"><aside class="fi-side"></aside><div class="fi-grid"></div></div>', lights: 3 },
+  term: { title: 'nils — zsh — 80×24', app: 'Terminal', r: [30, 38, 46, 46], cls: 'w-term dark', html: termHtml, lights: 3 },
+  finale: { title: 'Geheimprojekt', app: 'Finder', r: [24, 8, 52, 74], cls: 'w-finale', html: finaleHtml, lights: 1 },
 };
+// Diese Fenster schliesst auch Esc (kurze Einblendungen); sonst bringt Esc zurück zum Tisch
+const TRANSIENT = new Set(['about', 'quick', 'note', 'finale']);
+const lightsHtml = (n) => `<span class="fos-lights"><button type="button" class="l1" data-act="close" aria-label="Schliessen">×</button>${n === 3 ? '<button type="button" class="l2" data-act="min" aria-label="Im Dock ablegen">–</button><button type="button" class="l3" data-act="zoom" aria-label="Vollbild">+</button>' : ''}</span>`;
 
-export function createFakeOs(camera, macbook, { onGo } = {}) {
+export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
   const screen = macbook.getObjectByName('screen');
-  const rect = macbook.userData.pageRect;
+  // Etwas kleiner als die Bildfläche des Modells, damit die Ecken (in CSS gerundet) nie über
+  // Glas und Rahmen hinausragen, auch schräg von der Seite gesehen. Anteile der halben Breite/Höhe.
+  const full = macbook.userData.pageRect;
+  const INSET_X = 0.012;
+  const INSET_Y = 0.018;
+  const cy = (full.top + full.bottom) / 2;
+  const hh = ((full.top - full.bottom) / 2) * (1 - INSET_Y);
+  const rect = { half: full.half * (1 - INSET_X), top: cy + hh, bottom: cy - hh };
   const v = new THREE.Vector3();
   const root = document.createElement('div');
   root.className = 'fos';
   root.setAttribute('aria-label', 'macOS auf dem MacBook');
   root.innerHTML = `
-    <div class="fos-menu"><button type="button" class="fos-mark" data-menu="nk">NK</button><button type="button" class="fos-app" data-menu="app">Vorschau</button>
-      ${['Ablage', 'Bearbeiten', 'Darstellung', 'Fenster', 'Hilfe'].map((m) => `<button type="button" class="fos-m" data-menu="${m}">${m}</button>`).join('')}
-      <span class="fos-right"><button type="button" class="fos-st" data-menu="wifi" aria-label="WLAN"><svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 11.2 1 3.9a10.6 10.6 0 0 1 15 0z" fill="currentColor" opacity=".9"/></svg></button>
-      <button type="button" class="fos-st" data-menu="battery" aria-label="Batterie"><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="1.6" fill="currentColor"/><rect x="22.6" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".5"/></svg></button>
+    <div class="fos-menu"><button type="button" class="fos-mark" data-menu="nk" aria-label="NK-Menü">NK</button><button type="button" class="fos-app" data-menu="app">Vorschau</button>
+      ${['Ablage', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe'].map((m) => `<button type="button" class="fos-m" data-menu="${m}">${m}</button>`).join('')}
+      <span class="fos-right"><button type="button" class="fos-st fos-paw" data-menu="quest" aria-label="Wo ist Hope?"${quest ? '' : ' hidden'}>${ICON.paw}<i class="fos-badge"></i></button>
       <button type="button" class="fos-st fos-clock" data-menu="clock"></button></span></div>
-    <div class="fos-dd" hidden></div>
+    <div class="fos-dd" role="menu" hidden></div>
     <div class="fos-veil" hidden><div class="fos-boot"><b>NK</b><i><em></em></i></div><p>Klicken zum Aufwecken</p></div>
-    <div class="fos-toast" hidden></div>
-    <div class="fos-icons">${FILES.map((f) => `<button type="button" class="fos-icon" data-open="${f.open}">${ICON[f.icon]}<span>${esc(f.name)}</span></button>`).join('')}</div>
+    <div class="fos-toast" role="status" hidden></div>
+    <div class="fos-icons"></div>
     ${Object.entries(WINS).map(([id, w]) => `
       <section class="fos-win ${w.cls}" data-win="${id}" data-app="${w.app}" style="left:${w.r[0]}%;top:${w.r[1]}%;width:${w.r[2]}%;height:${w.r[3]}%"${w.open ? '' : ' hidden'}>
-        <div class="fos-bar"><span class="fos-lights"><i class="l1" data-act="close">×</i><i class="l2" data-act="min">–</i><i class="l3" data-act="zoom">+</i></span><span class="fos-title">${esc(w.title)}</span></div>
+        <div class="fos-bar">${lightsHtml(w.lights)}<span class="fos-title">${esc(w.title)}</span></div>
         <div class="fos-body">${w.html()}</div>
       </section>`).join('')}
     <nav class="fos-dock">${APPS.map((a) => `<button type="button" class="fos-app-i" data-app-id="${a.id}" style="background:${a.bg}" aria-label="${a.name}">${ICON[a.id]}<span class="fos-label">${a.name}</span><span class="fos-dot"></span></button>`).join('')}
@@ -199,6 +258,9 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
   let H = null; // aktuelle Homographie (für Ziehen)
   let W = 0;
   let zTop = 10;
+  const stage = () => quest?.stage ?? 0;
+  const files = () => (stage() >= 3 ? [...FILES, SECRET] : FILES);
+  const visible = () => [...root.querySelectorAll('.fos-win:not([hidden])')];
 
   function front(w) {
     root.querySelectorAll('.fos-win.front').forEach((o) => o.classList.remove('front'));
@@ -207,26 +269,38 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
     $('.fos-app').textContent = w.dataset.app;
     updateDots();
   }
-  let open = function (id) {
+  function openWin(id) {
     const w = wins[id];
     if (!w) return;
     const fresh = w.hidden;
     w.hidden = false;
     front(w);
+    if (fresh) { w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); }
     if (id === 'code' && fresh) replay(w);
-    if (id === 'term') setTimeout(() => w.querySelector('input').focus({ preventScroll: true }), 30);
+    if (id === 'term') setTimeout(() => input.focus({ preventScroll: true }), 30);
+    if (id === 'msgs') msgChat.open();
+    quest?.emit('mac', { id });
+  }
+  // Zentrale Weiche: Ordner öffnen den Finder, alles andere ein Fenster
+  function open(id) {
+    if (FOLDERS[id]) { openWin('files'); showFolder(id); return; }
+    openWin(id);
   }
   function close(w) {
     w.hidden = true;
-    w.classList.remove('front', 'zoomed');
-    const next = [...root.querySelectorAll('.fos-win:not([hidden])')].sort((a, b) => (b.style.zIndex || 0) - (a.style.zIndex || 0))[0];
+    w.classList.remove('front', 'zoomed', 'pop', 'minimizing');
+    const next = visible().sort((a, b) => (b.style.zIndex || 0) - (a.style.zIndex || 0))[0];
     if (next) front(next);
-    else { $('.fos-app').textContent = 'Dateien'; updateDots(); }
+    else { $('.fos-app').textContent = 'Finder'; updateDots(); }
+  }
+  // Gelbe Ampel: Fenster schrumpft Richtung Dock, das Dock-Icon holt es zurück
+  function minimize(w) {
+    w.classList.add('minimizing');
+    setTimeout(() => close(w), 240);
   }
   function updateDots() {
     for (const a of APPS) {
-      const el = root.querySelector(`[data-app-id="${a.id}"]`);
-      el.classList.toggle('running', !!(a.win && !wins[a.win].hidden));
+      root.querySelector(`[data-app-id="${a.id}"]`).classList.toggle('running', visible().some((w) => w.dataset.app === a.name));
     }
   }
   function replay(w) {
@@ -236,35 +310,54 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
     code.classList.add('typing');
   }
   const contact = () => open('msgs'); // Nachrichten-Fenster auf dem Mac
-  const api = { open, contact };
 
   // ---------- Menüs (Menüleiste und Statusleiste) ----------
   const dd = $('.fos-dd');
   const veil = $('.fos-veil');
+  const toastEl = $('.fos-toast');
   let toastT = 0;
-  const toast = (t) => { const el = $('.fos-toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2200); };
+  const toast = (t) => { toastEl.textContent = t; toastEl.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 2600); };
+  toastEl.addEventListener('click', () => { toastEl.hidden = true; });
   const frontWin = () => root.querySelector('.fos-win.front:not([hidden])');
+  const daysLeft = () => Math.max(0, Math.ceil((DEADLINE - new Date()) / 864e5));
+  // Einträge: [Text, Befehl] · '-' Trennlinie · { h: Text } Überschrift (nur Text, keine Aktion)
   const MENUS = {
     nk: () => [['Über diesen Mac', 'about'], '-', ['Ruhezustand', 'sleep'], ['Neustart …', 'restart']],
-    app: () => [[`Über ${$('.fos-app').textContent}`, 'about'], '-', [`${$('.fos-app').textContent} beenden`, 'close']],
-    Ablage: () => [['Neues Finder-Fenster', 'finder'], ['Lebenslauf öffnen', 'cv'], ['Projektplan öffnen', 'plan'], '-', ['Fenster schliessen', 'close']],
-    Bearbeiten: () => [['Link zu nkstudios.ch kopieren', 'copy'], ['Rückgängig', 'undo'], '-', ['Emoji & Symbole: 🐈', 'emoji']],
-    Darstellung: () => [[root.classList.contains('dark-mode') ? 'Hellen Modus' : 'Dunklen Modus', 'dark'], ['Vollbild', 'zoom'], ['Hintergrundbild wechseln', 'wall']],
-    Fenster: () => [...Object.entries(WINS).filter(([id]) => !wins[id].hidden).map(([id, w]) => [w.title || 'Über diesen Mac', `win:${id}`]), '-', ['Alle schliessen', 'closeall']],
-    Hilfe: () => [['Was kann ich hier tun?', 'tips'], ['Terminal-Befehle', 'help']],
-    wifi: () => [['WLAN: Atelier Zürich ✓', 'noop'], ['Signal: sehr gut', 'noop']],
-    battery: () => [['Batterie: 100 %', 'noop'], ['Netzteil angeschlossen', 'noop']],
-    clock: () => [['Heute: Portfolio polieren', 'noop'], ['08.01.: Abgabe IM5', 'plan'], ['Projektplan öffnen', 'plan']],
+    app: () => {
+      const a = $('.fos-app').textContent;
+      return a === 'Finder' ? [['Neues Finder-Fenster', 'finder'], ['Alle Fenster schliessen', 'closeall']] : [[`${a} beenden`, 'quit']];
+    },
+    Ablage: () => [['Neues Finder-Fenster', 'finder'], ['Lebenslauf öffnen', 'cv'], ['Projektplan öffnen', 'plan'], '-', ['Link zu nkstudios.ch kopieren', 'copy'], ...(frontWin() ? ['-', ['Fenster schliessen', 'close']] : [])],
+    Darstellung: () => [[root.classList.contains('dark-mode') ? 'Heller Modus' : 'Dunkler Modus', 'dark'], ...(frontWin() ? [[frontWin().classList.contains('zoomed') ? 'Vollbild beenden' : 'Vollbild', 'zoom']] : []), ['Hintergrundbild wechseln', 'wall']],
+    'Gehe zu': () => [...Object.entries(FOLDERS).map(([id, f]) => [f.name, `go:${id}`]), '-', ['nkstudios.ch ↗', 'url:website'], ['GitHub ↗', 'url:github'], ['LinkedIn ↗', 'url:linkedin']],
+    Fenster: () => {
+      const list = Object.entries(WINS).filter(([id]) => !wins[id].hidden).map(([id, w]) => [wins[id].querySelector('.fos-title').textContent || w.title, `win:${id}`]);
+      return list.length ? [...list, '-', ['Alle schliessen', 'closeall']] : [{ h: 'Keine Fenster offen' }, ['Neues Finder-Fenster', 'finder']];
+    },
+    Hilfe: () => [['Was kann ich hier tun?', 'tips'], ['Terminal-Befehle', 'help'], '-', ['Nils schreiben', 'contact']],
+    clock: () => [{ h: new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', dateStyle: 'full' }).format(new Date()) }, [`Abgabe IM5 · 08.01.2027 (noch ${daysLeft()} Tage)`, 'plan']],
+    quest: () => {
+      const s = stage();
+      const next = [
+        [['Hope streicheln (sie schläft auf dem Tisch)', 'q:cat']],
+        [['Jemand hat dir aufs iPhone geschrieben', 'q:phone']],
+        [['Visitenkarte ansehen', 'q:card'], ['Code im Terminal eingeben', 'term']],
+        [['Geheimprojekt öffnen', 'finale']],
+      ][s] ?? [];
+      return [{ h: `Wo ist Hope? · ${s}/3` }, ...next, ...(s > 0 ? ['-', ['Quest zurücksetzen', 'q:reset']] : [])];
+    },
   };
   const WALLS = ['', 'w2', 'w3'];
+  let hoverAt = 0;
   function openMenu(btn) {
     const id = btn.dataset.menu;
-    if (dd.dataset.for === id && !dd.hidden) return closeMenu();
-    dd.innerHTML = MENUS[id]().map((m) => (m === '-' ? '<hr>' : `<button type="button" data-cmd="${m[1]}">${esc(m[0])}</button>`)).join('');
+    // zweiter Klick schliesst; aber nicht direkt nach dem Wechsel per Hover (Klick folgt der Bewegung)
+    if (dd.dataset.for === id && !dd.hidden) return performance.now() - hoverAt > 400 && closeMenu();
+    dd.innerHTML = MENUS[id]().map((m) => (m === '-' ? '<hr>' : m.h ? `<p class="fos-dd-h">${esc(m.h)}</p>` : `<button type="button" role="menuitem" data-cmd="${m[1]}">${esc(m[0])}</button>`)).join('');
     dd.dataset.for = id;
     dd.hidden = false;
-    const left = btn.offsetLeft + (btn.closest('.fos-right')?.offsetLeft ?? 0);
-    dd.style.left = `${Math.min(left, W - 250)}px`;
+    toastEl.hidden = true; // Meldung würde das Menü oben rechts verdecken
+    dd.style.left = `${Math.max(6, Math.min(btn.offsetLeft + (btn.closest('.fos-right')?.offsetLeft ?? 0), W - dd.offsetWidth - 6))}px`;
     root.querySelectorAll('[data-menu].open').forEach((b) => b.classList.remove('open'));
     btn.classList.add('open');
   }
@@ -273,11 +366,15 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
     dd.dataset.for = '';
     root.querySelectorAll('[data-menu].open').forEach((b) => b.classList.remove('open'));
   }
+  // Menü offen: über die Leiste fahren wechselt das Menü (wie am Mac)
+  root.addEventListener('pointerover', (e) => {
+    const mb = e.target.closest('[data-menu]');
+    if (mb && !dd.hidden && dd.dataset.for !== mb.dataset.menu) { openMenu(mb); hoverAt = performance.now(); }
+  });
   function boot(sleepOnly) {
     veil.hidden = false;
     veil.classList.toggle('sleep', !!sleepOnly);
     if (sleepOnly) return;
-    veil.classList.remove('done');
     void veil.offsetWidth;
     veil.classList.add('booting');
     setTimeout(() => { veil.hidden = true; veil.classList.remove('booting'); }, 2200);
@@ -286,29 +383,50 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
   function cmd(c) {
     closeMenu();
     if (c.startsWith('win:')) return open(c.slice(4));
+    if (c.startsWith('go:')) return open(c.slice(3));
+    if (c.startsWith('url:')) return window.open(LINKS[c.slice(4)], '_blank', 'noopener');
+    if (c.startsWith('q:')) {
+      if (c === 'q:reset') { quest?.reset(); toast('Quest zurückgesetzt. Hope schläft wieder.'); return; }
+      if (c === 'q:cat') toast('Hope schnurrt kurz 🐾 Schau dich weiter am Schreibtisch um.');
+      return onGo?.(c.slice(2)); // Hinweis führt direkt zum Objekt auf dem Tisch (Katze: nur streicheln)
+    }
     const f = frontWin();
     ({
       about: () => open('about'), sleep: () => boot(true), restart: () => boot(false),
-      finder: () => { open('files'); showFolder('desk'); }, cv: () => open('cv'), plan: () => open('plan'),
-      close: () => f && close(f), closeall: () => root.querySelectorAll('.fos-win:not([hidden])').forEach(close),
-      copy: () => { navigator.clipboard?.writeText(LINKS.website).then(() => toast('Link kopiert: nkstudios.ch'), () => toast('nkstudios.ch')); },
-      undo: () => toast('Nichts zum Rückgängigmachen – alles gut so.'), emoji: () => toast('🐈 Hope sagt hallo'),
+      finder: () => open('desk'), cv: () => open('cv'), plan: () => open('plan'), term: () => open('term'), finale: () => open('finale'),
+      contact, close: () => f && close(f), closeall: () => visible().forEach(close),
+      quit: () => f && visible().filter((w) => w.dataset.app === f.dataset.app).forEach(close),
+      copy: () => { navigator.clipboard?.writeText(LINKS.website).then(() => toast('Link kopiert: nkstudios.ch'), () => toast('Kopieren nicht erlaubt – nkstudios.ch')); },
       dark: () => root.classList.toggle('dark-mode'), zoom: () => f?.classList.toggle('zoomed'),
-      wall: () => { const i = (WALLS.indexOf(root.dataset.wall ?? '') + 1) % WALLS.length; root.dataset.wall = WALLS[i]; },
-      tips: () => toast('Fenster ziehen, Dock antippen, Dateien öffnen, Papierkorb durchsuchen …'),
+      wall: () => { const all = stage() >= 3 ? [...WALLS, 'hope'] : WALLS; root.dataset.wall = all[(all.indexOf(root.dataset.wall ?? '') + 1) % all.length]; },
+      tips: () => toast('Fenster an der Titelleiste ziehen, Dock antippen, Dateien öffnen, Papierkorb durchsuchen, im Terminal «help» tippen.'),
       help: () => { open('term'); input.value = 'help'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); },
-      noop: () => {},
     })[c]?.();
   }
 
   // ---------- Finder ----------
+  const FOLDERS = {
+    desk: { name: 'Schreibtisch', items: () => files() },
+    docs: { name: 'Dokumente', items: () => [
+      { name: 'Lebenslauf.pdf', icon: 'pdf', open: 'cv' },
+      { name: 'skills.js', icon: 'js', open: 'code' },
+      { name: 'Projektplan.md', icon: 'md', open: 'plan' },
+    ] },
+    proj: { name: 'Projekte', items: () => PROJECTS.map((p, i) => ({ name: p.name, icon: p.icon, quick: i })) },
+    trash: { name: 'Papierkorb', items: () => TRASH.map((t, i) => ({ name: t.name, icon: t.icon, trash: i })) },
+  };
+  let folder = 'desk';
+  const itemHtml = (f, cls) => `<button type="button" class="${cls}"${f.open ? ` data-open="${f.open}"` : ''}${f.quick !== undefined ? ` data-quick="${f.quick}"` : ''}${f.trash !== undefined ? ` data-trash="${f.trash}"` : ''}>${ICON[f.icon] ?? ICON.doc}<span>${esc(f.name)}</span></button>`;
   function showFolder(id) {
+    folder = id;
     const w = wins.files;
-    w.querySelector('.fi-grid').innerHTML = folderHtml(id);
-    w.querySelectorAll('.fi-nav').forEach((b) => b.classList.toggle('on', b.dataset.folder === id));
+    w.querySelector('.fi-side').innerHTML = `<b>Favoriten</b>${Object.entries(FOLDERS).map(([k, f]) => `<button type="button" class="fi-nav${k === id ? ' on' : ''}" data-folder="${k}">${ICON[k === 'trash' ? 'trash' : 'folder']} ${f.name}</button>`).join('')}`;
+    w.querySelector('.fi-grid').innerHTML = FOLDERS[id].items().map((f) => itemHtml(f, 'fi-item')).join('');
     w.querySelector('.fos-title').textContent = FOLDERS[id].name;
   }
+  const renderIcons = () => { $('.fos-icons').innerHTML = files().map((f) => itemHtml(f, 'fos-icon')).join(''); };
   showFolder('desk');
+  renderIcons();
   function quick(i) {
     const p = PROJECTS[i];
     const w = wins.quick;
@@ -318,7 +436,7 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
     w.querySelector('h3').textContent = p.title;
     w.querySelector('p').textContent = p.text;
     w.querySelector('.fos-title').textContent = p.name;
-    w.querySelector('.ql-go').onclick = () => onGo?.(p.go);
+    w.querySelector('.ql-go').onclick = () => { close(w); onGo?.(p.go); };
     open('quick');
   }
   function trashNote(i) {
@@ -326,18 +444,21 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
     const w = wins.note;
     w.querySelector('h3').textContent = t.name;
     w.querySelector('p').textContent = t.text;
-    w.querySelector('.ql-restore').onclick = () => toast('Lieber nicht. Es hatte seine Gründe.');
     open('note');
   }
 
-  // Klicks: Ampel, Dock, Dateien, Menüs
+  // Klicks: Ampel, Dock, Dateien, Menüs. «data-mac-msg» statt data-contact: main.js fängt data-contact
+  // global ab und fliegt zum iPhone, am Mac soll das Nachrichten-Fenster aufgehen
   root.addEventListener('click', (e) => {
-    if (e.target.closest('[data-contact]')) { e.stopPropagation(); return open('msgs'); }
     const mb = e.target.closest('[data-menu]');
     if (mb) return openMenu(mb);
     const c = e.target.closest('[data-cmd]');
     if (c) return cmd(c.dataset.cmd);
     if (!dd.hidden) closeMenu();
+    if (e.target.closest('[data-mac-msg]')) return contact();
+    if (e.target.closest('[data-focus-chat]')) return wins.msgs.querySelector('textarea').focus({ preventScroll: true });
+    if (e.target.closest('[data-replay]')) return replay(wins.code);
+    if (e.target.closest('[data-wall-hope]')) { root.dataset.wall = 'hope'; return toast('Hope ist jetzt dein Hintergrund 🧡'); }
     const fo = e.target.closest('[data-folder]');
     if (fo) return showFolder(fo.dataset.folder);
     const q = e.target.closest('[data-quick]');
@@ -348,20 +469,37 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
     if (act) {
       const w = act.closest('.fos-win');
       if (act.dataset.act === 'zoom') w.classList.toggle('zoomed');
+      else if (act.dataset.act === 'min') minimize(w);
       else close(w);
       return;
     }
     const app = e.target.closest('[data-app-id]');
     if (app) {
+      if (app.dataset.appId === 'trash') return open('trash');
       const a = APPS.find((x) => x.id === app.dataset.appId);
-      if (app.dataset.appId === 'trash') { open('files'); showFolder('trash'); return; }
-      if (a?.action === 'contact') contact();
-      else if (a) open(a.win);
-      return;
+      if (a.win === 'files') { if (wins.files.hidden) showFolder(folder); }
+      return open(a.win);
     }
     const f = e.target.closest('[data-open]');
     if (f) open(f.dataset.open);
   });
+
+  // Esc schliesst Menü, Ruhezustand und kurze Einblendungen, ohne die Nahansicht zu verlassen.
+  // Sonst geht Esc weiter an main.js (zurück zum Tisch). Capture, damit wir vor main.js dran sind.
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !root.classList.contains('on')) return;
+    if (!dd.hidden) closeMenu();
+    else if (!veil.hidden && veil.classList.contains('sleep')) veil.hidden = true;
+    else {
+      const f = frontWin();
+      if (!f || !TRANSIENT.has(f.dataset.win)) return;
+      close(f);
+    }
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+  // Klick ausserhalb des Macs schliesst ein offenes Menü
+  addEventListener('pointerdown', (e) => { if (!dd.hidden && !dd.contains(e.target) && !e.target.closest?.('[data-menu]')) closeMenu(); }, true);
 
   // Fenster nach vorne holen und an der Titelleiste ziehen (Mausposition über die Homographie
   // zurückrechnen, weil der Bildschirm schräg im Raum steht)
@@ -387,12 +525,17 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
     addEventListener('pointermove', mv);
     addEventListener('pointerup', up);
   });
+  // Doppelklick auf die Titelleiste: Vollbild an/aus (wie am Mac)
+  root.addEventListener('dblclick', (e) => {
+    const bar = e.target.closest('.fos-bar');
+    if (bar && !e.target.closest('[data-act]')) bar.closest('.fos-win').classList.toggle('zoomed');
+  });
 
   // Dock-Vergrösserung wie macOS
   const dock = $('.fos-dock');
   const icons = [...dock.querySelectorAll('.fos-app-i')];
   dock.addEventListener('pointermove', (e) => {
-    if (!H) return;
+    if (!H || e.pointerType === 'touch') return;
     const [x] = unproject(H, e.clientX, e.clientY);
     const left = dock.offsetLeft;
     icons.forEach((a) => {
@@ -406,14 +549,26 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
   // Terminal
   const out = root.querySelector('.tm-out');
   const input = root.querySelector('.tm-line input');
-  out.textContent = `Last login: ${new Date().toLocaleDateString('de-CH')} auf ttys001\nnils@macbook ~ % whoami\n${CV.name} – ${CV.role}\n${HELP}\n`;
+  const api = { open, contact, quest, files, finale: () => open('finale'), closeTerm: () => close(wins.term) };
+  out.textContent = `Last login: ${new Date().toLocaleDateString('de-CH')} auf ttys001\nnils@macbook ~ % whoami\n${CV.name} – ${CV.role}\n${help(stage())}\n`;
+  const history = [];
+  let hi = 0;
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { input.blur(); return; }
+    // Pfeil hoch/runter: frühere Befehle
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      hi = Math.max(0, Math.min(history.length, hi + (e.key === 'ArrowUp' ? -1 : 1)));
+      input.value = history[hi] ?? '';
+      return;
+    }
     if (e.key !== 'Enter') return;
-    const res = runCommand(input.value, api);
-    if (res === null) out.textContent = '';
-    else out.textContent += `nils@macbook ~ % ${input.value}\n${res ? `${res}\n` : ''}`;
+    const line = input.value;
+    if (line.trim()) { history.push(line); hi = history.length; }
     input.value = '';
+    const res = runCommand(line, api);
+    if (res === null) out.textContent = '';
+    else out.textContent += `nils@macbook ~ % ${line}\n${res ? `${res}\n` : ''}`;
     out.parentElement.scrollTop = out.parentElement.scrollHeight;
   });
   root.querySelector('.tm').addEventListener('click', () => input.focus({ preventScroll: true }));
@@ -427,16 +582,29 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
 
   // Nachrichten-Fenster: derselbe Chat wie im Handy (eigene Unterhaltung)
   const msgChat = createChat(wins.msgs.querySelector('.ms-main'), { isOpen: () => !wins.msgs.hidden && root.classList.contains('on') });
-  const openBase = open;
-  open = (id) => {
-    if (id === 'proj') { openBase('files'); showFolder('proj'); return; }
-    openBase(id);
-    if (id === 'msgs') msgChat.open();
-  };
+
+  // Quest: Pfote in der Menüleiste zeigt den Stand, Geheimprojekt erscheint auf dem Schreibtisch
+  const paw = $('.fos-paw');
+  function syncQuest(s) {
+    paw.dataset.stage = s;
+    paw.title = `Wo ist Hope? · ${s}/3`;
+    renderIcons();
+    if (!wins.files.hidden) showFolder(folder);
+    if (s < 3) {
+      if (!wins.finale.hidden) close(wins.finale);
+      if (root.dataset.wall === 'hope') root.dataset.wall = '';
+    }
+    if (!dd.hidden && dd.dataset.for === 'quest') { closeMenu(); openMenu(paw); }
+  }
+  if (quest) {
+    syncQuest(quest.stage); // ?quest=N springt schon vor createFakeOs
+    quest.on((m) => { if (m.type === 'stage') syncQuest(m.stage); });
+  }
 
   front(wins.cv);
   updateDots();
 
+  let glow = null; // Leuchtkraft des 3D-Bildschirms, solange das HTML-macOS darüber liegt
   let shownFor = 0;
   let shown = false;
   // jedes Bild aufrufen; active = MacBook ist im Fokus
@@ -446,8 +614,13 @@ export function createFakeOs(camera, macbook, { onGo } = {}) {
     if (show !== shown) {
       shown = show;
       root.classList.toggle('on', show);
+      // Gezeichneter Bildschirm darunter wird schwarzes Glas, sonst blitzt er im Rand um die Fläche auf
+      const m = screen.material;
+      if (m && 'emissiveIntensity' in m) {
+        if (show) { glow = m.emissiveIntensity; m.emissiveIntensity = 0; } else if (glow !== null) { m.emissiveIntensity = glow; glow = null; }
+      }
       if (show && !wins.code.hidden) replay(wins.code);
-      if (!show && root.contains(document.activeElement)) document.activeElement.blur();
+      if (!show) { closeMenu(); if (root.contains(document.activeElement)) document.activeElement.blur(); }
     }
     if (!show) return;
     // schmale Fenster (Handy): kleinere Arbeitsfläche, sonst wird die Schrift winzig

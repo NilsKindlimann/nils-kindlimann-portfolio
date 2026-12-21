@@ -8,6 +8,7 @@ import { homography, cssMatrix, unproject, screenCorners } from './homography.js
 import { PROFILE, REELS, SKETCH_BOOKS, SECTIONS, CV, SKILLS } from './content.js';
 import { createChat } from './chat.js';
 import { getCatCount } from './api.js';
+import { QUEST_TEXT } from './quest.js';
 
 const W = 390; // logische iPhone-Punkte
 const H = 844;
@@ -33,6 +34,7 @@ const G = {
   settings: '<g transform="translate(12 12)" fill="#fff">' + Array.from({ length: 8 }, (_, i) => `<rect x="-1.6" y="-9" width="3.2" height="4" rx="1" transform="rotate(${i * 45})"/>`).join('') + '<circle r="6" /><circle r="2.6" fill="#8e8e93"/></g>',
 };
 const glyph = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${G[id]}</svg>`;
+const CAM_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.6l1.5-2h5.8l1.5 2H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" fill="currentColor"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="#fff" stroke-width="1.8"/></svg>';
 
 // Apps: bg = Verlauf des Icons
 const APPS = {
@@ -72,16 +74,28 @@ const navBar = (title, { dark = false, back = 'Home' } = {}) => `
 
 // ---------- Apps (Inhalt als HTML; mount verdrahtet Interaktion) ----------
 const APP_VIEWS = {
+  // Nachrichten: Liste der Unterhaltungen, darüber geschoben der Chat mit Nils (Kontakt, src/chat.js)
+  // und ab Quest-Stufe 1 die Unterhaltung mit «Unbekannt» (nur Fotos senden, keine Texteingabe)
   messages: () => `
-    <div class="ios-chat">
-      <header class="ios-chat-head"><button type="button" class="ios-back" data-home>‹</button>
-        <span class="ios-chat-av">NK</span><b>Nils Kindlimann</b><small>iMessage</small></header>
-      <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
-      <form class="chat-input" novalidate>
-        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-        <textarea name="text" rows="1" aria-label="Nachricht" placeholder="iMessage"></textarea>
-        <button type="submit" aria-label="Senden">↑</button>
-      </form>
+    <div class="ios-msgs">
+      <div class="ios-mpane ios-mlist" data-pane="list">${navBar('Nachrichten')}
+        <div class="ios-scroll"><h1 class="ios-large">Nachrichten</h1><div class="ios-mrows"></div></div></div>
+      <div class="ios-chat ios-mpane" data-pane="nils">
+        <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="Alle Nachrichten">‹<span class="ios-mback-n"></span></button>
+          <span class="ios-chat-av">NK</span><b>Nils Kindlimann</b><small>iMessage</small></header>
+        <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
+        <form class="chat-input" novalidate>
+          <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+          <textarea name="text" rows="1" aria-label="Nachricht" placeholder="iMessage"></textarea>
+          <button type="submit" aria-label="Senden">↑</button>
+        </form>
+      </div>
+      <div class="ios-chat ios-mpane ios-qchat" data-pane="quest">
+        <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="Alle Nachrichten">‹</button>
+          <span class="ios-chat-av q">${glyph('contacts')}</span><b>${esc(QUEST_TEXT.sender)}</b><small>Textnachricht</small></header>
+        <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung mit ${esc(QUEST_TEXT.sender)}"></div>
+        <div class="ios-qbar"><button type="button" class="ios-qphoto" data-qcam>${CAM_ICON}Foto senden</button></div>
+      </div>
     </div>`,
   reels: () => `
     <div class="ios-reels" tabindex="-1">
@@ -166,8 +180,9 @@ const APP_VIEWS = {
         <div><small>Lieblingsplatz</small><b>die Schneidematte auf dem Schreibtisch</b></div></div>
       <button type="button" class="ios-pill cat-pet">Hope streicheln</button><p class="cat-msg" role="status"></p></div>`,
   camera: () => `
-    <div class="cam"><div class="cam-view"><img class="cam-shot" alt=""><div class="cam-grid"></div></div>
+    <div class="cam"><div class="cam-view"><img class="cam-shot" alt="" draggable="false"><div class="cam-grid"></div><span class="cam-hint">↔ Wischen zum Schwenken</span></div>
       <div class="cam-modes"><span>VIDEO</span><b>FOTO</b><span>PORTRÄT</span></div>
+      <button type="button" class="ios-cam-send" hidden>An ${esc(QUEST_TEXT.sender)} senden</button>
       <div class="cam-bar"><button type="button" class="cam-thumb" aria-label="Letztes Foto"></button><button type="button" class="cam-shutter" aria-label="Foto aufnehmen"></button><button type="button" class="ios-back light cam-close" data-home aria-label="Zurück">✕</button></div>
       <div class="cam-flash"></div>
       <div class="cam-review" hidden><img alt="Foto vom Schreibtisch"><div class="cam-rbar"><button type="button" data-close-view>Fertig</button><button type="button" class="cam-save">Sichern</button></div></div></div>`,
@@ -186,7 +201,7 @@ const APP_VIEWS = {
       <p class="ios-sub">Gebaut im Modul Interaktive Medien V, FHGR.</p></div>`,
 };
 
-export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {}) {
+export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, quest, hopeInShot } = {}) {
   const screen = phone.getObjectByName('screen');
   const rect = phone.userData.pageRect;
   const v = new THREE.Vector3();
@@ -225,11 +240,17 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
     <section class="ios-lock" aria-label="Sperrbildschirm">
       <div class="ios-lock-top"><svg class="ios-padlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path class="shackle" d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
         <p class="ios-date"></p><p class="ios-clock"></p></div>
-      <button type="button" class="ios-notif" data-unlock-to="messages"><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
-        <span><b>Nils Kindlimann</b><small>jetzt</small><em>Hey 👋 Schön, dass du da bist. Schreib mir!</em></span></button>
+      <div class="ios-notifs">
+        <button type="button" class="ios-notif ios-qnotif" data-unlock-to="messages" data-thread="quest" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
+          <span><b>${esc(QUEST_TEXT.sender)}</b><small>jetzt</small><em></em></span></button>
+        <button type="button" class="ios-notif" data-unlock-to="messages" data-thread="nils"><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
+          <span><b>Nils Kindlimann</b><small>jetzt</small><em>Hey 👋 Schön, dass du da bist. Schreib mir!</em></span></button>
+      </div>
       <div class="ios-lock-btns"><span>🔦</span><span>📷</span></div>
       <button type="button" class="ios-unlock-hint" data-unlock><span class="chev">⌃</span>Zum Entsperren nach oben wischen</button>
     </section>
+    <button type="button" class="ios-banner" data-thread="quest" aria-label="Neue Nachricht öffnen" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
+      <span><b>${esc(QUEST_TEXT.sender)}</b><small>jetzt</small><em></em></span></button>
     <button type="button" class="ios-homebar" aria-label="Zum Home-Bildschirm"></button>
     <div class="ios-toast" role="status" hidden></div>
     <div class="ios-touch" aria-hidden="true"></div>`;
@@ -249,6 +270,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
   let catCount = null;
   let chat = null;
   let msgsNode = null;
+  let mview = 'list'; // sichtbare Ansicht in Nachrichten: list | nils | quest
+  let nextView = null; // Ansicht für das nächste Öffnen (z. B. nach dem Entsperren)
+  let camFor = null; // 'quest': Kamera wurde aus der Unterhaltung mit «Unbekannt» geöffnet
 
   // ---------- Uhrzeit ----------
   const tz = { timeZone: 'Europe/Zurich' };
@@ -291,7 +315,8 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
     setTimeout(() => {
       lock.hidden = true;
       lock.classList.remove('opening');
-      if (to) openApp(to);
+      if (to) openApp(to, nextView);
+      showBanner();
     }, reduced() ? 0 : 420);
   }
   function relock() {
@@ -300,6 +325,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
     lock.hidden = false;
     lock.style.transform = '';
     closeApp(true);
+    hideBanner();
     setPage(0, true);
     root.classList.toggle('first', !unlockedOnce);
   }
@@ -325,9 +351,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
   root.querySelector('.ios-dots').addEventListener('click', () => setPage(1 - page));
 
   // ---------- Apps öffnen/schliessen ----------
-  function openApp(id) {
+  function openApp(id, view) {
     if (!APP_VIEWS[id]) return;
-    if (locked) return unlock(id);
+    if (locked) { nextView = view ?? null; return unlock(id); }
+    nextView = null;
+    if (id !== 'camera') camFor = null;
+    if (id === 'messages' && current === 'messages') return setView(view ?? mview);
     if (current === 'reels') stopReels();
     current = id;
     appEl.className = `ios-app app-${id}`;
@@ -340,14 +369,16 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
     appEl.classList.add('enter');
     requestAnimationFrame(() => appEl.classList.remove('enter'));
     root.classList.toggle('dark-status', ['reels', 'insta', 'github', 'camera', 'weather'].includes(id));
+    if (id === 'messages' && !keep) msgsNode = appEl.querySelector('.ios-msgs');
     if (!keep) MOUNT[id]?.(appEl);
-    if (id === 'messages') msgsNode = appEl.querySelector('.ios-chat');
+    if (id === 'messages') setView(view ?? (qUnread() ? 'list' : mview), true);
   }
   function closeApp(instant) {
     if (!current) return;
     if (current === 'reels') stopReels();
     const el = appEl;
     current = null;
+    camFor = null;
     root.classList.remove('dark-status', 'in-app');
     if (instant || reduced()) { el.hidden = true; el.innerHTML = ''; return; }
     el.classList.add('leave');
@@ -359,12 +390,17 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
     if (root.dataset.dragged) return; // nach einem Wisch kein Klick
     const t = e.target;
     const u = t.closest('[data-unlock-to]');
-    if (u && locked) return unlock(u.dataset.unlockTo);
+    if (u && locked) { nextView = u.dataset.thread ?? null; return unlock(u.dataset.unlockTo); }
     if (t.closest('[data-unlock]')) return unlock();
+    if (t.closest('.ios-banner')) { hideBanner(); return openApp('messages', 'quest'); }
     if (t.closest('.ios-homebar')) return locked ? unlock() : current ? closeApp() : setPage(0);
     if (t.closest('[data-home]')) return closeApp();
+    const mv = t.closest('[data-mview]');
+    if (mv) return openApp('messages', mv.dataset.mview);
+    if (t.closest('[data-qcam]')) { if (qBusy || quest?.stage !== 1) return; camFor = 'quest'; return openApp('camera'); }
+    // Symbol im Dock/Home = Liste der Unterhaltungen, «Nachricht»-Knöpfe in Apps = direkt zu Nils
     const a = t.closest('[data-app], [data-open]');
-    if (a) openApp(a.dataset.app ?? a.dataset.open);
+    if (a) { camFor = null; openApp(a.dataset.app ?? a.dataset.open, a.dataset.open === 'messages' ? 'nils' : undefined); }
   });
   root.addEventListener('keydown', (e) => {
     if (locked && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp')) { e.preventDefault(); unlock(); }
@@ -386,8 +422,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
   }
   const MOUNT = {
     messages(el) {
-      chat = createChat(el.querySelector('.ios-chat'), { isOpen: () => current === 'messages' && root.classList.contains('on') });
+      chat = createChat(el.querySelector('[data-pane=nils]'), { isOpen: () => current === 'messages' && mview === 'nils' && root.classList.contains('on') });
       chat.open();
+      renderThread();
     },
     reels(el) {
       const box = el.querySelector('.ios-reels');
@@ -498,15 +535,42 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
       const shot = el.querySelector('.cam-shot');
       const thumb = el.querySelector('.cam-thumb');
       const review = el.querySelector('.cam-review');
+      const sendBtn = el.querySelector('.ios-cam-send');
+      // aus der Unterhaltung geöffnet: ✕ führt dorthin zurück statt zum Home-Bildschirm
+      if (camFor === 'quest') { const x = el.querySelector('.cam-close'); delete x.dataset.home; x.dataset.mview = 'quest'; }
       let url = null;
+      let shotHope = false;
+      // Quest: das Foto an «Unbekannt» schicken (einzige Hauptaktion, erscheint erst nach dem Auslösen)
+      sendBtn.addEventListener('click', () => {
+        if (!url || qBusy) return;
+        sendBtn.hidden = true;
+        sendPhoto(url, shotHope);
+      });
       // Sucher: Blick auf den Schreibtisch (erst nach dem Öffnen, damit der Klick nicht wartet)
-      requestAnimationFrame(() => requestAnimationFrame(() => snapshot?.().then((u) => { if (u) shot.src = u; })));
+      let yaw = 0; // Schwenk des Suchers: Wischen nach rechts schaut nach links
+      const live = () => snapshot?.(yaw).then((u) => { if (u) shot.src = u; });
+      requestAnimationFrame(() => requestAnimationFrame(live));
+      let drag = null;
+      let pending = false;
+      view.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw }; view.setPointerCapture(e.pointerId); el.querySelector('.cam-hint')?.remove(); });
+      view.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        yaw = Math.max(-0.9, Math.min(0.9, drag.yaw + (e.clientX - drag.x) * 0.004));
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(() => live().finally(() => (pending = false)));
+      });
+      const end = () => { drag = null; };
+      view.addEventListener('pointerup', end);
+      view.addEventListener('pointercancel', end);
       el.querySelector('.cam-shutter').addEventListener('click', async () => {
         el.querySelector('.cam-flash').classList.remove('go');
         void el.offsetWidth;
         el.querySelector('.cam-flash').classList.add('go');
-        url = await snapshot?.();
+        url = await snapshot?.(yaw);
+        shotHope = !!hopeInShot?.(yaw); // was auf dem Foto ist, zählt im Moment der Aufnahme
         if (url) { shot.src = url; thumb.style.backgroundImage = `url(${url})`; thumb.classList.add('has'); }
+        sendBtn.hidden = !url || quest?.stage !== 1 || qBusy;
         view.classList.add('snap');
         setTimeout(() => view.classList.remove('snap'), 200);
       });
@@ -527,6 +591,211 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
       box.addEventListener('change', () => root.classList.toggle('dark', box.checked));
     },
   };
+
+  // ---------- Nachrichten: Liste und Ansichten ----------
+  const nilsTime = fmtTime.format(new Date());
+  function setView(v, instant) {
+    if (v === 'quest' && !qMsgs.length) v = 'list';
+    mview = v;
+    const box = msgsNode;
+    if (!box) return;
+    box.querySelectorAll('.ios-mpane').forEach((p) => {
+      const k = p.dataset.pane;
+      p.style.transition = instant || reduced() ? 'none' : '';
+      p.style.transform = k === v ? '' : k === 'list' ? 'translateX(-30%)' : 'translateX(100%)';
+      p.inert = k !== v;
+    });
+    if (instant) requestAnimationFrame(() => box.querySelectorAll('.ios-mpane').forEach((p) => { p.style.transition = ''; }));
+    if (v === 'quest') {
+      qUnreadN = 0;
+      bannerText = null;
+      hideBanner();
+      updateBadges();
+      const log = qLog();
+      if (log) log.scrollTop = log.scrollHeight;
+    }
+    if (v === 'nils' && fine && current === 'messages') box.querySelector('[data-pane=nils] textarea')?.focus({ preventScroll: true });
+    renderList();
+  }
+  function renderList() {
+    const rows = msgsNode?.querySelector('.ios-mrows');
+    if (!rows) return;
+    const nb = [...msgsNode.querySelectorAll('[data-pane=nils] .bubble:not(.typing)')].pop();
+    const ql = qMsgs[qMsgs.length - 1];
+    const row = (pane, av, name, prev, time, unread) => `
+      <button type="button" class="ios-mrow" data-mview="${pane}" aria-label="${esc(name)}${unread ? ', ungelesen' : ''}"><i class="ios-mdot${unread ? ' on' : ''}"></i>
+        <span class="ios-chat-av${pane === 'quest' ? ' q' : ''}">${av}</span>
+        <span class="ios-mtxt"><b>${esc(name)}</b><small>${esc(time)} ›</small><em>${esc(prev)}</em></span></button>`;
+    rows.innerHTML = (ql ? row('quest', glyph('contacts'), QUEST_TEXT.sender, ql.img ? 'Foto' : ql.text, qTime, qUnreadN > 0) : '')
+      + row('nils', 'NK', 'Nils Kindlimann', nb?.textContent ?? 'Hey 👋 Schön, dass du vorbeischaust.', nilsTime, false);
+  }
+
+  // ---------- Quest «Wo ist Hope?»: Unterhaltung mit «Unbekannt» ----------
+  // Der Verlauf wird aus der Stufe gebaut (nach dem Neuladen gleich wie vorher); gesendete Fotos
+  // bleiben nur bis zum Neuladen, danach steht dort «Foto».
+  let qMsgs = []; // { who: 'them' | 'me', text?, img? }
+  let qUnreadN = 0;
+  let qTime = '';
+  let qBusy = false; // Antwort wird gerade «getippt»
+  let qGen = 0; // steigt beim Neuaufbau/Zurücksetzen: laufende Antworten verfallen
+  let qChain = Promise.resolve();
+  let builtStage = 0;
+  let bannerText = null; // Banner wartet, bis das Handy sichtbar und entsperrt ist
+  let bannerT = 0;
+  const qUnread = () => qUnreadN > 0;
+  const qLog = () => msgsNode?.querySelector('[data-pane=quest] .chat-log');
+  const qVisible = () => current === 'messages' && mview === 'quest' && !locked && shown;
+  const them = (text) => ({ who: 'them', text });
+  const linesFor = (st) => (st === 1 ? QUEST_TEXT.ask.map(them)
+    : st === 2 ? [{ who: 'me', text: '📷 Foto' }, ...QUEST_TEXT.thanks.map(them)]
+      : st === 3 ? [them(QUEST_TEXT.done), them('🧡')] : []);
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduced() ? 0 : ms));
+
+  function bubbleEl(m) {
+    const el = document.createElement('p');
+    el.className = `bubble ${m.who}${m.img ? ' img' : ''}`;
+    if (m.img) {
+      const i = new Image();
+      i.src = m.img;
+      i.alt = 'Foto vom Schreibtisch';
+      el.append(i);
+    } else el.textContent = m.text;
+    return el;
+  }
+  function setQBar() {
+    const pane = msgsNode?.querySelector('[data-pane=quest]');
+    if (!pane) return;
+    pane.querySelector('.ios-qbar').hidden = quest?.stage !== 1;
+    pane.querySelector('[data-qcam]').disabled = qBusy;
+  }
+  function renderThread() {
+    const log = qLog();
+    if (log) {
+      log.replaceChildren(...qMsgs.map(bubbleEl));
+      log.scrollTop = log.scrollHeight;
+    }
+    setQBar();
+    renderList();
+  }
+  function addMsg(m) {
+    qMsgs.push(m);
+    qTime = fmtTime.format(new Date());
+    const log = qLog();
+    if (log) {
+      log.append(bubbleEl(m));
+      log.scrollTop = log.scrollHeight;
+    }
+    renderList();
+  }
+  // «Unbekannt» tippt: Punkte, dann die Nachricht (nur wenn die Unterhaltung offen ist)
+  async function typing(ms) {
+    const log = qLog();
+    if (!log) return;
+    const dots = document.createElement('p');
+    dots.className = 'bubble them typing';
+    dots.setAttribute('aria-label', `${QUEST_TEXT.sender} schreibt …`);
+    log.append(dots);
+    log.scrollTop = log.scrollHeight;
+    await wait(ms);
+    dots.remove();
+  }
+  function deliver(lines) {
+    const gen = qGen;
+    qChain = qChain.then(async () => {
+      let first = true;
+      for (const [k, m] of lines.entries()) {
+        if (gen !== qGen) return;
+        if (m.who === 'them' && qVisible()) await typing(k ? 1000 : 1200);
+        if (gen !== qGen) return;
+        addMsg(m);
+        if (m.who === 'them' && !qVisible()) {
+          qUnreadN++;
+          if (first) notifyNew(m.text);
+          first = false;
+        }
+      }
+      updateBadges();
+    });
+    return qChain;
+  }
+  function notifyNew(text) {
+    $('.ios-qnotif em').textContent = text;
+    bannerText = text;
+    showBanner();
+  }
+  function showBanner() {
+    if (!bannerText || locked || !shown || qVisible()) return;
+    const b = $('.ios-banner');
+    b.querySelector('em').textContent = bannerText;
+    bannerText = null;
+    b.hidden = false;
+    b.classList.remove('in');
+    void b.offsetWidth;
+    b.classList.add('in');
+    clearTimeout(bannerT);
+    bannerT = setTimeout(hideBanner, 6000);
+  }
+  function hideBanner() {
+    clearTimeout(bannerT);
+    $('.ios-banner').hidden = true;
+  }
+  function updateBadges() {
+    const n = qUnreadN;
+    root.querySelectorAll('.ios-icon[data-app=messages]').forEach((ic) => {
+      let b = ic.querySelector('.ios-badge');
+      ic.setAttribute('aria-label', n ? `${APPS.messages.name}, ${n} ungelesen` : APPS.messages.name);
+      if (!n) return b?.remove();
+      if (!b) { b = document.createElement('span'); b.className = 'ios-badge'; ic.append(b); }
+      b.textContent = n;
+    });
+    $('.ios-qnotif').hidden = !n;
+    const bn = msgsNode?.querySelector('.ios-mback-n');
+    if (bn) bn.textContent = n || '';
+    renderList();
+  }
+  function rebuild(stage) {
+    qGen++;
+    qBusy = false;
+    qChain = Promise.resolve();
+    qMsgs = [];
+    for (let k = 1; k <= stage; k++) qMsgs.push(...linesFor(k));
+    if (qMsgs.length && !qTime) qTime = fmtTime.format(new Date());
+    builtStage = stage;
+    renderThread();
+  }
+  // Foto aus der Kamera schicken: Quest entscheidet, «Unbekannt» antwortet nach kurzem Tippen
+  async function sendPhoto(url, hope) {
+    if (qBusy || quest?.stage !== 1) return;
+    qBusy = true;
+    const gen = qGen;
+    addMsg({ who: 'me', img: url });
+    openApp('messages', 'quest');
+    setQBar();
+    const r = quest.emit('photo', { hope });
+    const lines = r === 'ok' ? QUEST_TEXT.thanks : r === 'sleeping' ? [QUEST_TEXT.sleeping] : r === 'nohope' ? [QUEST_TEXT.noHope] : [];
+    await deliver(lines.map(them));
+    if (gen !== qGen) return;
+    qBusy = false;
+    setQBar();
+  }
+  quest?.on(({ stage, prev, reason }) => {
+    if (reason === 'photo') { builtStage = stage; return setQBar(); } // Antwort kommt aus sendPhoto
+    if (reason === 'restore' && stage === builtStage) return;
+    if (reason === 'restore' || reason === 'reset' || stage < prev) {
+      rebuild(stage);
+      qUnreadN = 0;
+      bannerText = null;
+      hideBanner();
+      if (mview === 'quest' && !qMsgs.length) setView('list');
+      return updateBadges();
+    }
+    // live weiter: neue Nachrichten mit Mitteilung (Sperrbildschirm, Banner, Kennzeichen)
+    const lines = [];
+    for (let k = prev + 1; k <= stage; k++) lines.push(...linesFor(k));
+    builtStage = stage;
+    setQBar();
+    deliver(lines);
+  });
 
   // ---------- Wetter (App und Widget) ----------
   const WX_BG = { clear: ['#3d8bdb', '#82bff0'], cloudy: ['#5f7a95', '#9fb2c4'], rain: ['#3b4b5e', '#6d7f93'], snow: ['#8ea6bf', '#d5e1ec'], fog: ['#7d8994', '#b7c0c8'], storm: ['#2c3440', '#566273'] };
@@ -673,6 +942,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
     if (show !== shown) {
       shown = show;
       root.classList.toggle('on', show);
+      if (show) showBanner();
       if (!show && root.contains(document.activeElement)) document.activeElement.blur();
     }
     if (!show) return;
@@ -681,13 +951,15 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract } = {
     root.style.transform = cssMatrix(Hm);
   }
 
+  // gespeicherten Stand zeigen (?quest=… springt schon vor dem Aufbau, ohne Ereignis)
+  rebuild(quest?.stage ?? 0);
+  if (quest?.stage === 1) { qUnreadN = QUEST_TEXT.ask.length; $('.ios-qnotif em').textContent = QUEST_TEXT.ask[0]; }
+  updateBadges();
+
   return {
     update,
     // Kontakt von aussen (Info-Panel, MacBook): Nachrichten-App öffnen
-    openMessages() {
-      if (locked) unlock('messages');
-      else openApp('messages');
-    },
+    openMessages() { openApp('messages', 'nils'); },
     setWeather(w) {
       weather = w;
       renderWeatherWidget();

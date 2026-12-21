@@ -8,6 +8,6 @@ Scans: A4, 600 dpi, je eine offene Doppelseite quer aufgelegt (Rücken waagrecht
    - volle Auflösung nach `<scans>/zugeschnitten/<Buch>/`,
    - Web-Versionen nach `public/sketches/b<Buch>-NN.jpg` (640 × 896) und `spreads.json`.
 
-Jeder Scan wird im 3D-Buch genau eine Doppelseite (links/rechts wie im echten Buch). Ist sie quer bemalt, bekommt sie `turn: ±90` und das offene Buch dreht sich. Eine einzelne Seite quer zur Nachbarseite wird eingepasst (`fit`). Die Listen `B1`–`B3` in `src/content.js` sind aus `spreads.json` erzeugt.
+Jeder Scan wird im 3D-Buch genau eine Doppelseite, links und rechts genau wie im echten Buch. Quer gezeichnete Seiten bleiben quer. Die Listen `B1`–`B3` in `src/content.js` sind aus `spreads.json` erzeugt.
 
 Benötigt: Python 3 mit Pillow, NumPy, SciPy.

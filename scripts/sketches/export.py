@@ -53,7 +53,7 @@ def choose(halves):
     # R = natürliche Lage der Seiten (Rücken senkrecht), t = Drehung des offenen Buchs; Bildschirm zeigt den Scan um R+t gedreht
     best = None
     for R in (-90, 90):
-        for t in (0, 90, -90):
+        for t in (0,):  # Buch wird nicht gedreht: Seiten liegen wie im echten Buch
             S = norm(R + t); sc = 0.5 if t == 0 else 0
             for h in halves:
                 if h['c'] is None: continue
@@ -97,7 +97,7 @@ for halves in scans:
         if bk == 3 or 'privat' in h['flags'] or 'useronly' in h['flags']: continue
         if 'cover-front' in h['flags']:
             out[bk]['cover'] = save_web(bk, raw.rotate(h['c'], expand=True))[0]; continue
-        rot = R if n == '054' else h['c'] - t  # im Buch: Inhalt um -t vorgedreht, das Buch dreht um t zurück
+        rot = R  # alle Seiten eines Scans gleich gedreht → sie passen am Bund zusammen wie im Buch
         name, mode = save_web(bk, raw.rotate(rot, expand=True))
         slot = 'right' if h['half'] == 'S' else ('right' if (h['half'] == 'T') == (R == -90) else 'left')
         slots[slot] = name if mode == 'full' else {'src': name, 'fit': 'fit'}

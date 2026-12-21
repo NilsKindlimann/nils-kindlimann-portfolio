@@ -3,7 +3,7 @@
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
 ## 21.12.2026 – Skizzenbücher: Doppelseiten bleiben zusammen, kein Spalt, mehr Kontrast
-- **Ein Scan = eine Doppelseite.** Vorher wurden quer gezeichnete Seiten einzeln über das ganze Buch gezogen und von ihrer Nachbarseite getrennt. Jetzt liegen beide Seiten eines Scans nebeneinander wie im echten Buch; Zeichnungen über den Bund bleiben ganz. Ist die Doppelseite quer bemalt, dreht sich das offene Buch um 90° (`turn`) und wird etwas kleiner. Eine einzelne Seite, die quer zur Nachbarseite steht, wird in ihrer Seite eingepasst.
+- **Ein Scan = eine Doppelseite.** Vorher wurden quer gezeichnete Seiten einzeln über das ganze Buch gezogen und von ihrer Nachbarseite getrennt. Jetzt liegen beide Seiten eines Scans nebeneinander wie im echten Buch; Zeichnungen über den Bund bleiben ganz. Das Buch dreht sich nicht (kurz ausprobiert, wieder verworfen): quer gezeichnete Seiten bleiben quer wie im echten Skizzenbuch, wichtig ist nur, dass beide Seiten eines Scans zusammenbleiben.
 - **Kein Spalt mehr im Bund:** Die Blätter sassen in der Höhe gestaffelt (bis 1 cm Abstand bei 100 Seiten) und der Deckel deutlich tiefer. Jetzt laufen die Seiten im Bund zum Rücken hinunter (Viertelkreis über 3 cm) und stossen links und rechts nahtlos aneinander; der offene Deckel liegt auf Rückenhöhe.
 - **Kontrast:** Weisspunkt = Papierhelligkeit (90. Perzentil), Gamma 1.6 auf die Mitteltöne → Bleistift deutlich dunkler, Papier weiss bzw. creme. Farbseiten sanfter (1.25), Einband/Collage unverändert. Gilt auch für die Zuschnitte in voller Auflösung.
 
