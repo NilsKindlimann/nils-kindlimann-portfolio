@@ -31,6 +31,8 @@ export const LAYOUTS = {
       sketchbook: { p: [GX.outR - 0.1, 0, GZ.front + 0.12], r: -0.2 },
       window: { p: [GX.L - 0.3, 0.24, -0.88], s: 0.8 },
       shelf: { p: [1.15, -0.75, -0.75] },
+      notes: { p: [0.27, 0, 0.27], r: -0.15 }, // Gästebuch vorne zwischen Visitenkarte und Skizzenbuch
+      notewall: { p: [-1.5, 0.5, -0.899], s: 0.75 }, // Notizwand links vom Fenster, über der Pflanze
     },
     // lens = Brennweite in mm (Kleinbild). 16 mm = Weitwinkel: Kamera nah am Tisch, mehr Raumgefühl.
     overview: { pos: [0, 0.76, 1.02], target: [0, 0.2, -0.2], lens: 16 },
@@ -53,6 +55,8 @@ export const LAYOUTS = {
       window: { p: [-0.5, 0.36, -0.88], s: 0.72 }, // ganz links, nicht mittig hinter dem Monitor
       cat: { p: [-0.27, 0, 0.6], r: 0.7, s: 0.7 }, // vorne links, verdeckt weder MacBook noch Handy
       shelf: { p: [0.62, -0.75, -0.76], s: 0.8 },
+      notes: { p: [0.05, 0, -0.1], r: -0.1, s: 1.15 }, // in der Lücke zwischen MacBook und Skizzenbuch, vor dem Monitor
+      notewall: { p: [0.36, 0.62, -0.899], s: 0.58 }, // rechts vom Vorhang, über dem Monitor
     },
     // pov = Blick aus Augenhöhe am Tisch; Handy neigen dreht den Blick statt um den Tisch zu kreisen
     // tief am Tisch: man sieht knapp alles und schaut mit dem Handy hoch/runter

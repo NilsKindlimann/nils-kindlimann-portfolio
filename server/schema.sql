@@ -27,3 +27,14 @@ CREATE TABLE IF NOT EXISTS counters (
   key   TEXT PRIMARY KEY,
   value BIGINT NOT NULL DEFAULT 0
 );
+
+-- Gästebuch: gezeichnete Notizen; öffentlich erst nach Freigabe durch Nils (status = 'approved')
+CREATE TABLE IF NOT EXISTS notes (
+  id          SERIAL PRIMARY KEY,
+  bg          SMALLINT NOT NULL DEFAULT 0,
+  strokes     JSONB NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reviewed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS notes_status_created ON notes (status, created_at);

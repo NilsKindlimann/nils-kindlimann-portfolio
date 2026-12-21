@@ -2,22 +2,33 @@
 import express from 'express';
 import { existsSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
-import { validateContact, rateLimiter } from './validate.js';
+import { validateContact, validateNote, rateLimiter } from './validate.js';
 import { createCaptcha } from './captcha.js';
 
-export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, log = console, mailer = null, captcha = createCaptcha(), contactMax = 5 }) {
+export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, log = console, mailer = null, captcha = createCaptcha(), contactMax = 5, notesMax = 4, notesPendingMax = 300 }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // hinter dem Proxy von Coolify die echte IP verwenden
+  // Gezeichnete Notizen sind grösser als Formulare: eigener Parser vor dem allgemeinen (der überspringt dann)
+  app.use('/api/notes', express.json({ limit: '64kb' }));
   app.use('/api', express.json({ limit: '16kb' }));
 
   const contactLimit = rateLimiter({ max: contactMax, windowMs: 10 * 60_000 });
   const petLimit = rateLimiter({ max: 20, windowMs: 60_000 });
   const captchaLimit = rateLimiter({ max: 30, windowMs: 10 * 60_000 });
+  const notesLimit = rateLimiter({ max: notesMax, windowMs: 10 * 60_000 });
   const fail = (res, e) => {
     log.error(e);
     res.status(503).json({ error: 'Datenbank gerade nicht erreichbar.' });
   };
+  // Admin-Endpunkte nur mit ADMIN_TOKEN (Authorization: Bearer …). Ohne Token gibt es sie nicht (404).
+  const isAdmin = (req) => {
+    const m = /^Bearer (.+)$/.exec(req.get('authorization') ?? '');
+    const given = Buffer.from(m ? m[1] : '');
+    const want = Buffer.from(adminToken ?? '');
+    return Boolean(adminToken) && given.length === want.length && timingSafeEqual(given, want);
+  };
+  const requireAdmin = (req, res, next) => (isAdmin(req) ? next() : res.status(404).json({ error: 'Nicht gefunden.' }));
 
   app.get('/api/health', async (req, res) => {
     let dbOk = false;
@@ -81,13 +92,75 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
     }
   });
 
-  // Nachrichten lesen: nur mit ADMIN_TOKEN (Authorization: Bearer …). Ohne Token gibt es den Endpunkt nicht.
-  app.get('/api/messages', async (req, res) => {
-    const given = Buffer.from((req.get('authorization') ?? '').replace(/^Bearer /, ''));
-    const want = Buffer.from(adminToken ?? '');
-    if (!adminToken || given.length !== want.length || !timingSafeEqual(given, want)) return res.status(404).json({ error: 'Nicht gefunden.' });
+  // Nachrichten lesen: nur mit ADMIN_TOKEN
+  app.get('/api/messages', requireAdmin, async (req, res) => {
     try {
       res.json(await db.messages());
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+
+  // Gästebuch: Notiz einreichen. Öffentlich wird sie erst nach Freigabe, darum kein Captcha.
+  app.post('/api/notes', async (req, res) => {
+    if (!notesLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Notizen. Bitte später nochmal.' });
+    const r = validateNote(req.body);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    let note;
+    try {
+      if ((await db.countNotes('pending')) >= notesPendingMax) return res.status(503).json({ error: 'Gästebuch ist gerade voll. Bitte später nochmal.' });
+      note = await db.addNote(r.value);
+    } catch (e) {
+      return fail(res, e);
+    }
+    // Mail an Nils im Hintergrund: ein langsamer oder kaputter SMTP-Server bremst die Antwort nicht
+    if (mailer?.notifyNote) Promise.resolve().then(() => mailer.notifyNote({ id: note.id })).catch((e) => log.error(e));
+    res.status(201).json({ id: note.id, status: 'pending' });
+  });
+
+  // Freigegebene Notizen für die Pinnwand, neueste zuerst
+  app.get('/api/notes', async (req, res) => {
+    try {
+      const rows = await db.notes('approved', 40);
+      res.set('Cache-Control', 'public, max-age=60');
+      res.json(rows.map(({ id, bg, strokes, created_at }) => ({ id, bg, strokes, created_at })));
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+
+  // Notizen prüfen (Seite /admin.html)
+  const STATUSES = ['pending', 'approved', 'rejected'];
+  const noteId = (req) => (/^[1-9]\d{0,9}$/.test(req.params.id) && Number(req.params.id) <= 2147483647 ? Number(req.params.id) : null);
+  app.get('/api/admin/notes', requireAdmin, async (req, res) => {
+    const status = req.query.status ?? 'pending';
+    if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Unbekannter Status.' });
+    try {
+      res.set('Cache-Control', 'no-store');
+      res.json(await db.notes(status, 200));
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+  app.post('/api/admin/notes/:id', requireAdmin, async (req, res) => {
+    const id = noteId(req);
+    const status = req.body?.status;
+    if (!id) return res.status(404).json({ error: 'Nicht gefunden.' });
+    if (status !== 'approved' && status !== 'rejected') return res.status(400).json({ error: 'Status muss approved oder rejected sein.' });
+    try {
+      const note = await db.setNoteStatus(id, status);
+      if (!note) return res.status(404).json({ error: 'Nicht gefunden.' });
+      res.json(note);
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+  app.delete('/api/admin/notes/:id', requireAdmin, async (req, res) => {
+    const id = noteId(req);
+    if (!id) return res.status(404).json({ error: 'Nicht gefunden.' });
+    try {
+      if (!(await db.deleteNote(id))) return res.status(404).json({ error: 'Nicht gefunden.' });
+      res.status(204).end();
     } catch (e) {
       fail(res, e);
     }

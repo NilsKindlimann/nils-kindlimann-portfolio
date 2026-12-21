@@ -241,6 +241,19 @@ export const SECTIONS = {
     outline: false, // Umriss scheint durchs Fell; Hover zeigt nur Name und Zeigehand
     title: null,
   },
+  notes: {
+    label: 'Gästebuch',
+    title: 'Hinterlass eine Notiz',
+    teaser: 'Nimm einen Stift und zeichne mir einen Gruss auf den Zettel.',
+    html: '<p>Zeichne mit Maus oder Finger auf den obersten Zettel. «Ankleben» schickt ihn mir; nach meiner Freigabe hängt er für alle an der Notizwand. Auf deinem Gerät klebt er sofort.</p>',
+  },
+  notewall: {
+    label: 'Notizwand',
+    nav: false, // erreichbar über die Wand selbst und nach dem Ankleben
+    title: 'Notizwand',
+    teaser: 'Grüsse von Besucherinnen und Besuchern.',
+    html: '<p>Hier hängen freigegebene Notizen aus dem Gästebuch. Deine eigenen siehst du sofort – bis zur Freigabe nur auf deinem Gerät.</p>',
+  },
   lamp: {
     label: 'Licht',
     title: null, // kein Panel, nur Licht an/aus

@@ -48,6 +48,11 @@ Node.js (Express) + PostgreSQL in `server/`. Derselbe Server liefert in Produkti
 | `POST /api/contact` | Kontaktformular aus der Mail-App im Handy (Tabelle `messages`), mit Validierung, Spam-Schutz und Rate-Limit |
 | `GET /api/cat`, `POST /api/cat/pet` | Wie oft die Katze schon gestreichelt wurde, über alle Besucher (Tabelle `counters`) |
 | `GET /api/messages` | Nachrichten lesen, nur mit `ADMIN_TOKEN` |
+| `POST /api/notes` | Gästebuch: gezeichnete Notiz einreichen (Tabelle `notes`, Status `pending`), max. 4 pro 10 Min. pro IP |
+| `GET /api/notes` | Freigegebene Notizen für die Pinnwand (neueste 40) |
+| `GET /api/admin/notes?status=…`, `POST`/`DELETE /api/admin/notes/:id` | Notizen freigeben, ablehnen, löschen, nur mit `ADMIN_TOKEN` |
+
+**Gästebuch freigeben:** `/admin.html` öffnen und das `ADMIN_TOKEN` eingeben (bleibt nur in diesem Tab gespeichert). Öffentlich sind nur freigegebene Notizen. Ist SMTP eingerichtet, kommt bei jeder neuen Notiz eine Mail.
 
 Schema: [`server/schema.sql`](server/schema.sql). Deployment über Coolify auf Hetzner: [docs/deploy.md](docs/deploy.md).
 

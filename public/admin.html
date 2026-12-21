@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Gästebuch · Freigabe</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f5f5f7; --fg: #1d1d1f; --muted: #6e6e73; --card: #fff; --line: #d2d2d7; --accent: #0071e3; --ok: #248a3d; --bad: #d70015; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --fg: #f5f5f7; --muted: #98989d; --card: #1c1c1e; --line: #38383a; --accent: #0a84ff; --ok: #30d158; --bad: #ff453a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  header { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  .bar { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 18px; margin: 0; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer; background: var(--line); color: var(--fg); min-height: 40px; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); color: #fff; }
+  button.ok { background: var(--ok); color: #fff; }
+  button.bad { background: var(--bad); color: #fff; }
+  button.link { background: none; color: var(--accent); padding: 9px 4px; }
+  .tabs { display: flex; gap: 4px; background: var(--line); padding: 3px; border-radius: 12px; }
+  .tabs button { background: none; border-radius: 9px; padding: 7px 12px; min-height: 36px; }
+  .tabs button[aria-selected="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .count { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border-radius: 16px; padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); display: flex; flex-direction: column; gap: 10px; }
+  .card canvas { width: 100%; aspect-ratio: 1; border-radius: 6px; display: block; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .meta { font-size: 13px; color: var(--muted); }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .actions button { flex: 1; }
+  #login { max-width: 380px; margin: 12vh auto; background: var(--card); border-radius: 16px; padding: 24px; display: grid; gap: 12px; }
+  #login h2 { margin: 0; font-size: 20px; }
+  input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); min-height: 44px; }
+  .msg { color: var(--muted); text-align: center; padding: 40px 0; }
+  .err { color: var(--bad); min-height: 1.4em; margin: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Gästebuch · Freigabe</h1>
+    <div class="tabs" role="tablist" id="tabs" hidden>
+      <button role="tab" data-status="pending" aria-selected="true">Ausstehend<span class="count" data-count="pending"></span></button>
+      <button role="tab" data-status="approved" aria-selected="false">Freigegeben<span class="count" data-count="approved"></span></button>
+      <button role="tab" data-status="rejected" aria-selected="false">Abgelehnt<span class="count" data-count="rejected"></span></button>
+    </div>
+    <div id="tools" hidden>
+      <button class="link" id="reload">Neu laden</button>
+      <button class="link" id="logout">Abmelden</button>
+    </div>
+  </div>
+</header>
+
+<form id="login" hidden>
+  <h2>Anmelden</h2>
+  <label for="token">Admin-Token (ADMIN_TOKEN)</label>
+  <input id="token" type="password" autocomplete="off" required>
+  <p class="err" id="loginErr"></p>
+  <button class="primary" type="submit">Weiter</button>
+</form>
+
+<main id="app" hidden>
+  <p class="err" id="err"></p>
+  <div class="grid" id="grid"></div>
+  <p class="msg" id="empty" hidden></p>
+</main>
+
+<script>
+// Muss zur Zeichen-Ansicht im 3D-Client passen
+const INK = ['#1d1d1f', '#1f5fd6', '#d6336c', '#2f9e44'];
+const WIDTH = [2.5, 5, 10]; // in Notiz-Pixeln bei 256er Raster
+const PAPER = ['#fff27a', '#ffc4d8', '#b5e8ff'];
+const STATUSES = ['pending', 'approved', 'rejected'];
+const LABEL = { pending: 'Ausstehend', approved: 'Freigegeben', rejected: 'Abgelehnt' };
+const KEY = 'nk-admin-token';
+
+const $ = (id) => document.getElementById(id);
+let current = 'pending';
+const data = { pending: [], approved: [], rejected: [] };
+
+const token = () => sessionStorage.getItem(KEY);
+
+class AuthError extends Error {}
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    ...opts,
+    cache: 'no-store',
+    headers: { authorization: `Bearer ${token()}`, ...(opts.body ? { 'content-type': 'application/json' } : {}) },
+  });
+  if (r.status === 404 && path.startsWith('/api/admin/notes?')) throw new AuthError();
+  if (!r.ok) {
+    let msg = `Fehler ${r.status}`;
+    try { msg = (await r.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+function showLogin(message = '') {
+  sessionStorage.removeItem(KEY);
+  $('app').hidden = $('tabs').hidden = $('tools').hidden = true;
+  $('login').hidden = false;
+  $('loginErr').textContent = message;
+  $('token').value = '';
+  $('token').focus();
+}
+
+function draw(canvas, note) {
+  canvas.width = canvas.height = 768; // feste Grösse, CSS skaliert (kein Layout-Lesen beim Neuaufbau)
+  const ctx = canvas.getContext('2d');
+  const k = canvas.width / 256;
+  ctx.fillStyle = PAPER[note.bg] ?? PAPER[0];
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const s of note.strokes || []) {
+    const p = s.p || [];
+    const w = (WIDTH[s.w] ?? WIDTH[1]) * k;
+    ctx.strokeStyle = ctx.fillStyle = INK[s.c] ?? INK[0];
+    const dot = p.every((v, i) => v === p[i % 2]);
+    if (dot) { // einzelner Punkt (auch mehrfach gleich): als Kreis, Linien ohne Länge zeichnet Safari nicht
+      ctx.beginPath();
+      ctx.arc(p[0] * k, p[1] * k, w / 2, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(p[0] * k, p[1] * k);
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * k, p[i + 1] * k);
+    ctx.stroke();
+  }
+}
+
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+
+function button(text, cls, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = text;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function render() {
+  for (const t of document.querySelectorAll('#tabs button')) t.setAttribute('aria-selected', String(t.dataset.status === current));
+  for (const s of STATUSES) document.querySelector(`[data-count="${s}"]`).textContent = data[s].length >= 200 ? '200+' : String(data[s].length);
+  const grid = $('grid');
+  grid.replaceChildren();
+  const list = data[current];
+  $('empty').hidden = list.length > 0;
+  $('empty').textContent = `Keine Notizen unter «${LABEL[current]}».`;
+  for (const note of list) {
+    const card = document.createElement('article');
+    card.className = 'card';
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', `Notiz Nr. ${note.id}`);
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `Nr. ${note.id} · ${fmt(note.created_at)}` + (note.reviewed_at ? ` · geprüft ${fmt(note.reviewed_at)}` : '');
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    if (note.status !== 'approved') actions.append(button('Freigeben', 'ok', () => act(note, 'approved', actions)));
+    if (note.status !== 'rejected') actions.append(button('Ablehnen', '', () => act(note, 'rejected', actions)));
+    actions.append(button('Löschen', 'bad', () => {
+      if (confirm(`Notiz Nr. ${note.id} endgültig löschen?`)) act(note, 'delete', actions);
+    }));
+    card.append(canvas, meta, actions);
+    grid.append(card);
+    draw(canvas, note);
+  }
+}
+
+async function act(note, what, actions) {
+  for (const b of actions.querySelectorAll('button')) b.disabled = true;
+  $('err').textContent = '';
+  try {
+    if (what === 'delete') await api(`/api/admin/notes/${note.id}`, { method: 'DELETE' });
+    else await api(`/api/admin/notes/${note.id}`, { method: 'POST', body: JSON.stringify({ status: what }) });
+    await load();
+  } catch (e) {
+    $('err').textContent = e.message;
+    for (const b of actions.querySelectorAll('button')) b.disabled = false;
+  }
+}
+
+async function load() {
+  $('err').textContent = '';
+  try {
+    const lists = await Promise.all(STATUSES.map((s) => api(`/api/admin/notes?status=${s}`)));
+    STATUSES.forEach((s, i) => { data[s] = lists[i]; });
+    $('login').hidden = true;
+    $('app').hidden = $('tabs').hidden = $('tools').hidden = false;
+    render();
+  } catch (e) {
+    if (e instanceof AuthError) showLogin('Token falsch oder ADMIN_TOKEN auf dem Server nicht gesetzt.');
+    else { $('app').hidden = false; $('err').textContent = e.message || 'Server nicht erreichbar.'; }
+  }
+}
+
+$('login').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('token').value.trim();
+  if (!t) return;
+  sessionStorage.setItem(KEY, t);
+  load();
+});
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-status]');
+  if (!b) return;
+  current = b.dataset.status;
+  render();
+});
+$('reload').addEventListener('click', load);
+$('logout').addEventListener('click', () => showLogin());
+
+if (token()) load(); else showLogin();
+</script>
+</body>
+</html>

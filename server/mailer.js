@@ -25,6 +25,15 @@ export function createMailer(env = process.env, { transport } = {}) {
         text: [`Neue Nachricht über ${site}`, '', `Name: ${name}`, `E-Mail: ${email}`, '', message, '', '— Mit «Antworten» geht die Mail direkt an die Person.'].join('\n'),
       });
     },
+    // Kurzer Hinweis an Nils: neue Gästebuch-Notiz wartet auf Freigabe
+    async notifyNote({ id }) {
+      await tx.sendMail({
+        from: `"Portfolio nkstudios.ch" <${from}>`,
+        to: CONTACT_TO,
+        subject: 'Neue Notiz wartet auf Freigabe',
+        text: [`Jemand hat auf ${site} eine Notiz gezeichnet (Nr. ${id}).`, '', `Freigeben oder ablehnen: ${site.replace(/\/$/, '')}/admin.html`].join('\n'),
+      });
+    },
     async confirm({ name, email, message }) {
       const first = name.split(/\s+/)[0] || name;
       await tx.sendMail({
