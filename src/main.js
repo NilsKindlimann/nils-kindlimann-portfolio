@@ -25,6 +25,8 @@ import { createChat } from './chat.js';
 import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER } from './layout.js';
 import { SECTIONS } from './content.js';
+import { createGuestbook } from './models/notes.js';
+import './notes.css';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 
 const $ = (s) => document.querySelector(s);
@@ -246,6 +248,7 @@ function windowPx() {
   return Math.max(60, Math.abs(c.x - a.x) * innerWidth * 0.5);
 }
 canvas.addEventListener('pointerdown', (e) => {
+  if (focused === objects.notes) return; // dort wird gezeichnet
   const m = curtainHit(e.clientX, e.clientY);
   if (!m) return;
   // Liegt etwas anderes Anklickbares davor (Lampe, MacBook), ist das gemeint und nicht der Vorhang
@@ -300,6 +303,7 @@ function monitorCursor(e, clickable) {
 }
 
 canvas.addEventListener('pointermove', (e) => {
+  if (guestbook.drawing) return; // beim Zeichnen bleibt die Kamera ruhig
   rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
   // Nahansicht Monitor: Karten unter der Maus durchstöbern, Hand über Anklickbarem
   if (e.pointerType === 'mouse' && focused === objects.monitor && !drag) {
@@ -477,6 +481,31 @@ objects.cat.userData.pet = () => {
   return true;
 };
 
+// ---------- Gästebuch: auf den obersten Zettel zeichnen, ankleben, Notizwand (src/models/notes.js) ----------
+const guestbook = createGuestbook({
+  notes: objects.notes,
+  wall: objects.notewall,
+  scene,
+  camera,
+  toast,
+  onBack: () => back(),
+  onWall: () => activate(objects.notewall),
+  onWrite: () => activate(objects.notes),
+});
+canvas.addEventListener('pointerdown', (e) => {
+  if (focused !== objects.notes || rig.busy || !guestbook.down(e)) return;
+  canvas.setPointerCapture(e.pointerId);
+  hintTouched('notes');
+});
+canvas.addEventListener('pointermove', (e) => guestbook.move(e));
+const endStroke = (e) => {
+  if (!guestbook.up(e)) return;
+  swiped = true; // ein Strich ist kein Klick (sonst «daneben = zurück») und keine Wischgeste
+  setTimeout(() => { swiped = false; }, 0);
+};
+canvas.addEventListener('pointerup', endStroke);
+canvas.addEventListener('pointercancel', endStroke);
+
 // Kontakt: Chat im Stil der Nachrichten-App (src/chat.js), geöffnet vom MacBook, Handy oder Info-Panel
 const contactDlg = $('#contact');
 const chat = createChat(contactDlg);
@@ -572,7 +601,7 @@ function updateQuest(dt) {
 
 // ---------- Mobile: Wisch-Tour ----------
 // Reihenfolge der Tour. Die Lampe ist kein Inhalt, sie hat oben einen eigenen Button.
-const TOUR = ['monitor', 'macbook', 'phone', 'sketchbook', 'card'];
+const TOUR = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'notes'];
 const byId = (id) => interactive.find((o) => o.userData.id === id);
 
 function step(dir) {
@@ -586,7 +615,10 @@ function step(dir) {
 // Horizontales Wischen (Canvas und Sheet) wechselt das Objekt
 let swipe = null;
 let swiped = false;
-function onSwipeStart(e) { swipe = { x: e.clientX, y: e.clientY, t: performance.now(), onCanvas: e.currentTarget === canvas }; }
+function onSwipeStart(e) {
+  if (focused === objects.notes) { swipe = null; return; } // Striche auf dem Zettel sind keine Gesten
+  swipe = { x: e.clientX, y: e.clientY, t: performance.now(), onCanvas: e.currentTarget === canvas };
+}
 function onSwipeEnd(e) {
   if (!swipe || drag) { swipe = null; return; }
   const dx = e.clientX - swipe.x;
@@ -652,6 +684,7 @@ function updateSub() {
   } else if (focused === objects.phone) sub = 'Wischen und Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
+  else if (focused === objects.notewall) sub = `${guestbook.count} ${guestbook.count === 1 ? 'Notiz' : 'Notizen'}`;
   $('#fb-sub').textContent = sub;
   // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
   $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
@@ -668,6 +701,7 @@ async function activate(obj) {
   if (focused === obj) return;
   stopPulse();
   focused = obj;
+  guestbook.setFocus(id);
   quest.emit('open', { id }); // erst nach focused: öffnet man gerade das Handy, braucht es keinen Hinweis
   setHover(null);
   label.classList.remove('show');
@@ -692,6 +726,7 @@ async function activate(obj) {
 async function back() {
   if (!focused) return;
   focused = null;
+  guestbook.setFocus(null);
   lookAt(null);
   toggleInfo(false);
   bar.hidden = true;
@@ -1146,6 +1181,7 @@ const HINTS = {
   // Handy: kein eigener Hinweis, der Sperrbildschirm zeigt «nach oben wischen» (src/fake-ios.js)
   macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
   // Handy: Tabs sind zu klein, gewechselt wird über die Zeile in der Leiste unten
+  notes: () => ['drag', canHover ? 'Ziehen zum Zeichnen' : 'Mit dem Finger zeichnen', atScreen(0.5, 0.42)],
   monitor: () => (isMobileLayout() ? ['tap', 'Tab wechseln', nearEl('#fb-sub', -54)] : ['tap', `Tab ${tapWord}`, atScreen(0.5, 0.3)]),
 };
 function showHint(obj) {
@@ -1293,7 +1329,8 @@ renderer.setAnimationLoop(() => {
     updateLighting();
     if (curtainAnim.t >= 1) curtainAnim = null;
   }
-  rig.update(dt, !focused, isMobileLayout());
+  rig.update(dt, !focused, isMobileLayout() && focused !== objects.notes); // Zeichnen: kein Schwanken
+  guestbook.update(dt);
   updatePulse(dt);
   // Kamera bewegt sich (Orbit, Hover-Gleiten): gezeichneten Zeiger unter der echten Maus halten
   if (screenCursor.visible && lastMouse) {

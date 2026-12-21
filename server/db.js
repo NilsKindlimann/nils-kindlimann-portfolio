@@ -48,6 +48,31 @@ export function createDb(url = process.env.DATABASE_URL) {
       );
       return Number(rows[0].value);
     },
+    // Gästebuch-Notizen. strokes als JSON-Text übergeben, sonst macht pg daraus ein Postgres-Array.
+    async addNote({ bg, strokes }) {
+      const { rows } = await pool.query('INSERT INTO notes (bg, strokes) VALUES ($1, $2::jsonb) RETURNING id, status', [bg, JSON.stringify(strokes)]);
+      return rows[0];
+    },
+    async notes(status, limit = 40) {
+      const { rows } = await pool.query(
+        'SELECT id, bg, strokes, status, created_at, reviewed_at FROM notes WHERE status = $1 ORDER BY created_at DESC, id DESC LIMIT $2',
+        [status, limit],
+      );
+      return rows;
+    },
+    async countNotes(status) {
+      const { rows } = await pool.query('SELECT count(*)::int AS n FROM notes WHERE status = $1', [status]);
+      return rows[0].n;
+    },
+    // gibt die Notiz zurück oder null, wenn es die ID nicht gibt
+    async setNoteStatus(id, status) {
+      const { rows } = await pool.query('UPDATE notes SET status = $2, reviewed_at = now() WHERE id = $1 RETURNING id, status', [id, status]);
+      return rows[0] ?? null;
+    },
+    async deleteNote(id) {
+      const { rowCount } = await pool.query('DELETE FROM notes WHERE id = $1', [id]);
+      return rowCount > 0;
+    },
     end: () => pool.end(),
   };
 }

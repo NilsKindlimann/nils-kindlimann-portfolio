@@ -44,3 +44,12 @@ export async function petCat() {
   const r = await request('/cat/pet', { method: 'POST', timeout: 4000 });
   return r.ok ? r.data.pets : null;
 }
+
+// Gästebuch: freigegebene Notizen für die Notizwand (oder null)
+export async function loadNotes() {
+  const r = await request('/notes', { timeout: 5000 });
+  return r.ok && Array.isArray(r.data) ? r.data : null;
+}
+
+// Notiz einreichen: 201 { id, status: 'pending' }; 429 = zu viele, 503 = Gästebuch voll, 0 = Server nicht erreichbar
+export const sendNote = (note) => request('/notes', { method: 'POST', body: note, timeout: 8000 });

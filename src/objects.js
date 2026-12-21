@@ -13,6 +13,7 @@ import { createPhone } from './models/phone.js';
 import { createSketchbook } from './models/sketchbook.js';
 import { createCat } from './models/cat.js';
 import { createShelf } from './models/shelf.js';
+import { createNotes, createNoteWall } from './models/notes.js';
 import { canvasTex } from './models/util.js';
 
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
@@ -35,6 +36,8 @@ const BUILDERS = {
   sketchbook: createSketchbook,
   cat: createCat,
   shelf: createShelf,
+  notes: createNotes,
+  notewall: createNoteWall,
   window: () => createWindow(),
 };
 
@@ -64,7 +67,7 @@ function addHitProxy(group, pad) {
   group.add(proxy);
 }
 
-export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window', 'lamp', 'cat'];
+export const INTERACTIVE_IDS = ['monitor', 'macbook', 'phone', 'sketchbook', 'card', 'window', 'lamp', 'cat', 'notes', 'notewall'];
 export const DECO_IDS = ['plant', 'mug', 'mouse', 'keyboard', 'shelf'];
 
 /**
@@ -86,7 +89,7 @@ export function createObject(id, model) {
   const interactive = INTERACTIVE_IDS.includes(id);
   if (interactive) {
     g.userData.id = id;
-    addHitProxy(g, ['phone', 'card'].includes(id) ? 0.06 : 0.02);
+    addHitProxy(g, ['phone', 'card', 'notes'].includes(id) ? 0.06 : 0.02);
   }
   return g;
 }

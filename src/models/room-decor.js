@@ -10,7 +10,8 @@ const base = import.meta.env.BASE_URL;
 
 const ROOM = ['decor-door', 'decor-sofa', 'decor-cabinet', 'decor-flower', 'decor-lamptable', 'decor-drafting', 'decor-carpet'];
 const FOLLOW = { 'decor-books': 'shelf', 'decor-mat': 'cat' }; // wandert mit diesem Objekt
-const DESKTOP_ONLY = ['decor-binder', 'decor-penholder']; // am Handy ist der Tisch schmaler
+// am Handy ist der Tisch schmaler. Den Stiftehalter bringt jetzt das Gästebuch mit (models/notes.js), auch am Handy.
+const DESKTOP_ONLY = ['decor-binder'];
 
 export async function loadRoomDecor({ lite = false, onStatus = () => {} } = {}) {
   let gltf;

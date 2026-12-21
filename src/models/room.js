@@ -1,7 +1,6 @@
 // Raum rundherum, damit man am Handy 360° schauen kann. Vorerst schlicht mit Platzhaltern;
 // was an die Wände kommt, wird später entschieden.
 import * as THREE from 'three';
-import { canvasTex } from './util.js';
 import { plant } from './desk-items.js';
 
 const WALL = '#dcc3a6';
@@ -68,28 +67,8 @@ export function createRoom() {
   door.position.set(-1.2, FLOOR, BACK - 0.03);
   g.add(door);
 
-  // Zwei leere Bilderrahmen: Platzhalter für später
-  const { ctx, tex } = canvasTex(256, 320);
-  ctx.fillStyle = '#f4efe6';
-  ctx.fillRect(0, 0, 256, 320);
-  ctx.strokeStyle = '#d9cdbd';
-  ctx.setLineDash([10, 8]);
-  ctx.lineWidth = 4;
-  ctx.strokeRect(22, 22, 212, 276);
-  ctx.fillStyle = '#9a8f82';
-  ctx.font = 'italic 34px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('bald', 128, 170);
-  for (const [x, y] of [[0.45, 0.9], [1.15, 1.05]]) {
-    const f = new THREE.Group();
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.03), mat('#3d3229'));
-    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.54), mat('#ffffff', { map: tex }));
-    art.position.z = 0.017;
-    f.add(back, art);
-    f.position.set(x, y, BACK - 0.02);
-    f.rotation.y = Math.PI;
-    g.add(f);
-  }
+  // Die zwei leeren «bald»-Bilderrahmen sind der Notizwand gewichen (models/notes.js, an der Fensterwand:
+  // diese Wand hier liegt hinter dem Betrachter und ist in der Übersicht nie zu sehen).
 
   // Niedriges Sideboard mit Pflanze
   const board = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.36), mat('#8a6446', { roughness: 0.7 }));

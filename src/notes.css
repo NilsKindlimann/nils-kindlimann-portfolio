@@ -1,0 +1,67 @@
+/* Gästebuch: Werkzeugleiste beim Zeichnen (iOS-artig) und Knopf an der Notizwand. Logik: src/models/notes.js */
+.nb { position: fixed; inset: 0; z-index: 30; pointer-events: none; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; }
+.nb[hidden] { display: none; }
+.nb button { font: inherit; color: inherit; cursor: var(--cur-hand, pointer); -webkit-tap-highlight-color: transparent; }
+.nb button:disabled { opacity: .35; cursor: var(--cur-arrow, default); }
+.nb button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+
+/* Obere Leiste: Zurück · Titel · Ankleben */
+.nb-top {
+  position: absolute; left: 50%; top: max(.8rem, env(safe-area-inset-top)); transform: translateX(-50%);
+  width: min(30rem, calc(100vw - 1.2rem)); display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .35rem; border-radius: 999px; pointer-events: auto;
+  background: rgba(246, 244, 240, .82); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+}
+.nb-title { font-size: .95rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-btn { min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 999px; background: transparent; font-weight: 500; font-size: .95rem; white-space: nowrap; }
+.nb-back { color: #0a64d8; }
+.nb-back:hover { background: rgba(0, 0, 0, .06); }
+.nb-stick { background: #0a84ff; color: #fff !important; font-weight: 600; }
+.nb-stick:not(:disabled):hover { background: #0071e3; }
+.nb-stick:disabled { background: rgba(0, 0, 0, .18); }
+
+/* Untere Palette: Farben · Stärken · Papier · Rückgängig/Leeren */
+.nb-tools {
+  position: absolute; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4rem .9rem;
+  width: max-content; max-width: calc(100vw - 1.2rem); padding: .45rem .8rem; border-radius: 1.6rem; pointer-events: auto;
+  background: rgba(246, 244, 240, .82); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+}
+.nb-group { display: flex; align-items: center; gap: .15rem; }
+.nb-group + .nb-group { padding-left: .9rem; border-left: 1px solid rgba(0, 0, 0, .12); }
+.nb-ink, .nb-width, .nb-paper, .nb-icon { position: relative; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; }
+.nb-ink::before { content: ''; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); transition: transform .15s; }
+.nb-ink[aria-checked='true']::before { transform: scale(1.12); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+.nb-width::before { content: ''; width: var(--d); height: var(--d); border-radius: 50%; background: var(--ink, #1d1d1f); }
+.nb-width[aria-checked='true'] { background: rgba(0, 0, 0, .09); }
+.nb-paper::before { content: ''; width: 1.45rem; height: 1.45rem; border-radius: .25rem; background: var(--c); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transform: rotate(-4deg); }
+.nb-paper[aria-checked='true']::before { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0a84ff; }
+.nb-icon { font-size: 1.25rem; line-height: 1; }
+.nb-text { min-height: 2.75rem; padding: 0 .8rem; border: 0; border-radius: 999px; background: transparent; font-size: .9rem; font-weight: 500; color: #c4291c !important; }
+.nb-text:not(:disabled):hover { background: rgba(0, 0, 0, .06); }
+.nb-ink:hover, .nb-paper:hover, .nb-icon:not(:disabled):hover, .nb-width:hover { background: rgba(0, 0, 0, .06); }
+
+/* Handy: Palette in zwei Reihen, Trennlinien nur innerhalb einer Reihe */
+.layout-mobile .nb-tools { width: calc(100vw - 1.2rem); padding: .35rem .4rem; gap: .2rem .4rem; }
+.layout-mobile .nb-group + .nb-group { padding-left: .4rem; }
+.layout-mobile .nb-group:nth-child(3) { padding-left: 0; border-left: 0; }
+
+/* Beim Zeichnen: Fokus-Leiste, «nach oben wischen» und Gesten-Hinweise weg; Fadenkreuz über der Szene */
+body[data-focus='notes'] .focusbar,
+body[data-focus='notes'] .swipe-home { display: none !important; }
+body[data-focus='notes'] #scene { cursor: crosshair; }
+body[data-focus='notes'] .ghint.touch { display: none; } /* der Punkt, der dem Finger folgt, würde die Zeichnung verdecken */
+
+/* Notizwand: Knopf «Eigene Notiz schreiben» über der Fokus-Leiste */
+.nb-write {
+  position: fixed; z-index: 21; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.6rem); transform: translateX(-50%);
+  min-height: 2.75rem; padding: 0 1.2rem; border: 0; border-radius: 999px; cursor: var(--cur-hand, pointer); white-space: nowrap;
+  background: #0a84ff; color: #fff; font: 600 .95rem -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .3); animation: nb-in .3s ease-out;
+}
+.nb-write:hover { background: #0071e3; }
+.nb-write[hidden] { display: none; }
+@keyframes nb-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (prefers-reduced-motion: reduce) { .nb-write { animation: none; } .nb-ink::before { transition: none; } }

@@ -1,30 +1,54 @@
 # Nils Kindlimann, Media Engineer – Portfolio
 
-Interaktives 3D-Portfolio aus der Ich-Perspektive am Schreibtisch. Jeder Gegenstand auf dem Tisch öffnet einen Teil des Portfolios: der Monitor die Arbeiten, das MacBook Skills und CV, das Smartphone den Kontakt, die Skizzenbücher eine Fotogalerie.
+**Live:** https://nkstudios.ch
 
-Projekt im Modul **Interaktive Medien V** (FHGR, Multimedia Production, HS26).
+Interaktives 3D-Portfolio aus der Ich-Perspektive am Schreibtisch. Jeder Gegenstand auf dem Tisch öffnet einen Teil des Portfolios: Der Monitor zeigt die Arbeiten, das MacBook Skills und Lebenslauf, das iPhone den Kontakt, die Skizzenbücher die Galerie. Das Fenster zeigt das Live-Wetter in Zürich, und die Katze lässt sich streicheln. Wer länger bleibt, bekommt eine kleine Geschichte quer über den Tisch (Quest «Wo ist Hope?») und kann eine gezeichnete Notiz an die Pinnwand kleben.
 
-> 🚧 In Arbeit – Abgabe 08.01.2027. Stand und Fortschritt: [Projektplan](docs/projektplan.md) · [Devlog](docs/devlog.md)
+Projekt im Modul **Interaktive Medien V** (FHGR, Multimedia Production, HS26), Einzelarbeit.
+Dokumentation: [Projektplan](docs/projektplan.md) · [Devlog](docs/devlog.md) (laufend, neueste oben) · [Deployment](docs/deploy.md) · [Blender-Szene](blender/README.md)
+
+![Übersicht am Desktop](docs/img/screens/uebersicht.jpg)
 
 ## Projektidee
-- **Desk-POV:** Die Kamera schaut auf einen Schreibtisch. Hover hebt Objekte hervor, ein Klick fährt heran und öffnet den Inhalt.
-- **Zwei Layouts:** Desktop (ganzer Tisch) und Mobile (angepasster Ausschnitt, Touch).
-- **Eigenes Backend:** Projekte und Galerie kommen aus einer Datenbank, das Kontaktformular speichert Nachrichten.
+Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an meinem Schreibtisch und entdeckt die Inhalte über die Gegenstände, mit denen sie entstehen. **Fragestellung:** Wie lässt sich ein persönliches Portfolio als begehbarer 3D-Raum gestalten, der schnell lädt, auf Desktop und Handy verständlich bleibt und ein eigenes Backend hat?
 
-| Objekt | Inhalt |
+| Gegenstand | Inhalt | Interaktion |
+|---|---|---|
+| Monitor | Arbeiten: eigene Websites und Videos | Browser mit Tabs; echte Websites laufen live im Monitor, Videos aus der Datenbank |
+| MacBook | Skills & Lebenslauf | macOS im Stil des iPhones: Menüs, Finder, Lebenslauf, `skills.js`, Terminal, Nachrichten; jedes Element führt irgendwohin ([Audit](docs/macos-audit.md)) |
+| iPhone | Kontakt & Socials | iOS in HTML: Sperrbildschirm, zwei Home-Seiten, Nachrichten (Kontakt-Chat mit Captcha), NK Reels, Kamera, Fotos mit den Skizzen |
+| Skizzenbücher | Galerie: drei echte Skizzenbücher (Scans) | blättern per Wischen/Ziehen, jeder Scan ist eine Doppelseite |
+| Visitenkarte | Über mich | mit Schwung drehen |
+| Fenster | Live-Wetter Zürich | Ausblick nach Jahreszeit, Wetter und Tageszeit; Vorhang ziehen |
+| Lampe | Licht | an/aus, Tag/Nacht nach Zürcher Uhrzeit |
+| Katze | Easter Egg | streicheln; Zähler über alle Besucher |
+| Notizblock | Gästebuch | Stift nehmen, auf den obersten Zettel zeichnen, ankleben |
+| Pinnwand | freigegebene Notizen | eigene Notizen hängen sofort, aber nur auf dem eigenen Gerät; öffentlich erst nach Freigabe |
+
+**Quest «Wo ist Hope?»** ([`src/quest.js`](src/quest.js)): Nach drei Gegenständen oder zwei Minuten schreibt «Unbekannt» aufs iPhone und will ein Foto der Katze. Man muss Hope streicheln (sonst schläft sie), sie mit der Kamera-App suchen (Sucher schwenken) und das Foto schicken. Die Antwort verweist auf die Rückseite der Visitenkarte, dort steht ein Code, und der öffnet im MacBook-Terminal das «Geheimprojekt». Fortschritt nur in `localStorage`, im Mac-Menü zurücksetzbar.
+
+**Zwei Layouts:** Am Desktop sieht man den ganzen Tisch, Hover hebt Objekte hervor, ein Klick fährt heran. Am Handy steht man näher am Tisch und schaut sich mit dem Bewegungssensor (360°) oder per Wischen um; ein Tipp wählt immer genau ein Objekt, auch knapp daneben.
+
+## Screenshots
+| | |
 |---|---|
-| Monitor | Portfolio-Arbeiten & Websites |
-| MacBook | Skillset & CV |
-| Smartphone | Kontakt & Socials |
-| Skizzenbücher | Fotogalerie |
-| Visitenkarte | Kurz-Intro |
+| ![Monitor mit Websites](docs/img/screens/monitor.jpg) | ![MacBook mit Lebenslauf](docs/img/screens/macbook.jpg) |
+| Monitor: echte Website im Browser-Tab | MacBook: Abschluss der Quest im Terminal |
+| ![iPhone mit Apps](docs/img/screens/handy-kontakt.jpg) | ![Handy-Layout](docs/img/screens/mobile.jpg) |
+| iPhone: Sperrbildschirm mit Nachricht der Quest | Handy-Layout mit Wischen/Bewegung |
+| ![Gästebuch](docs/img/screens/gaestebuch.jpg) | |
+| Gästebuch: auf dem Notizblock zeichnen | |
+
+Ältere Stände und Concept Art liegen in [`docs/img/`](docs/img/).
 
 ## Technologien
-- HTML, CSS, JavaScript (Vite)
-- three.js (WebGL), Blender (Modelle, gebackenes Licht, glTF)
-- Node.js + PostgreSQL (REST-API, Kontaktformular, Admin) auf eigenem Server (Hetzner)
-- Open-Meteo API (Live-Wetter Zürich im Fenster, ohne Key)
-- GitHub REST API
+- **Frontend:** HTML, CSS, JavaScript (ES-Module), Vite
+- **3D:** three.js r187 (WebGL), eigene Shader (Katzenfell als Shell-Fur, Lichtstrahlen, Dampf), Homografie (`matrix3d`), um echtes HTML auf die Bildschirme zu legen
+- **Blender:** Szene zusammengestellt, Ambient Occlusion gebacken, Export als glTF mit Meshopt + WebP (gltf-transform), eigene Python-Skripte für Web- und Handy-Version
+- **Backend:** Node.js 22 (Express 5) + PostgreSQL 17: REST-API, Kontakt mit Captcha, Rate-Limit und Mails (nodemailer), Streichel-Zähler
+- **API:** Open-Meteo (Live-Wetter Zürich, ohne Key)
+- **Betrieb:** Docker, GitHub Actions (Test + Image), Coolify auf eigenem Hetzner-Server, Domain nkstudios.ch
+- **Tests:** `node --test` (46 Tests: API, Validierung, Captcha, Mailer, Quest, Gästebuch)
 
 ## Setup
 ```bash
@@ -33,33 +57,75 @@ cp .env.example .env   # lokale Einstellungen (wird nicht committet)
 npm run db:up          # PostgreSQL lokal in Docker (Port 5433)
 npm run dev:api        # Node-Server mit API: http://localhost:3000
 npm run dev            # Website mit Hot Reload, leitet /api an den Server weiter
-npm test               # API- und Validierungstests (ohne Datenbank)
+npm test               # Tests (ohne Datenbank)
 npm run build          # Produktion: dist/
 ```
-Ohne laufenden Server funktioniert die Website trotzdem; Videos kommen dann aus `src/content.js`, das Kontaktformular meldet einen Fehler.
+Ohne laufenden Server funktioniert die Website trotzdem: Videos kommen dann aus `src/content.js`, der Kontakt-Chat meldet einen Fehler.
+
+Nützliche URL-Parameter: `?debug` (Bildrate, Zeichenaufrufe, Texturen), `?zeit=22:30` (Uhrzeit simulieren), `?lite` / `?full` (Handy- bzw. Desktop-Szene erzwingen), `?fur=0` (Katzenfell aus), `?alt` (alte, gecodete Szene), `?quest=1|2|3|reset` (Quest-Stufe setzen).
+
+## Aufbau
+```
+src/            Frontend: Szene, Kamera, Objekte, Inhalte, Chat, macOS/iOS-Oberflächen
+src/models/     Laden der Blender-Szene, Deko, Katze, Skizzenbücher, Effekte
+server/         Express-App, Datenbank, Captcha, Validierung, Mails
+blender/        Skripte für Szene, Web-Export, Handy-Version, Deko (Blender-Dateien nicht im Git, zu gross)
+scripts/sketches/  Skizzenbücher zuschneiden: Papier und Falz erkennen, drehen, Kontrast, Web-Export
+public/         Modelle (.glb), Fensterbilder, Skizzen, Vorschaubilder, admin.html (Freigabe Gästebuch)
+test/           Tests
+docs/           Projektplan, Devlog, Deployment, Bilder
+```
 
 ## Backend
-Node.js (Express) + PostgreSQL in `server/`. Derselbe Server liefert in Produktion auch die gebaute Website aus.
-
 | Endpunkt | Zweck |
 |---|---|
 | `GET /api/health` | Server und Datenbank erreichbar? |
 | `GET /api/videos` | Video-Projekte für den Monitor (Tabelle `videos`) |
-| `POST /api/contact` | Kontaktformular aus der Mail-App im Handy (Tabelle `messages`), mit Validierung, Spam-Schutz und Rate-Limit |
-| `GET /api/cat`, `POST /api/cat/pet` | Wie oft die Katze schon gestreichelt wurde, über alle Besucher (Tabelle `counters`) |
+| `GET /api/captcha` | signierte Rechenaufgabe (HMAC, 10 min gültig, nur einmal verwendbar) |
+| `POST /api/contact` | Nachricht aus dem Kontakt-Chat (Tabelle `messages`): Validierung, Captcha, Honeypot, max. 5 pro 10 min und IP, Mail an mich + Bestätigung |
+| `GET /api/cat`, `POST /api/cat/pet` | Wie oft die Katze gestreichelt wurde, über alle Besucher (Tabelle `counters`) |
 | `GET /api/messages` | Nachrichten lesen, nur mit `ADMIN_TOKEN` |
+| `POST /api/notes` | Gästebuch: gezeichnete Notiz einreichen (Tabelle `notes`, Status `pending`), max. 4 pro 10 Min. pro IP |
+| `GET /api/notes` | Freigegebene Notizen für die Pinnwand (neueste 40) |
+| `GET /api/admin/notes?status=…`, `POST`/`DELETE /api/admin/notes/:id` | Notizen freigeben, ablehnen, löschen, nur mit `ADMIN_TOKEN` |
 
-Schema: [`server/schema.sql`](server/schema.sql). Deployment über Coolify auf Hetzner: [docs/deploy.md](docs/deploy.md).
+**Gästebuch freigeben:** `/admin.html` öffnen und das `ADMIN_TOKEN` eingeben (bleibt nur in diesem Tab gespeichert). Öffentlich sind nur freigegebene Notizen. Ist SMTP eingerichtet, kommt bei jeder neuen Notiz eine Mail.
+
+Schema: [`server/schema.sql`](server/schema.sql). Zugangsdaten nur als Umgebungsvariablen (Coolify), nie im Repo; Abfragen mit Prepared Statements. Deployment: [docs/deploy.md](docs/deploy.md).
 
 ## Prozess
+Skizze → Greybox mit Grundformen in three.js → Concept Art (Licht, Stimmung) → Blender-Szene mit echten Modellen → gebackene Web-Version → Feinschliff am Handy. Jeder Schritt ist im [Devlog](docs/devlog.md) mit Datum, Entscheid und Problem festgehalten.
+
 ![Skizze der Szene](docs/img/skizze-desk.jpg)
 
-## Screenshots
-_Folgen._
+## Learnings
+- **Performance ist am Handy die eigentliche Design-Aufgabe.** Die Blender-Szene hatte entpackt ≈ 700 MB Texturen; iOS Safari brach das Laden still ab. Lösung: eigene Handy-Szene (`desk-scene-mobile.glb`), einfarbige Texturen als Materialfarbe, kleinere Selbstverschattung, Grafikspeicher ≈ 146 → 89 MB. Messen (`?debug`) statt schätzen.
+- **Zeichenreihenfolge schlägt Polygonzahl.** Das Katzenfell kostete Bildrate nicht wegen der Eckpunkte, sondern weil jede Schicht voll beleuchtet wurde. Aussen zuerst zeichnen → verdeckte Pixel fallen durch den Tiefentest.
+- **Echtes HTML in 3D:** Bildschirme sind eine Canvas-Textur; in der Nahansicht liegt echtes HTML per CSS-`matrix3d` exakt auf denselben vier Ecken. Dafür müssen die Bildflächen auf den Millimeter stimmen.
+- **Touch braucht andere Regeln als die Maus:** Trefferflächen nur um sichtbare Teile, Toleranzring für Finger, `touch-action: none`, damit Safari Wischen nicht als Scrollen nimmt; die Erlaubnis für den Bewegungssensor darf nur nach einem Antippen kommen.
+- **Geschichte statt Liste:** Eine Quest verbindet die Gegenstände (Handy → Katze → Karte → MacBook) und gibt einen Grund, alles anzufassen. Wichtig war, dass jede Stufe auch ohne Anleitung lösbar bleibt und nichts blockiert.
+- **Moderation gehört zum Mitmachen:** Das Gästebuch speichert Striche statt Bilder (prüfbar, klein), nichts ist öffentlich vor der Freigabe, und eigene Notizen sieht man trotzdem sofort, aber nur lokal.
+- **Kleine PRs, ein Thema pro Branch,** automatische Tests und Image-Build bei jedem Merge: Das hat Rückschritte schnell sichtbar gemacht.
 
-## Learnings · Schwierigkeiten · Ressourcen
-_Werden laufend im [Devlog](docs/devlog.md) gesammelt und hier zur Abgabe zusammengefasst._
+## Schwierigkeiten
+- iPhone zeigte nach dem Go-live die alten Modelle (Grafikspeicher) → leichte Handy-Szene, Rückfall auf gecodete Modelle bleibt.
+- Vereinfachen in Blender zerriss UVs (glitchender Tisch) → nur noch sehr schwere Meshes, sanft.
+- Fensterglas und Orchidee backten schwarz bzw. falsch → Glas im Export entfernt, Orchidee mit Farbe pro Fläche.
+- Schnurrhaare lösten sich in Animationen von der Schnauze → an die Haut geskinnt, mit eigener Feder-Physik.
+- Trefferbox des Monitors reichte ins Regal → Box nur noch um sichtbare Teile, mit Trefferkarte geprüft.
+- Automatischer Deploy aus GitHub Actions ist noch nicht verbunden (Token in Coolify fehlt); Deploy per «Redeploy» in Coolify.
+- Grenzen: In eingebetteten fremden Websites lässt sich der eigene Mauszeiger nicht setzen; das Fell zeigt aus nächster Nähe Stufen.
 
-**Ressourcen**
-- Wetterdaten: [Open-Meteo.com](https://open-meteo.com/), Lizenz CC BY 4.0 (Quellenangabe auch im Fenster-Panel)
-- [three.js](https://threejs.org/) r187
+## Eigenleistung und KI-Einsatz
+- **Eigen:** Konzept, Skizze, Objekt-Mapping, Art Direction, Auswahl und Anordnung der Modelle in Blender, alle Inhalte (Websites, Videos, Skizzen, Texte, Fotos der eigenen Katze als Vorlage), Tests am Gerät, Entscheide.
+- **KI:** Code, Shader und Blender-Skripte entstanden mit Claude Code (Blender über MCP) nach meinen Vorgaben und Rückmeldungen; jeder Schritt ist im Devlog und in den PRs nachvollziehbar. Die Fensterbilder (Blick über die Zürcher Altstadt in Jahreszeit × Wetter × Tag/Nacht) sind mit Gemini aus einem Grundbild abgeleitet.
+- **Nicht eigen:** die 3D-Modelle (siehe unten), three.js und die npm-Pakete.
+
+## Ressourcen
+**3D-Modelle** (alle von [BlenderKit](https://www.blenderkit.com/), Lizenz *Royalty Free*, ausser vermerkt; für die Website vereinfacht und neu texturiert):
+1920s Wooden Office Desk (Mad Lobster Workshop) · Antique Bookcase (EN.Art) · Apple MacBook Pro 14 M4 (Yevheniy Romanenko) · Apple Studio Display (Ilyas Nugraha) · Bell Portable Moss Table Lamp (Vicky Nguyen) · Iphone 17 Pro Max (Seatla Morake) · White Cat Animated AAA (Kasit Studio) · Speckled Ceramic Mug (Ilyas Nugraha) · Snake Plant (Oliver Kučera) · Classical Window (Dal Roron) · Curtain Parametric (Joris LM) · Cutting Mat (Ahmed Salah El-Din) · Modern USM Bedside table (Bollengier Loris) · Mansion Door (Dal Roron) · Leather Chesterfield Treble Sofa (James Middleton) · Green Wood Accent Cabinet (Vitalii Shmorhun) · Old Lamp Table (Cambur theGrey) · Drafting Table (FriskyTater) · Persian Carpet (abd3d) · Individual Book Collection 1 (Maiz Abloh) · Binder Notebook (Poly Haven, CC0)
+
+**Daten und Bibliotheken**
+- Wetterdaten: [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0 (Quellenangabe auch im Fenster-Panel)
+- [three.js](https://threejs.org/) r187 · [Vite](https://vite.dev/) · [Express](https://expressjs.com/) · [node-postgres](https://node-postgres.com/) · [Nodemailer](https://nodemailer.com/) · [gltf-transform](https://gltf-transform.dev/)
+- [Blender](https://www.blender.org/) 5.2, BlenderKit-Add-on
