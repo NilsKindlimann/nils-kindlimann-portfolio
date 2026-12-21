@@ -75,7 +75,10 @@ export function monitor() {
   const foot = slab(0.3, 0.2, 0.012, 0.03, alu());
   g.add(body, screen, neck, foot);
 
+  // Offene Tabs: Index in SITES oder null (= neuer Tab mit Lesezeichen). active = Index in tabs.
+  let tabs = SITES.map((_, i) => i);
   let active = 0;
+  const siteOf = () => (tabs[active] == null ? null : SITES[tabs[active]]);
   const load = (src) => {
     const img = new Image();
     if (src) {
@@ -229,9 +232,63 @@ export function monitor() {
     return null;
   };
 
-  function draw() {
-    const site = SITES[active];
+  const tabW = () => Math.min(TAB_W, Math.floor((W - TAB_X - 90) / Math.max(1, tabs.length)));
+  const NEW_TAB = { title: 'Neuer Tab', sub: 'Lesezeichen', host: 'Suchen oder Adresse eingeben', dot: '#9aa0a6', kind: 'newtab' };
+
+  // Neuer Tab: Lesezeichen für alle Seiten (auch geschlossene)
+  function drawNewTab(y0, ph) {
     const font = (px, w = 400) => `${w} ${px}px system-ui, sans-serif`;
+    hits = [];
+    ctx.fillStyle = '#202124';
+    ctx.fillRect(0, y0, W, ph);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#e8eaed';
+    ctx.font = font(64, 700);
+    ctx.fillText('NK', W / 2, y0 + 170);
+    ctx.fillStyle = '#9aa0a6';
+    ctx.font = font(22);
+    ctx.fillText('Lesezeichen', W / 2, y0 + 220);
+    const n = SITES.length;
+    const tw = 230;
+    const gap = 40;
+    const x0 = (W - (n * tw + (n - 1) * gap)) / 2;
+    const ty = y0 + 270;
+    SITES.forEach((site, i) => {
+      const x = x0 + i * (tw + gap);
+      ctx.fillStyle = '#303134';
+      rr(ctx, x, ty, tw, 190, 18);
+      ctx.fill();
+      ctx.fillStyle = site.dot;
+      ctx.beginPath();
+      ctx.arc(x + tw / 2, ty + 70, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = site.dot === '#f4f4f4' ? '#1d1a17' : '#ffffff';
+      ctx.font = font(30, 800);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(site.title.slice(0, 1), x + tw / 2, ty + 72);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#e8eaed';
+      ctx.font = font(21, 600);
+      ctx.fillText(site.title, x + tw / 2, ty + 140);
+      ctx.fillStyle = '#9aa0a6';
+      ctx.font = font(16);
+      ctx.fillText(site.host, x + tw / 2, ty + 168);
+      const open = tabs.includes(i);
+      if (open) {
+        ctx.fillStyle = '#8ab4f8';
+        ctx.font = font(14, 600);
+        ctx.fillText('offen', x + tw / 2, ty + 214);
+      }
+      hits.push({ x, y: ty, w: tw, h: 190, act: () => openSite(i) });
+    });
+    ctx.textAlign = 'left';
+  }
+
+  function draw() {
+    const site = siteOf() ?? NEW_TAB;
+    const font = (px, w = 400) => `${w} ${px}px system-ui, sans-serif`;
+    const tw = tabW();
     // Tab-Leiste
     ctx.fillStyle = '#1f2023';
     ctx.fillRect(0, 0, W, TAB_H);
@@ -242,13 +299,18 @@ export function monitor() {
       ctx.fill();
     });
     ctx.textBaseline = 'middle';
-    SITES.forEach((s, i) => {
-      const x = TAB_X + i * TAB_W;
+    tabs.forEach((t, i) => {
+      const s = t == null ? NEW_TAB : SITES[t];
+      const x = TAB_X + i * tw;
       if (i === active) {
         ctx.fillStyle = '#35363a';
-        rr(ctx, x, 6, TAB_W - 6, TAB_H + 10, 12);
+        rr(ctx, x, 6, tw - 6, TAB_H + 10, 12);
         ctx.fill();
       }
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, 0, tw - 46, TAB_H);
+      ctx.clip();
       ctx.fillStyle = s.dot;
       ctx.beginPath();
       ctx.arc(x + 26, 27, 9, 0, Math.PI * 2);
@@ -256,13 +318,14 @@ export function monitor() {
       ctx.fillStyle = i === active ? '#f1f3f4' : '#9aa0a6';
       ctx.font = font(20, i === active ? 600 : 400);
       ctx.fillText(s.title, x + 46, 28);
-      ctx.fillStyle = '#9aa0a6';
-      ctx.font = font(20);
-      ctx.fillText('×', x + TAB_W - 36, 27);
+      ctx.restore();
+      ctx.fillStyle = closeHover === i ? '#f1f3f4' : '#9aa0a6';
+      ctx.font = font(22);
+      ctx.fillText('×', x + tw - 36, 27);
     });
-    ctx.fillStyle = '#9aa0a6';
-    ctx.font = font(26);
-    ctx.fillText('+', TAB_X + SITES.length * TAB_W + 10, 26);
+    ctx.fillStyle = plusHover ? '#f1f3f4' : '#9aa0a6';
+    ctx.font = font(28);
+    ctx.fillText('+', TAB_X + tabs.length * tw + 14, 26);
     // Adressleiste
     ctx.fillStyle = '#35363a';
     ctx.fillRect(0, TAB_H, W, BAR_H);
@@ -274,18 +337,19 @@ export function monitor() {
     ctx.fillStyle = '#202124';
     rr(ctx, 190, TAB_H + 7, W - 290, BAR_H - 14, 17);
     ctx.fill();
-    ctx.fillStyle = '#e8eaed';
+    ctx.fillStyle = site.kind === 'newtab' ? '#9aa0a6' : '#e8eaed';
     ctx.font = font(19);
-    ctx.fillText(`🔒  ${back ? 'youtube.com' : site.host}`, 210, TAB_H + BAR_H / 2 + 1);
+    ctx.fillText(site.kind === 'newtab' ? `🔍  ${site.host}` : `🔒  ${back ? 'youtube.com' : site.host}`, 210, TAB_H + BAR_H / 2 + 1);
     ctx.fillStyle = '#9aa0a6';
     ctx.fillText(site.url ? '↗' : '⋮', W - 46, TAB_H + BAR_H / 2);
     // Seite
     const y0 = TAB_H + BAR_H;
     const ph = H - y0;
-    const img = shots[active];
+    const img = tabs[active] == null ? null : shots[tabs[active]];
     ctx.fillStyle = '#0b0b0c';
     ctx.fillRect(0, y0, W, ph);
-    if (site.kind === 'watch') drawWatch(y0, ph);
+    if (site.kind === 'newtab') drawNewTab(y0, ph);
+    else if (site.kind === 'watch') drawWatch(y0, ph);
     else if (ready(img)) cover(img, 0, y0, W, ph, true);
     else {
       ctx.fillStyle = '#f1f3f4';
@@ -300,33 +364,83 @@ export function monitor() {
   }
   // Callbacks setzt main.js an der äusseren Group (createObject)
   const hooks = () => g.parent?.userData ?? g.userData;
+  let closeHover = -1;
+  let plusHover = false;
+  const changed = () => {
+    draw();
+    hooks().onChange?.();
+  };
   const setTab = (i) => {
     if (i === active) return;
     playing = -1;
     active = i;
-    draw();
-    hooks().onChange?.();
+    changed();
   };
-  // Klick auf den Bildschirm (u, v = 0..1): Tab wechseln oder Website öffnen
+  const newTab = () => {
+    if (tabs.length >= 6) return; // mehr passen nicht lesbar in die Leiste
+    playing = -1;
+    tabs.push(null);
+    active = tabs.length - 1;
+    changed();
+  };
+  const closeTab = (i) => {
+    playing = -1;
+    tabs.splice(i, 1);
+    if (!tabs.length) tabs = [null]; // letzter Tab zu: neuer Tab bleibt offen
+    if (i < active || active >= tabs.length) active = Math.max(0, active - 1);
+    changed();
+  };
+  // Lesezeichen: ist die Seite schon offen, dorthin wechseln; sonst im aktuellen (neuen) Tab öffnen
+  const openSite = (si) => {
+    const open = tabs.indexOf(si);
+    if (open >= 0) {
+      if (tabs[active] == null) tabs.splice(active, 1), (active = tabs.indexOf(si));
+      else active = open;
+    } else tabs[active] = si;
+    playing = -1;
+    changed();
+  };
+  // Wo in der Tab-Leiste? { tab, close } oder { plus }
+  const tabAt = (x) => {
+    const tw = tabW();
+    const i = Math.floor((x - TAB_X) / tw);
+    if (i >= 0 && i < tabs.length) return { tab: i, close: x > TAB_X + i * tw + tw - 52 };
+    const px = TAB_X + tabs.length * tw;
+    if (x >= px && x <= px + 56) return { plus: true };
+    return null;
+  };
+  // Klick auf den Bildschirm (u, v = 0..1): Tab wechseln/schliessen/öffnen, Website öffnen
   g.userData.tap = (u, v) => {
     const x = u * W;
     const y = (1 - v) * H;
+    const site = siteOf();
     if (y < TAB_H + 8) {
-      const i = Math.floor((x - TAB_X) / TAB_W);
-      if (i >= 0 && i < SITES.length) setTab(i);
+      const t = tabAt(x);
+      if (t?.plus) newTab();
+      else if (t?.close) closeTab(t.tab);
+      else if (t) setTab(t.tab);
     } else if (y <= TAB_H + BAR_H) {
       // Adressleiste: laufendes Video schliessen, sonst Seite in neuem Browser-Tab öffnen
       if (playing >= 0) stop();
-      else if (SITES[active].url) hooks().onAction?.('link', SITES[active].url);
-    } else if (SITES[active].kind === 'watch') {
+      else if (site?.url) hooks().onAction?.('link', site.url);
+    } else if (!site || site.kind === 'watch') {
       idle = 0;
       hitAt(u, v)?.act();
-    } else if (y > TAB_H + BAR_H) hooks().onAction?.('link', SITES[active].url);
+    } else if (site.url) hooks().onAction?.('link', site.url);
   };
   // Maus über einer Karte: Projekt oben zeigen (durchstöbern). Gibt true zurück, wenn etwas klickbar ist.
   g.userData.hover = (u, v) => {
-    if ((1 - v) * H < TAB_H + 8) return true;
-    if (SITES[active].kind !== 'watch') return (1 - v) * H > TAB_H + BAR_H;
+    const y = (1 - v) * H;
+    const t = y < TAB_H + 8 ? tabAt(u * W) : null;
+    const ch = t?.close ? t.tab : -1;
+    if (ch !== closeHover || !!t?.plus !== plusHover) {
+      closeHover = ch;
+      plusHover = !!t?.plus;
+      draw();
+    }
+    if (y < TAB_H + 8) return !!t;
+    const site = siteOf();
+    if (site && site.kind !== 'watch') return y > TAB_H + BAR_H;
     const h = hitAt(u, v);
     if (h?.card !== undefined) {
       idle = 0;
@@ -336,9 +450,10 @@ export function monitor() {
   };
   // Fläche der Seite (unter Tab- und Adressleiste) in Koordinaten der Bildschirm-Plane, für das Live-iframe
   g.userData.pageRect = { half: 0.965 / 2, top: 0.545 / 2 - (0.545 * (TAB_H + BAR_H)) / H, bottom: -0.545 / 2 };
-  g.userData.nextTab = () => setTab((active + 1) % SITES.length);
+  g.userData.nextTab = () => setTab((active + 1) % tabs.length);
   g.userData.tabInfo = () => {
-    const site = SITES[active];
+    const site = siteOf();
+    if (!site) return { ...NEW_TAB, hint: 'Neuer Tab · Lesezeichen' };
     if (site.kind === 'watch' && playing >= 0) {
       const v = VIDEOS[playing];
       return { ...site, hint: `▶ ${v.title}`, url: `https://www.youtube-nocookie.com/embed/${v.yt}?autoplay=1&rel=0&playsinline=1` };
@@ -358,14 +473,16 @@ export function monitor() {
   g.userData.tick = (dt, t, s) => {
     // Video-Ansicht blättert von selbst durch die Projekte, solange niemand etwas wählt
     if (!s.focused) stop();
-    if (SITES[active].kind === 'watch' && playing < 0) {
+    if (siteOf()?.kind === 'watch' && playing < 0) {
       idle += dt;
       step += dt;
       if (step > 3.5 && idle > 8) { step = 0; setFeatured((featured + 1) % VIDEOS.length); }
     }
     if (s.focused) { timer = 0; return; }
+    // Ohne Fokus: waren alle Seiten zu, kommen die Start-Tabs zurück (die Übersicht zeigt nicht nur «Neuer Tab»)
+    if (!tabs.some((t) => t != null)) { tabs = SITES.map((_, i) => i); active = 0; changed(); }
     timer += dt;
-    if (timer > (SITES[active].kind === 'watch' ? 11 : 6)) { timer = 0; setTab((active + 1) % SITES.length); }
+    if (tabs.length > 1 && timer > (siteOf()?.kind === 'watch' ? 11 : 6)) { timer = 0; setTab((active + 1) % tabs.length); }
   };
   draw();
   return g;
@@ -610,12 +727,28 @@ export function macbook() {
   return g;
 }
 
+// Visitenkarte (85 × 55 mm). Eigenes Design: public/card/front.png und public/card/back.png
+// (Seitenverhältnis 85:55, z. B. 1700 × 1100 px). Fehlen die Dateien, zeichnet der Code unten eine einfache Karte.
+const CARD_ART = { front: 'card/front.png', back: 'card/back.png' };
+const CARD_PX = [1020, 660];
+
+function cardArt(src, ctx, tex) {
+  const img = new Image();
+  img.onload = () => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(img, 0, 0, CARD_PX[0], CARD_PX[1]);
+    tex.needsUpdate = true;
+  };
+  img.src = import.meta.env.BASE_URL + src; // fehlt die Datei, bleibt die gezeichnete Karte
+}
+
 export function card() {
   const g = new THREE.Group();
   const c = new THREE.Group();
   c.name = 'card';
   const paper = slab(0.085, 0.055, 0.0014, 0.004, std('#f4efe6', { roughness: 0.9 }));
-  const { ctx, tex } = canvasTex(340, 220);
+  const { ctx, tex } = canvasTex(...CARD_PX);
+  ctx.scale(3, 3); // gezeichnet wird in 340 × 220
   ctx.fillStyle = '#f4efe6';
   ctx.fillRect(0, 0, 340, 220);
   ctx.fillStyle = '#e0a23e';
@@ -627,20 +760,62 @@ export function card() {
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillText('Media Engineer', 24, 114);
   ctx.fillText('nkstudios.ch', 24, 190);
+  cardArt(CARD_ART.front, ctx, tex);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: tex, roughness: 0.9 }));
   face.rotation.x = -Math.PI / 2;
   face.position.y = 0.0016;
-  // Rückseite (sieht man beim Drehen): dunkel mit Logo
-  const { ctx: bctx, tex: btex } = canvasTex(340, 220);
-  bctx.fillStyle = '#1d1a17';
-  bctx.fillRect(0, 0, 340, 220);
-  bctx.fillStyle = '#e0a23e';
-  bctx.font = '800 64px system-ui, sans-serif';
-  bctx.textAlign = 'center';
-  bctx.fillText('NK', 170, 118);
-  bctx.fillStyle = '#c9bfb2';
-  bctx.font = '18px system-ui, sans-serif';
-  bctx.fillText('nkstudios.ch · Zürich', 170, 168);
+  // Rückseite (sieht man beim Drehen). Wird bei jeder Änderung ganz neu gezeichnet:
+  // gezeichnete Karte → eigenes back.png (sobald geladen) → Quest-Code obendrauf
+  const { ctx: bctx, tex: btex } = canvasTex(...CARD_PX);
+  let backImg = null;
+  let questCode = null;
+  function drawBack() {
+    bctx.save();
+    bctx.setTransform(3, 0, 0, 3, 0, 0); // gezeichnet wird in 340 × 220
+    bctx.fillStyle = '#1d1a17';
+    bctx.fillRect(0, 0, 340, 220);
+    bctx.fillStyle = '#e0a23e';
+    bctx.font = '800 64px system-ui, sans-serif';
+    bctx.textAlign = 'center';
+    bctx.fillText('NK', 170, 118);
+    bctx.fillStyle = '#c9bfb2';
+    bctx.font = '18px system-ui, sans-serif';
+    bctx.fillText('nkstudios.ch · Zürich', 170, 168);
+    if (backImg) bctx.drawImage(backImg, 0, 0, 340, 220);
+    if (questCode) {
+      // Quest «Wo ist Hope?»: aufgeklebter Zettel unten rechts, leicht schräg, mit Hand geschrieben.
+      // Eigenes helles Papier, damit er auf jedem back.png lesbar bleibt.
+      bctx.translate(246, 172);
+      bctx.rotate(-0.07);
+      bctx.shadowColor = 'rgba(0,0,0,0.35)';
+      bctx.shadowBlur = 4;
+      bctx.shadowOffsetY = 1.5;
+      bctx.fillStyle = '#fff3b0';
+      bctx.fillRect(-84, -30, 168, 60);
+      bctx.shadowColor = 'transparent';
+      bctx.textAlign = 'center';
+      bctx.fillStyle = '#6b5a3a';
+      bctx.font = 'italic 14px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
+      bctx.fillText('Geheimprojekt:', 0, -9);
+      bctx.fillStyle = '#c0392b';
+      bctx.font = '700 26px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
+      bctx.fillText(questCode, 0, 18);
+    }
+    bctx.restore();
+    btex.needsUpdate = true;
+  }
+  drawBack();
+  const img = new Image();
+  img.onload = () => { backImg = img; drawBack(); };
+  img.src = import.meta.env.BASE_URL + CARD_ART.back; // fehlt die Datei, bleibt die gezeichnete Karte
+  /** Quest-Code hinten auf die Karte schreiben (null = wieder entfernen) */
+  const setQuestCode = (code) => {
+    if ((code || null) === questCode) return;
+    questCode = code || null;
+    drawBack();
+  };
+  g.userData.setQuestCode = setQuestCode;
+  c.userData.setQuestCode = setQuestCode;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: btex, roughness: 0.9 }));
   back.rotation.set(Math.PI / 2, 0, Math.PI); // nach dem Drehen um die Längsachse richtig herum lesbar
   back.position.y = -0.0002;

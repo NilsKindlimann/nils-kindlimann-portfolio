@@ -28,7 +28,8 @@ const BW = 0.2; // Buchbreite
 const BD = 0.28; // Buchtiefe
 const PW = 512;
 const PH = 716;
-const EPS = 0.0006;
+const EPS = 0.0003; // Abstand der Blätter im Stapel (100 Seiten ≈ 1.5 cm)
+const GUTTER = 0.03; // so weit vom Rücken laufen die Seiten in die Bindung hinunter
 
 // Platzhalter-Skizzen im Bleistift-Stil, bis echte Scans in public/sketches liegen
 const DOODLES = {
@@ -123,10 +124,11 @@ function wideTexture(src, half) {
   ctx.fillStyle = '#f9fbee';
   ctx.fillRect(0, 0, SW, SH);
   const draw = (img) => {
-    const k = Math.min((SW * 2 - 70) / img.width, (SH - 70) / img.height);
+    // randlos über beide Seiten (die Scans sind schon sauber zugeschnitten)
+    const k = Math.max((SW * 2) / img.width, SH / img.height);
     const w = img.width * k;
     const h = img.height * k;
-    ctx.drawImage(img, SW - w / 2 - half * SW, (SH - h) / 2 - 10, w, h);
+    ctx.drawImage(img, SW - w / 2 - half * SW, (SH - h) / 2, w, h);
     tex.needsUpdate = true;
   };
   let entry = wideImgs[src];
@@ -247,11 +249,10 @@ function makeBook(def, idx) {
   const leaves = Array.from({ length: L }, (_, i) => {
     const pivot = new THREE.Group();
     pivot.position.set(-BW / 2 + 0.002, pivotY, 0);
-    const y = (L - i) * EPS;
     // Geometrie direkt im Drehpunkt-Raum (x = Abstand vom Rücken), damit sie sich biegen lässt
-    const fg = new THREE.PlaneGeometry(pw, pd, 28, 1).rotateX(-Math.PI / 2).translate(pw / 2, y, 0);
+    const fg = new THREE.PlaneGeometry(pw, pd, 28, 1).rotateX(-Math.PI / 2).translate(pw / 2, 0, 0);
     // Rückseite um 180° gedreht, damit sie nach dem Umblättern aufrecht steht
-    const rg = new THREE.PlaneGeometry(pw, pd, 28, 1).rotateZ(Math.PI).rotateX(Math.PI / 2).translate(pw / 2, y - EPS * 0.3, 0);
+    const rg = new THREE.PlaneGeometry(pw, pd, 28, 1).rotateZ(Math.PI).rotateX(Math.PI / 2).translate(pw / 2, -EPS * 0.3, 0);
     const front = new THREE.Mesh(fg, pageMat(blank));
     const rear = new THREE.Mesh(rg, pageMat(blank));
     for (const m of [front, rear]) {
@@ -261,23 +262,26 @@ function makeBook(def, idx) {
     pivot.add(front, rear);
     pivot.visible = false;
     book.add(pivot);
-    return { pivot, a: 0, meshes: [front, rear], kappa: null };
+    return { pivot, i, a: 0, meshes: [front, rear], kappa: null, h: null };
   });
 
   const coverPivot = new THREE.Group();
   coverPivot.position.set(-BW / 2, pivotY, 0);
   const coverY = thick + EPS;
   const cover = slab(BW, BD, 0.004, 0.005, coverMat);
-  cover.position.set(BW / 2, coverY, 0);
+  cover.position.set(BW / 2, 0, 0);
   // Deckel aussen: Titelbild; innen: die Innenseite (sieht man links, wenn das Buch offen ist)
   const cw = BW - 0.006;
   const cd = BD - 0.006;
   const frontArt = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd).rotateX(-Math.PI / 2), pageMat(def.cover?.front ? scanTexture(def.cover.front) : titleTexture(def.title, def.color)));
-  frontArt.position.set(BW / 2, coverY + 0.0042, 0);
+  frontArt.position.set(BW / 2, 0.0042, 0);
   const insideArt = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd).rotateZ(Math.PI).rotateX(Math.PI / 2), pageMat(scanTexture(def.cover?.inside ?? null)));
-  insideArt.position.set(BW / 2, coverY - 0.0002, 0);
+  insideArt.position.set(BW / 2, -0.0002, 0);
   for (const m of [frontArt, insideArt]) m.userData.noShadow = true;
-  coverPivot.add(cover, frontArt, insideArt);
+  // Offen liegt der Deckel auf Höhe des Rückens, damit die Innenseite nahtlos an die erste Seite stösst
+  const coverBody = new THREE.Group();
+  coverBody.add(cover, frontArt, insideArt);
+  coverPivot.add(coverBody);
   book.add(coverPivot);
 
   // Seitentexturen erst laden, wenn das Buch gebraucht wird, und danach wieder freigeben (jede Seite ≈ 2 MB).
@@ -306,15 +310,18 @@ function makeBook(def, idx) {
   }
 
   // Seite biegen: Bogen mit Krümmung kappa ab dem Rücken (x = Bogenlänge, y = Abstand zur Mittelfläche)
-  function bend(leaf, kappa) {
-    if (leaf.kappa !== null && Math.abs(leaf.kappa - kappa) < 0.01) return;
+  // h = Höhe der Seite über dem Rücken (Stapel); die Seite steigt im Bund vom Rücken auf diese Höhe an
+  function bend(leaf, kappa, hgt) {
+    if (leaf.kappa !== null && Math.abs(leaf.kappa - kappa) < 0.01 && Math.abs(leaf.h - hgt) < 0.00005) return;
     leaf.kappa = kappa;
+    leaf.h = hgt;
     for (const m of leaf.meshes) {
       const src = m.userData.flat;
       const pos = m.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const u = src[i * 3];
-        const h = src[i * 3 + 1];
+        const g = Math.min(1, u / GUTTER);
+        const h = src[i * 3 + 1] + hgt * Math.sin((g * Math.PI) / 2);
         let x = u;
         let yy = h;
         if (Math.abs(kappa) > 1e-3) {
@@ -348,19 +355,23 @@ function makeBook(def, idx) {
       tilt.rotation.x = k * 1.05;
       book.position.x = k * (BW / 2);
       const open = isOpen && k > 0.7;
-      b.coverA = damp(b.coverA, open ? Math.PI * 0.995 : 0, open ? 5 : 4, dt);
+      b.coverA = damp(b.coverA, open ? Math.PI : 0, open ? 5 : 4, dt);
       coverPivot.rotation.z = b.coverA;
+      coverBody.position.y = (thick + EPS) * (1 + Math.cos(b.coverA)) / 2;
       const shut = b.coverA < 0.004;
       filler.visible = shut;
       if (shut && !isOpen && !preload) unload();
       leaves.forEach((l, i) => {
         l.pivot.visible = !shut;
         if (shut) { l.a = 0; return; }
-        const target2 = open && b.coverA > 2.6 && i < b.step ? Math.PI * 0.995 : 0;
+        const target2 = open && b.coverA > 2.6 && i < b.step ? Math.PI : 0;
         l.a = damp(l.a, target2, 3.6, dt); // etwas langsamer, damit man die Biegung sieht
         l.pivot.rotation.z = l.a;
         // beim Drehen nachhängen (negativ), in Ruhe links und rechts leicht nach oben gewölbt
-        bend(l, -CURL * Math.sin(l.a) + LIFT * Math.cos(l.a) * (b.coverA > 0.3 ? 1 : 0));
+        // Stapelhöhe rechts (ungeblättert) bzw. links (geblättert); links zeigt die Seite nach unten (gedreht)
+        const w = (1 - Math.cos(l.a)) / 2;
+        const hgt = (L - i) * EPS * (1 - w) - (i + 1) * EPS * w;
+        bend(l, -CURL * Math.sin(l.a) + LIFT * Math.cos(l.a) * (b.coverA > 0.3 ? 1 : 0), hgt);
       });
     },
   };

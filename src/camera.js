@@ -30,8 +30,11 @@ export function closeup(obj) {
   // Objekte, die sich beim Fokus bewegen (Handy, Skizzenbuch), geben ihr Ziel selbst an
   const mobile = isMobileLayout();
   const fb = obj.userData.focusBox?.(mobile);
-  const { center, size } = fb ?? focusInfo(obj);
+  const info = fb ?? focusInfo(obj);
+  const { size } = info;
   const id = obj.userData.id;
+  // Visitenkarte schwebt im Fokus 6.5 cm über dem Tisch (main.js, updateCard): dorthin zielen
+  const center = id === 'card' ? info.center.clone().setY(info.center.y + 0.065 * obj.scale.y) : info.center;
   const flat = !fb && FLAT.includes(id);
   const fov = mobile ? 52 : 42;
   const extent = Math.max(size.x, size.z * (flat ? 1 : 0.5), size.y);
@@ -42,9 +45,9 @@ export function closeup(obj) {
     const tanH = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const aspect = window.innerWidth / window.innerHeight;
     // wFill: Anteil der Bildbreite (Handy), z. B. 1 = Kante an Kante
-    dist = Math.max(size.y / (mobile ? 0.7 : fill) / tanH, size.x / ((mobile ? fb.wFill ?? 0.92 : 0.8) * aspect) / tanH);
+    dist = Math.max(size.y / (mobile ? fb.hFill ?? 0.7 : fill) / tanH, size.x / ((mobile ? fb.wFill ?? 0.92 : 0.8) * aspect) / tanH);
   } else if (mobile) dist *= 1.25; // Hochformat: Breite ist der Engpass
-  dist = Math.max(dist, 0.28);
+  dist = Math.max(dist, fb ? 0.16 : 0.28); // angehobene Objekte (Handy) dürfen näher, damit das iOS lesbar gross ist
 
   const target = center.clone();
   // normal: Kamera genau gerade vor die Fläche (z. B. MacBook-Bildschirm am Handy)
