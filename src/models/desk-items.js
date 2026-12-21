@@ -785,21 +785,21 @@ export function card() {
     if (questCode) {
       // Quest «Wo ist Hope?»: aufgeklebter Zettel unten rechts, leicht schräg, mit Hand geschrieben.
       // Eigenes helles Papier, damit er auf jedem back.png lesbar bleibt.
-      bctx.translate(268, 194);
+      bctx.translate(246, 172);
       bctx.rotate(-0.07);
       bctx.shadowColor = 'rgba(0,0,0,0.35)';
       bctx.shadowBlur = 4;
       bctx.shadowOffsetY = 1.5;
       bctx.fillStyle = '#fff3b0';
-      bctx.fillRect(-62, -18, 124, 36);
+      bctx.fillRect(-84, -30, 168, 60);
       bctx.shadowColor = 'transparent';
       bctx.textAlign = 'center';
       bctx.fillStyle = '#6b5a3a';
-      bctx.font = 'italic 9.5px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
-      bctx.fillText('Geheimprojekt:', 0, -5);
+      bctx.font = 'italic 14px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
+      bctx.fillText('Geheimprojekt:', 0, -9);
       bctx.fillStyle = '#c0392b';
-      bctx.font = '700 17px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
-      bctx.fillText(questCode, 0, 11);
+      bctx.font = '700 26px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
+      bctx.fillText(questCode, 0, 18);
     }
     bctx.restore();
     btex.needsUpdate = true;

@@ -540,11 +540,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       if (camFor === 'quest') { const x = el.querySelector('.cam-close'); delete x.dataset.home; x.dataset.mview = 'quest'; }
       let url = null;
       let shotHope = false;
+      let shotAwake = false;
       // Quest: das Foto an «Unbekannt» schicken (einzige Hauptaktion, erscheint erst nach dem Auslösen)
       sendBtn.addEventListener('click', () => {
         if (!url || qBusy) return;
         sendBtn.hidden = true;
-        sendPhoto(url, shotHope);
+        sendPhoto(url, shotHope, shotAwake);
       });
       // Sucher: Blick auf den Schreibtisch (erst nach dem Öffnen, damit der Klick nicht wartet)
       let yaw = 0; // Schwenk des Suchers: Wischen nach rechts schaut nach links
@@ -556,11 +557,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       view.addEventListener('pointermove', (e) => {
         if (!drag) return;
         yaw = Math.max(-0.9, Math.min(0.9, drag.yaw + (e.clientX - drag.x) * 0.004));
+        // höchstens ~10 Bilder pro Sekunde: jedes Bild liest die GPU synchron aus
         if (pending) return;
         pending = true;
-        requestAnimationFrame(() => live().finally(() => (pending = false)));
+        setTimeout(() => live().finally(() => (pending = false)), 100);
       });
-      const end = () => { drag = null; };
+      const end = () => { if (drag) live(); drag = null; }; // am Ende scharf auf die letzte Lage
       view.addEventListener('pointerup', end);
       view.addEventListener('pointercancel', end);
       el.querySelector('.cam-shutter').addEventListener('click', async () => {
@@ -568,7 +570,8 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         void el.offsetWidth;
         el.querySelector('.cam-flash').classList.add('go');
         url = await snapshot?.(yaw);
-        shotHope = !!hopeInShot?.(yaw); // was auf dem Foto ist, zählt im Moment der Aufnahme
+        shotHope = !!hopeInShot?.(yaw);
+        shotAwake = !!quest?.hopeAwake(); // wach oder nicht zählt im Moment der Aufnahme, nicht beim Senden // was auf dem Foto ist, zählt im Moment der Aufnahme
         if (url) { shot.src = url; thumb.style.backgroundImage = `url(${url})`; thumb.classList.add('has'); }
         sendBtn.hidden = !url || quest?.stage !== 1 || qBusy;
         view.classList.add('snap');
@@ -764,14 +767,14 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     renderThread();
   }
   // Foto aus der Kamera schicken: Quest entscheidet, «Unbekannt» antwortet nach kurzem Tippen
-  async function sendPhoto(url, hope) {
+  async function sendPhoto(url, hope, awake) {
     if (qBusy || quest?.stage !== 1) return;
     qBusy = true;
     const gen = qGen;
     addMsg({ who: 'me', img: url });
     openApp('messages', 'quest');
     setQBar();
-    const r = quest.emit('photo', { hope });
+    const r = quest.emit('photo', { hope, awake });
     const lines = r === 'ok' ? QUEST_TEXT.thanks : r === 'sleeping' ? [QUEST_TEXT.sleeping] : r === 'nohope' ? [QUEST_TEXT.noHope] : [];
     await deliver(lines.map(them));
     if (gen !== qGen) return;
@@ -958,6 +961,8 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
 
   return {
     update,
+    /** Quest-Nachricht noch ungelesen? (Erinnerungs-Summen auf dem Tisch) */
+    questUnread: () => qUnread(),
     // Kontakt von aussen (Info-Panel, MacBook): Nachrichten-App öffnen
     openMessages() { openApp('messages', 'nils'); },
     setWeather(w) {

@@ -106,7 +106,7 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
       if (type === 'photo') {
         if (s.stage !== 1) return null;
         if (!data.hope) return 'nohope';
-        if (!q.hopeAwake()) return 'sleeping';
+        if (!(data.awake ?? q.hopeAwake())) return 'sleeping'; // awake: Zustand beim Auslösen
         go(2, 'photo');
         return 'ok';
       }

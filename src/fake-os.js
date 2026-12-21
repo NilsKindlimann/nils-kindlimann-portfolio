@@ -274,6 +274,7 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
     if (!w) return;
     const fresh = w.hidden;
     w.hidden = false;
+    w.classList.remove('minimizing'); // beim Verkleinern wieder geöffnet
     front(w);
     if (fresh) { w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); }
     if (id === 'code' && fresh) replay(w);
@@ -296,7 +297,7 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
   // Gelbe Ampel: Fenster schrumpft Richtung Dock, das Dock-Icon holt es zurück
   function minimize(w) {
     w.classList.add('minimizing');
-    setTimeout(() => close(w), 240);
+    setTimeout(() => { if (w.classList.contains('minimizing')) close(w); }, 240); // inzwischen wieder geöffnet: offen lassen
   }
   function updateDots() {
     for (const a of APPS) {

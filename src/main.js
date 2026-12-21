@@ -153,8 +153,9 @@ for (const obj of interactive) {
   b.textContent = SECTIONS[id].label;
   b.dataset.id = id;
   b.addEventListener('click', () => activate(obj));
-  b.addEventListener('mouseenter', () => setHover(obj));
-  b.addEventListener('mouseleave', () => setHover(null));
+  // in der Nahansicht nicht hervorheben (sonst leuchtet z. B. der MacBook-Bildschirm unter dem HTML wieder auf)
+  b.addEventListener('mouseenter', () => { if (!focused) setHover(obj); });
+  b.addEventListener('mouseleave', () => { if (!focused) setHover(null); });
   nav.append(b);
 }
 
@@ -554,7 +555,8 @@ quest.on(({ stage, reason }) => {
 function updateQuest(dt) {
   if (!visitorActive()) return;
   quest.emit('tick', { dt });
-  if (quest.stage !== 1 || focused === objects.phone) { questNag.t = 0; return; }
+  // erinnern nur, solange die Nachricht ungelesen ist
+  if (quest.stage !== 1 || focused === objects.phone || !fakeIos.questUnread()) { questNag.t = 0; return; }
   questNag.t += dt;
   if (questNag.t >= 45 && questNag.n < 3) {
     questNag.t = 0;
@@ -660,9 +662,9 @@ async function activate(obj) {
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
   if (focused === obj) return;
-  quest.emit('open', { id });
   stopPulse();
   focused = obj;
+  quest.emit('open', { id }); // erst nach focused: öffnet man gerade das Handy, braucht es keinen Hinweis
   setHover(null);
   label.classList.remove('show');
   document.body.classList.add('is-focused');
@@ -1009,9 +1011,6 @@ const _right = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const FLAT = new THREE.Quaternion();
 const _zAxis = new THREE.Vector3(0, 0, 1);
-const _cardPos = new THREE.Vector3();
-const _cardN = new THREE.Vector3();
-const _q2 = new THREE.Quaternion();
 function flipCard() {
   // beim Öffnen einmal ganz um die Längsachse drehen, landet mit der Vorderseite oben
   spin.w.set(0, 0, 0);
@@ -1071,16 +1070,6 @@ function updateCard(dt) {
   }
   // Angehoben, damit die Karte beim Drehen nicht in den Tisch taucht (halbe Diagonale ≈ 5 cm);
   // beim Hover schwebt sie leicht, wie das iPhone.
-  // Quest: Rückseite zeigt zur Kamera (einmal pro Nahansicht melden)
-  if (!on) spin.sawBack = false;
-  else if (!spin.sawBack && spin.intro >= 1) {
-    card.getWorldPosition(_cardPos);
-    _cardN.set(0, -1, 0).applyQuaternion(card.getWorldQuaternion(_q2));
-    if (_cardN.dot(_cardPos.sub(camera.position).negate().normalize()) > 0.5) {
-      spin.sawBack = true;
-      quest.emit('card');
-    }
-  }
   const goal = on ? 0.065 : hovered === objects.card ? 0.012 : 0;
   spin.lift += (goal - spin.lift) * (1 - Math.exp(-dt * 6));
   card.position.y = spin.lift;
