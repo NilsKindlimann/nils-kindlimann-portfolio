@@ -65,3 +65,9 @@ body[data-focus='notes'] .ghint.touch { display: none; } /* der Punkt, der dem F
 .nb-write[hidden] { display: none; }
 @keyframes nb-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 @media (prefers-reduced-motion: reduce) { .nb-write { animation: none; } .nb-ink::before { transition: none; } }
+
+/* Schmales Fenster: die Zeichen-Leiste braucht die ganze Breite. Kopfzeile so lange ausblenden, sonst liegen
+   Name, Wetter und Licht unter der Leiste («Zurück» steht in der Leiste selbst). */
+@media (max-width: 58rem) {
+  body[data-focus='notes'] .topbar { visibility: hidden; }
+}

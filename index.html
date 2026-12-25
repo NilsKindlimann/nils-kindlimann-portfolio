@@ -6,6 +6,7 @@
     <title>Nils Kindlimann – Media Engineer</title>
     <meta name="description" content="Portfolio von Nils Kindlimann, Media Engineer: Webentwicklung, 3D und Gestaltung – als interaktiver Schreibtisch." />
     <meta name="theme-color" content="#1b1714" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -16,7 +17,9 @@
       <div class="loader-inner">
         <p class="loader-name">Nils Kindlimann</p>
         <p class="loader-role">Media Engineer</p>
-        <div class="loader-bar"><span id="loader-progress"></span></div>
+        <div class="loader-bar" role="progressbar" aria-label="Szene lädt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loader-progress"></span></div>
+        <p class="loader-msg" id="loader-msg" hidden></p>
+        <noscript><p class="loader-msg">Dieses Portfolio braucht JavaScript. Kontakt: <a href="https://www.linkedin.com/in/nils-kindliman-8751021b9/">LinkedIn</a></p></noscript>
       </div>
     </div>
 
@@ -102,6 +105,16 @@
     <!-- Fallback ohne WebGL -->
     <main id="fallback" class="fallback" hidden></main>
 
+    <script>
+      // Notfall: startet das Skript gar nicht (Netz weg, sehr alter Browser), nach 20 s einen Hinweis zeigen
+      setTimeout(function () {
+        var l = document.getElementById('loader');
+        var m = document.getElementById('loader-msg');
+        if (!l || l.dataset.alive || !m) return;
+        m.hidden = false;
+        m.innerHTML = 'Das Laden klappt gerade nicht. <a href="">Neu laden</a>';
+      }, 20000);
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -92,6 +92,13 @@ test('katze zählt Streicheleinheiten', async () => {
   assert.equal((await (await fetch(`${base}/api/cat`)).json()).pets, b.pets);
 });
 
+test('Hope gefunden: zählt, aber höchstens 3× pro Stunde und IP', async () => {
+  const n = [];
+  for (let i = 0; i < 4; i++) n.push((await (await post('/api/hope/found', {})).json()).found);
+  assert.deepEqual(n.slice(0, 3), [n[0], n[0] + 1, n[0] + 2]);
+  assert.equal(n[3], n[2], 'vierter Fund zählt nicht mehr');
+});
+
 test('nachrichten nur mit richtigem Token', async () => {
   assert.equal((await fetch(`${base}/api/messages`)).status, 404);
   assert.equal((await fetch(`${base}/api/messages`, { headers: { authorization: 'Bearer falsch!' } })).status, 404);
@@ -110,4 +117,28 @@ test('ohne Datenbank: 503 statt Absturz', async () => {
 test('unbekannte API-Pfade geben 404 JSON', async () => {
   const r = await fetch(`${base}/api/gibtsnicht`);
   assert.equal(r.status, 404);
+});
+
+// Gebaute Website: fehlende Dateien sind 404, unbekannte Seiten bekommen die Startseite
+test('statische Dateien: fehlende Datei = 404, Seite = index.html', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'dist-'));
+  writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Start</title>');
+  const s = createApp({ db, mailer, distDir: dir, log: quiet }).listen(0);
+  await new Promise((r) => s.once('listening', r));
+  const url = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const missing = await fetch(`${url}/models/gibt-es-nicht.glb`);
+    assert.equal(missing.status, 404);
+    assert.doesNotMatch(await missing.text(), /<title>/);
+    const page = await fetch(`${url}/irgendwo`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /<title>Start/);
+    assert.equal((await fetch(`${url}/api/gibt-es-nicht`)).status, 404);
+  } finally {
+    s.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

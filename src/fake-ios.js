@@ -56,7 +56,8 @@ const PAGE1 = ['insta', 'linkedin', 'github', 'photos', 'weather', 'notes', 'con
 const PAGE2 = ['settings'];
 const DOCK = ['messages', 'reels', 'safari', 'camera'];
 
-const SKETCHES = SKETCH_BOOKS.flatMap((b) => b.spreads.flatMap((s) => [s.left, s.right, s.wide].filter(Boolean).map((v) => v.src ?? v)));
+// Quest-Doppelseite (Anhänger mit Tracker-Nummer) nicht in Fotos zeigen, sonst ist das Rätsel verraten
+const SKETCHES = SKETCH_BOOKS.flatMap((b) => b.spreads.filter((s) => !s.clue).flatMap((s) => [s.left, s.right, s.wide].filter(Boolean).map((v) => v.src ?? v)));
 const CAT = SECTIONS.cat;
 
 const icon = (id, label = true) => `
@@ -75,7 +76,7 @@ const navBar = (title, { dark = false, back = 'Home' } = {}) => `
 // ---------- Apps (Inhalt als HTML; mount verdrahtet Interaktion) ----------
 const APP_VIEWS = {
   // Nachrichten: Liste der Unterhaltungen, darüber geschoben der Chat mit Nils (Kontakt, src/chat.js)
-  // und ab Quest-Stufe 1 die Unterhaltung mit «Unbekannt» (nur Fotos senden, keine Texteingabe)
+  // und ab Quest-Stufe 1 die Unterhaltung mit Mira (nur Fotos senden, keine Texteingabe)
   messages: () => `
     <div class="ios-msgs">
       <div class="ios-mpane ios-mlist" data-pane="list">${navBar('Nachrichten')}
@@ -92,7 +93,7 @@ const APP_VIEWS = {
       </div>
       <div class="ios-chat ios-mpane ios-qchat" data-pane="quest">
         <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="Alle Nachrichten">‹</button>
-          <span class="ios-chat-av q">${glyph('contacts')}</span><b>${esc(QUEST_TEXT.sender)}</b><small>Textnachricht</small></header>
+          <span class="ios-chat-av q">${glyph('contacts')}</span><b>${esc(QUEST_TEXT.sender)}</b><small>${esc(QUEST_TEXT.role)}</small></header>
         <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung mit ${esc(QUEST_TEXT.sender)}"></div>
         <div class="ios-qbar"><button type="button" class="ios-qphoto" data-qcam>${CAM_ICON}Foto senden</button></div>
       </div>
@@ -272,7 +273,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   let msgsNode = null;
   let mview = 'list'; // sichtbare Ansicht in Nachrichten: list | nils | quest
   let nextView = null; // Ansicht für das nächste Öffnen (z. B. nach dem Entsperren)
-  let camFor = null; // 'quest': Kamera wurde aus der Unterhaltung mit «Unbekannt» geöffnet
+  let camFor = null; // 'quest': Kamera wurde aus der Unterhaltung mit Mira geöffnet
 
   // ---------- Uhrzeit ----------
   const tz = { timeZone: 'Europe/Zurich' };
@@ -397,7 +398,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (t.closest('[data-home]')) return closeApp();
     const mv = t.closest('[data-mview]');
     if (mv) return openApp('messages', mv.dataset.mview);
-    if (t.closest('[data-qcam]')) { if (qBusy || quest?.stage !== 1) return; camFor = 'quest'; return openApp('camera'); }
+    if (t.closest('[data-qcam]')) { if (qBusy || !photoOpen()) return; camFor = 'quest'; return openApp('camera'); }
     // Symbol im Dock/Home = Liste der Unterhaltungen, «Nachricht»-Knöpfe in Apps = direkt zu Nils
     const a = t.closest('[data-app], [data-open]');
     if (a) { camFor = null; openApp(a.dataset.app ?? a.dataset.open, a.dataset.open === 'messages' ? 'nils' : undefined); }
@@ -540,12 +541,11 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       if (camFor === 'quest') { const x = el.querySelector('.cam-close'); delete x.dataset.home; x.dataset.mview = 'quest'; }
       let url = null;
       let shotHope = false;
-      let shotAwake = false;
-      // Quest: das Foto an «Unbekannt» schicken (einzige Hauptaktion, erscheint erst nach dem Auslösen)
+      // Quest: das Foto an Mira schicken (einzige Hauptaktion, erscheint erst nach dem Auslösen)
       sendBtn.addEventListener('click', () => {
-        if (!url || qBusy) return;
+        if (!url || qBusy || !photoOpen()) return;
         sendBtn.hidden = true;
-        sendPhoto(url, shotHope, shotAwake);
+        sendPhoto(url, shotHope);
       });
       // Sucher: Blick auf den Schreibtisch (erst nach dem Öffnen, damit der Klick nicht wartet)
       let yaw = 0; // Schwenk des Suchers: Wischen nach rechts schaut nach links
@@ -570,10 +570,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         void el.offsetWidth;
         el.querySelector('.cam-flash').classList.add('go');
         url = await snapshot?.(yaw);
-        shotHope = !!hopeInShot?.(yaw);
-        shotAwake = !!quest?.hopeAwake(); // wach oder nicht zählt im Moment der Aufnahme, nicht beim Senden // was auf dem Foto ist, zählt im Moment der Aufnahme
+        shotHope = !!hopeInShot?.(yaw); // was auf dem Foto ist, zählt im Moment der Aufnahme
         if (url) { shot.src = url; thumb.style.backgroundImage = `url(${url})`; thumb.classList.add('has'); }
-        sendBtn.hidden = !url || quest?.stage !== 1 || qBusy;
+        sendBtn.hidden = !url || !photoOpen() || qBusy;
         view.classList.add('snap');
         setTimeout(() => view.classList.remove('snap'), 200);
       });
@@ -633,9 +632,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       + row('nils', 'NK', 'Nils Kindlimann', nb?.textContent ?? 'Hey 👋 Schön, dass du vorbeischaust.', nilsTime, false);
   }
 
-  // ---------- Quest «Wo ist Hope?»: Unterhaltung mit «Unbekannt» ----------
+  // ---------- Quest «Wo ist Hope?»: Unterhaltung mit Mira ----------
   // Der Verlauf wird aus der Stufe gebaut (nach dem Neuladen gleich wie vorher); gesendete Fotos
-  // bleiben nur bis zum Neuladen, danach steht dort «Foto».
+  // und Tipps bleiben nur bis zum Neuladen, danach steht dort «📷 Foto».
   let qMsgs = []; // { who: 'them' | 'me', text?, img? }
   let qUnreadN = 0;
   let qTime = '';
@@ -649,9 +648,15 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   const qLog = () => msgsNode?.querySelector('[data-pane=quest] .chat-log');
   const qVisible = () => current === 'messages' && mview === 'quest' && !locked && shown;
   const them = (text) => ({ who: 'them', text });
-  const linesFor = (st) => (st === 1 ? QUEST_TEXT.ask.map(them)
-    : st === 2 ? [{ who: 'me', text: '📷 Foto' }, ...QUEST_TEXT.thanks.map(them)]
-      : st === 3 ? [them(QUEST_TEXT.done), them('🧡')] : []);
+  const DONE_STAGE = QUEST_TEXT.lines.length - 1;
+  // Was beim Erreichen einer Stufe im Verlauf steht; vor dem Schluss das (gesendete) Foto
+  const linesFor = (st) => [
+    ...(st === DONE_STAGE ? [{ who: 'me', text: '📷 Foto' }] : []),
+    ...(QUEST_TEXT.lines[st] ?? []).map(them),
+  ];
+  const linesBetween = (from, to) => { const l = []; for (let k = from; k <= to; k++) l.push(...linesFor(k)); return l; };
+  /** Foto senden ist möglich, solange Hope weg ist (Abkürzung erlaubt) */
+  const photoOpen = () => { const st = quest?.stage ?? 0; return st >= 1 && st < DONE_STAGE; };
   const wait = (ms) => new Promise((r) => setTimeout(r, reduced() ? 0 : ms));
 
   function bubbleEl(m) {
@@ -668,7 +673,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   function setQBar() {
     const pane = msgsNode?.querySelector('[data-pane=quest]');
     if (!pane) return;
-    pane.querySelector('.ios-qbar').hidden = quest?.stage !== 1;
+    pane.querySelector('.ios-qbar').hidden = !photoOpen();
     pane.querySelector('[data-qcam]').disabled = qBusy;
   }
   function renderThread() {
@@ -690,7 +695,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     }
     renderList();
   }
-  // «Unbekannt» tippt: Punkte, dann die Nachricht (nur wenn die Unterhaltung offen ist)
+  // Mira tippt: Punkte, dann die Nachricht (nur wenn die Unterhaltung offen ist)
   async function typing(ms) {
     const log = qLog();
     if (!log) return;
@@ -760,41 +765,53 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     qGen++;
     qBusy = false;
     qChain = Promise.resolve();
-    qMsgs = [];
-    for (let k = 1; k <= stage; k++) qMsgs.push(...linesFor(k));
+    qMsgs = linesBetween(1, stage);
     if (qMsgs.length && !qTime) qTime = fmtTime.format(new Date());
     builtStage = stage;
     renderThread();
   }
-  // Foto aus der Kamera schicken: Quest entscheidet, «Unbekannt» antwortet nach kurzem Tippen
-  async function sendPhoto(url, hope, awake) {
-    if (qBusy || quest?.stage !== 1) return;
+  // Foto aus der Kamera schicken: Quest entscheidet, Mira antwortet nach kurzem Tippen
+  async function sendPhoto(url, hope) {
+    if (qBusy || !photoOpen()) return;
     qBusy = true;
     const gen = qGen;
     addMsg({ who: 'me', img: url });
     openApp('messages', 'quest');
     setQBar();
-    const r = quest.emit('photo', { hope, awake });
-    const lines = r === 'ok' ? QUEST_TEXT.thanks : r === 'sleeping' ? [QUEST_TEXT.sleeping] : r === 'nohope' ? [QUEST_TEXT.noHope] : [];
-    await deliver(lines.map(them));
+    // 'ok': die Stufe springt auf «done», die Antwort kommt über das Stufen-Ereignis (ohne zweites Foto)
+    const r = quest.emit('photo', { hope });
+    if (r === 'nohope') deliver([them(QUEST_TEXT.noHope)]);
+    await qChain;
     if (gen !== qGen) return;
     qBusy = false;
     setQBar();
   }
-  quest?.on(({ stage, prev, reason }) => {
-    if (reason === 'photo') { builtStage = stage; return setQBar(); } // Antwort kommt aus sendPhoto
+  function clearUnread() {
+    qUnreadN = 0;
+    bannerText = null;
+    hideBanner();
+  }
+  quest?.on((ev) => {
+    if (ev.type === 'hint') {
+      const text = QUEST_TEXT.hints[ev.stage]?.[ev.n];
+      if (text && ev.stage === builtStage) deliver([them(text)]);
+      return;
+    }
+    if (ev.type !== 'stage') return;
+    const { stage, prev, reason } = ev;
     if (reason === 'restore' && stage === builtStage) return;
-    if (reason === 'restore' || reason === 'reset' || stage < prev) {
+    if (reason === 'restore' || reason === 'reset' || stage <= prev) {
       rebuild(stage);
-      qUnreadN = 0;
-      bannerText = null;
-      hideBanner();
+      clearUnread();
       if (mview === 'quest' && !qMsgs.length) setView('list');
       return updateBadges();
     }
-    // live weiter: neue Nachrichten mit Mitteilung (Sperrbildschirm, Banner, Kennzeichen)
-    const lines = [];
-    for (let k = prev + 1; k <= stage; k++) lines.push(...linesFor(k));
+    // live weiter: neue Nachrichten mit Mitteilung (Sperrbildschirm, Banner, Kennzeichen).
+    // Sprung zum Testen: Verlauf bis zur Vorstufe sofort, nur die neue Stufe wird «getippt».
+    let from = Math.max(1, builtStage + 1);
+    if (reason === 'debug' && stage > 1) { rebuild(stage - 1); from = stage; }
+    let lines = linesBetween(from, stage);
+    if (reason === 'photo') lines = lines.filter((m) => m.who !== 'me'); // das echte Foto steht schon da
     builtStage = stage;
     setQBar();
     deliver(lines);
@@ -956,7 +973,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
 
   // gespeicherten Stand zeigen (?quest=… springt schon vor dem Aufbau, ohne Ereignis)
   rebuild(quest?.stage ?? 0);
-  if (quest?.stage === 1) { qUnreadN = QUEST_TEXT.ask.length; $('.ios-qnotif em').textContent = QUEST_TEXT.ask[0]; }
+  // Quest läuft noch: die Nachrichten der aktuellen Stufe gelten als ungelesen (Erinnerung)
+  if (photoOpen()) {
+    const cur = QUEST_TEXT.lines[quest.stage] ?? [];
+    qUnreadN = cur.length;
+    if (cur.length) $('.ios-qnotif em').textContent = cur[0];
+  }
   updateBadges();
 
   return {

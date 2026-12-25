@@ -57,9 +57,8 @@ export function createChat(root, { isOpen } = {}) {
   async function askCaptcha(intro = 'Kurzer Check, dass du kein Bot bist:') {
     const r = await getCaptcha();
     if (!r) {
-      await nils('Mein Server ist gerade nicht erreichbar. Versuch es bitte später nochmal oder schreib mir auf LinkedIn.');
-      step = 'done';
-      return;
+      await nils('Mein Server ist gerade nicht erreichbar. Deine Nachricht ist noch da: schick mir kurz ein «nochmal», dann versuche ich es wieder. Oder schreib mir auf LinkedIn.');
+      return ask('retry', 'nochmal');
     }
     captcha = r;
     await nils(`${intro} Was gibt ${r.prompt}?`);
@@ -86,11 +85,14 @@ export function createChat(root, { isOpen } = {}) {
     if (f.email) { await nils(f.email); return ask('email', 'E-Mail', 'email'); }
     if (f.name) { await nils(f.name); return ask('name', 'Dein Name'); }
     if (f.message) { await nils(f.message); return ask('message', 'iMessage'); }
-    await nils(r.data.error ?? 'Das hat nicht geklappt. Bitte später nochmal.');
-    step = 'done';
+    // Netzfehler, zu viele Anfragen oder Serverfehler: nichts geht verloren, ein neuer Versuch ist möglich
+    await nils(`${r.data.error ?? 'Das hat nicht geklappt.'} Deine Nachricht ist noch da: schick mir ein «nochmal», dann versuche ich es wieder.`);
+    ask('retry', 'nochmal');
   }
 
   async function handle(text) {
+    // Nach einem Fehler: egal was kommt, es ist ein neuer Versuch (die Rechenaufgabe gilt nur einmal)
+    if (step === 'retry') return askCaptcha('Zweiter Versuch.');
     if (step === 'message') {
       if (text.length < 10) return nils('Erzähl mir ein bisschen mehr (mindestens 10 Zeichen) 🙂');
       data.message = (data.message ? `${data.message}\n` : '') + text;
@@ -124,7 +126,9 @@ export function createChat(root, { isOpen } = {}) {
     input.style.height = '';
     bubble(text, 'me');
     send.disabled = true;
-    try { await handle(text); } finally { send.disabled = false; }
+    try { await handle(text); }
+    catch (err) { console.warn('[chat]', err); bubble('Da ist etwas schiefgelaufen. Schick deine Nachricht bitte nochmal.', 'them'); }
+    finally { busy = false; send.disabled = false; }
   });
   // Enter sendet, Shift+Enter macht eine neue Zeile; Feld wächst mit
   input.addEventListener('keydown', (e) => {

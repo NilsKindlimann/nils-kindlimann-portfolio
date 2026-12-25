@@ -45,6 +45,12 @@ export async function petCat() {
   return r.ok ? r.data.pets : null;
 }
 
+// Quest: Hope gefunden, gibt zurück, die wievielte Person (oder null)
+export async function hopeFound() {
+  const r = await request('/hope/found', { method: 'POST', timeout: 4000 });
+  return r.ok ? r.data.found : null;
+}
+
 // Gästebuch: freigegebene Notizen für die Notizwand (oder null)
 export async function loadNotes() {
   const r = await request('/notes', { timeout: 5000 });
