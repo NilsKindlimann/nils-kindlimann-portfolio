@@ -2,6 +2,28 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 23.12.2026 – Fehler aus dem eigenen Audit behoben
+Am 23.12. die Live-Seite wie ein Fremder geprüft (Tastatur, schmales Fenster, Netz weg) und neun Punkte notiert. Alle behoben:
+- **Kontakt-Chat blieb nach einem Netzfehler tot:** Der Ablauf setzte sich bei jedem Fehler auf «fertig». Jetzt bleibt die Nachricht erhalten; ein «nochmal» holt eine neue Rechenaufgabe (jede gilt nur einmal) und schickt erneut. Geprüft mit einem `fetch`, das erst scheitert und dann antwortet.
+- **Ladebalken war unecht:** Er sprang am Ende des Skripts von 0 auf 100 %. Jetzt zählt `src/loader.js` die geladenen Bytes der glTF-Dateien. Bleibt das Laden 25 s stehen oder bricht das Skript ab, erscheinen «Neu laden» und ein Link zur Ansicht ohne 3D.
+- **Ohne WebGL nicht bedienbar:** Die Liste lag unter der fixierten Zeichenfläche. Jetzt ist es eine eigene, scrollbare Seite mit Arbeiten, Skills, Lebenslauf und funktionierendem Kontakt-Chat, auch über `?liste` erreichbar.
+- **Browser-Zurück verliess die Seite:** Jede Nahansicht ist nun ein Eintrag im Verlauf (`pushState`), Zurück führt zum Tisch, Vorwärts öffnet wieder. Stolperstein: Klicks in einer eingebetteten Website (iframe auf dem Monitor) erzeugen eigene Verlaufseinträge, das eigene `history.back()` landet dann im iframe. Ein kurzer Timer erkennt das und entwertet den Eintrag von Hand.
+- **Gästebuch-Leiste über der Kopfzeile:** Im schmalen Fenster wird die Kopfzeile beim Zeichnen ausgeblendet.
+- **Halbe Bildrate durch Glas:** Vier Materialien am iPhone nutzten Transmission; three.js zeichnet dafür die ganze Szene zweimal. Ersetzt durch einen dünnen, spiegelnden Film, sieht in der Nahansicht gleich aus.
+- **Kleineres:** Fehlende Dateien liefern 404 statt der Startseite (Test ergänzt), Favicon, Hinweistext oben mit dunklem Grund.
+- Learning: Ein Audit mit etwas Abstand findet andere Fehler als das Testen beim Bauen, vor allem bei allem, was schiefgeht (Netz weg, kein WebGL, falsche Taste).
+- KI-Einsatz: Audit und Umsetzung mit Claude Code, Auswahl und Abnahme durch Nils.
+
+## 22.12.2026 – Quest neu: Hope verschwindet, Schnitzeljagd über fünf Gegenstände
+- **Idee (Nils):** Hope soll verschwinden, während man abgelenkt ist, und jemand fragt per Nachricht, wo sie ist. Daraus eine Schnitzeljagd im Stil eines Foxtrails: Mira (passt auf Hope auf) schreibt → Licht aus, Katzenminze-Pfoten leuchten → Skizzenbuch-Doppelseite mit Halsband-Anhänger → «Wo ist?» im MacBook ortet sie beim Bücherregal, «Ton abspielen» miaut → Beweisfoto mit der iPhone-Kamera → Hope springt zurück, Zähler «die wievielte Person».
+- **Verschwinden ohne Trick zu sehen:** Hope (nur das Katzenmodell, die Matte bleibt) wechselt ins Versteck, wenn weder Matte noch Versteck im Bild sind, also in einer Nahansicht. Die Nachricht kommt erst 1.4 s nach der Rückkehr zur Übersicht, damit man zuerst die leere Matte sieht.
+- **Versteck pro Layout:** Am Desktop liegt sie neben den Büchern im Regal (von der Übersicht aus sichtbar, für Aufmerksame eine Abkürzung). Am Handy sieht man das Regal von der Stirnseite, die Seitenwand verdeckt die Bretter und oben drauf liegt ausserhalb des Kamerabilds; dort liegt sie auf dem Tisch direkt vor dem Regal, neben der Tasse. Gefunden durch Umschauen oder das «Miau! →» am Bildrand.
+- **Foto-Prüfung mit Sichtlinie:** Vorher zählte jedes Foto, in dessen Rahmen ihr Mittelpunkt lag, auch durch eine Regalwand hindurch. Jetzt prüft ein Strahl von der Kamera, ob etwas Sichtbares dazwischen steht.
+- **Keine Sackgassen:** Stufen gehen nur vorwärts, spätere Aktionen sind jederzeit erlaubt (Hope antippen, Nummer kennen, direkt fotografieren). Nach 60/120/180 s ohne Fortschritt schreibt Mira deutlichere Tipps (bis zur Lösung).
+- **Entfernt:** «Geheimprojekt» im MacBook (war nur Platzhalter), Code auf der Visitenkarte, `unlock` im Terminal. Neu im Mac: App «Wo ist?», Finder › Programme, `ping hope`.
+- **Umsetzung:** Quest-Kern + Szene selbst, iPhone (Mira-Unterhaltung) und MacBook («Wo ist?») parallel durch zwei Agenten mit fester Dateizuteilung. Doppelseite mit Pillow generiert (`scripts/sketches/quest_pages.py`). Ganze Kette auf Desktop (Maus) und Handy (Touch) durchgespielt, jeweils bis Hope zurück auf der Matte ist. 47 Tests.
+- KI-Einsatz: Umsetzung mit Claude Code, Story-Idee und Richtung von Nils.
+
 ## 21.12.2026 – Quest «Wo ist Hope?», macOS nach HIG, Gästebuch, Doku
 - **Ziel:** Besucher sollen mehr erreichen als nur schauen. Die Quest verbindet die Gegenstände: Nachricht von «Unbekannt» aufs iPhone (nach 3 Objekten oder 2 Min. aktiver Zeit) → Hope streicheln und mit der Kamera-App finden (Sucher lässt sich schwenken) → Code auf der Rückseite der Visitenkarte → im MacBook-Terminal eingeben → «Geheimprojekt». Zustand in `src/quest.js`, nur `localStorage`; 11 Tests.
 - **iPhone:** Nachrichten mit Liste, Thread «Unbekannt», Mitteilung auf dem Sperrbildschirm, Banner, Badge. Die 3D-Bildfläche hat jetzt runde Ecken (vorher ragten die eckigen über den Rahmen). Kamera-Sucher nachts aufgehellt.

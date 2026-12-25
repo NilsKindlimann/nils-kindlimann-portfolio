@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { homography, cssMatrix, unproject, screenCorners } from './homography.js';
 import { SKILLS, CV, LINKS, VIDEOS, SITES } from './content.js';
 import { createChat } from './chat.js';
-import { QUEST_TEXT } from './quest.js';
+import { DONE } from './quest.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -20,7 +20,7 @@ const ICON = {
   mail: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 4C6.8 4 3 7.3 3 11.4c0 2.3 1.2 4.3 3.1 5.7-.1 1.2-.7 2.4-1.6 3.2 1.9 0 3.6-.8 4.6-1.7 1 .3 1.9.4 2.9.4 5.2 0 9-3.3 9-7.6S17.2 4 12 4z"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="#4b5563" stroke-width="1.6"><path d="M5 7h14l-1.2 13H6.2z" fill="#e5e7eb"/><path d="M9 7V4.5h6V7M3.5 7h17"/></svg>',
   folder: '<svg viewBox="0 0 24 24"><path d="M2.5 6.5a2 2 0 0 1 2-2h5l2 2.2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#6cb8f5"/><path d="M2.5 9h19v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#8fcaf8"/></svg>',
-  secret: '<svg viewBox="0 0 24 24"><path d="M2.5 6.5a2 2 0 0 1 2-2h5l2 2.2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#f0a35e"/><path d="M2.5 9h19v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#f7c08a"/><g fill="#a4452a"><ellipse cx="12" cy="15.6" rx="2.2" ry="1.8"/><circle cx="9.3" cy="12.6" r=".9"/><circle cx="11" cy="11.6" r=".9"/><circle cx="13" cy="11.6" r=".9"/><circle cx="14.7" cy="12.6" r=".9"/></g></svg>',
+  find: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" stroke-width="1.4" opacity=".55"/><circle cx="12" cy="12" r="5" stroke-width="1.6" opacity=".8"/><path d="M12 12 18 6" stroke-width="1.8"/><circle cx="12" cy="12" r="2.2" fill="#fff" stroke="none"/></svg>',
   pdf: '<svg viewBox="0 0 24 24"><path d="M5 2.5h10l4.5 4.5v14.5H5z" fill="#fff" stroke="#cfd4da" stroke-width=".8"/><path d="M15 2.5V7h4.5" fill="#e5e8eb"/><rect x="7" y="14" width="10" height="4.5" rx="1" fill="#e5484d"/><text x="12" y="17.6" font-size="3.6" font-weight="700" text-anchor="middle" fill="#fff" font-family="system-ui">PDF</text></svg>',
   js: '<svg viewBox="0 0 24 24"><path d="M5 2.5h10l4.5 4.5v14.5H5z" fill="#fff" stroke="#cfd4da" stroke-width=".8"/><path d="M15 2.5V7h4.5" fill="#e5e8eb"/><rect x="7" y="13.5" width="10" height="5.5" rx="1" fill="#f7df1e"/><text x="12" y="17.8" font-size="4" font-weight="800" text-anchor="middle" fill="#1d1a17" font-family="system-ui">JS</text></svg>',
   md: '<svg viewBox="0 0 24 24"><path d="M5 2.5h10l4.5 4.5v14.5H5z" fill="#fff" stroke="#cfd4da" stroke-width=".8"/><path d="M15 2.5V7h4.5" fill="#e5e8eb"/><path d="M8 11h8M8 13.5h8M8 16h5" stroke="#9aa3ad" stroke-width="1"/></svg>',
@@ -38,24 +38,15 @@ const APPS = [
   { id: 'cv', name: 'Vorschau', bg: 'linear-gradient(160deg,#fefefe,#dbdfe3)', win: 'cv' },
   { id: 'term', name: 'Terminal', bg: 'linear-gradient(160deg,#3a3f47,#0d0f12)', win: 'term' },
   { id: 'mail', name: 'Nachrichten', bg: 'linear-gradient(160deg,#6fe27a,#22b83a)', win: 'msgs' }, // Chat mit Nils (src/chat.js)
+  { id: 'find', name: 'Wo ist?', bg: 'linear-gradient(160deg,#4fd1c5,#0f8f7e)', win: 'find' }, // Halsband-Tracker von Hope (Quest)
 ];
 
-// Dateien auf dem Schreibtisch und im Finder; das Geheimprojekt erscheint erst nach der Quest
+// Dateien auf dem Schreibtisch und im Finder
 const FILES = [
   { name: 'Lebenslauf.pdf', icon: 'pdf', open: 'cv' },
   { name: 'skills.js', icon: 'js', open: 'code' },
   { name: 'Projekte', icon: 'folder', open: 'proj' },
 ];
-const SECRET = { name: 'Geheimprojekt', icon: 'secret', open: 'finale' };
-
-// Belohnung nach der Quest «Wo ist Hope?». PLATZHALTER: Nils liefert die Inhalte noch nach.
-// null = sichtbare Platzhalter-Karte, sonst Pfad unter public/ bzw. Text.
-const FINALE = {
-  video: null, // PLATZHALTER: Making-of / Behind the Scenes, z. B. 'videos/making-of.mp4'
-  poster: null, // PLATZHALTER: Standbild fürs Video, z. B. 'videos/making-of.jpg'
-  wallpaper: null, // PLATZHALTER: Hope-Hintergrundbild zum Herunterladen, z. B. 'window/hope-wallpaper.jpg'
-  note: null, // PLATZHALTER: persönliche Notiz von Nils an alle, die Hope gefunden haben
-};
 
 const DEADLINE = new Date(2027, 0, 8); // Abgabe IM5
 
@@ -141,65 +132,75 @@ const quickHtml = () => '<div class="ql"><img alt=""><div><h3></h3><p></p><div c
 const trashNoteHtml = () => '<div class="ql tn"><div><h3></h3><p></p><div class="fos-btns"><button type="button" class="fos-btn primary" data-act="close">OK</button></div></div></div>';
 const termHtml = () => '<div class="tm"><pre class="tm-out"></pre><label class="tm-line"><span>nils@macbook ~ %</span><input aria-label="Terminal-Eingabe" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></label></div>';
 
-// Geheimprojekt: Abschluss der Quest. Platzhalter-Karten sind beschriftet und nicht klickbar.
-function finaleHtml() {
-  const ph = (what) => `<div class="fz-ph"><b>Platzhalter</b><span>${what}</span></div>`;
-  const video = FINALE.video
-    ? `<video controls preload="none" playsinline src="${import.meta.env.BASE_URL + FINALE.video}"${FINALE.poster ? ` poster="${import.meta.env.BASE_URL + FINALE.poster}"` : ''}></video>`
-    : ph('Making-of-Video folgt');
-  const wall = FINALE.wallpaper
-    ? `<a class="fos-btn" href="${import.meta.env.BASE_URL + FINALE.wallpaper}" download>Herunterladen</a>`
-    : '<small class="fz-hint">Download folgt (Platzhalter)</small>';
-  return `
-    <div class="fz"><div class="fz-scroll">
-      <header class="fz-head"><span class="fz-badge">${ICON.paw}</span><div><h2>Geheimprojekt</h2><p>${esc(QUEST_TEXT.done)}</p></div></header>
-      <section class="fz-card"><h3>Behind the Scenes</h3>${video}</section>
-      <section class="fz-card fz-row"><div><h3>Hope als Hintergrundbild</h3>${wall}</div><button type="button" class="fos-btn" data-wall-hope>Als Hintergrund setzen</button></section>
-      <section class="fz-card"><h3>Eine Notiz von Nils</h3>${FINALE.note ? `<p>${esc(FINALE.note)}</p>` : ph('Persönliche Notiz folgt')}</section>
-      <div class="fz-cta"><p>Danke fürs Mitspielen! Erzähl mir, wie du Hope gefunden hast.</p><div class="fos-btns"><button type="button" class="fos-btn" data-act="close">Schliessen</button><button type="button" class="fos-btn primary" data-mac-msg>Nils schreiben</button></div></div>
-    </div></div>`;
-}
+// «Wo ist?»: Halsband-Tracker von Hope. Links die Liste (ein Eintrag), rechts Formular oder Karte.
+// Die Karte ist ein Grundriss des Zimmers von oben (eigene Zeichnung, gedämpfte Kartenfarben).
+const PIN = { shelf: [341, 40], home: [205, 128] }; // Punkt im Grundriss (viewBox 400×260)
+const roomSvg = () => `
+  <svg class="wo-svg" viewBox="0 0 400 260" role="img" aria-label="Grundriss des Zimmers">
+    <rect x="10" y="10" width="380" height="240" rx="16" class="wo-floor"/>
+    <path d="M10 70v80" class="wo-window"/><text x="22" y="114" class="wo-t">Fenster</text>
+    <path d="M44 250h52" class="wo-gap"/><path d="M44 250a52 52 0 0 1 52-52" class="wo-door"/><path d="M44 250v-52" class="wo-door"/><text x="58" y="240" class="wo-t">Tür</text>
+    <rect x="92" y="16" width="86" height="9" rx="3" class="wo-cork"/><text x="135" y="40" class="wo-t" text-anchor="middle">Pinnwand</text>
+    <rect x="296" y="18" width="88" height="38" rx="5" class="wo-shelf"/><path d="M296 31h88M296 44h88" class="wo-line"/><text x="340" y="72" class="wo-t" text-anchor="middle">Bücherregal</text>
+    <rect x="138" y="94" width="134" height="64" rx="9" class="wo-desk"/><rect x="182" y="114" width="46" height="28" rx="4" class="wo-mat"/>
+    <circle cx="205" cy="180" r="13" class="wo-chair"/><text x="205" y="88" class="wo-t" text-anchor="middle">Schreibtisch</text>
+    <rect x="286" y="192" width="96" height="48" rx="14" class="wo-sofa"/><text x="334" y="220" class="wo-t" text-anchor="middle">Sofa</text>
+    <g class="wo-pin"><circle r="24" class="wo-ring"/><circle r="10" class="wo-dot"/><text y="3.5" class="wo-paw" text-anchor="middle">🐾</text><text x="-16" y="4" class="wo-lbl" text-anchor="end">Hope</text></g>
+  </svg>`;
+const findHtml = () => `
+  <div class="wo"><aside class="wo-side"><b>Objekte</b>
+      <button type="button" class="wo-item on" data-wo-item><span class="wo-ava">${ICON.paw}</span><span><b>Hope · Halsband-Tracker</b><small class="wo-sub"></small></span></button></aside>
+    <div class="wo-main">
+      <form class="wo-form" novalidate><h3>Hope · Halsband-Tracker</h3><p class="wo-intro"></p>
+        <label class="wo-field"><span>Tracker-Nummer</span><input name="code" placeholder="z. B. HOPE-0000" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" aria-describedby="wo-err"></label>
+        <p class="wo-err" id="wo-err" aria-live="polite"></p>
+        <div class="fos-btns"><button type="submit" class="fos-btn primary">Suchen</button></div></form>
+      <div class="wo-map" hidden>${roomSvg()}
+        <div class="wo-card"><span class="wo-ava">${ICON.paw}</span><div><b class="wo-where"></b><small class="wo-seen"></small></div></div>
+        <p class="wo-status" aria-live="polite"></p>
+        <div class="fos-btns"><button type="button" class="fos-btn" data-wo-ping>Ton abspielen</button><button type="button" class="fos-btn primary" data-wo-back>Zum Schreibtisch</button></div></div></div></div>`;
 
 // ---------- Terminal ----------
 const CAT = String.raw`
    /\_/\
-  ( o.o )   Hope ist gefunden!
-   > ^ <    Das Geheimprojekt öffnet sich …`;
+  ( ^.^ )   Hope ist gefunden 🧡
+   > ^ <    Sie liegt wieder auf ihrer Matte.`;
+// Was «hope» je nach Stufe der Quest sagt (Index = Stufe)
 const HOPE_HINT = [
-  'Hope schläft irgendwo auf dem Schreibtisch … 💤 Schau dich ein bisschen um.',
-  'Psst – schau mal aufs iPhone. Da wartet eine Nachricht.',
-  'Der Code steht hinten auf der Visitenkarte. Tipp ihn einfach hier ein.',
-  'Hope ist gefunden 🧡 Mit «geheim» öffnest du das Geheimprojekt nochmal.',
+  'Hope schläft auf ihrer Schneidematte 💤 Aber Vorsicht: Sie versteckt sich gern, wenn keiner hinschaut.',
+  'Hope ist nicht auf ihrer Matte! Sie versteckt sich gern. Ihr Halsband hat einen Tracker: probier «ping hope».',
+  'Leuchtende Pfoten … Hope schläft gern auf Papier. «ping hope» sucht ihr Halsband.',
+  'Auf dem Anhänger steht eine Tracker-Nummer. Öffne «Wo ist?» im Dock oder tipp «find hope».',
+  'Hope sitzt beim Bücherregal. Mira will ein Beweisfoto 📸 (iPhone, Kamera-App)',
+  CAT.slice(1),
 ];
-const help = (stage) => `Befehle: whoami · skills · ls · open <datei> · projekte · kontakt · hope · clear · exit${stage >= 2 ? ' · unlock <code>' : ''}`;
+const help = () => 'Befehle: whoami · skills · ls · open <datei> · projekte · kontakt · hope · ping hope · clear · exit';
 // Antwort als Text, null = Bildschirm leeren
 function runCommand(cmd, api) {
   const raw = cmd.trim();
-  const c = raw.toLowerCase();
+  const c = raw.toLowerCase().replace(/\s+/g, ' ');
   const stage = api.quest?.stage ?? 0;
   if (!c) return '';
-  if (c === 'help') return help(stage);
+  if (c === 'help') return help();
   if (c === 'whoami') return `${CV.name} – ${CV.role}, ${CV.place}`;
   if (c === 'skills') return SKILLS.map((g) => `${g.label.padEnd(12)} ${g.items.join(', ')}`).join('\n');
   if (c === 'ls') return api.files().map((f) => f.name).join('    ');
   if (c === 'clear') return null;
   if (c === 'exit') { api.closeTerm(); return ''; }
-  if ((c === 'geheim' || c === 'open geheimprojekt') && stage >= 3) { api.finale(); return 'öffne Geheimprojekt …'; }
   if (c === 'projekte' || c === 'open projekte') { api.open('proj'); return 'öffne Projekte …'; }
   if (c === 'cv' || c === 'open lebenslauf.pdf') { api.open('cv'); return 'öffne Lebenslauf.pdf …'; }
   if (c === 'code' || c === 'open skills.js') { api.open('code'); return 'öffne skills.js …'; }
   if (c === 'kontakt' || c === 'mail') { api.contact(); return 'öffne Nachrichten …'; }
+  if (/^open (wo ist\??|«wo ist\?»|find ?my)$/.test(c)) { api.find(); return 'öffne «Wo ist?» …'; }
   if (c.startsWith('open ')) return `open: ${raw.slice(5)}: Datei nicht gefunden. Probier «ls».`;
   if (c === 'hope') return HOPE_HINT[stage] ?? HOPE_HINT[0];
-  // Quest-Code: «unlock XYZ» oder etwas, das wie ein Code aussieht (hope-1234). Alles andere bleibt unbekannt.
-  const m = raw.match(/^unlock\s+(.+)$/i);
-  const code = m ? m[1] : /^hope[-\s_]*\d+$/i.test(raw) ? raw : null;
-  if (code !== null) {
-    const r = api.quest?.emit('code', { text: code });
-    if (r === 'ok') { setTimeout(api.finale, 900); return CAT; }
-    if (r === 'wrong') return 'Hm, das ist nicht der Code. Schau nochmal genau hinten auf die Visitenkarte. 🐾';
+  if (c === 'ping hope' || c === 'find hope') {
+    if (stage >= 1 && stage < DONE) { setTimeout(api.find, 700); return 'PING hope.local …\nhope.local antwortet über Bluetooth … Signal schwach.\nÖffne «Wo ist?» …'; }
+    return `PING hope.local …\nhope.local: liegt ${stage === DONE ? 'wieder ' : ''}auf der Matte, 0.3 m entfernt 🐾`;
   }
-  return `zsh: command not found: ${raw}\n${help(stage)}`;
+  // sieht aus wie die Tracker-Nummer (hope-1234): ab damit in «Wo ist?»
+  if (/^hope[-\s_]*\d+$/i.test(raw)) { api.find(raw); return 'Das sieht nach einer Tracker-Nummer aus. Öffne «Wo ist?» …'; }
+  return `zsh: command not found: ${raw}\n${help()}`;
 }
 
 // ---------- Fenster ----------
@@ -215,13 +216,14 @@ const WINS = {
   code: { title: 'skills.js — portfolio', app: 'Code', r: [41, 10, 50, 60], open: true, cls: 'w-code dark', html: codeHtml, lights: 3 },
   files: { title: 'Schreibtisch', app: 'Finder', r: [24, 18, 46, 50], cls: 'w-files', html: () => '<div class="fi"><aside class="fi-side"></aside><div class="fi-grid"></div></div>', lights: 3 },
   term: { title: 'nils — zsh — 80×24', app: 'Terminal', r: [30, 38, 46, 46], cls: 'w-term dark', html: termHtml, lights: 3 },
-  finale: { title: 'Geheimprojekt', app: 'Finder', r: [24, 8, 52, 74], cls: 'w-finale', html: finaleHtml, lights: 1 },
+  find: { title: 'Wo ist?', app: 'Wo ist?', r: [16, 6, 62, 76], cls: 'w-find', html: findHtml, lights: 3 },
 };
-// Diese Fenster schliesst auch Esc (kurze Einblendungen); sonst bringt Esc zurück zum Tisch
-const TRANSIENT = new Set(['about', 'quick', 'note', 'finale']);
+// Diese Fenster schliesst auch Esc (kurze Einblendungen, «Wo ist?»); sonst bringt Esc zurück zum Tisch
+const TRANSIENT = new Set(['about', 'quick', 'note', 'find']);
 const lightsHtml = (n) => `<span class="fos-lights"><button type="button" class="l1" data-act="close" aria-label="Schliessen">×</button>${n === 3 ? '<button type="button" class="l2" data-act="min" aria-label="Im Dock ablegen">–</button><button type="button" class="l3" data-act="zoom" aria-label="Vollbild">+</button>' : ''}</span>`;
 
-export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
+// onGo(id): zu einem Objekt fliegen · onPing(): Hope im Regal miauen lassen · onBack(): zurück zum Schreibtisch
+export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = {}) {
   const screen = macbook.getObjectByName('screen');
   // Etwas kleiner als die Bildfläche des Modells, damit die Ecken (in CSS gerundet) nie über
   // Glas und Rahmen hinausragen, auch schräg von der Seite gesehen. Anteile der halben Breite/Höhe.
@@ -259,7 +261,7 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
   let W = 0;
   let zTop = 10;
   const stage = () => quest?.stage ?? 0;
-  const files = () => (stage() >= 3 ? [...FILES, SECRET] : FILES);
+  const files = () => FILES;
   const visible = () => [...root.querySelectorAll('.fos-win:not([hidden])')];
 
   function front(w) {
@@ -280,6 +282,7 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
     if (id === 'code' && fresh) replay(w);
     if (id === 'term') setTimeout(() => input.focus({ preventScroll: true }), 30);
     if (id === 'msgs') msgChat.open();
+    if (id === 'find') { if (fresh) renderFind(); setTimeout(() => { if (!findForm.hidden) findInput.focus({ preventScroll: true }); }, 30); }
     quest?.emit('mac', { id });
   }
   // Zentrale Weiche: Ordner öffnen den Finder, alles andere ein Fenster
@@ -321,7 +324,7 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
   toastEl.addEventListener('click', () => { toastEl.hidden = true; });
   const frontWin = () => root.querySelector('.fos-win.front:not([hidden])');
   const daysLeft = () => Math.max(0, Math.ceil((DEADLINE - new Date()) / 864e5));
-  // Einträge: [Text, Befehl] · '-' Trennlinie · { h: Text } Überschrift (nur Text, keine Aktion)
+  // Einträge: [Text, Befehl] · '-' Trennlinie · { h: Text } Überschrift · { t: Text } Zeile (beides nur Text, keine Aktion)
   const MENUS = {
     nk: () => [['Über diesen Mac', 'about'], '-', ['Ruhezustand', 'sleep'], ['Neustart …', 'restart']],
     app: () => {
@@ -339,13 +342,7 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
     clock: () => [{ h: new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', dateStyle: 'full' }).format(new Date()) }, [`Abgabe IM5 · 08.01.2027 (noch ${daysLeft()} Tage)`, 'plan']],
     quest: () => {
       const s = stage();
-      const next = [
-        [['Hope streicheln (sie schläft auf dem Tisch)', 'q:cat']],
-        [['Jemand hat dir aufs iPhone geschrieben', 'q:phone']],
-        [['Visitenkarte ansehen', 'q:card'], ['Code im Terminal eingeben', 'term']],
-        [['Geheimprojekt öffnen', 'finale']],
-      ][s] ?? [];
-      return [{ h: `Wo ist Hope? · ${s}/3` }, ...next, ...(s > 0 ? ['-', ['Quest zurücksetzen', 'q:reset']] : [])];
+      return [{ h: 'Wo ist Hope?' }, { t: QUEST_LINE[s] ?? QUEST_LINE[0] }, '-', ['«Wo ist?» öffnen', 'find'], ...(s > 0 ? [['Quest zurücksetzen', 'q:reset']] : [])];
     },
   };
   const WALLS = ['', 'w2', 'w3'];
@@ -354,7 +351,7 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
     const id = btn.dataset.menu;
     // zweiter Klick schliesst; aber nicht direkt nach dem Wechsel per Hover (Klick folgt der Bewegung)
     if (dd.dataset.for === id && !dd.hidden) return performance.now() - hoverAt > 400 && closeMenu();
-    dd.innerHTML = MENUS[id]().map((m) => (m === '-' ? '<hr>' : m.h ? `<p class="fos-dd-h">${esc(m.h)}</p>` : `<button type="button" role="menuitem" data-cmd="${m[1]}">${esc(m[0])}</button>`)).join('');
+    dd.innerHTML = MENUS[id]().map((m) => (m === '-' ? '<hr>' : m.h ? `<p class="fos-dd-h">${esc(m.h)}</p>` : m.t ? `<p class="fos-dd-t">${esc(m.t)}</p>` : `<button type="button" role="menuitem" data-cmd="${m[1]}">${esc(m[0])}</button>`)).join('');
     dd.dataset.for = id;
     dd.hidden = false;
     toastEl.hidden = true; // Meldung würde das Menü oben rechts verdecken
@@ -387,20 +384,19 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
     if (c.startsWith('go:')) return open(c.slice(3));
     if (c.startsWith('url:')) return window.open(LINKS[c.slice(4)], '_blank', 'noopener');
     if (c.startsWith('q:')) {
-      if (c === 'q:reset') { quest?.reset(); toast('Quest zurückgesetzt. Hope schläft wieder.'); return; }
-      if (c === 'q:cat') toast('Hope schnurrt kurz 🐾 Schau dich weiter am Schreibtisch um.');
-      return onGo?.(c.slice(2)); // Hinweis führt direkt zum Objekt auf dem Tisch (Katze: nur streicheln)
+      if (c === 'q:reset') { quest?.reset(); toast('Quest zurückgesetzt. Hope liegt wieder auf ihrer Matte.'); }
+      return;
     }
     const f = frontWin();
     ({
       about: () => open('about'), sleep: () => boot(true), restart: () => boot(false),
-      finder: () => open('desk'), cv: () => open('cv'), plan: () => open('plan'), term: () => open('term'), finale: () => open('finale'),
+      finder: () => open('desk'), cv: () => open('cv'), plan: () => open('plan'), term: () => open('term'), find: () => open('find'),
       contact, close: () => f && close(f), closeall: () => visible().forEach(close),
       quit: () => f && visible().filter((w) => w.dataset.app === f.dataset.app).forEach(close),
       copy: () => { navigator.clipboard?.writeText(LINKS.website).then(() => toast('Link kopiert: nkstudios.ch'), () => toast('Kopieren nicht erlaubt – nkstudios.ch')); },
       dark: () => root.classList.toggle('dark-mode'), zoom: () => f?.classList.toggle('zoomed'),
-      wall: () => { const all = stage() >= 3 ? [...WALLS, 'hope'] : WALLS; root.dataset.wall = all[(all.indexOf(root.dataset.wall ?? '') + 1) % all.length]; },
-      tips: () => toast('Fenster an der Titelleiste ziehen, Dock antippen, Dateien öffnen, Papierkorb durchsuchen, im Terminal «help» tippen.'),
+      wall: () => { const all = stage() >= DONE ? [...WALLS, 'hope'] : WALLS; root.dataset.wall = all[(all.indexOf(root.dataset.wall ?? '') + 1) % all.length]; },
+      tips: () => toast('Fenster an der Titelleiste ziehen, Dock antippen, Dateien öffnen, Papierkorb durchsuchen, im Terminal «help» tippen. «Wo ist?» findet Hope über ihr Halsband.'),
       help: () => { open('term'); input.value = 'help'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); },
     })[c]?.();
   }
@@ -414,10 +410,12 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
       { name: 'Projektplan.md', icon: 'md', open: 'plan' },
     ] },
     proj: { name: 'Projekte', items: () => PROJECTS.map((p, i) => ({ name: p.name, icon: p.icon, quick: i })) },
+    apps: { name: 'Programme', items: () => APPS.map((a) => ({ name: a.name, app: a, open: a.win === 'files' ? 'desk' : a.win })) },
     trash: { name: 'Papierkorb', items: () => TRASH.map((t, i) => ({ name: t.name, icon: t.icon, trash: i })) },
   };
   let folder = 'desk';
-  const itemHtml = (f, cls) => `<button type="button" class="${cls}"${f.open ? ` data-open="${f.open}"` : ''}${f.quick !== undefined ? ` data-quick="${f.quick}"` : ''}${f.trash !== undefined ? ` data-trash="${f.trash}"` : ''}>${ICON[f.icon] ?? ICON.doc}<span>${esc(f.name)}</span></button>`;
+  // Programme erscheinen als kleine App-Kachel (gleiche Farbe wie im Dock), alles andere als Datei-Icon
+  const itemHtml = (f, cls) => `<button type="button" class="${cls}"${f.open ? ` data-open="${f.open}"` : ''}${f.quick !== undefined ? ` data-quick="${f.quick}"` : ''}${f.trash !== undefined ? ` data-trash="${f.trash}"` : ''}>${f.app ? `<i class="fos-tile" style="background:${f.app.bg}">${ICON[f.app.id]}</i>` : ICON[f.icon] ?? ICON.doc}<span>${esc(f.name)}</span></button>`;
   function showFolder(id) {
     folder = id;
     const w = wins.files;
@@ -459,7 +457,9 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
     if (e.target.closest('[data-mac-msg]')) return contact();
     if (e.target.closest('[data-focus-chat]')) return wins.msgs.querySelector('textarea').focus({ preventScroll: true });
     if (e.target.closest('[data-replay]')) return replay(wins.code);
-    if (e.target.closest('[data-wall-hope]')) { root.dataset.wall = 'hope'; return toast('Hope ist jetzt dein Hintergrund 🧡'); }
+    if (e.target.closest('[data-wo-item]')) return findForm.hidden ? renderFind(true) : findInput.focus({ preventScroll: true });
+    if (e.target.closest('[data-wo-ping]')) return ping();
+    if (e.target.closest('[data-wo-back]')) return onBack?.();
     const fo = e.target.closest('[data-folder]');
     if (fo) return showFolder(fo.dataset.folder);
     const q = e.target.closest('[data-quick]');
@@ -550,8 +550,8 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
   // Terminal
   const out = root.querySelector('.tm-out');
   const input = root.querySelector('.tm-line input');
-  const api = { open, contact, quest, files, finale: () => open('finale'), closeTerm: () => close(wins.term) };
-  out.textContent = `Last login: ${new Date().toLocaleDateString('de-CH')} auf ttys001\nnils@macbook ~ % whoami\n${CV.name} – ${CV.role}\n${help(stage())}\n`;
+  const api = { open, contact, quest, files, find: (text) => { open('find'); if (text && !findForm.hidden) findInput.value = text; }, closeTerm: () => close(wins.term) };
+  out.textContent = `Last login: ${new Date().toLocaleDateString('de-CH')} auf ttys001\nnils@macbook ~ % whoami\n${CV.name} – ${CV.role}\n${help()}\n`;
   const history = [];
   let hi = 0;
   input.addEventListener('keydown', (e) => {
@@ -584,22 +584,82 @@ export function createFakeOs(camera, macbook, { onGo, quest } = {}) {
   // Nachrichten-Fenster: derselbe Chat wie im Handy (eigene Unterhaltung)
   const msgChat = createChat(wins.msgs.querySelector('.ms-main'), { isOpen: () => !wins.msgs.hidden && root.classList.contains('on') });
 
-  // Quest: Pfote in der Menüleiste zeigt den Stand, Geheimprojekt erscheint auf dem Schreibtisch
+  // «Wo ist?»: Formular, bis Hope geortet ist, danach die Karte. Die Quest prüft die Nummer selbst.
+  const fw = wins.find;
+  const findForm = fw.querySelector('.wo-form');
+  const findInput = findForm.querySelector('input');
+  const findErr = fw.querySelector('.wo-err');
+  const findMap = fw.querySelector('.wo-map');
+  const findStatus = fw.querySelector('.wo-status');
+  fw.querySelector('[data-wo-back]').hidden = !onBack; // ohne Rückweg kein toter Knopf
+  let earlyLook = false; // Nummer stimmt, Hope ist aber noch gar nicht weg (Stufe 0): Karte mit Hope zuhause
+  const hopeHome = () => stage() === 0 || stage() >= DONE;
+  function renderFind(again) {
+    const s = stage();
+    const map = s >= 4 || (s === 0 && earlyLook);
+    findForm.hidden = map;
+    findMap.hidden = !map;
+    findStatus.textContent = '';
+    fw.querySelector('.wo-sub').textContent = map ? (hopeHome() ? 'Zuhause' : 'Bücherregal · gerade eben') : s === 0 ? 'Nummer eingeben' : 'Nicht geortet';
+    if (!map) {
+      fw.querySelector('.wo-intro').textContent = s === 0
+        ? 'Finde Geräte und Haustiere mit ihrer Tracker-Nummer.'
+        : 'Hope ist nicht auf ihrer Matte. Die Nummer steht auf dem Anhänger an ihrem Halsband.';
+      return;
+    }
+    const home = hopeHome();
+    const [x, y] = home ? PIN.home : PIN.shelf;
+    const pin = fw.querySelector('.wo-pin');
+    pin.setAttribute('transform', `translate(${x} ${y})`);
+    if (again) { pin.classList.remove('wo-pop'); void pin.getBoundingClientRect(); pin.classList.add('wo-pop'); }
+    fw.querySelector('.wo-where').textContent = home ? (s === 0 ? 'Hope liegt zuhause auf ihrer Matte 🐾' : 'Zuhause') : 'Beim Bücherregal · gerade eben';
+    fw.querySelector('.wo-seen').textContent = home ? 'Schreibtisch · Schneidematte' : 'Zuletzt gesehen: gerade eben';
+  }
+  findForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = findInput.value;
+    if (!text.trim()) { findErr.textContent = 'Bitte gib die Tracker-Nummer ein.'; findInput.focus({ preventScroll: true }); return; }
+    const r = quest ? quest.emit('locate', { text }) : 'wrong';
+    if (r === 'wrong') { findErr.textContent = 'Kein Tracker mit dieser Nummer.'; findInput.select(); return; }
+    findErr.textContent = '';
+    findInput.value = '';
+    if (r === 'early') earlyLook = true;
+    renderFind(true);
+    fw.querySelector('[data-wo-ping]').focus({ preventScroll: true });
+  });
+  findInput.addEventListener('input', () => { findErr.textContent = ''; });
+  // Enter selbst abschicken (main.js hört global auf Tasten, die Formular-Automatik ist nicht überall verlässlich)
+  findInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findForm.requestSubmit(); } });
+  function ping() {
+    onPing?.();
+    findStatus.textContent = hopeHome() ? 'Hope miaut auf ihrer Matte … 🐾' : 'Hope miaut im Regal …';
+  }
+
+  // Quest: Pfote in der Menüleiste zeigt den Stand (Punkt, solange Hope verschwunden ist)
+  const QUEST_LINE = [
+    'Hope schläft auf ihrer Matte.',
+    'Hope ist verschwunden! Mira hat dir geschrieben.',
+    'Leuchtende Pfoten … wohin führen sie?',
+    'Ein Anhänger mit Tracker-Nummer.',
+    'Hope sitzt im Regal. Beweisfoto an Mira?',
+    'Hope ist gefunden 🧡',
+  ];
   const paw = $('.fos-paw');
   function syncQuest(s) {
     paw.dataset.stage = s;
-    paw.title = `Wo ist Hope? · ${s}/3`;
-    renderIcons();
-    if (!wins.files.hidden) showFolder(folder);
-    if (s < 3) {
-      if (!wins.finale.hidden) close(wins.finale);
-      if (root.dataset.wall === 'hope') root.dataset.wall = '';
-    }
+    paw.title = `Wo ist Hope? · ${QUEST_LINE[s] ?? ''}`;
+    if (s !== 0) earlyLook = false; // Hope ist inzwischen woanders
+    if (s < DONE && root.dataset.wall === 'hope') root.dataset.wall = '';
+    if (!fw.hidden) renderFind(true);
     if (!dd.hidden && dd.dataset.for === 'quest') { closeMenu(); openMenu(paw); }
   }
   if (quest) {
     syncQuest(quest.stage); // ?quest=N springt schon vor createFakeOs
-    quest.on((m) => { if (m.type === 'stage') syncQuest(m.stage); });
+    quest.on((m) => {
+      if (m.type !== 'stage') return;
+      if (m.reason === 'reset') earlyLook = false;
+      syncQuest(m.stage);
+    });
   }
 
   front(wins.cv);

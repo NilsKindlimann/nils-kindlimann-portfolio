@@ -1,47 +1,77 @@
-// Quest «Wo ist Hope?»: eine kleine Geschichte quer über den Schreibtisch.
+// Quest «Wo ist Hope?»: eine kleine Schnitzeljagd quer über den Schreibtisch.
 // Die Module melden, was der Besucher tut (emit), die Quest entscheidet, wann es weitergeht,
 // und sagt es allen weiter (on). Gespeichert wird nur der Fortschritt in localStorage, kein Tracking.
 //
-// Stufen:
-//   0 idle     – Besucher schaut sich um. Nach 3 verschiedenen Objekten oder 120 s aktiv → 1
-//   1 asked    – «Unbekannt» schreibt aufs iPhone: Foto von Hope schicken.
-//                Erfüllt, wenn ein Foto Hope zeigt UND sie kurz vorher gestreichelt wurde (sonst schläft sie) → 2
-//   2 code     – Antwort: der Code steht hinten auf der Visitenkarte. Code im MacBook-Terminal eingeben → 3
-//   3 done     – Abschluss im MacBook (Belohnung), Quest im Menü zurücksetzbar.
+// Geschichte: Wer sich umschaut, merkt irgendwann, dass Hope verschwunden ist. Mira, die auf sie aufpasst,
+// schreibt aufs iPhone. Licht aus → leuchtende Pfoten → Skizzenbuch mit dem Halsband-Anhänger →
+// «Wo ist?» im MacBook → Hope im Regal finden und Mira ein Beweisfoto schicken.
 //
-// Ereignisse (emit): 'open' {id} · 'app' {id} · 'mac' {id} · 'pet' · 'photo' {hope} · 'code' {text} · 'card' · 'tick' {dt}
-// Nachrichten (on):  'stage' {stage, prev} – alle Stufenwechsel, auch beim Laden ('restore')
+// Stufen:
+//   0 idle     – Besucher schaut sich um. Nach 3 verschiedenen Objekten oder 120 s aktiv ist die Quest «bereit»;
+//                die Szene versteckt Hope, sobald sie nicht im Bild ist, und meldet 'vanish' → 1
+//   1 gone     – Mira fragt nach Hope: Licht ausmachen. Lampe aus ('lamp' {on:false}) → 2
+//   2 prints   – leuchtende Pfoten führen zu den Skizzenbüchern. Doppelseite mit dem Anhänger ('clue') → 3
+//   3 tag      – Anhänger mit Tracker-Nummer. Nummer in «Wo ist?» auf dem MacBook ('locate') → 4
+//   4 located  – Hope sitzt im Regal. Foto mit Hope an Mira ('photo' {hope:true}) → 5
+//   5 done     – Hope springt zurück auf ihre Matte. Quest im Mac-Menü zurücksetzbar.
+//
+// Keine Sackgassen: Abkürzungen sind erlaubt. Wer Hope früh entdeckt ('spot') oder die Nummer schon kennt,
+// springt vor. Bleibt jemand hängen, kommt nach 60/120/180 s aktiver Zeit ein stärkerer Tipp ('hint').
+//
+// Ereignisse (emit): 'open' {id} · 'tick' {dt} · 'vanish' · 'lamp' {on} · 'clue' · 'locate' {text}
+//                    · 'spot' · 'photo' {hope} · 'pet' · 'app' {id} · 'mac' {id}
+// Nachrichten (on):  'stage' {stage, prev, reason} – alle Stufenwechsel, auch beim Laden ('restore')
+//                    'hint'  {stage, n} – n-ter Tipp (0, 1, 2) für die aktuelle Stufe
 
-export const QUEST_CODE = 'HOPE-2511';
-export const STAGES = ['idle', 'asked', 'code', 'done'];
-const KEY = 'nk-quest-v1';
+export const QUEST_CODE = 'HOPE-2511'; // Tracker-Nummer auf dem Halsband-Anhänger
+export const STAGES = ['idle', 'gone', 'prints', 'tag', 'located', 'done'];
+export const DONE = STAGES.length - 1;
+const KEY = 'nk-quest-v2';
 const PET_WINDOW = 30; // Sekunden, so lange bleibt Hope nach dem Streicheln wach
 const TRIGGER_OBJECTS = 3;
 const TRIGGER_SECONDS = 120;
+const HINT_AFTER = [60, 120, 180]; // aktive Sekunden in einer Stufe bis zum 1./2./3. Tipp
 
 export const QUEST_TEXT = {
-  sender: 'Unbekannt',
-  ask: [
-    'Hey, sorry für die fremde Nummer 🙈',
-    'Ich passe diese Woche auf Hope auf und finde sie nicht mehr. Bist du gerade bei Nils am Schreibtisch?',
-    'Kannst du mir ein Foto von ihr schicken? Sie schläft meistens. Streichel sie kurz, dann schaut sie in die Kamera.',
+  sender: 'Mira',
+  role: 'passt auf Hope auf',
+  notice: 'Ist Hope bei dir? 🙈',
+  // Was Mira beim Erreichen einer Stufe schreibt (Index = Stufe)
+  lines: [
+    [],
+    [
+      'Hey, hier ist Mira 👋 Ich passe auf Hope auf, solange Nils weg ist.',
+      'Bist du gerade an seinem Schreibtisch? Liegt sie noch auf ihrer Schneidematte?',
+      'Wenn nicht: keine Panik. Sie hat vorhin in der Katzenminze gewühlt, die leuchtet im Dunkeln.',
+      'Mach mal das Licht aus 💡',
+    ],
+    ['Siehst du die Pfoten? 🐾', 'Wohin führen sie? Sie schläft gern auf Papier …'],
+    ['Ihr Anhänger! Da ist ein Tracker drin.', 'Auf Nils’ MacBook gibt es die App «Wo ist?». Gib dort die Nummer vom Anhänger ein.'],
+    ['Beim Bücherregal?! Typisch 😂', 'Schick mir bitte ein Foto, sonst glaub ich es nicht. Die Kamera lässt sich schwenken.'],
+    ['DA IST SIE 🧡🧡🧡', 'Danke dir! Sie springt gerade zurück auf ihre Matte.', 'Nils freut sich bestimmt über eine Notiz an der Pinnwand.'],
   ],
-  sleeping: 'Hm, auf dem Foto schläft sie ja 😴 Streichel sie zuerst, dann nochmal.',
-  noHope: 'Da sehe ich keine Katze. Sie liegt eigentlich immer auf dem Tisch …',
-  thanks: [
-    'Da ist sie! 🧡 Danke!',
-    'Nils hat mir gesagt, wer sie findet, darf sein geheimes Projekt sehen. Der Code steht hinten auf seiner Visitenkarte.',
-    'Tipp im MacBook einfach ins Terminal ein.',
+  // Tipps, wenn es nicht weitergeht (Index = Stufe, dann immer deutlicher)
+  hints: [
+    [],
+    ['Ist das Licht schon aus?', 'Klick auf die Lampe auf dem Tisch, dann wird es dunkel.', 'Licht aus: die Lampe anklicken oder der Knopf «Licht» 💡'],
+    ['Die Pfoten führen zu den Skizzenbüchern. Blätter mal durch.', 'Schau ins oberste Skizzenbuch.', 'Gleich die erste Doppelseite im obersten Buch!'],
+    ['Auf dem Anhänger steht eine Nummer. Ab damit in «Wo ist?» auf dem MacBook.', 'MacBook öffnen, im Dock «Wo ist?» antippen.', `Die Nummer ist ${QUEST_CODE}.`],
+    ['Kamera-App öffnen und nach rechts Richtung Regal schwenken.', 'In der Kamera nach links wischen, bis das Regal im Bild ist.', 'Regal ins Bild, auslösen, «An Mira senden».'],
+    [],
   ],
-  done: 'Geschafft! Du hast Hope gefunden und den Code geknackt.',
+  noHope: 'Da sehe ich keine Katze 🤔 Sie war zuletzt beim Bücherregal.',
+  early: 'Moment, wo bist du gerade? Sie ist doch noch auf der Matte 😄',
+  done: 'Hope ist gefunden. Danke!',
 };
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() / 1000 : Date.now() / 1000);
+const norm = (t) => String(t ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function createQuest(storage = typeof localStorage !== 'undefined' ? localStorage : null, clock = now) {
   const listeners = new Set();
-  const fresh = () => ({ stage: 0, seen: [], active: 0, at: 0 });
-  const clampStage = (n) => (Number.isFinite(n) ? Math.max(0, Math.min(3, Math.round(n))) : 0);
+  const fresh = () => ({ stage: 0, seen: [], active: 0, at: 0, inStage: 0, hints: 0 });
+  const clampStage = (n) => (Number.isFinite(n) ? Math.max(0, Math.min(DONE, Math.round(n))) : 0);
+  const num = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0);
   let s = fresh();
   try {
     const raw = JSON.parse(storage?.getItem(KEY) ?? 'null');
@@ -49,8 +79,10 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
     if (raw && typeof raw === 'object') {
       s.stage = clampStage(raw.stage);
       s.seen = Array.isArray(raw.seen) ? raw.seen.filter((x) => typeof x === 'string') : [];
-      s.active = Number.isFinite(raw.active) ? Math.max(0, raw.active) : 0;
+      s.active = num(raw.active);
       s.at = Number.isFinite(raw.at) ? raw.at : 0;
+      s.inStage = num(raw.inStage);
+      s.hints = Math.min(HINT_AFTER.length, Math.round(num(raw.hints)));
     }
   } catch { /* kaputter Speicher: neu anfangen */ }
   let lastPet = -Infinity;
@@ -60,18 +92,25 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
   // ein fehlerhaftes Modul darf die anderen (und activate() im Aufrufer) nicht mitreissen
   const tell = (msg) => listeners.forEach((fn) => { try { fn(msg); } catch (e) { console.error('[quest]', e); } });
   function go(stage, reason) {
-    if (stage === s.stage) return;
+    if (stage === s.stage || (stage < s.stage && reason !== 'debug')) return; // nur vorwärts (ausser zum Testen)
     const prev = s.stage;
     s.stage = stage;
     s.at = Date.now();
+    s.inStage = 0;
+    s.hints = 0;
     save();
     tell({ type: 'stage', stage, prev, reason });
   }
+  const running = () => s.stage >= 1 && s.stage < DONE;
 
   const q = {
     get stage() { return s.stage; },
     get name() { return STAGES[s.stage]; },
-    get progress() { return { stage: s.stage, of: STAGES.length - 1, seen: s.seen.length }; },
+    get progress() { return { stage: s.stage, of: DONE, seen: s.seen.length }; },
+    /** Genug umgeschaut: die Szene darf Hope jetzt verschwinden lassen (und meldet dann 'vanish') */
+    get ready() { return s.stage === 0 && (s.seen.length >= TRIGGER_OBJECTS || s.active >= TRIGGER_SECONDS); },
+    /** Hope ist nicht auf ihrer Matte (versteckt im Regal) */
+    get hidden() { return running(); },
     /** Hope ist wach, wenn sie in den letzten 30 s gestreichelt wurde */
     hopeAwake: () => clock() - lastPet < PET_WINDOW,
     on(fn) {
@@ -81,41 +120,51 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
     /** Beim Start einmal aufrufen, damit alle Module den gespeicherten Stand anzeigen */
     restore() { tell({ type: 'stage', stage: s.stage, prev: s.stage, reason: 'restore' }); },
     /**
-     * Besucher hat etwas getan. Gibt bei 'photo' und 'code' eine Antwort zurück:
-     * photo → 'ok' | 'sleeping' | 'nohope' | null (Quest nicht in dieser Stufe)
-     * code  → 'ok' | 'wrong' | null
+     * Besucher hat etwas getan. Antworten:
+     * photo  → 'ok' | 'nohope' | 'early' | null (null = schon erledigt)
+     * locate → 'ok' | 'wrong' | 'early' | null
+     * spot   → 'ok' | null
      */
     emit(type, data = {}) {
       if (type === 'tick') {
+        const dt = Number.isFinite(data.dt) && data.dt > 0 ? Math.min(data.dt, 1) : 0;
         if (s.stage === 0) {
-          const dt = Number.isFinite(data.dt) && data.dt > 0 ? data.dt : 0;
           s.active += dt;
           unsaved += dt;
-          if (s.active >= TRIGGER_SECONDS) go(1, 'time');
-          else if (unsaved >= 10) { unsaved = 0; save(); } // aktive Zeit übersteht ein Neuladen
+          if (unsaved >= 10) { unsaved = 0; save(); } // aktive Zeit übersteht ein Neuladen
+        } else if (running()) {
+          s.inStage += dt;
+          unsaved += dt;
+          if (s.hints < HINT_AFTER.length && s.inStage >= HINT_AFTER[s.hints]) {
+            const n = s.hints++;
+            unsaved = 0;
+            save();
+            tell({ type: 'hint', stage: s.stage, n });
+          } else if (unsaved >= 10) { unsaved = 0; save(); }
         }
         return null;
       }
-      if (type === 'open' && data.id && !s.seen.includes(data.id)) {
-        s.seen.push(data.id);
-        save();
-        if (s.stage === 0 && s.seen.length >= TRIGGER_OBJECTS) go(1, 'explored');
+      if (type === 'open') {
+        if (data.id && !s.seen.includes(data.id)) { s.seen.push(data.id); save(); }
         return null;
       }
+      if (type === 'vanish') { if (q.ready) go(1, 'vanish'); return null; }
+      if (type === 'lamp') { if (s.stage === 1 && data.on === false) go(2, 'lamp'); return null; }
+      if (type === 'clue') { if (running() && s.stage < 3) go(3, 'clue'); return null; }
+      if (type === 'spot') { if (!running()) return null; if (s.stage < 4) go(4, 'spot'); return 'ok'; }
       if (type === 'pet') { lastPet = clock(); return null; }
-      if (type === 'photo') {
-        if (s.stage !== 1) return null;
-        if (!data.hope) return 'nohope';
-        if (!(data.awake ?? q.hopeAwake())) return 'sleeping'; // awake: Zustand beim Auslösen
-        go(2, 'photo');
+      if (type === 'locate') {
+        if (s.stage === DONE) return null;
+        if (norm(data.text) !== norm(QUEST_CODE)) return 'wrong';
+        if (s.stage === 0) return 'early'; // Nummer stimmt, aber Hope ist noch gar nicht weg
+        go(4, 'locate');
         return 'ok';
       }
-      if (type === 'code') {
-        if (s.stage < 2) return null;
-        // Gross/klein, Leerzeichen, Binde- oder Unterstrich egal: «hope 2511» = «HOPE-2511»
-        const t = String(data.text ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-        if (t !== QUEST_CODE.replace(/[^A-Z0-9]/g, '')) return 'wrong';
-        go(3, 'code');
+      if (type === 'photo') {
+        if (s.stage === DONE) return null;
+        if (s.stage === 0) return 'early';
+        if (!data.hope) return 'nohope';
+        go(DONE, 'photo');
         return 'ok';
       }
       return null;
@@ -128,7 +177,7 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
       save();
       tell({ type: 'stage', stage: 0, prev, reason: 'reset' });
     },
-    /** nur zum Testen (?quest=1|2|3) */
+    /** nur zum Testen (?quest=0…5) */
     jump(stage) { if (Number.isFinite(Number(stage))) go(clampStage(Number(stage)), 'debug'); },
   };
   return q;

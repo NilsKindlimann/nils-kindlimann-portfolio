@@ -1,0 +1,23 @@
+/* «Miau!» über Hopes Versteck (src/hope-trail.js); zeigt am Bildrand, in welche Richtung sie ist */
+.hope-bubble {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  padding: 6px 12px;
+  border-radius: 14px 14px 14px 4px;
+  background: #fff;
+  color: #1d1d1f;
+  font: 600 15px/1.2 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: hope-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.hope-bubble[hidden] { display: none; }
+@keyframes hope-pop {
+  from { opacity: 0; scale: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hope-bubble { animation: none; }
+}

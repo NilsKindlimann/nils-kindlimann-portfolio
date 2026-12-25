@@ -27,7 +27,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 .loader-name { font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 700; margin: 0; letter-spacing: -.02em; }
 .loader-role { margin: .2rem 0 1.2rem; color: var(--muted); }
 .loader-bar { width: 200px; height: 3px; background: #3a332e; border-radius: 3px; overflow: hidden; }
-.loader-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s ease; }
+.loader-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease-out; }
+.loader-inner { text-align: left; max-width: min(22rem, calc(100vw - 2.5rem)); }
+.loader-msg { margin: 1rem 0 0; color: var(--paper); font-size: .9rem; line-height: 1.5; }
+.loader-msg a { color: var(--accent); }
 
 /* Topbar */
 .topbar {
@@ -41,7 +44,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 }
 .brand strong { font-size: 1.05rem; }
 .brand span { color: var(--muted); font-size: .85rem; }
-.hint { margin: 0; color: var(--muted); font-size: .9rem; }
+/* Hinweis liegt über der hellen Szene: eigener dunkler Grund, sonst ist er kaum lesbar */
+.hint { margin: 0; padding: .3rem .85rem; border-radius: 999px; color: var(--paper); font-size: .9rem; background: rgba(27, 23, 20, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
 /* Objekt-Navigation */
 .objnav {
@@ -93,8 +97,23 @@ body.is-focused.layout-mobile .objnav { opacity: 0; pointer-events: none; }
 .tags li { background: var(--ink); color: var(--paper); border-radius: 999px; padding: .25rem .7rem; font-size: .8rem; }
 
 /* Fallback */
-.no-webgl { overflow: auto; }
-.fallback { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem; }
+/* Ansicht ohne 3D: nur die Inhaltsseite (und der Kontakt-Chat), alles andere gehört zur Szene */
+body.no-webgl { overflow: auto; }
+body.no-webgl > :not(#fallback):not(#contact) { display: none !important; }
+.fallback { max-width: 720px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; line-height: 1.55; }
+.fallback h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -.02em; }
+.fallback h2 { margin: 2.4rem 0 .6rem; font-size: 1.25rem; }
+.fallback h3 { margin: 1.4rem 0 .4rem; font-size: 1rem; }
+.fallback .fb-role { margin: .2rem 0 0; color: var(--muted); }
+.fallback .fb-why { margin: 1rem 0 0; padding: .7rem .9rem; border-radius: 10px; background: #2a2420; font-size: .9rem; }
+.fallback a { color: var(--accent); }
+.fallback a:focus-visible, .fallback button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fallback .cards { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.fallback .cards li { color: var(--ink); }
+.fallback .cards a { color: var(--ink); }
+.fallback .tags li { background: var(--paper); color: var(--ink); }
+.fallback .links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; }
+.fallback footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #3a332e; font-size: .9rem; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
@@ -712,6 +731,7 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .ios-mback-n { margin-left: 2px; font-size: 17px; vertical-align: 5px; }
 .ios-mback-n:empty { display: none; }
 .ios-qchat .bubble.me { background: #34c759; }
+.ios-qchat:has(.ios-qbar[hidden]) .chat-log { padding-bottom: 40px; } /* ohne Foto-Knopf: Platz für den Home-Balken */
 .ios-chat .bubble.img { padding: 0; overflow: hidden; width: 62%; border-radius: 18px; background: none; }
 .ios-chat .bubble.img img { display: block; width: 100%; }
 .ios-qbar { flex: none; padding: 10px 16px 38px; border-top: .5px solid var(--sep); background: var(--card); }
@@ -885,8 +905,9 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 /* Quest-Pfote: Punkt = es gibt etwas Neues (Stufe 1–2), orange = geschafft */
 .fos-paw { position: relative; }
 .fos-badge { position: absolute; top: 0; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: #ff3b30; display: none; }
-.fos-paw[data-stage="1"] .fos-badge, .fos-paw[data-stage="2"] .fos-badge { display: block; }
-.fos-paw[data-stage="3"] { color: #c25a34; }
+.fos-paw:is([data-stage="1"], [data-stage="2"], [data-stage="3"], [data-stage="4"]) .fos-badge { display: block; }
+.fos-paw[data-stage="5"] { color: #c25a34; }
+.fos-dd-t { margin: 0; padding: 2px 10px 4px; max-width: 250px; white-space: normal; line-height: 1.35; }
 .fos-dd-h { margin: 0; padding: 4px 10px 3px; font-size: 11.5px; font-weight: 600; color: var(--ink3); white-space: nowrap; }
 .fos.dark-mode .fos-dd { background: rgba(40, 40, 44, .88); color: #f2f2f2; }
 .fos-dd { position: absolute; top: 27px; z-index: 950; min-width: 230px; padding: 5px; border-radius: 9px; display: grid;
@@ -958,23 +979,51 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .fos.dark-mode .fos-menu { background: rgba(30, 30, 34, .6); color: #f2f2f2; }
 .fos[data-wall="w2"] { background: radial-gradient(80% 60% at 20% 10%, #8ec5ff 0%, transparent 60%), linear-gradient(160deg, #3a6ea8, #1d2f52 70%, #0e1424); }
 .fos[data-wall="hope"] { background: radial-gradient(70% 45% at 80% 12%, #ffcf9a 0%, transparent 60%), radial-gradient(80% 60% at 10% 95%, #3b1d4d 0%, transparent 65%), linear-gradient(165deg, #f0a35e 0%, #d4556a 50%, #4a2f7a 100%); }
-/* Geheimprojekt (Quest-Abschluss) */
-.fz { flex: 1; min-height: 0; display: flex; background: #fbf8f4; }
-.fz-scroll { flex: 1; overflow: auto; padding: 22px 26px; display: grid; align-content: start; gap: 12px; user-select: text; }
-.fz-head { display: flex; gap: 14px; align-items: center; }
-.fz-head h2 { margin: 0; font-size: 22px; } .fz-head p { margin: 2px 0 0; color: var(--ink2); }
-.fz-badge { width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, #f0a35e, #c25a34); }
-.fz-badge svg { width: 28px; height: 26px; }
-.fz-card { padding: 12px 14px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .08), 0 2px 8px rgba(0, 0, 0, .05); }
-.fz-card h3 { margin: 0 0 8px; font-size: 13px; } .fz-card p { margin: 0; }
-.fz-card video { width: 100%; border-radius: 8px; background: #000; display: block; }
-.fz-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .fz-row h3 { margin-bottom: 4px; }
-.fz-hint { color: var(--ink3); }
-/* Platzhalter: sichtbar markiert, damit nichts nach fertigem Inhalt aussieht */
-.fz-ph { display: grid; place-items: center; gap: 2px; min-height: 90px; border-radius: 8px; border: 1.5px dashed #d6b89c; background: repeating-linear-gradient(135deg, #fdf6ee 0 10px, #faefe3 10px 20px); color: #a4452a; text-align: center; }
-.fz-ph b { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
-.fz-cta { text-align: center; padding-top: 4px; } .fz-cta p { margin: 0; color: var(--ink2); }
-.fos.dark-mode .fz { background: #1e1f24; } .fos.dark-mode .fz-card { background: #2a2b30; }
+/* «Wo ist?»: Halsband-Tracker (Liste links, Formular oder Karte rechts) */
+.fos .wo { flex: 1; min-height: 0; display: flex; background: #fff; }
+.fos .wo-side { width: 200px; flex: none; display: grid; align-content: start; gap: 4px; padding: 12px 8px; background: #f2f2f4; border-right: .5px solid var(--sep); }
+.fos .wo-side > b { font-size: 11px; color: var(--ink3); margin: 0 6px 2px; }
+.fos .wo-item { display: flex; gap: 9px; align-items: center; padding: 7px 8px !important; border-radius: 8px; text-align: left; }
+.fos .wo-item.on { background: var(--accent) !important; color: #fff; }
+.fos .wo-item > span:last-child { display: grid; min-width: 0; } .fos .wo-item b { font-size: 12.5px; } .fos .wo-item small { font-size: 11px; opacity: .75; }
+.fos .wo-ava { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, #f0a35e, #c25a34); box-shadow: 0 0 0 2px #fff; }
+.fos .wo-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
+.fos .wo-form { margin: auto; width: min(340px, 90%); display: grid; gap: 8px; padding: 20px 0; }
+.fos .wo-form h3 { margin: 0; font-size: 18px; } .fos .wo-intro { margin: 0 0 6px; color: var(--ink2); }
+.fos .wo-field { display: grid; gap: 4px; font-size: 12px; color: var(--ink2); }
+.fos .wo-field input { font: 15px var(--ui); letter-spacing: .04em; padding: 8px 11px; border-radius: 8px; border: 1px solid #d1d1d6; outline: none; background: #fff; color: var(--ink); user-select: text; cursor: text; }
+.fos .wo-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 122, 255, .2); }
+.fos .wo-err { margin: 0; min-height: 1.3em; color: #d70015; font-size: 12.5px; }
+.fos .wo-form .fos-btns { justify-content: flex-start; margin-top: 0; }
+.fos .wo-map { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
+.fos .wo-svg { width: 100%; flex: 1 1 0; min-height: 120px; max-height: 360px; border-radius: 14px; background: #e9ebe5; }
+.fos .wo-floor { fill: #f6f5f0; stroke: #cfd2c8; stroke-width: 6; }
+.fos .wo-window { stroke: #8ec5f0; stroke-width: 7; stroke-linecap: round; }
+.fos .wo-gap { stroke: #f6f5f0; stroke-width: 8; }
+.fos .wo-door { fill: none; stroke: #b9bcb2; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.fos .wo-cork { fill: #d9b48a; } .fos .wo-shelf { fill: #cdb89f; } .fos .wo-line { stroke: #a8927a; stroke-width: 1.5; }
+.fos .wo-desk { fill: #fff; stroke: #d3d6cd; stroke-width: 1.5; } .fos .wo-mat { fill: #9cc9a6; }
+.fos .wo-chair { fill: #e1e4dc; } .fos .wo-sofa { fill: #d5dbe7; }
+.fos .wo-t { font: 500 9.5px var(--ui); fill: #8b9086; }
+.fos .wo-dot { fill: #ff9f0a; stroke: #fff; stroke-width: 3; }
+.fos .wo-ring { fill: rgba(255, 159, 10, .28); transform-box: fill-box; transform-origin: center; animation: wo-pulse 1.8s ease-out infinite; }
+.fos .wo-paw { font-size: 8px; }
+.fos .wo-lbl { font: 700 12px var(--ui); fill: #1d1d1f; stroke: #fff; stroke-width: 3.5px; stroke-linejoin: round; paint-order: stroke; }
+.fos .wo-pin.wo-pop .wo-dot { transform-box: fill-box; transform-origin: center; animation: wo-pop .4s ease-out; }
+@keyframes wo-pulse { from { transform: scale(.45); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes wo-pop { from { transform: scale(.2); } 70% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .fos .wo-ring, .fos .wo-pin.wo-pop .wo-dot { animation: none; } }
+.fos .wo-card { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #f2f2f4; }
+.fos .wo-card > div { display: grid; } .fos .wo-card b { font-size: 14px; } .fos .wo-card small { color: var(--ink2); font-size: 12px; }
+.fos .wo-status { margin: 0; min-height: 1.3em; color: var(--ink2); }
+.fos .wo-map .fos-btns { justify-content: flex-start; margin-top: 0; }
+.fos.compact .wo-side { display: none; }
+.fos.compact .wo-map { gap: 6px; padding: 10px 12px 12px; } .fos.compact .wo-card { padding: 6px 10px; }
+.fos.dark-mode .wo { background: #1e1f24; } .fos.dark-mode .wo-side, .fos.dark-mode .wo-card { background: #26272c; }
+.fos.dark-mode .wo-field input { background: #2a2b30; color: #f2f2f2; border-color: #3a3b40; }
+/* Programme im Finder: App-Kachel wie im Dock */
+.fos .fos-tile { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 13px; box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .3), 0 2px 5px rgba(0, 0, 0, .25); }
+.fos .fos-tile svg { width: 30px; height: 30px; }
 .fos[data-wall="w3"] { background: radial-gradient(70% 60% at 70% 20%, #b9f5c9 0%, transparent 60%), linear-gradient(160deg, #3f8f6b, #1f4a3a 70%, #0f241c); }
 
 /* Handy im Fokus: das iOS hat seinen eigenen Home-Balken, der Tisch-Hinweis würde doppeln */

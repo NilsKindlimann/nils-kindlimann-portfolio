@@ -15,6 +15,7 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
 
   const contactLimit = rateLimiter({ max: contactMax, windowMs: 10 * 60_000 });
   const petLimit = rateLimiter({ max: 20, windowMs: 60_000 });
+  const foundLimit = rateLimiter({ max: 3, windowMs: 60 * 60_000 }); // Quest: höchstens 3 Funde pro Stunde und IP
   const captchaLimit = rateLimiter({ max: 30, windowMs: 10 * 60_000 });
   const notesLimit = rateLimiter({ max: notesMax, windowMs: 10 * 60_000 });
   const fail = (res, e) => {
@@ -87,6 +88,16 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
     try {
       const pets = petLimit(req.ip) ? await db.increment('cat_pets') : await db.counter('cat_pets');
       res.json({ pets });
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+
+  // Quest «Wo ist Hope?»: wie viele Besucher Hope schon gefunden haben (zählt nur, kein Tracking)
+  app.post('/api/hope/found', async (req, res) => {
+    try {
+      const found = foundLimit(req.ip) ? await db.increment('hope_found') : await db.counter('hope_found');
+      res.json({ found });
     } catch (e) {
       fail(res, e);
     }
@@ -175,6 +186,8 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
       // HTML immer neu prüfen, sonst sieht man nach einem Deploy bis zu 1 h die alte Version
       else if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache');
     } }));
+    // Fehlende Dateien (Bild, Modell, Skript …) sind ein echtes 404, nicht die Startseite mit Status 200
+    app.get(/^(?!\/api\/).*\.[a-z0-9]{2,5}$/i, (req, res) => res.status(404).type('text').send('Nicht gefunden.'));
     app.get(/^(?!\/api\/).*/, (req, res) => res.set('Cache-Control', 'no-cache').sendFile('index.html', { root: distDir }));
   }
 

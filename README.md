@@ -25,7 +25,14 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 | Notizblock | Gästebuch | Stift nehmen, auf den obersten Zettel zeichnen, ankleben |
 | Pinnwand | freigegebene Notizen | eigene Notizen hängen sofort, aber nur auf dem eigenen Gerät; öffentlich erst nach Freigabe |
 
-**Quest «Wo ist Hope?»** ([`src/quest.js`](src/quest.js)): Nach drei Gegenständen oder zwei Minuten schreibt «Unbekannt» aufs iPhone und will ein Foto der Katze. Man muss Hope streicheln (sonst schläft sie), sie mit der Kamera-App suchen (Sucher schwenken) und das Foto schicken. Die Antwort verweist auf die Rückseite der Visitenkarte, dort steht ein Code, und der öffnet im MacBook-Terminal das «Geheimprojekt». Fortschritt nur in `localStorage`, im Mac-Menü zurücksetzbar.
+**Quest «Wo ist Hope?»** ([`src/quest.js`](src/quest.js), Szene in [`src/hope-trail.js`](src/hope-trail.js)): Eine kleine Schnitzeljagd über mehrere Gegenstände.
+1. **Verschwunden:** Nach drei Gegenständen oder zwei Minuten verschwindet Hope, während man gerade etwas anderes anschaut. Zurück am Tisch ist ihre Matte leer, kurz danach brummt das iPhone: Mira, die auf Hope aufpasst, fragt, ob sie noch da ist.
+2. **Licht aus:** Hope hat in Katzenminze gewühlt. Bei ausgeschalteter Lampe leuchten ihre Pfotenabdrücke über den Tisch bis zu den Skizzenbüchern.
+3. **Skizzenbuch:** Im obersten Buch ist sie über eine Doppelseite gelaufen und hat ihren Halsband-Anhänger verloren, mit Tracker-Nummer.
+4. **«Wo ist?» im MacBook:** Die Nummer ortet sie beim Bücherregal (Raumplan), «Ton abspielen» lässt sie miauen; ein «Miau!» zeigt an, in welcher Richtung sie ist.
+5. **Beweisfoto:** Mit der Kamera-App des iPhones (Sucher schwenken) Hope fotografieren und Mira schicken. Hope springt zurück auf ihre Matte, und man erfährt, als wievielte Person man sie gefunden hat (Zähler im Backend).
+
+Keine Sackgassen: Wer Hope früh entdeckt oder die Nummer kennt, darf abkürzen, und wer hängen bleibt, bekommt von Mira nach 1, 2 und 3 Minuten deutlichere Tipps. Fortschritt nur in `localStorage`, im Mac-Menü (Pfote) zurücksetzbar.
 
 **Zwei Layouts:** Am Desktop sieht man den ganzen Tisch, Hover hebt Objekte hervor, ein Klick fährt heran. Am Handy steht man näher am Tisch und schaut sich mit dem Bewegungssensor (360°) oder per Wischen um; ein Tipp wählt immer genau ein Objekt, auch knapp daneben.
 
@@ -33,11 +40,11 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 | | |
 |---|---|
 | ![Monitor mit Websites](docs/img/screens/monitor.jpg) | ![MacBook mit Lebenslauf](docs/img/screens/macbook.jpg) |
-| Monitor: echte Website im Browser-Tab | MacBook: Abschluss der Quest im Terminal |
+| Monitor: echte Website im Browser-Tab | MacBook: «Wo ist?» ortet Hope beim Regal |
 | ![iPhone mit Apps](docs/img/screens/handy-kontakt.jpg) | ![Handy-Layout](docs/img/screens/mobile.jpg) |
-| iPhone: Sperrbildschirm mit Nachricht der Quest | Handy-Layout mit Wischen/Bewegung |
-| ![Gästebuch](docs/img/screens/gaestebuch.jpg) | |
-| Gästebuch: auf dem Notizblock zeichnen | |
+| iPhone: Mira fragt nach Hope | Handy-Layout mit Wischen/Bewegung |
+| ![Gästebuch](docs/img/screens/gaestebuch.jpg) | ![Leuchtende Pfoten](docs/img/screens/pfoten.jpg) |
+| Gästebuch: auf dem Notizblock zeichnen | Quest: Licht aus, Hopes Pfoten leuchten |
 
 Ältere Stände und Concept Art liegen in [`docs/img/`](docs/img/).
 
@@ -48,7 +55,7 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 - **Backend:** Node.js 22 (Express 5) + PostgreSQL 17: REST-API, Kontakt mit Captcha, Rate-Limit und Mails (nodemailer), Streichel-Zähler
 - **API:** Open-Meteo (Live-Wetter Zürich, ohne Key)
 - **Betrieb:** Docker, GitHub Actions (Test + Image), Coolify auf eigenem Hetzner-Server, Domain nkstudios.ch
-- **Tests:** `node --test` (46 Tests: API, Validierung, Captcha, Mailer, Quest, Gästebuch)
+- **Tests:** `node --test` (48 Tests: API, Validierung, Captcha, Mailer, Quest, Gästebuch)
 
 ## Setup
 ```bash
@@ -62,7 +69,7 @@ npm run build          # Produktion: dist/
 ```
 Ohne laufenden Server funktioniert die Website trotzdem: Videos kommen dann aus `src/content.js`, der Kontakt-Chat meldet einen Fehler.
 
-Nützliche URL-Parameter: `?debug` (Bildrate, Zeichenaufrufe, Texturen), `?zeit=22:30` (Uhrzeit simulieren), `?lite` / `?full` (Handy- bzw. Desktop-Szene erzwingen), `?fur=0` (Katzenfell aus), `?alt` (alte, gecodete Szene), `?quest=1|2|3|reset` (Quest-Stufe setzen).
+Nützliche URL-Parameter: `?debug` (Bildrate, Zeichenaufrufe, Texturen), `?zeit=22:30` (Uhrzeit simulieren), `?lite` / `?full` (Handy- bzw. Desktop-Szene erzwingen), `?fur=0` (Katzenfell aus), `?alt` (alte, gecodete Szene), `?quest=0…5|reset` (Quest-Stufe setzen), `?liste` (alle Inhalte als normale Seite ohne 3D; erscheint von selbst, wenn WebGL fehlt).
 
 ## Aufbau
 ```
@@ -84,6 +91,7 @@ docs/           Projektplan, Devlog, Deployment, Bilder
 | `GET /api/captcha` | signierte Rechenaufgabe (HMAC, 10 min gültig, nur einmal verwendbar) |
 | `POST /api/contact` | Nachricht aus dem Kontakt-Chat (Tabelle `messages`): Validierung, Captcha, Honeypot, max. 5 pro 10 min und IP, Mail an mich + Bestätigung |
 | `GET /api/cat`, `POST /api/cat/pet` | Wie oft die Katze gestreichelt wurde, über alle Besucher (Tabelle `counters`) |
+| `POST /api/hope/found` | Quest gelöst: zählt mit und meldet, als wievielte Person man Hope gefunden hat (Tabelle `counters`) |
 | `GET /api/messages` | Nachrichten lesen, nur mit `ADMIN_TOKEN` |
 | `POST /api/notes` | Gästebuch: gezeichnete Notiz einreichen (Tabelle `notes`, Status `pending`), max. 4 pro 10 Min. pro IP |
 | `GET /api/notes` | Freigegebene Notizen für die Pinnwand (neueste 40) |
@@ -103,7 +111,7 @@ Skizze → Greybox mit Grundformen in three.js → Concept Art (Licht, Stimmung)
 - **Zeichenreihenfolge schlägt Polygonzahl.** Das Katzenfell kostete Bildrate nicht wegen der Eckpunkte, sondern weil jede Schicht voll beleuchtet wurde. Aussen zuerst zeichnen → verdeckte Pixel fallen durch den Tiefentest.
 - **Echtes HTML in 3D:** Bildschirme sind eine Canvas-Textur; in der Nahansicht liegt echtes HTML per CSS-`matrix3d` exakt auf denselben vier Ecken. Dafür müssen die Bildflächen auf den Millimeter stimmen.
 - **Touch braucht andere Regeln als die Maus:** Trefferflächen nur um sichtbare Teile, Toleranzring für Finger, `touch-action: none`, damit Safari Wischen nicht als Scrollen nimmt; die Erlaubnis für den Bewegungssensor darf nur nach einem Antippen kommen.
-- **Geschichte statt Liste:** Eine Quest verbindet die Gegenstände (Handy → Katze → Karte → MacBook) und gibt einen Grund, alles anzufassen. Wichtig war, dass jede Stufe auch ohne Anleitung lösbar bleibt und nichts blockiert.
+- **Geschichte statt Liste:** Eine Schnitzeljagd verbindet die Gegenstände (Handy → Lampe → Skizzenbuch → MacBook → Kamera) und gibt einen Grund, alles anzufassen. Wichtig war, dass jede Stufe auch ohne Anleitung lösbar bleibt und nichts blockiert.
 - **Moderation gehört zum Mitmachen:** Das Gästebuch speichert Striche statt Bilder (prüfbar, klein), nichts ist öffentlich vor der Freigabe, und eigene Notizen sieht man trotzdem sofort, aber nur lokal.
 - **Kleine PRs, ein Thema pro Branch,** automatische Tests und Image-Build bei jedem Merge: Das hat Rückschritte schnell sichtbar gemacht.
 

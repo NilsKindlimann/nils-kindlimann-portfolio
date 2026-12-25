@@ -2,9 +2,10 @@
 import { createLiveSite } from './live-site.js';
 import { createFakeOs } from './fake-os.js';
 import { createFakeIos } from './fake-ios.js';
-import { createQuest, QUEST_CODE, QUEST_TEXT } from './quest.js';
+import { createQuest, QUEST_TEXT, DONE, STAGES } from './quest.js';
+import { createHopeTrail } from './hope-trail.js';
 import { createCables } from './models/cables.js';
-import { loadVideos, petCat } from './api.js';
+import { loadVideos, petCat, hopeFound } from './api.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -22,9 +23,10 @@ import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js
 import { createTilt } from './tilt.js';
 import { createGestureHint } from './gesture-hint.js';
 import { createChat } from './chat.js';
+import { track, settle, loaderDone, loaderOff } from './loader.js';
 import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER } from './layout.js';
-import { SECTIONS } from './content.js';
+import { SECTIONS, SKETCH_BOOKS, CV, LINKS } from './content.js';
 import { createGuestbook } from './models/notes.js';
 import './notes.css';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
@@ -38,22 +40,51 @@ const label = $('#label');
 const nav = $('#objnav');
 const hint = $('#hint');
 
-// ---------- Fallback ohne WebGL ----------
+// ---------- Ansicht ohne 3D (kein WebGL, WebGL-Start scheitert oder ?liste) ----------
 function hasWebGL() {
   try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
 }
-if (!hasWebGL()) {
+// Alle Inhalte als normale, scrollbare Seite; der Kontakt-Chat funktioniert auch hier.
+function showFallback(why) {
   const fb = $('#fallback');
+  // intro = false: der erste Absatz erklärt nur das 3D-Gerät («Tabs auf dem Monitor …») und fällt hier weg
+  const part = (id, intro = true) => `<section><h2>${SECTIONS[id].title}</h2>${intro ? SECTIONS[id].html : SECTIONS[id].html.replace(/<p>.*?<\/p>/s, '')}</section>`;
+  fb.innerHTML = `
+    <header class="fb-head">
+      <h1>${CV.name}</h1>
+      <p class="fb-role">${CV.role} · ${CV.place}</p>
+      <p class="fb-why">${why}</p>
+    </header>
+    <section><h2>Über mich</h2><p>${CV.about}</p>${SECTIONS.card.html}</section>
+    ${part('monitor', false)}
+    ${part('macbook', false)}
+    ${part('phone')}
+    <footer><p><a href="${LINKS.github}/nils-kindlimann-portfolio" target="_blank" rel="noopener">Code auf GitHub</a></p></footer>`;
   fb.hidden = false;
-  fb.innerHTML = '<h1>Nils Kindlimann – Media Engineer</h1><p>Dein Browser unterstützt kein WebGL. Hier die Inhalte als Liste:</p>' +
-    Object.values(SECTIONS).filter((s) => s.title).map((s) => `<section><h2>${s.title}</h2>${s.html}</section>`).join('');
   document.body.classList.add('no-webgl');
-  $('#loader').remove();
-  throw new Error('WebGL nicht verfügbar – Fallback aktiv');
+  loaderOff();
+  const dlg = $('#contact');
+  const chat = createChat(dlg);
+  fb.addEventListener('click', (e) => { if (e.target.closest('[data-contact]')) chat.open(); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+}
+const wantsList = new URLSearchParams(location.search).has('liste');
+if (wantsList || !hasWebGL()) {
+  showFallback(wantsList
+    ? 'Das ist die Ansicht ohne 3D. <a href="./">Zum 3D-Schreibtisch</a>'
+    : 'Dein Browser unterstützt kein WebGL, darum siehst du die Inhalte hier als Seite statt als 3D-Schreibtisch.');
+  throw new Error('Ansicht ohne 3D aktiv');
 }
 
 // ---------- Renderer & Szene ----------
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (err) {
+  // WebGL ist da, lässt sich aber nicht starten (Treiber, gesperrte Grafikkarte)
+  showFallback('Die 3D-Ansicht lässt sich auf diesem Gerät nicht starten, darum siehst du die Inhalte hier als Seite.');
+  throw err;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -97,7 +128,10 @@ canvas.addEventListener('webglcontextlost', () => debug('WebGL-Kontext verloren 
 const lite = query.has('lite') || (!query.has('full') && (matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700));
 debug(`Gerät: ${lite ? 'leicht (Touch)' : 'voll'} · max. Textur ${renderer.capabilities.maxTextureSize}px · DPR ${devicePixelRatio}`);
 const [blender, decorFile] = query.has('alt') ? [null, null]
-  : await Promise.all([loadBlenderScene({ lite, onStatus: debug }), loadRoomDecor({ lite, onStatus: debug })]);
+  : await Promise.all([
+    loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 6.8e6 : 11.1e6) }).finally(() => settle('scene')),
+    loadRoomDecor({ lite, onStatus: debug, onProgress: track('decor', 0.8e6) }).finally(() => settle('decor')),
+  ]);
 const decor = blender ? decorFile : null; // Deko gehört zur Blender-Szene
 if (lite) sun.shadow.mapSize.set(1024, 1024);
 const models = blender ? blender.models : await loadModels(['lamp']);
@@ -365,9 +399,14 @@ function flipPage(dir) {
   const now = sb.userData.pageInfo();
   updateSub();
   if (now.key === before.key) return;
+  checkClue(now);
   if (ghint.key === 'sketch-next') ghint.hide();
   // Die Kamera bleibt auf der Doppelseite stehen; nur das Buch blättert (oder wechselt)
   setTimeout(() => sketchHint(now), now.book !== before.book ? 1600 : 700);
+}
+// Quest: Doppelseite mit Hopes Anhänger (content.js, clue: true) gesehen
+function checkClue(info = objects.sketchbook.userData.pageInfo()) {
+  if (!vanish.pending && SKETCH_BOOKS[info.book]?.spreads[info.step]?.clue) quest.emit('clue'); // erst, wenn Mira geschrieben hat
 }
 // Nach dem Blättern zeigt das System die nächste Wischgeste (jede Art einmal):
 // «nächste Doppelseite» und am Ende eines Buchs «nächstes Buch»
@@ -390,9 +429,17 @@ const quest = createQuest();
 {
   const j = new URLSearchParams(location.search).get('quest');
   if (j === 'reset') quest.reset();
+  else if (j && STAGES.includes(j)) quest.jump(STAGES.indexOf(j));
   else if (j) quest.jump(Number(j));
 }
-const fakeOs = createFakeOs(camera, objects.macbook, { onGo: (id) => activate(byId(id)), quest });
+// Hope in der Szene: verschwinden, Pfoten, Miauen, Rücksprung (src/hope-trail.js)
+const hope = createHopeTrail({ scene, camera, objects, isMobile: () => isMobileLayout() });
+const fakeOs = createFakeOs(camera, objects.macbook, {
+  onGo: (id) => activate(byId(id)),
+  quest,
+  onPing: () => hope.ping(), // «Ton abspielen» in «Wo ist?»
+  onBack: () => back(),
+});
 // iOS auf dem iPhone (echtes HTML in der Nahansicht): Apps bleiben im Handy, Kontakt = Nachrichten-App
 const fakeIos = createFakeIos(camera, objects.phone, {
   onPet: async () => {
@@ -423,12 +470,25 @@ function snapCamera(yaw = 0) {
   cam.updateMatrixWorld();
   return cam;
 }
-// Ist Hope auf dem Foto der Kamera-App? Ihr Mittelpunkt muss gut im Bild liegen.
-// (Kein Verdeckungstest: das Blender-Modell der Katze hängt nicht unter objects.cat, und auf dem Tisch verdeckt sie nichts.)
+// Ist Hope auf dem Foto der Kamera-App? Ihr Mittelpunkt muss gut im Bild liegen, egal ob auf der Matte oder im Regal.
+// (Kein Verdeckungstest: im Regal steht nichts vor ihr.)
+const sightRay = new THREE.Raycaster();
 function hopeInShot(yaw = 0) {
-  const p = new THREE.Box3().setFromObject(objects.cat).getCenter(new THREE.Vector3());
-  const ndc = p.project(snapCamera(yaw));
-  return Math.abs(ndc.x) < 0.85 && Math.abs(ndc.y) < 0.85 && ndc.z < 1;
+  const cam = snapCamera(yaw);
+  const p = hope.center();
+  const ndc = p.clone().project(cam);
+  if (!(Math.abs(ndc.x) < 0.85 && Math.abs(ndc.y) < 0.85 && ndc.z < 1)) return false;
+  // Sichtlinie: steht etwas Sichtbares zwischen Kamera und Hope (z. B. die Seitenwand des Regals)?
+  const dir = p.clone().sub(cam.position);
+  const dist = dir.length();
+  sightRay.set(cam.position, dir.normalize());
+  sightRay.far = dist - 0.12;
+  const blocked = sightRay.intersectObjects(scene.children, true).find(({ object: o }) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.userData.hitProxy || o.userData.fx || !o.material || o.material.visible === false || o.material.transparent) return false;
+    for (let x = o; x; x = x.parent) if (!x.visible || x === objects.cat) return false;
+    return true;
+  });
+  return !blocked;
 }
 const SNAP_LUT = Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** 0.55));
 function snapshot(yaw = 0) {
@@ -474,6 +534,14 @@ function toast(text) {
 }
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.pet = () => {
+  if (hope.state === 'hidden') { // im Versteck entdeckt: Abkürzung in der Quest
+    petLocal();
+    quest.emit('pet');
+    const first = quest.stage < 4;
+    quest.emit('spot');
+    toast(first ? '🐾 Da bist du ja, Hope! Schick Mira ein Beweisfoto 📸' : '🐾 Hope schaut dich an. Jetzt ein Foto für Mira 📸');
+    return true;
+  }
   if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
   quest.emit('pet');
   const { name, breed } = SECTIONS.cat;
@@ -559,37 +627,87 @@ for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']
   addEventListener(t, () => { lastInput = performance.now(); }, { capture: true, passive: true });
 }
 const visitorActive = () => document.visibilityState === 'visible' && performance.now() - lastInput < 20000;
-const QUEST_NOTICE = { title: QUEST_TEXT.sender, text: 'Hey, sorry für die fremde Nummer 🙈' };
-// Erinnerung in Stufe 1: alle 45 s aktive Zeit ein leises Brummen, höchstens 3×, nicht in der Handy-Nahansicht
+const QUEST_NOTICE = { title: QUEST_TEXT.sender, text: QUEST_TEXT.notice };
+// Erinnerung: solange Miras Nachricht ungelesen ist, alle 45 s aktive Zeit ein leises Brummen, höchstens 3×
 const questNag = { t: 0, n: 0 };
+// Hope verschwindet, die Nachricht kommt erst kurz nach der Rückkehr zur Übersicht (erst die leere Matte sehen)
+const vanish = { pending: false, t: 0 };
 function buzzPhone() {
   objects.phone.userData.buzz?.();
   navigator.vibrate?.([70, 60, 70]);
 }
-quest.on(({ stage, reason }) => {
-  // Zustand: gilt immer, auch beim Laden ('restore') und Zurücksetzen
-  objects.card.getObjectByName('card')?.userData.setQuestCode?.(stage >= 2 ? QUEST_CODE : null);
-  objects.phone.userData.setNotice?.(stage === 1 ? QUEST_NOTICE : null);
+function questNotice() {
+  vanish.pending = false;
+  // schon dunkel (tagsüber ist die Lampe aus): die Pfoten leuchten bereits, nach Miras Nachricht weiter
+  if (!lampOn) setTimeout(() => { if (!lampOn) quest.emit('lamp', { on: false }); }, 6000);
+  objects.phone.userData.setNotice?.(QUEST_NOTICE);
+  buzzPhone();
+  if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${QUEST_TEXT.notice}`);
+}
+const running = (st) => st >= 1 && st < DONE;
+quest.on((m) => {
+  if (m.type === 'hint') {
+    questNag.t = 0;
+    buzzPhone();
+    if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${QUEST_TEXT.hints[m.stage]?.[m.n] ?? ''}`);
+    return;
+  }
+  const { stage, prev, reason } = m;
+  if (!(stage === 1 && prev === 0)) vanish.pending = false;
+  if (stage !== DONE) finale.pending = false;
   questNag.t = 0;
   questNag.n = 0;
-  if (reason === 'restore' || reason === 'reset') return;
+  // Zustand: gilt immer, auch beim Laden ('restore') und Zurücksetzen
+  objects.card.getObjectByName('card')?.userData.setQuestCode?.(null); // alte Quest: kein Code mehr auf der Karte
+  if (running(stage) && hope.state === 'home') hope.hide();
+  const live = reason !== 'restore' && reason !== 'debug' && reason !== 'reset';
+  // Schluss: erst zurück am Tisch springt Hope heim (sonst passiert alles hinter dem iPhone)
+  if (stage === DONE && live && focused) finale.pending = true;
+  else if (!running(stage) && hope.state !== 'home') hope.goHome(stage === DONE && live);
+  hope.showPaws(running(stage) && stage < 4 && !lampOn);
+  if (!running(stage)) objects.phone.userData.setNotice?.(null);
+  if (reason === 'restore' || reason === 'reset') {
+    if (running(stage)) objects.phone.userData.setNotice?.(QUEST_NOTICE);
+    return;
+  }
   // Effekte: nur bei einem echten Wechsel
-  if (stage === 1) {
-    buzzPhone();
-    if (focused !== objects.phone) toast(`📱 Neue Nachricht von ${QUEST_TEXT.sender}`);
+  if (stage === 1 && prev === 0) {
+    if (reason === 'debug') questNotice();
+    else { vanish.pending = true; vanish.t = 0; } // kommt nach back() oder spätestens nach 25 s
+    return;
   }
-  if (stage === 3) {
-    petLocal(); // nur die Animation, zählt nicht als Streicheln
-    party = Math.max(party, 4);
-    setLamp(true);
-    toast('🧡 Hope ist gefunden. Danke!');
+  if (focused !== objects.phone) { // im Handy zeigt iOS selbst ein Banner
+    if (stage === 2) toast('🐾 Leuchtende Pfotenabdrücke! Wohin führen sie?');
+    if (stage === 3) toast('🏷️ Hopes Anhänger! Mit Tracker-Nummer …');
+    if (stage === 4 && reason === 'locate') toast('📍 «Wo ist?» hat Hope geortet: beim Bücherregal');
   }
+  if (running(stage) && stage > 1) { objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.lines[stage][0] }); buzzPhone(); }
+  if (stage === DONE && !finale.pending) runFinale(false);
 });
+// Schluss der Quest: Hope springt zurück, Lampe feiert, Zähler «die wievielte Person»
+const finale = { pending: false };
+function runFinale(jump = true) {
+  finale.pending = false;
+  if (jump && hope.state !== 'home') hope.goHome(true);
+  party = Math.max(party, 4);
+  setLamp(true);
+  setTimeout(() => petLocal(), 1400); // nach dem Sprung: schnurren (zählt nicht als Streicheln)
+  hopeFound().then((n) => toast(n ? `🧡 Hope ist gefunden! Du bist die ${n.toLocaleString('de-CH')}. Person, die sie gefunden hat.` : '🧡 Hope ist gefunden. Danke!'));
+}
 function updateQuest(dt) {
+  // Hope verschwindet, sobald die Quest bereit ist und weder ihre Matte noch das Versteck im Bild ist
+  // (also während man etwas anderes anschaut). Nicht in der Handy-Nahansicht: dort käme die Nachricht ohne Grund.
+  if (quest.ready && focused && focused !== objects.phone && !rig.busy && hope.state === 'home' && hope.canVanish()) {
+    quest.emit('vanish');
+  }
+  if (vanish.pending) {
+    vanish.t += dt;
+    if (vanish.t > 25 && !rig.busy) questNotice(); // Besucher kehrt nicht zur Übersicht zurück
+  }
   if (!visitorActive()) return;
   quest.emit('tick', { dt });
-  // erinnern nur, solange die Nachricht ungelesen ist
-  if (quest.stage !== 1 || focused === objects.phone || !fakeIos.questUnread()) { questNag.t = 0; return; }
+  // erinnern nur, solange eine Nachricht ungelesen ist
+  if (!running(quest.stage) || vanish.pending || focused === objects.phone || !fakeIos.questUnread()) { questNag.t = 0; return; }
   questNag.t += dt;
   if (questNag.t >= 45 && questNag.n < 3) {
     questNag.t = 0;
@@ -691,6 +809,45 @@ function updateSub() {
   if (focused !== objects.monitor) canvas.style.cursor = '';
 }
 
+// ---------- Browser-Zurück ----------
+// Jede Nahansicht ist ein Eintrag im Verlauf: «Zurück» im Browser (oder die Wischgeste am Handy) führt
+// zum Tisch statt von der Seite weg, «Vorwärts» öffnet die Nahansicht wieder.
+let skipPop = 0; // popstate, das wir mit history.back() selbst ausgelöst haben
+if (history.state?.focus) history.replaceState(null, ''); // nach Neuladen startet man am Tisch
+function histEnter(id) {
+  if (skipPop) return; // ein eigenes Zurück ist noch unterwegs: der Eintrag entsteht, wenn es ankommt
+  if (history.state?.focus) history.replaceState({ focus: id }, '');
+  else history.pushState({ focus: id }, '');
+}
+let popGuard = 0;
+function histLeave() {
+  if (!history.state?.focus || skipPop) return;
+  skipPop++;
+  history.back();
+  // Wurde in einer eingebetteten Website (Monitor) geklickt, geht dieses Zurück nur im iframe einen Schritt
+  // zurück und hier kommt kein popstate an. Dann den Eintrag von Hand entwerten, sonst zählt der Verlauf falsch.
+  clearTimeout(popGuard);
+  popGuard = setTimeout(() => {
+    if (!skipPop) return;
+    skipPop = 0;
+    if (focused) history.replaceState({ focus: focused.userData.id }, '');
+    else if (history.state?.focus) history.replaceState(null, '');
+  }, 600);
+}
+addEventListener('popstate', (e) => {
+  if (skipPop) {
+    skipPop--;
+    clearTimeout(popGuard);
+    if (focused) history.pushState({ focus: focused.userData.id }, ''); // inzwischen wurde etwas Neues geöffnet
+    return;
+  }
+  const target = e.state?.focus && objects[e.state.focus];
+  if ($('#contact').open) $('#contact').close();
+  toggleWeatherCard(false);
+  if (target) activate(target);
+  else back();
+});
+
 // ---------- Fokus / Panel ----------
 async function activate(obj) {
   const id = obj.userData.id;
@@ -701,6 +858,7 @@ async function activate(obj) {
   if (focused === obj) return;
   stopPulse();
   focused = obj;
+  histEnter(id);
   guestbook.setFocus(id);
   quest.emit('open', { id }); // erst nach focused: öffnet man gerade das Handy, braucht es keinen Hinweis
   setHover(null);
@@ -721,11 +879,13 @@ async function activate(obj) {
   if (ghint.key) ghint.hide();
   await rig.fly(closeup(obj));
   showHint(obj);
+  if (id === 'sketchbook' && focused === obj) checkClue();
 }
 
 async function back() {
   if (!focused) return;
   focused = null;
+  histLeave();
   guestbook.setFocus(null);
   lookAt(null);
   toggleInfo(false);
@@ -737,6 +897,9 @@ async function back() {
   hint.textContent = 'Klick auf einen Gegenstand auf dem Tisch';
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
   await rig.fly(overview(), 0.9);
+  // Quest: zurück am Tisch, die Matte ist leer … kurz wirken lassen, dann schreibt Mira
+  if (vanish.pending && !focused) setTimeout(() => { if (vanish.pending) questNotice(); }, 1400);
+  if (finale.pending && !focused) setTimeout(() => { if (finale.pending && !focused) runFinale(); }, 500);
 }
 
 $('#panel-back').addEventListener('click', () => toggleInfo(false));
@@ -752,9 +915,13 @@ $('#light-btn').addEventListener('click', toggleLamp);
 
 // ---------- Lampe & Visitenkarte ----------
 let lampOn = true;
-function toggleLamp() { setLamp(!lampOn); }
+function toggleLamp() {
+  setLamp(!lampOn);
+  if (!vanish.pending) quest.emit('lamp', { on: lampOn }); // nur der Besucher zählt, nicht die Automatik bei Tag
+}
 function setLamp(on) {
   lampOn = on;
+  hope.showPaws(running(quest.stage) && quest.stage < 4 && !on); // Katzenminze leuchtet nur im Dunkeln
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
   const cap = objects.lamp.getObjectByName('cap');
   if (cap?.material?.emissive) {
@@ -1290,6 +1457,7 @@ function resize() {
     layouter.apply(name);
     if (decor) decor.desktopOnly.visible = name === 'desktop';
     scene.updateMatrixWorld(true);
+    hope.relayout(); // Versteck im Regal und Pfoten passen sich dem neuen Tisch an
     // Ausblick auf den Blickpunkt dieser Ansicht ausrichten (von dort sieht das Foto unverzerrt aus)
     objects.window.userData.setEye?.(objects.window.worldToLocal(overview().pos));
     if (focused) {
@@ -1313,6 +1481,7 @@ renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   elapsed += dt;
   updateQuest(dt);
+  hope.tick(dt);
   layouter.update(dt);
   objects.window.userData.update(dt);
   for (const o of Object.values(objects)) o.userData.tick?.(dt, elapsed, { focused: focused === o, hovered: hovered === o });
@@ -1370,17 +1539,12 @@ function debugStats() {
 }
 
 // ---------- Loader ----------
-const loadBar = $('#loader-progress');
-requestAnimationFrame(() => {
-  loadBar.style.width = '100%';
-  setTimeout(() => {
-    $('#loader')?.classList.add('done');
-  }, 500);
-});
+// Erst wenn die Szene steht und ein Bild gezeichnet ist, geht der Vorhang auf
+requestAnimationFrame(() => requestAnimationFrame(loaderDone));
 
 // Test-Hook für Entwicklung
 // Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden
 quest.restore();
 
-window.__portfolio = { scene, camera, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, hopeInShot, snapCamera };
+window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, hopeInShot, snapCamera };
 if (import.meta.env.DEV) import('./dev-export.js').then((m) => m.installSceneExport(window.__portfolio));

@@ -13,12 +13,12 @@ const FOLLOW = { 'decor-books': 'shelf', 'decor-mat': 'cat' }; // wandert mit di
 // am Handy ist der Tisch schmaler. Den Stiftehalter bringt jetzt das Gästebuch mit (models/notes.js), auch am Handy.
 const DESKTOP_ONLY = ['decor-binder'];
 
-export async function loadRoomDecor({ lite = false, onStatus = () => {} } = {}) {
+export async function loadRoomDecor({ lite = false, onStatus = () => {}, onProgress } = {}) {
   let gltf;
   try {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    gltf = await loader.loadAsync(`${base}models/room-decor.glb`);
+    gltf = await loader.loadAsync(`${base}models/room-decor.glb`, onProgress);
   } catch (err) {
     console.warn('[decor] nicht geladen', err);
     onStatus(`Deko NICHT geladen: ${err?.message ?? err}`);

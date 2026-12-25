@@ -287,14 +287,14 @@ function catHooks(model, clips) {
  * Lädt die Blender-Szene. Ergebnis: { models, layout, adopt, deskSize } oder null.
  * models[id] = normalisiertes Modell, layout[id] = Desktop-Platz aus Blender.
  */
-export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {}) {
+export async function loadBlenderScene({ lite = false, onStatus = () => {}, onProgress } = {}) {
   // lite = Handy/Tablet: kleinere Texturen (≈ 160 statt 700 MB Grafikspeicher), sonst bricht iOS Safari ab
   const file = lite ? 'models/desk-scene-mobile.glb' : 'models/desk-scene.glb';
   let gltf;
   try {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    gltf = await loader.loadAsync(`${base}${file}`);
+    gltf = await loader.loadAsync(`${base}${file}`, onProgress);
     onStatus(`Blender-Szene geladen: ${file}`);
   } catch (err) {
     console.warn('[blender] Szene nicht geladen, bleibe beim gecodeten Modell', err);
@@ -310,6 +310,9 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {} } = {
     for (const m of mats) {
       (FIX[m.name] ?? (m.name.startsWith('needle') ? FIX.needle : null))?.(m);
       if (m.map) m.map.anisotropy = lite ? 1 : 4;
+      // Echtes Glas (Transmission) lässt three.js die ganze Szene ein zweites Mal zeichnen: halbe Bildrate
+      // für zwei Handy-Scheiben und Kameralinsen. Ein dünner, spiegelnder Film sieht fast gleich aus.
+      if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = 0.18; m.depthWrite = false; m.roughness = Math.min(m.roughness, 0.08); }
     }
   });
   // Dünne Nadeln und Haare: keine Schatten (spart viel, sieht gleich aus)

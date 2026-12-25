@@ -78,8 +78,9 @@ Sicherheit: Zugangsdaten nur in `.env` bzw. Coolify (nicht im Repo), Prepared St
 - [x] Alle Skizzenbücher neu gescannt, automatisch zugeschnitten, 3 Bücher (Doppelseiten wie im Original) – 21.12.2026
 - [x] iOS im iPhone und macOS-Überarbeitung nach Apple HIG, keine Sackgassen – 21.12.2026
 - [x] Quest «Wo ist Hope?» (Handy → Katze → Visitenkarte → Terminal) – 21.12.2026
+- [x] Quest neu als Schnitzeljagd: Hope verschwindet → Mira → Licht aus → Skizzenbuch → «Wo ist?» → Beweisfoto – 22.12.2026
 - [x] Gästebuch: Notizblock zum Zeichnen, Pinnwand, Freigabe über `/admin.html` – 21.12.2026
-- [ ] Inhalte statt Platzhalter: Visitenkarte, Reels, Foto von Hope, Jahre im CV, Belohnung der Quest
+- [ ] Inhalte statt Platzhalter: Visitenkarte, Reels, Foto von Hope, Jahre im CV
 - [ ] `ADMIN_TOKEN` in Coolify setzen, Tabelle `notes` nach dem ersten Deploy prüfen
 - [ ] Test auf echtem iPhone (`?debug`) und in Firefox/Android
 - [ ] Moodle «Abgabe Projektarbeit» aktiv abgeben
