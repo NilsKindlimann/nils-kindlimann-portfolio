@@ -106,10 +106,10 @@ const APP_VIEWS = {
           ${r.src ? `<video class="reel-video" data-src="${BASE}${r.src}" muted loop playsinline preload="none" poster="${BASE}${r.poster}"></video>` : ''}
           <div class="reel-shade"></div>
           <div class="reel-side">
-            <button type="button" class="reel-btn" data-like aria-label="Gefällt mir"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.6 13.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 7.4 6.7z"/></svg><span>${120 + i * 37}</span></button>
+            <button type="button" class="reel-btn" data-like aria-label="Gefällt mir" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.6 13.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 7.4 6.7z"/></svg></button>
             ${r.src ? '<button type="button" class="reel-btn" data-sound aria-label="Ton an/aus"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke-width="1.8"/></svg></button>' : ''}
           </div>
-          <div class="reel-cap"><b>@nk_st_dios</b><p>${esc(r.title)}</p><small>${esc(r.tag)}${r.src ? '' : ' · Video folgt'}</small></div>
+          <div class="reel-cap"><b>@nk_st_dios</b><p>${esc(r.title)}</p><small>${esc(r.tag)}</small></div>
           <div class="reel-heart" aria-hidden="true"></div>
         </article>`).join('')}
     </div>
@@ -142,13 +142,11 @@ const APP_VIEWS = {
   },
   github: () => `${navBar('GitHub', { dark: true })}
     <div class="ios-scroll gh">
-      <div class="gh-me"><span class="gh-av">NK</span><div><b>NilsKindlimann</b><small>Media Engineer · Zürich</small></div></div>
+      <div class="gh-me"><span class="gh-av">NK</span><div><b>NilsKindlimann</b><small>${esc(CV.role)} · ${esc(CV.place)}</small></div></div>
       ${[
-        ['nils-kindlimann-portfolio', 'Dieses Portfolio: three.js, Blender, Node.js + PostgreSQL.', 'JavaScript', '#f1e05a'],
-        ['gefunden-game', '3D-Browsergame «Gefunden!» aus Visualisieren V.', 'JavaScript', '#f1e05a'],
-      ].map(([n, d, l, c]) => `<div class="gh-repo"><b>📦 ${n}</b><p>${d}</p><small><i style="background:${c}"></i>${l} · Public</small></div>`).join('')}
-      <div class="gh-graph" aria-label="Beitragsgrafik">${Array.from({ length: 7 * 22 }, (_, i) => `<i style="opacity:${[0.12, 0.3, 0.55, 0.85, 1][(i * 7 + (i >> 3)) % 5]}"></i>`).join('')}</div>
-      <p class="gh-note">Commits seit dem Kick-off im Dezember 2026</p>
+        ['nils-kindlimann-portfolio', 'Dieses Portfolio: three.js, Blender, Node.js + PostgreSQL.', 'JavaScript', '#f1e05a', 'Public'],
+        ['gefunden-game', '3D-Browsergame «Gefunden!» aus Visualisieren V.', 'JavaScript', '#f1e05a', 'Private'],
+      ].map(([n, d, l, c, vis]) => `<div class="gh-repo"><b>📦 ${n}</b><p>${d}</p><small><i style="background:${c}"></i>${l} · ${vis}</small></div>`).join('')}
     </div>`,
   photos: () => `${navBar('Skizzen')}
     <div class="ios-scroll ph"><h1 class="ios-large">Skizzen</h1><p class="ios-sub">${SKETCHES.length} Seiten · ${SKETCH_BOOKS.length} Skizzenbücher</p>
@@ -196,7 +194,7 @@ const APP_VIEWS = {
     <div class="ios-scroll st"><h1 class="ios-large">Info</h1>
       <div class="ios-group">${[
         ['Name', 'iPhone von Nils'], ['Softwareversion', 'PortfolioOS 26.12'], ['Modell', 'three.js r187'],
-        ['Szene', 'Blender, gebacken'], ['Backend', 'Node.js + PostgreSQL'], ['Katzenfell', '36 Schalen'], ['Kaffee heute', '3 Tassen'],
+        ['Szene', 'Blender, gebacken'], ['Backend', 'Node.js + PostgreSQL'], ['Katzenfell', '36 Schalen'],
       ].map(([k, v]) => `<div class="st-row"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
       <div class="ios-group"><div class="st-row"><span>Dunkelmodus</span><label class="ios-switch"><input type="checkbox" data-dark><i></i></label></div></div>
       <p class="ios-sub">Gebaut im Modul Interaktive Medien V, FHGR.</p></div>`,
@@ -462,15 +460,14 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         const b = reel.querySelector('[data-like]');
         if (b.classList.contains('on')) return;
         b.classList.add('on');
-        const n = b.querySelector('span');
-        n.textContent = Number(n.textContent) + 1;
+        b.setAttribute('aria-pressed', 'true');
       };
       box.addEventListener('click', (e) => {
         const reel = e.target.closest('.reel');
         if (!reel) return;
         if (e.target.closest('[data-like]')) {
           const b = e.target.closest('[data-like]');
-          if (b.classList.contains('on')) { b.classList.remove('on'); const n = b.querySelector('span'); n.textContent = Number(n.textContent) - 1; } else like(reel);
+          if (b.classList.contains('on')) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } else like(reel);
           return;
         }
         if (e.target.closest('[data-sound]')) {

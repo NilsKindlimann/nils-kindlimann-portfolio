@@ -2,6 +2,14 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 26.12.2026 – Quest und Audit-Fixes live, erfundene Angaben entfernt
+- **Live:** Quest «Wo ist Hope?» und die neun Audit-Fixes gemergt (#46) und ausgerollt; Favicon, 404 und API-Endpunkte auf nkstudios.ch geprüft.
+- **Nur noch belegbare Angaben:** Like-Zahlen der Reels und die GitHub-Beitragsgrafik waren per Formel erzeugt, das Herz ist jetzt ein reiner Schalter (mit `aria-pressed`). `gefunden-game` stand als «Public» da, ist aber nicht öffentlich. Kaffee-Zähler gestrichen.
+- **Einheitlich:** Rolle und Ort kommen in der GitHub-App aus `CV`, die gezeichnete Visitenkarte nennt Wald (ZH) statt Zürich. Stationen ohne Jahr lassen im Lebenslauf keine leere Spalte mehr.
+- **Aufgeräumt:** Code der alten Quest auf der Visitenkarte entfernt.
+- **Fehler behoben:** Beim Überfahren der Knöpfe unten klebte das Namensschild des Objekts oben links über dem Namen.
+- KI-Einsatz: Umsetzung mit Claude Code, Entscheide von Nils.
+
 ## 23.12.2026 – Fehler aus dem eigenen Audit behoben
 Am 23.12. die Live-Seite wie ein Fremder geprüft (Tastatur, schmales Fenster, Netz weg) und neun Punkte notiert. Alle behoben:
 - **Kontakt-Chat blieb nach einem Netzfehler tot:** Der Ablauf setzte sich bei jedem Fehler auf «fertig». Jetzt bleibt die Nachricht erhalten; ein «nochmal» holt eine neue Rechenaufgabe (jede gilt nur einmal) und schickt erneut. Geprüft mit einem `fetch`, das erst scheitert und dann antwortet.

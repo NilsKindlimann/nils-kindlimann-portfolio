@@ -765,10 +765,9 @@ export function card() {
   face.rotation.x = -Math.PI / 2;
   face.position.y = 0.0016;
   // Rückseite (sieht man beim Drehen). Wird bei jeder Änderung ganz neu gezeichnet:
-  // gezeichnete Karte → eigenes back.png (sobald geladen) → Quest-Code obendrauf
+  // gezeichnete Karte → eigenes back.png (sobald geladen)
   const { ctx: bctx, tex: btex } = canvasTex(...CARD_PX);
   let backImg = null;
-  let questCode = null;
   function drawBack() {
     bctx.save();
     bctx.setTransform(3, 0, 0, 3, 0, 0); // gezeichnet wird in 340 × 220
@@ -780,27 +779,8 @@ export function card() {
     bctx.fillText('NK', 170, 118);
     bctx.fillStyle = '#c9bfb2';
     bctx.font = '18px system-ui, sans-serif';
-    bctx.fillText('nkstudios.ch · Zürich', 170, 168);
+    bctx.fillText('nkstudios.ch · Wald (ZH)', 170, 168);
     if (backImg) bctx.drawImage(backImg, 0, 0, 340, 220);
-    if (questCode) {
-      // Quest «Wo ist Hope?»: aufgeklebter Zettel unten rechts, leicht schräg, mit Hand geschrieben.
-      // Eigenes helles Papier, damit er auf jedem back.png lesbar bleibt.
-      bctx.translate(246, 172);
-      bctx.rotate(-0.07);
-      bctx.shadowColor = 'rgba(0,0,0,0.35)';
-      bctx.shadowBlur = 4;
-      bctx.shadowOffsetY = 1.5;
-      bctx.fillStyle = '#fff3b0';
-      bctx.fillRect(-84, -30, 168, 60);
-      bctx.shadowColor = 'transparent';
-      bctx.textAlign = 'center';
-      bctx.fillStyle = '#6b5a3a';
-      bctx.font = 'italic 14px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
-      bctx.fillText('Geheimprojekt:', 0, -9);
-      bctx.fillStyle = '#c0392b';
-      bctx.font = '700 26px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
-      bctx.fillText(questCode, 0, 18);
-    }
     bctx.restore();
     btex.needsUpdate = true;
   }
@@ -808,14 +788,6 @@ export function card() {
   const img = new Image();
   img.onload = () => { backImg = img; drawBack(); };
   img.src = import.meta.env.BASE_URL + CARD_ART.back; // fehlt die Datei, bleibt die gezeichnete Karte
-  /** Quest-Code hinten auf die Karte schreiben (null = wieder entfernen) */
-  const setQuestCode = (code) => {
-    if ((code || null) === questCode) return;
-    questCode = code || null;
-    drawBack();
-  };
-  g.userData.setQuestCode = setQuestCode;
-  c.userData.setQuestCode = setQuestCode;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: btex, roughness: 0.9 }));
   back.rotation.set(Math.PI / 2, 0, Math.PI); // nach dem Drehen um die Längsachse richtig herum lesbar
   back.position.y = -0.0002;

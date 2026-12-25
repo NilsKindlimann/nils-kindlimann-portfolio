@@ -53,7 +53,7 @@ const DEADLINE = new Date(2027, 0, 8); // Abgabe IM5
 // ---------- Inhalte der Fenster ----------
 function cvHtml() {
   const row = (e) => `
-    <div class="cv-row"><span class="cv-when">${esc(e.when || '')}</span>
+    <div class="cv-row${e.when ? '' : ' no-when'}">${e.when ? `<span class="cv-when">${esc(e.when)}</span>` : ''}
       <div><strong>${esc(e.what)}</strong><span>${e.url ? `<a href="${e.url}" target="_blank" rel="noopener">${esc(e.where)}</a>` : esc(e.where)}</span></div></div>`;
   return `
     <div class="pv-scroll"><article class="paper">
@@ -120,7 +120,7 @@ const planHtml = () => `
   </article></div>`;
 const aboutHtml = () => `
   <div class="ab"><div class="ab-logo">NK</div><h2>MacBook von Nils</h2><p>PortfolioOS 26.12</p>
-    <dl>${[['Chip', 'three.js r187 (WebGL)'], ['Speicher', '6.8 MB Szene am Handy, 11 MB am Desktop'], ['Grafik', 'Blender, gebackene Verschattung'], ['Backend', 'Node.js + PostgreSQL'], ['Seriennummer', 'IM5-HS26'], ['Kaffee', 'genug']].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    <dl>${[['Chip', 'three.js r187 (WebGL)'], ['Speicher', '6.8 MB Szene am Handy, 11 MB am Desktop'], ['Grafik', 'Blender, gebackene Verschattung'], ['Backend', 'Node.js + PostgreSQL'], ['Seriennummer', 'IM5-HS26']].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     <div class="fos-btns"><button type="button" class="fos-btn" data-open="cv">Lebenslauf</button><button type="button" class="fos-btn primary" data-mac-msg>Nils schreiben</button></div></div>`;
 // Nachrichten wie am iPhone: eine Unterhaltung mit Nils, Eingabe unten
 const msgsHtml = () => `
