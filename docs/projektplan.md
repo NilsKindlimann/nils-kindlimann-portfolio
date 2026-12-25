@@ -81,14 +81,15 @@ Sicherheit: Zugangsdaten nur in `.env` bzw. Coolify (nicht im Repo), Prepared St
 - [x] Quest neu als Schnitzeljagd: Hope verschwindet → Mira → Licht aus → Skizzenbuch → «Wo ist?» → Beweisfoto – 22.12.2026
 - [x] Gästebuch: Notizblock zum Zeichnen, Pinnwand, Freigabe über `/admin.html` – 21.12.2026
 - [ ] Inhalte statt Platzhalter: Visitenkarte, Reels, Foto von Hope, Jahre im CV
-- [ ] `ADMIN_TOKEN` in Coolify setzen, Tabelle `notes` nach dem ersten Deploy prüfen
+- [x] `ADMIN_TOKEN` in Coolify gesetzt, Tabelle `notes` nach dem Deploy geprüft – 22.12.2026
+- [x] Audit-Fehler behoben, Quest live – 26.12.2026
 - [ ] Test auf echtem iPhone (`?debug`) und in Firefox/Android
 - [ ] Moodle «Abgabe Projektarbeit» aktiv abgeben
 
 **Gestrichen** (bewusst, Stand 21.12.2026): GitHub-API-Feed auf dem Monitor, Admin-Seite zum Pflegen der Inhalte (gebaut wurde nur die Freigabe fürs Gästebuch), Galerie aus der Datenbank, vCard- und CV-PDF-Download. Grund: Die Zeit ging in Blender-Szene, Handy-Leistung und Interaktion; das Technik-Raster ist mit Open-Meteo (API) und Node + PostgreSQL (DB) auch ohne diese Punkte erfüllt.
 
-## Stand (21.12.2026)
-M0–M3 erledigt, M4 grösstenteils (Feinschliff, Quest, Gästebuch). Feature-Freeze 02.01.2027, danach nur noch Fehler, Inhalte und Tests auf echten Geräten. Die Seite ist seit 12.12. live und wird nach jedem Merge neu ausgeliefert. Ziel: fertig vor dem 04.01.2027 (Abschluss Major Media Applications II), Abgabe spätestens 08.01.
+## Stand (26.12.2026)
+M0–M3 erledigt, M4 bis auf Inhalte und Gerätetest. Ab jetzt keine neuen Funktionen, nur noch Inhalte, Fehler und Doku. Eigenes Ziel: Abgabe am So 27.12.2026, offizielle Frist bleibt Fr 08.01.2027. Die Seite ist seit 12.12. live; nach jedem Merge wird das neue Image in Coolify ausgerollt.
 
 ## Entscheid Licht (M2)
 Tisch ohne Objekte backen, jedes Objekt mit eigenem gebackenem Schatten. Kein vollständiger Licht-Bake der Szene: Lampe (an/aus) und Tageslicht aus dem Wetter-Fenster bleiben dynamische Lichter, sonst passen sie nicht mehr zusammen.

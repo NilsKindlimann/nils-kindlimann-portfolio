@@ -190,7 +190,7 @@ for (const obj of interactive) {
   b.dataset.id = id;
   b.addEventListener('click', () => activate(obj));
   // in der Nahansicht nicht hervorheben (sonst leuchtet z. B. der MacBook-Bildschirm unter dem HTML wieder auf)
-  b.addEventListener('mouseenter', () => { if (!focused) setHover(obj); });
+  b.addEventListener('mouseenter', () => { if (!focused) { setHover(obj); label.classList.remove('show'); } }); // der Name steht schon auf dem Knopf
   b.addEventListener('mouseleave', () => { if (!focused) setHover(null); });
   nav.append(b);
 }
@@ -658,7 +658,6 @@ quest.on((m) => {
   questNag.t = 0;
   questNag.n = 0;
   // Zustand: gilt immer, auch beim Laden ('restore') und Zurücksetzen
-  objects.card.getObjectByName('card')?.userData.setQuestCode?.(null); // alte Quest: kein Code mehr auf der Karte
   if (running(stage) && hope.state === 'home') hope.hide();
   const live = reason !== 'restore' && reason !== 'debug' && reason !== 'reset';
   // Schluss: erst zurück am Tisch springt Hope heim (sonst passiert alles hinter dem iPhone)
