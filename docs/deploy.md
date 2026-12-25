@@ -31,7 +31,7 @@ services:
 
 (Die Healthchecks stehen in Coolify unter *Edit Compose File*.) Domains: `https://nkstudios.ch`, `https://www.nkstudios.ch`, Port 3000. Das GHCR-Paket ist öffentlich, weil das Repo öffentlich ist.
 
-**Deploy:** In Coolify *Redeploy* holt das neueste `:latest`-Image. Für automatische Deploys bei jedem Merge braucht es in Coolify *Settings → API access* und einen Token mit Recht *deploy*; dann im Repo die Secrets `COOLIFY_WEBHOOK` (`https://coolify.add-use.ch/api/v1/deploy?uuid=<service-uuid>`) und `COOLIFY_TOKEN` setzen.
+**Deploy:** Nach dem Merge warten, bis GitHub Actions (*Deploy*) grün ist, dann in Coolify beim Service **portfolio** *Restart ▾ → Restart (pull latest)*. Das holt das neueste `:latest`-Image (zuletzt so ausgerollt am 22.12.2026). Für automatische Deploys bei jedem Merge braucht es in Coolify *Settings → API access* und einen Token mit Recht *deploy*; dann im Repo die Secrets `COOLIFY_WEBHOOK` (`https://coolify.add-use.ch/api/v1/deploy?uuid=<service-uuid>`) und `COOLIFY_TOKEN` setzen.
 
 ## DNS bei Hostpoint (umgestellt am 12.12.2026)
 
@@ -47,6 +47,13 @@ curl -H "Authorization: Bearer $ADMIN_TOKEN" https://nkstudios.ch/api/messages
 ```
 
 Oder direkt in der Datenbank über Coolify (*Service portfolio → Terminal → db*, `psql -U $POSTGRES_USER portfolio`): `SELECT * FROM messages ORDER BY created_at DESC;`
+
+## Gästebuch freigeben
+
+`ADMIN_TOKEN` kommt aus Coolifys `SERVICE_PASSWORD_64_ADMIN` (in der Compose-Datei verdrahtet, *Environment Variables* → anzeigen). Wert in den Passwortmanager, nie ins Repo.
+
+- `https://nkstudios.ch/admin.html` öffnen, Token eingeben (bleibt nur im Tab, `sessionStorage`), Notizen freigeben, ablehnen oder löschen.
+- Schnelltest nach einem Deploy: `https://nkstudios.ch/api/notes` liefert `[]` oder eine Liste → Tabelle `notes` existiert.
 
 ## Rollback
 
