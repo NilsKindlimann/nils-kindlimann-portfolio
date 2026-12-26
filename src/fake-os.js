@@ -132,7 +132,7 @@ const codeHtml = () => `
 
 // Finder: Ordner in der Seitenleiste. Projekte öffnen eine Übersicht (Quick Look) mit Bild und Text.
 const PROJECTS = [
-  ...SITES.filter((s) => s.url).map((s) => ({ name: `${s.title}.webloc`, icon: 'web', title: s.title, text: `${s.sub}. Läuft live auf dem Monitor.`, img: s.img, url: s.url, go: 'monitor' })),
+  ...SITES.filter((s) => s.url).map((s) => ({ name: `${s.title}.webloc`, icon: 'web', title: s.title, text: `${s.sub}. ${s.embed === false ? 'Als Bild' : 'Läuft live'} auf dem Monitor.`, img: s.img, url: s.url, go: 'monitor' })),
   ...VIDEOS.map((v) => ({ name: `${v.title}.mp4`, icon: 'film', title: v.title, text: `${v.tag}. ${v.text}`, img: v.img, url: v.url, go: 'monitor' })),
 ];
 // Papierkorb: kleine Geschichten statt leerer Ordner
