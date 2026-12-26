@@ -29,6 +29,7 @@ import { createChat } from './chat.js';
 import { track, settle, loaderDone, loaderOff } from './loader.js';
 import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER } from './layout.js';
+import { createPageDrag } from './page-drag.js';
 import { SECTIONS, SKETCH_BOOKS, CV, LINKS } from './content.js';
 import { createGuestbook } from './models/notes.js';
 import './notes.css';
@@ -350,8 +351,10 @@ function monitorCursor(e, clickable) {
 }
 
 canvas.addEventListener('pointermove', (e) => {
-  if (guestbook.drawing) return; // beim Zeichnen bleibt die Kamera ruhig
-  rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+  if (pageDrag.busy && ghint.key) ghint.hide(); // kein Hinweis über der gehaltenen Seite
+  if (guestbook.drawing || pageDrag.busy) return; // beim Zeichnen und Blättern bleibt die Kamera ruhig
+  // Touch im Skizzenbuch: der Finger blättert, das Buch bleibt in der Bildmitte
+  if (e.pointerType === 'mouse' || focused !== objects.sketchbook) rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
   // Nahansicht Monitor: Karten unter der Maus durchstöbern, Hand über Anklickbarem
   if (e.pointerType === 'mouse' && focused === objects.monitor && !drag) {
     monitorCursor(e, (uv) => objects.monitor.userData.hover(uv.x, uv.y));
@@ -413,11 +416,12 @@ function deepTap(x, y) {
   }
   return false;
 }
-function flipPage(dir) {
+function flipPage(dir) { turnPage(() => objects.sketchbook.userData.page(dir)); }
+function turnPage(turn) {
   hintTouched('sketchbook');
   const sb = objects.sketchbook;
   const before = sb.userData.pageInfo();
-  sb.userData.page(dir);
+  turn();
   const now = sb.userData.pageInfo();
   updateSub();
   if (now.key === before.key) return;
@@ -427,14 +431,17 @@ function flipPage(dir) {
   setTimeout(() => sketchHint(now), now.book !== before.book ? 1600 : 700);
 }
 // Quest: Doppelseite mit Hopes Anhänger (content.js, clue: true) gesehen
+const onCluePage = (info) => !!SKETCH_BOOKS[info.book]?.spreads[info.step]?.clue;
 function checkClue(info = objects.sketchbook.userData.pageInfo()) {
-  if (!vanish.pending && SKETCH_BOOKS[info.book]?.spreads[info.step]?.clue) quest.emit('clue'); // erst, wenn Mira geschrieben hat
+  if (!vanish.pending && onCluePage(info)) quest.emit('clue'); // erst, wenn Mira geschrieben hat
 }
 // Nach dem Blättern zeigt das System die nächste Wischgeste (jede Art einmal):
 // «nächste Doppelseite» und am Ende eines Buchs «nächstes Buch»
 const sketchHintsShown = new Set();
 function sketchHint(info) {
-  if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next)) return;
+  if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next) || pageDrag.busy) return;
+  // Wurde inzwischen weitergeblättert, meldet sich die neue Seite selbst. Hopes Seite bleibt frei: dort steht der Hinweistext.
+  if (info.key !== objects.sketchbook.userData.pageInfo().key || onCluePage(info)) return;
   sketchHintsShown.add(info.next);
   const label = info.next === 'book' ? `${touchWord}: nächstes Buch` : `${touchWord}: nächste Doppelseite`;
   ghint.show('sketch-next', 'swipe', label, atScreen(0.5, 0.76));
@@ -762,7 +769,7 @@ function onSwipeStart(e) {
   swipe = { x: e.clientX, y: e.clientY, t: performance.now(), onCanvas: e.currentTarget === canvas };
 }
 function onSwipeEnd(e) {
-  if (!swipe || drag) { swipe = null; return; }
+  if (!swipe || drag || pageDrag.claimed) { swipe = null; return; }
   const dx = e.clientX - swipe.x;
   const dy = e.clientY - swipe.y;
   const fast = performance.now() - swipe.t < 600;
@@ -777,15 +784,14 @@ function onSwipeEnd(e) {
     setTimeout(() => { swiped = false; }, 0);
     return back();
   }
-  if (!fast || Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-  // Im offenen Skizzenbuch blättert Wischen die Seiten (auch am Desktop mit der Maus)
-  if (focused === objects.sketchbook && onCanvas) {
-    swiped = true;
-    setTimeout(() => { swiped = false; }, 0);
-    return flipPage(dx < 0 ? 1 : -1);
-  }
   // Handy: kein Wischen zwischen Objekten mehr – zurück zum Tisch und den nächsten antippen
 }
+// Im offenen Skizzenbuch folgt die Seite dem Finger (auch am Desktop mit der Maus)
+const pageDrag = createPageDrag({
+  canvas, camera, book: objects.sketchbook.userData, turn: turnPage,
+  active: () => focused === objects.sketchbook && !drag,
+  onDragged: () => { swiped = true; setTimeout(() => { swiped = false; }, 0); hintTouched('sketchbook'); },
+});
 canvas.addEventListener('pointerdown', onSwipeStart);
 canvas.addEventListener('pointerup', onSwipeEnd);
 
@@ -822,7 +828,8 @@ function updateSub() {
   let sub = '';
   if (focused === objects.sketchbook) {
     const { label, n, book, books } = objects.sketchbook.userData.pageInfo();
-    sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${label} / ${n}`;
+    const pages = isMobileLayout() ? label.replace(/^Seiten? /, 'S. ') : `${label} / ${n}`; // Handy: schmale Leiste
+    sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${pages}`;
   } else if (focused === objects.phone) sub = 'Wischen und Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
@@ -881,7 +888,9 @@ async function activate(obj) {
   if (id === 'cat') return obj.userData.pet();
   if (focused === obj) return id === 'card' ? spin.flip() : undefined; // Antippen oder Enter wendet die Karte
   stopPulse();
+  pageDrag.drop();
   focused = obj;
+  if (id === 'sketchbook' && !canHover) rig.setParallax(0, 0); // Rest vom Antippen löschen
   histEnter(id);
   guestbook.setFocus(id);
   quest.emit('open', { id }); // erst nach focused: öffnet man gerade das Handy, braucht es keinen Hinweis
@@ -908,6 +917,7 @@ async function activate(obj) {
 
 async function back() {
   if (!focused) return;
+  pageDrag.drop();
   focused = null;
   histLeave();
   guestbook.setFocus(null);
@@ -932,6 +942,8 @@ addEventListener('keydown', (e) => {
   // Beim Tippen im Kontaktformular keine Tastenkürzel (Escape schliesst dort nur den Dialog)
   if ($('#contact').open || e.target.closest?.('input, textarea')) return;
   if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
+  if (pageDrag.busy) { if (e.key.startsWith('Page')) e.preventDefault(); return; } // Seite ist gerade in der Hand
+  if (focused === objects.sketchbook && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); flipPage(e.key === 'PageDown' ? 1 : -1); }
   if (e.key === 'ArrowRight') step(1);
   if (e.key === 'ArrowLeft') step(-1);
 });
