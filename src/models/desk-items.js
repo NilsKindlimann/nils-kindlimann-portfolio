@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr, wrapText } from './util.js';
 import { SITES, VIDEOS, TOOLS, PROFILE, CV } from '../content.js';
+import { createArcade } from '../games/arcade.js';
 
 const alu = () => std('#b9bcc2', { metalness: 0.55, roughness: 0.35 });
 
@@ -350,6 +351,7 @@ export function monitor() {
     ctx.fillRect(0, y0, W, ph);
     if (site.kind === 'newtab') drawNewTab(y0, ph);
     else if (site.kind === 'watch') drawWatch(y0, ph);
+    else if (site.kind === 'arcade') { /* eigene Fläche davor, siehe src/games/arcade.js */ }
     else if (ready(img)) cover(img, 0, y0, W, ph, true);
     else {
       ctx.fillStyle = '#f1f3f4';
@@ -423,7 +425,8 @@ export function monitor() {
       // Adressleiste: laufendes Video schliessen, sonst Seite in neuem Browser-Tab öffnen
       if (playing >= 0) stop();
       else if (site?.url) hooks().onAction?.('link', site.url);
-    } else if (!site || site.kind === 'watch') {
+    } else if (site?.kind === 'arcade') arcade.tap(x, y - TAB_H - BAR_H);
+    else if (!site || site.kind === 'watch') {
       idle = 0;
       hitAt(u, v)?.act();
     } else if (site.url) hooks().onAction?.('link', site.url);
@@ -438,8 +441,9 @@ export function monitor() {
       plusHover = !!t?.plus;
       draw();
     }
-    if (y < TAB_H + 8) return !!t;
     const site = siteOf();
+    if (site?.kind === 'arcade') return y > TAB_H + BAR_H ? arcade.hover(u * W, y - TAB_H - BAR_H) : arcade.hover(null) || !!t;
+    if (y < TAB_H + 8) return !!t;
     if (site && site.kind !== 'watch') return y > TAB_H + BAR_H;
     const h = hitAt(u, v);
     if (h?.card !== undefined) {
@@ -450,10 +454,13 @@ export function monitor() {
   };
   // Fläche der Seite (unter Tab- und Adressleiste) in Koordinaten der Bildschirm-Plane, für das Live-iframe
   g.userData.pageRect = { half: 0.965 / 2, top: 0.545 / 2 - (0.545 * (TAB_H + BAR_H)) / H, bottom: -0.545 / 2 };
+  const arcade = createArcade(screen, g.userData.pageRect, () => hooks().onChange?.());
+  g.userData.arcade = arcade;
   g.userData.nextTab = () => setTab((active + 1) % tabs.length);
   g.userData.tabInfo = () => {
     const site = siteOf();
     if (!site) return { ...NEW_TAB, hint: 'Neuer Tab · Lesezeichen' };
+    if (site.kind === 'arcade') return { ...site, hint: arcade.hint };
     if (site.kind === 'watch' && playing >= 0) {
       const v = VIDEOS[playing];
       return { ...site, hint: `▶ ${v.title}`, url: `https://www.youtube-nocookie.com/embed/${v.yt}?autoplay=1&rel=0&playsinline=1` };
@@ -473,12 +480,13 @@ export function monitor() {
   g.userData.tick = (dt, t, s) => {
     // Video-Ansicht blättert von selbst durch die Projekte, solange niemand etwas wählt
     if (!s.focused) stop();
+    arcade.tick(dt, siteOf()?.kind === 'arcade', s.focused);
     if (siteOf()?.kind === 'watch' && playing < 0) {
       idle += dt;
       step += dt;
       if (step > 3.5 && idle > 8) { step = 0; setFeatured((featured + 1) % VIDEOS.length); }
     }
-    if (s.focused) { timer = 0; return; }
+    if (s.focused || (arcade.held && siteOf()?.kind === 'arcade')) { timer = 0; return; } // angefangenes Spiel bleibt stehen
     // Ohne Fokus: waren alle Seiten zu, kommen die Start-Tabs zurück (die Übersicht zeigt nicht nur «Neuer Tab»)
     if (!tabs.some((t) => t != null)) { tabs = SITES.map((_, i) => i); active = 0; changed(); }
     timer += dt;

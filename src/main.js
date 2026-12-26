@@ -15,6 +15,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene } from './scene.js';
 import { focusInfo } from './objects.js';
 import { createScreenCursor } from './screen-cursor.js';
+import { createArcadeInput } from './games/input.js';
 import { installCursors } from './cursor-art.js';
 import { loadModels } from './models/gltf.js';
 import { loadBlenderScene } from './models/blender-scene.js';
@@ -419,11 +420,21 @@ function sketchHint(info) {
   setTimeout(() => { if (ghint.key === 'sketch-next') ghint.hide(); }, 3200);
 }
 $('#fb-sub').addEventListener('click', () => {
-  if (focused === objects.monitor) objects.monitor.userData.nextTab();
+  if (focused !== objects.monitor) return;
+  objects.monitor.userData.nextTab();
+  hintTouched('monitor');
+});
+$('#fb-sub').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  e.currentTarget.click();
 });
 const liveSite = createLiveSite(camera, objects.monitor);
 const monitorScreen = objects.monitor.getObjectByName('screen');
 const screenCursor = createScreenCursor(monitorScreen);
+// Spiele auf dem Monitor (src/games/): eigene Eingaben, solange der Arcade-Tab offen ist
+const { arcade } = objects.monitor.userData;
+createArcadeInput({ canvas, camera, monitor: objects.monitor, enabled: () => focused === objects.monitor && !rig.busy, onUse: () => hintTouched('monitor') });
 // Quest «Wo ist Hope?» (src/quest.js): Module melden Ereignisse, die Quest schaltet Stufen weiter
 const quest = createQuest();
 {
@@ -805,6 +816,7 @@ function updateSub() {
   $('#fb-sub').textContent = sub;
   // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
   $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
+  for (const [k, v] of [['role', 'button'], ['tabindex', '0']]) if (focused === objects.monitor) $('#fb-sub').setAttribute(k, v); else $('#fb-sub').removeAttribute(k);
   if (focused !== objects.monitor) canvas.style.cursor = '';
 }
 
@@ -1352,7 +1364,7 @@ const HINTS = {
 };
 function showHint(obj) {
   const id = obj.userData.id;
-  if (hintDone.has(id) || !HINTS[id] || focused !== obj) return;
+  if (hintDone.has(id) || !HINTS[id] || focused !== obj || (id === 'monitor' && arcade.live)) return;
   const [kind, label, anchor] = HINTS[id]();
   ghint.show(id, kind, label, anchor);
 }
@@ -1370,7 +1382,7 @@ addEventListener('pointerdown', (e) => {
 let idleT = 0;
 const nudges = new Map(); // höchstens zweimal pro Objekt: in eingebetteten Seiten sieht man Berührungen nicht
 function nudge(dt) {
-  if (canHover && !isMobileLayout()) return;
+  if ((canHover && !isMobileLayout()) || arcade.running) return;
   if (ghint.touching || !focused || rig.busy) { idleT = 0; if (ghint.key === 'nudge') ghint.hide(); return; }
   idleT += dt;
   const id = focused.userData.id;
@@ -1505,8 +1517,9 @@ renderer.setAnimationLoop(() => {
     pointer.set((lastMouse.clientX / innerWidth) * 2 - 1, -(lastMouse.clientY / innerHeight) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObject(monitorScreen, false)[0];
-    if (hit && !rig.busy) screenCursor.show(hit.uv, cursorKind);
-    else { screenCursor.hide(); canvas.style.cursor = focused ? '' : hovered ? HAND : ''; }
+    if (hit && arcade.live) cursorKind = objects.monitor.userData.hover(hit.uv.x, hit.uv.y) ? 'hand' : 'arrow'; // Knöpfe wechseln auch unter ruhender Maus
+    if (hit && !rig.busy && !arcade.hideCursor) screenCursor.show(hit.uv, cursorKind);
+    else { screenCursor.hide(); canvas.style.cursor = arcade.hideCursor ? 'none' : focused ? '' : hovered ? HAND : ''; }
   }
   fakeOs.update(dt, focused === objects.macbook);
   fakeIos.update(dt, focused === objects.phone);
