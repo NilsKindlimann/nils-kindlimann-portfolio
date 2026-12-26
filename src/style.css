@@ -44,6 +44,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 }
 .brand strong { font-size: 1.05rem; }
 .brand span { color: var(--muted); font-size: .85rem; }
+.brand span { color: #e2d8cb; } .brand { text-shadow: 0 0 10px rgba(28, 18, 10, .6); } /* lesbar auch vor der hellen Wand bei Tag */
 /* Hinweis liegt über der hellen Szene: eigener dunkler Grund, sonst ist er kaum lesbar */
 .hint { margin: 0; padding: .3rem .85rem; border-radius: 999px; color: var(--paper); font-size: .9rem; background: rgba(27, 23, 20, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 

@@ -3,7 +3,10 @@
 // Konvention wie die anderen Objekte: Ursprung = Mitte der Unterkante, Vorderseite +Z.
 import * as THREE from 'three';
 import { daylight, nowMinutes } from './weather.js';
+import { windowUniforms, lightMask } from './models/window-life.js';
+import { DETAIL } from './models/surfaces.js';
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const W = 768;
 const H = 512;
 
@@ -243,7 +246,7 @@ export function createWindow() {
     roofs.push({ x, w, h: 22 + r() * 38, peak: r() > 0.45, lights: Array.from({ length: 3 }, () => ({ dx: r(), dy: r(), on: r() > 0.5 })) });
     x += w - 2;
   }
-  const flakes = Array.from({ length: 140 }, () => ({ x: r() * W, y: r() * H, s: 0.5 + r() }));
+  const flakes = Array.from({ length: 260 }, () => ({ x: r() * W, y: r() * H, s: 0.5 + r() }));
 
   let weather = null;
   let time = 0;
@@ -252,6 +255,7 @@ export function createWindow() {
   // aktuelles Fotopaar (Tag/Nacht); null = gezeichneter Ausblick als Rückfall
   let photo = null;
   let photoFor = '';
+  const life = DETAIL ? windowUniforms() : null; // Stadtlichter, Tropfen, Schnee am Rand (models/window-life.js)
   function pickPhoto() {
     const key = photoKey(weather?.state);
     if (key === photoFor) return;
@@ -263,22 +267,23 @@ export function createWindow() {
       .then(([day, night]) => {
         if (photoFor !== key) return;
         photo = day && night ? { day, night } : null;
+        if (life && photo) { life.uLights.value.dispose(); life.uLights.value = lightMask(night, cover); }
         draw();
       });
   }
   // Bild füllt die Fläche (wie CSS object-fit: cover), Ausschnitt etwas oberhalb der Mitte (Türme)
-  function cover(img) {
-    const k = Math.max(W / img.width, H / img.height);
+  function cover(c, img, cw = W, ch = H) {
+    const k = Math.max(cw / img.width, ch / img.height);
     const w = img.width * k;
     const h = img.height * k;
-    ctx.drawImage(img, (W - w) / 2, (H - h) * 0.4, w, h);
+    c.drawImage(img, (cw - w) / 2, (ch - h) * 0.4, w, h);
   }
   function drawPhoto(d, dusk) {
     ctx.globalAlpha = 1;
-    cover(photo.day);
+    cover(ctx, photo.day);
     // Nacht über den Tag blenden; in der Dämmerung zusätzlich warmes Licht am Horizont
     ctx.globalAlpha = Math.min(1, Math.max(0, 1 - d));
-    cover(photo.night);
+    cover(ctx, photo.night);
     ctx.globalAlpha = 1;
     if (dusk > 0.02) {
       const g = ctx.createLinearGradient(0, 0, 0, H * 0.7);
@@ -297,7 +302,7 @@ export function createWindow() {
       ctx.strokeStyle = d > 0.3 ? 'rgba(220,230,240,0.55)' : 'rgba(160,180,210,0.45)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      for (const f of flakes) {
+      for (const f of flakes.slice(0, 140)) {
         const fy = (f.y * 2 + time * 520 * f.s) % H;
         const fx = (f.x * 2 + time * 60) % W;
         ctx.moveTo(fx, fy);
@@ -306,14 +311,17 @@ export function createWindow() {
       ctx.stroke();
     }
     if (state === 'snow') {
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      // ferne Flocken klein und blass, nahe grösser; nachts nehmen sie das Dunkel der Stadt an
+      ctx.fillStyle = d > 0.3 ? '#ffffff' : '#c3cbdc';
       for (const f of flakes) {
+        ctx.globalAlpha = 0.25 + 0.4 * (f.s - 0.5);
         const fy = (f.y * 2 + time * 44 * f.s) % H;
         const fx = (f.x * 2 + Math.sin(time + f.y) * 16) % W;
         ctx.beginPath();
-        ctx.arc(fx, fy, 2.2 * f.s + 0.8, 0, Math.PI * 2);
+        ctx.arc(fx, fy, 0.5 + 1.25 * (f.s - 0.5) ** 2 + 0.35 * f.s, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
     }
     if (state === 'fog') {
       ctx.fillStyle = `rgba(200,205,210,${(photo ? 0.18 : 0.45) + d * 0.2})`;
@@ -440,6 +448,11 @@ export function createWindow() {
   let dAcc = 0;
   function update(dt) {
     time += dt;
+    if (life && weather && !calm.matches) {
+      life.uLifeT.value = time;
+      const wet = { rain: 1, storm: 1 }[weather.state] ?? 0;
+      life.uRain.value += (wet - life.uRain.value) * Math.min(1, dt * 0.8); // Scheibe wird langsam nass und trocknet wieder
+    }
     dAcc += dt;
     if (dAcc > 20) { dAcc = 0; drawDisplay(); }
     flash = Math.max(0, flash - dt);
@@ -455,12 +468,18 @@ export function createWindow() {
 
   function setWeather(w) {
     weather = w;
+    if (life) {
+      life.uNight.value = 1 - daylight(w);
+      life.uSnow.value = w.state === 'snow' ? 1 : 0;
+      if (calm.matches) life.uRain.value = w.state === 'rain' || w.state === 'storm' ? 1 : 0;
+    }
     pickPhoto();
     draw();
     drawDisplay();
   }
 
   setCurtain(0.5); // halb offen: Ausblick und Lichtstrahlen sind gleich sichtbar
+  g.userData.life = life;
   g.userData.update = update;
   g.userData.setWeather = setWeather;
   g.userData.setCurtain = setCurtain;
