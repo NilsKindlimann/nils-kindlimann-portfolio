@@ -408,7 +408,8 @@
 /* ---------- Schmale Variante (Handy): 600 px Arbeitsfläche, Fenster fast bildfüllend ---------- */
 .fos.compact { border-radius: 12px; --mb: 30px; }
 .compact .fos-icons { display: none; }
-.compact .fos-menu { gap: 0; padding: 0 6px; } .compact .fos-menu button { height: 24px; padding: 0 8px; } .compact .fos-right button { padding: 0 11px; } .compact .fos-menu .fos-mark { height: 18px; padding: 0 5px; }
+.compact .fos-menu { gap: 0; padding: 0 6px; } .compact .fos-menu button { height: 24px; padding: 0 8px; } .compact .fos-right button { padding: 0 11px; }
+.compact .fos-app { min-width: 0; overflow-x: clip; text-overflow: ellipsis; } /* breitere Systemschrift: nur der Programmname gibt nach */ .compact .fos-menu .fos-mark { height: 18px; padding: 0 5px; }
 /* Finger brauchen Platz: Trefferflächen über die ganze Leiste, höhere Zeilen in den Menüs */
 .compact .fos-menu button { position: relative; } .compact .fos-menu button::before, .compact .fos-app-i::before { content: ""; position: absolute; inset: -3px 0; }
 .compact .fos-menu .fos-mark::before { inset: -6px -4px -6px -6px; } .compact .fos-app-i::before { inset: -7px -5px; }
