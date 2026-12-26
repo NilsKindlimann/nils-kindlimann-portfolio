@@ -62,7 +62,7 @@ export function createCardMotion({ canvas, camera, object, isFocused, isHovered,
       tilt.y.goal = (e.clientY / innerHeight - 0.5) * 0.2;
     }
     const d = state.drag;
-    if (!d) return;
+    if (!d || !isFocused()) return;
     const now = performance.now();
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
@@ -108,12 +108,14 @@ export function createCardMotion({ canvas, camera, object, isFocused, isHovered,
       const on = isFocused();
       tilt.x.step(dt);
       tilt.y.step(dt);
+      const held = on && state.drag; // zurück zum Tisch mit gedrückter Taste: Karte loslassen
       if (!on) state.intro = 1;
-      if (state.intro < 1 && !state.drag) {
+      if (!on && state.drag) w.set(0, 0, 0);
+      if (state.intro < 1 && !held) {
         state.intro = Math.min(1, state.intro + dt / 1.15);
         const e = 1 - (1 - state.intro) ** 3;
         card.quaternion.slerpQuaternions(FLAT, restPose(), e).multiply(q.setFromAxisAngle(Z, -Math.PI * 2 * e));
-      } else if (!state.drag) {
+      } else if (!held) {
         const speed = w.length();
         if (speed > 1e-3) rotateWorld(axis.copy(w).divideScalar(speed), speed * dt);
         state.free = Math.max(0, state.free - dt);
@@ -136,7 +138,7 @@ export function createCardMotion({ canvas, camera, object, isFocused, isHovered,
           w.multiplyScalar(Math.exp(-dt * (1.5 + 8.5 * grip)));
         }
       }
-      if (state.drag) state.side = facing();
+      if (held) state.side = facing();
       // Höhe: in der Nahansicht schwebt sie; beim Zurücklegen nie tiefer, als die gekippte Kante es erlaubt
       lift.goal = on ? 0.065 : isHovered() ? 0.012 : 0;
       if (calmMotion.matches) lift.snap(lift.goal); else lift.step(dt);

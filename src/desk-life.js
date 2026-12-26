@@ -431,8 +431,8 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
 
   return {
     keys: T.keyboard?.keys,
-    /** true, wenn etwas zum Antupfen unter dem Zeiger liegt */
-    over(x, y) { hover = toyAt(x, y); return !!hover; },
+    /** Ding zum Antupfen unter dem Zeiger, sonst null */
+    over(x, y) { hover = toyAt(x, y); return hover?.toy.obj ?? null; },
     click(x, y) {
       const h = toyAt(x, y);
       if (!h || !isFree()) return false;

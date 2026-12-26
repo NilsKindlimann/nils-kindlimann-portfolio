@@ -355,10 +355,15 @@ canvas.addEventListener('pointermove', (e) => {
   const toy = deskLife.over(e.clientX, e.clientY); // Tasse, Maus, Tastatur, Pflanze liegen davor
   const hit = toy ? null : pick(e.clientX, e.clientY);
   setHover(hit);
+  if (toy === objects.plant) lookAt(toy); // steht ganz am Rand: Kamera holt sie ins Bild wie die anderen Dinge
   canvas.style.cursor = hit || toy ? HAND : '';
   if (!hit && (lookAway += Math.hypot(e.movementX, e.movementY)) > 140) rig.setLook(null);
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
   monitorCursor(e);
+});
+// Finger weg: Blick wieder gerade, sonst bliebe das Objekt in der Nahansicht neben der Mitte (Neigen übernimmt weiter)
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => {
+  if (e.pointerType !== 'mouse' && isMobileLayout()) rig.setParallax(0, 0);
 });
 canvas.addEventListener('pointerleave', () => {
   setHover(null);
