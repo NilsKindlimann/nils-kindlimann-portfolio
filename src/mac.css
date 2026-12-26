@@ -7,7 +7,7 @@
   --hover: rgba(0, 0, 0, .06); --on: rgba(0, 0, 0, .1); --pick: rgba(0, 122, 255, .1); --menu: rgba(248, 246, 244, .9); --idle: #c8cbcf;
   --accent: #007aff; --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
   --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
-  --spring: cubic-bezier(.2, .8, .2, 1);
+  --spring: cubic-bezier(.2, .8, .2, 1); --mb: 26px; /* Höhe der Menüleiste */
   position: fixed; left: 0; top: 0; z-index: 5; overflow: hidden; transform-origin: 0 0;
   border-radius: 16px; /* Displayecken: nichts ragt über Glas und Rahmen (fake-os.js setzt die Fläche leicht kleiner) */
   font: 13px/1.35 var(--ui); color: var(--ink); user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased;
@@ -41,7 +41,7 @@
 
 /* ---------- Menüleiste ---------- */
 .fos-menu {
-  position: absolute; inset: 0 0 auto; height: 26px; z-index: 900; display: flex; align-items: center; gap: 4px; padding: 0 10px;
+  position: absolute; inset: 0 0 auto; height: var(--mb); z-index: 900; display: flex; align-items: center; gap: 4px; padding: 0 10px;
   background: rgba(252, 246, 240, .62); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8);
 }
 .fos.dark-mode .fos-menu { background: rgba(30, 30, 34, .62); }
@@ -60,7 +60,7 @@
 .fos.dark-mode .fos-paw[data-stage="5"] { color: #ff9f5e; }
 
 /* Menüs: Häkchen links, Taste rechts, der Eintrag mit Fokus ist blau (Maus und Tastatur) */
-.fos-dd { position: absolute; top: 29px; z-index: 950; min-width: 220px; padding: 5px; border-radius: 9px; display: grid;
+.fos-dd { position: absolute; top: calc(var(--mb) + 3px); z-index: 950; min-width: 220px; padding: 5px; border-radius: 9px; display: grid;
   background: var(--menu); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .24), inset 0 0 0 .5px rgba(255, 255, 255, .12), 0 12px 34px rgba(0, 0, 0, .32); }
 .fos-dd button { display: flex; align-items: center; min-height: 23px; padding: 2px 10px; border-radius: 5px; white-space: nowrap; outline: none !important; }
 .fos-dd button i { display: none; width: 17px; margin-left: -4px; flex: none; font-style: normal; font-size: 11px; }
@@ -157,7 +157,7 @@
 .fos-win.front { box-shadow: 0 0 0 .5px rgba(0, 0, 0, .25), 0 34px 80px rgba(0, 0, 0, .45), 0 5px 16px rgba(0, 0, 0, .3); }
 .fos-win:is(.dark, .dark-mode *)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .18); pointer-events: none; z-index: 4; }
 .fos-win[data-gone] { pointer-events: none; }
-.fos-win.zoomed { left: 0 !important; top: 26px !important; width: 100% !important; height: calc(100% - 26px - 78px) !important; border-radius: 0; }
+.fos-win.zoomed { left: 0 !important; top: var(--mb) !important; width: 100% !important; height: calc(100% - var(--mb) - 78px) !important; border-radius: 0; }
 .fos-win.glide { transition: left .46s var(--spring), top .46s var(--spring), width .46s var(--spring), height .46s var(--spring), border-radius .3s; }
 .fos-bar { position: relative; flex: none; height: 38px; display: flex; align-items: center; padding: 0 13px; background: var(--bar); border-bottom: 1px solid var(--sep); cursor: var(--cur-grab, grab); touch-action: none; }
 .fos-lights { display: flex; gap: 8px; z-index: 2; }
@@ -251,8 +251,8 @@
 .fi-view.icons { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 14px 16px; padding: 18px; }
 .fi-item { border-radius: 8px; }
 .fi-item:hover { background: var(--hover); } .fi-item:active { background: var(--pick); }
-.icons .fi-item { width: 100px; display: grid; justify-items: center; align-content: start; gap: 5px; font-size: 12px; padding: 6px 2px; }
-.icons .fi-item span { padding: 1px 4px; border-radius: 4px; text-align: center; overflow-wrap: break-word; max-width: 100%; line-height: 1.25; }
+.icons .fi-item { width: 100px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 5px; font-size: 12px; padding: 6px 2px; }
+.icons .fi-item span { padding: 1px 4px; border-radius: 4px; text-align: center; overflow-wrap: anywhere; max-width: 100%; line-height: 1.25; }
 .icons .fi-item svg { width: 58px; height: 58px; }
 .icons .fi-item .fos-tile { margin: 2px; } .icons .fi-item .fos-tile svg { width: 30px; height: 30px; }
 .icons .fi-pic { width: 82px; height: 50px; margin: 4px 0; }
@@ -406,22 +406,25 @@
 .fos-sep { width: 1px; height: 40px; margin: 0 3px 4px; flex: none; background: rgba(255, 255, 255, .35); }
 
 /* ---------- Schmale Variante (Handy): 600 px Arbeitsfläche, Fenster fast bildfüllend ---------- */
-.fos.compact { border-radius: 12px; }
+.fos.compact { border-radius: 12px; --mb: 30px; }
 .compact .fos-icons { display: none; }
-.compact .fos-menu { gap: 0; padding: 0 6px; } .compact .fos-menu button { padding: 0 7px; } .compact .fos-menu .fos-mark { padding: 0 5px; }
-.compact .fos-dd button { min-height: 27px; }
-.compact .fos-dd { max-height: calc(100% - 36px); overflow: auto; }
+.compact .fos-menu { gap: 0; padding: 0 6px; } .compact .fos-menu button { height: 24px; padding: 0 8px; } .compact .fos-right button { padding: 0 11px; } .compact .fos-menu .fos-mark { height: 18px; padding: 0 5px; }
+/* Finger brauchen Platz: Trefferflächen über die ganze Leiste, höhere Zeilen in den Menüs */
+.compact .fos-menu button { position: relative; } .compact .fos-menu button::before, .compact .fos-app-i::before { content: ""; position: absolute; inset: -3px 0; }
+.compact .fos-menu .fos-mark::before { inset: -6px -4px -6px -6px; } .compact .fos-app-i::before { inset: -7px -5px; }
+.compact .fos-dd button { min-height: 35px; }
+.compact .fos-dd { max-height: calc(100% - 40px); overflow: auto; }
 .compact .fos-dock { --icon: 42px; height: 56px; gap: 10px; padding: 0 9px 8px; border-radius: 17px; } .compact .fos-dot { bottom: -6px; } .compact .fos-sep { height: 34px; }
-.compact .fos-win.zoomed { height: calc(100% - 26px - 66px) !important; }
+.compact .fos-win.zoomed { height: calc(100% - var(--mb) - 66px) !important; }
 .compact .fos-lights { gap: 12px; } .compact .fos-lights button { width: 15px; height: 15px; } .compact .fos-lights button::before { inset: -10px -6px; }
-.compact .tb { width: 34px; height: 28px; }
+.compact .tb { width: 42px; height: 32px; }
 .compact .fos-widget { top: 40px; right: 50%; width: 420px; margin-right: -210px; padding: 10px 14px 12px; }
 .compact .tl-grid { gap: 4px 2px; } .compact .tl-grid .tl-tile { width: 42px; height: 42px; } .compact .tl-grid .tl-tile b { font-size: 18px; } .compact .tl-grid .tl-tile svg { width: 27px; height: 27px; }
 .compact .pv-scroll { padding: 14px; } .compact .paper { padding: 24px 28px 28px; }
 .compact .ed-side, .compact .ms-side, .compact .wo-side { display: none; }
-.compact .fi-side { width: 128px; } .compact .fi-nav { height: 28px; }
-.compact .list .fi-item { height: 31px; }
-.compact .fi-view.icons { gap: 8px 12px; padding: 12px; }
+.compact .fi-side { width: 128px; } .compact .fi-nav { height: 34px; }
+.compact .list .fi-item { height: 35px; }
+.compact .fi-view.icons { gap: 8px 10px; padding: 12px; } .compact .icons .fi-item { width: 94px; } .compact .icons .fi-item span { padding: 1px 0; } /* vier nebeneinander */
 .compact .fi-big { padding: 8px 16px; } .compact .fi-big .fi-pic { height: 50%; margin-bottom: 4px; } .compact .fi-big > svg { width: 70px; height: 70px; } .compact .fi-big .fos-tile { width: 64px; height: 64px; border-radius: 15px; margin-bottom: 4px; } .compact .fi-big .fos-tile svg { width: 36px; height: 36px; }
 .compact .ql:not(.tn) { flex-direction: row; } .compact .ql:not(.tn) img { width: 48%; flex: none; height: 100%; } .compact .ql:not(.tn) > div { flex: 1; align-self: center; }
 .compact .ab { padding: 8px 16px; gap: 2px; } .compact .ab dl { gap: 2px 12px; } .compact .ab-logo { width: 42px; height: 42px; border-radius: 13px; font-size: 20px; margin-bottom: 4px; } .compact .ab h2 { font-size: 17px; line-height: 1.2; } .compact .ab p { margin-bottom: 6px; } .compact .ab .fos-btns { margin-top: 9px; }

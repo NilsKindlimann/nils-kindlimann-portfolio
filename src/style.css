@@ -746,9 +746,6 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
   .ios *, .ios *::before { animation: none !important; transition: none !important; }
 }
 
-/* macOS: Menüs, Statusleiste, Ruhezustand, Finder-Ordner, Nachrichten, Übersicht (src/fake-os.js) */
-.fos-menu button { padding: 2px 7px !important; border-radius: 5px; opacity: .88; }
-.fos-menu .fos-app { font-weight: 700; opacity: 1; }
 /* Handy im Fokus: das iOS hat seinen eigenen Home-Balken, der Tisch-Hinweis würde doppeln */
 .layout-mobile.is-focused[data-focus='phone'] .swipe-home { display: none; }
 

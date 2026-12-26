@@ -586,7 +586,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     closeSpot();
     fillMenu('ctx', items);
     dd.style.left = `${Math.max(6, Math.min(x, W - dd.offsetWidth - 6))}px`;
-    dd.style.top = `${Math.max(28, Math.min(y, SH - dock.offsetHeight - dd.offsetHeight - 14))}px`;
+    dd.style.top = `${Math.max(compact ? 32 : 28, Math.min(y, SH - dock.offsetHeight - dd.offsetHeight - 14))}px`;
   }
   function closeMenu(giveBack) {
     const had = dd.contains(document.activeElement);
@@ -704,7 +704,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   const artHtml = (f, big) => (f.app ? `<i class="fos-tile" style="background:${f.app.bg}">${ICON[f.app.id]}</i>` : f.img && (big || view !== 'list') ? `<img class="fi-pic" src="${import.meta.env.BASE_URL}${f.img}" alt="" draggable="false">` : ICON[f.icon] ?? ICON.doc);
   const itemAttr = (f) => `${f.open ? ` data-open="${f.open}"` : ''}${f.quick !== undefined ? ` data-quick="${f.quick}"` : ''}${f.trash !== undefined ? ` data-trash="${f.trash}"` : ''}`;
   const kindOf = (f) => (f.app ? 'Programm' : KIND[f.icon] ?? KIND.doc);
-  const itemHtml = (f, cls) => `<button type="button" class="${cls}"${itemAttr(f)}>${artHtml(f)}<span>${cls === 'fi-item' && view === 'icons' ? esc(f.name).replace(/\.(?=\w+$)/, '<wbr>.') : esc(f.name)}</span>${view === 'list' && cls === 'fi-item' ? `<small>${kindOf(f)}</small>` : ''}</button>`;
+  const itemHtml = (f, cls) => `<button type="button" class="${cls}"${itemAttr(f)}>${artHtml(f)}<span>${cls === 'fi-item' && view === 'icons' ? esc(f.name).replace(/\.(?=\w+$)/, '<wbr>.').replace(/_/g, '_<wbr>') : esc(f.name)}</span>${view === 'list' && cls === 'fi-item' ? `<small>${kindOf(f)}</small>` : ''}</button>`;
   function showFolder(id, fromHist) {
     if (id !== folder) sel = 0;
     folder = id;
@@ -936,8 +936,9 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
       else if (!dd.hidden) closeMenu(true);
       else {
         const f = frontWin();
-        if (!f || !TRANSIENT.has(f.dataset.win)) return;
-        close(f);
+        if (typing && wins.msgs.contains(el)) el.blur(); // Chat: zuerst das Textfeld verlassen
+        else if (!f || !TRANSIENT.has(f.dataset.win)) return;
+        else close(f);
       }
       used = true;
     } else if (!dd.hidden) used = menuKey(e.key);
@@ -997,7 +998,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
       }
       moved = true;
       w.style.left = `${Math.min(Math.max(from.x + dx, 90 - from.w), W - 90)}px`;
-      w.style.top = `${Math.min(Math.max(from.y + dy, 26), floor - 38)}px`;
+      w.style.top = `${Math.min(Math.max(from.y + dy, compact ? 30 : 26), floor - 38)}px`;
       // Zeiger am Rand: Vorschau, wohin das Fenster beim Loslassen springt
       const next = compact ? '' : x < 14 ? 'l' : x > W - 14 ? 'r' : y < 20 ? 'z' : '';
       if (next === side) return;
@@ -1244,6 +1245,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
 
   let glow = null; // Leuchtkraft des 3D-Bildschirms, solange das HTML-macOS darüber liegt
   let shownFor = 0;
+  let fade = 0; // Restzeit des Ausblendens: so lange folgt die Fläche noch dem Bildschirm
   // jedes Bild aufrufen; active = MacBook ist im Fokus
   function update(dt, active) {
     shownFor = active ? shownFor + dt : 0;
@@ -1269,8 +1271,9 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
       if (show && !wins.code.hidden) replay(wins.code);
       if (!show) { if (root.contains(document.activeElement)) document.activeElement.blur(); }
     }
-    if (!show) return;
-    if (layout()) tick();
+    fade = show ? 0.4 : fade - dt;
+    if (fade <= 0) return;
+    if (show && layout()) tick();
     camera.updateMatrixWorld();
     H = homography(W, SH, screenCorners(screen, rect, camera, v));
     root.style.transform = cssMatrix(H);
