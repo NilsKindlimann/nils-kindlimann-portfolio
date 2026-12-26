@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { livelyWindow } from './window-life.js';
 import { makeSteam, addFur, addWhiskers, makeCatDynamics, makeDeepView } from './scene-fx.js';
 
 const base = import.meta.env.BASE_URL;
@@ -206,6 +207,7 @@ const ADOPT = {
     for (const c of panels) c.m.traverse((o) => { if (o.isMesh) grab.push(o); });
     if (grab.length) coded.userData.curtains = grab;
     apply(coded.userData.getCurtain());
+    livelyWindow(coded, { view, opening, tex, panels: panels.map((c, i) => ({ m: c.m, side: i === 0 ? -1 : 1 })) });
     return coded;
   },
   // Handy: Blender-Handy in die gecodete Kipp-Gruppe, damit es sich beim Antippen weiter aufrichtet

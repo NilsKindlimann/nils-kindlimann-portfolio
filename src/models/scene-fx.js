@@ -16,7 +16,7 @@ const NOISE = /* glsl */ `
 // ---------- Dampf: zwei gekreuzte Flächen mit aufsteigenden Schlieren ----------
 export function makeSteam(width = 0.1, height = 0.22) {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0.42 } },
+    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0.4 } },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -42,7 +42,7 @@ export function makeSteam(width = 0.1, height = 0.22) {
         float n = fbm(vec2(uv.x * 3.0 + wob * 2.0, uv.y * 2.4 - uTime * 0.32));
         float body = 1.0 - smoothstep(0.1, 1.0, abs(x) * (2.2 - uv.y * 1.5)); // unten schmal (Tasse), oben breiter
         float fade = smoothstep(0.0, 0.12, uv.y) * (1.0 - smoothstep(0.35, 1.0, uv.y));
-        float a = body * fade * smoothstep(0.25, 0.7, n) * uOpacity;
+        float a = body * body * fade * smoothstep(0.34, 0.74, n) * uOpacity; // Schwaden statt Säule
         gl_FragColor = vec4(vec3(1.0, 0.98, 0.95), a);
       }`,
   });

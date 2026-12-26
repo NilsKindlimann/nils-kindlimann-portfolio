@@ -30,6 +30,8 @@ import { SECTIONS, SKETCH_BOOKS, CV, LINKS } from './content.js';
 import { createGuestbook } from './models/notes.js';
 import './notes.css';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
+import { createRoomDetail } from './models/room-detail.js';
+import { gradeOutput } from './grade.js';
 
 const $ = (s) => document.querySelector(s);
 installCursors(); // eigener Mauszeiger über der ganzen Seite (nur mit Maus), schon während des Ladens
@@ -144,7 +146,7 @@ if (blender) {
   // Fenster am Handy: gleiche Höhe und Wand wie in Blender, nur weiter zur Mitte
   if (blender.layout.window) LAYOUTS.mobile.items.window = { p: [-0.42, blender.layout.window.p[1], blender.layout.window.p[2]], s: 1 };
 }
-const { objects, interactive, desk, lampLight } = buildScene(scene, models);
+const { objects, interactive, desk, lampLight } = buildScene(scene, models, { lite });
 const layouter = createLayouter(objects, desk);
 const cables = createCables(scene, objects, desk);
 if (decor) {
@@ -153,6 +155,7 @@ if (decor) {
   scene.add(decor.room, decor.desktopOnly);
   decor.attach(objects, blender.layout);
 }
+const roomDetail = createRoomDetail({ scene, objects, desk, lampLight, decor, shelfHome: blender?.layout.shelf, lite });
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
@@ -160,6 +163,7 @@ const canHover = matchMedia('(hover: hover)').matches;
 if (!canHover) createTilt((x, y) => rig.setParallax(x, y));
 let composer = null;
 let outline = null;
+let grade = null;
 if (canHover) {
   const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt);
@@ -171,7 +175,9 @@ if (canHover) {
   outline.visibleEdgeColor.set('#ffe2b0');
   outline.hiddenEdgeColor.set('#5a4630');
   composer.addPass(outline);
-  composer.addPass(new OutputPass());
+  const output = new OutputPass();
+  grade = gradeOutput(output);
+  composer.addPass(output);
 }
 // Umriss nur um sichtbare Meshes (ohne die unsichtbare Trefferbox)
 function outlineMeshes(obj) {
@@ -1516,6 +1522,8 @@ renderer.setAnimationLoop(() => {
   lookMode.update(dt);
   nudge(dt);
   ghint.update();
+  roomDetail.update(dt);
+  grade?.update(dt, !!focused);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
 });
