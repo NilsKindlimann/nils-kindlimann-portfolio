@@ -465,7 +465,7 @@ export function monitor() {
       const v = VIDEOS[playing];
       return { ...site, hint: `▶ ${v.title}`, url: `https://www.youtube-nocookie.com/embed/${v.yt}?autoplay=1&rel=0&playsinline=1` };
     }
-    return site.kind === 'watch' ? { ...site, hint: `▶ ${VIDEOS[featured].title}` } : { ...site, hint: site.title };
+    return site.kind === 'watch' ? { ...site, hint: `▶ ${VIDEOS[featured].title}` } : { ...site, hint: site.title, url: site.embed === false ? null : site.url };
   };
   // Nahansicht: der Bildschirm füllt das Bild
   g.userData.focusBox = () => {

@@ -96,9 +96,10 @@ export const CV = {
 
 // Browser-Tabs auf dem Monitor: meine zwei Agenturen (img = Screenshot in public/) und die Video-Ansicht.
 // Reihenfolge = Tabs beim Start (und Lesezeichen im neuen Tab)
+// embed: false = die Seite verbietet das Einbetten (frame-ancestors 'self'): Screenshot zeigen, ein Klick öffnet sie
 export const SITES = [
   { title: 'NK Studios · Watch', sub: 'Meine Video-Projekte', host: 'nkstudios.ch', kind: 'watch', dot: '#ff5a3c' },
-  { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
+  { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', embed: false, img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
   { title: 'Add Motion', sub: 'Motion Design & Video · Wald ZH', host: 'motion.add-use.ch', url: 'https://motion.add-use.ch', img: 'sites/addmotion.jpg', dot: '#a855f7' },
   { title: 'Arcade', sub: 'Snake und Easy Ease', host: 'arcade.local', kind: 'arcade', dot: '#ffb03c' }, // Spiele: src/games/
 ];
