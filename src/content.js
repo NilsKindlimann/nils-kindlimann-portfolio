@@ -96,10 +96,12 @@ export const CV = {
 
 // Browser-Tabs auf dem Monitor: meine zwei Agenturen (img = Screenshot in public/) und die Video-Ansicht.
 // Reihenfolge = Tabs beim Start (und Lesezeichen im neuen Tab)
+// embed: false = die Seite verbietet das Einbetten (frame-ancestors 'self'): Screenshot zeigen, ein Klick öffnet sie
 export const SITES = [
   { title: 'NK Studios · Watch', sub: 'Meine Video-Projekte', host: 'nkstudios.ch', kind: 'watch', dot: '#ff5a3c' },
-  { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
+  { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', embed: false, img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
   { title: 'Add Motion', sub: 'Motion Design & Video · Wald ZH', host: 'motion.add-use.ch', url: 'https://motion.add-use.ch', img: 'sites/addmotion.jpg', dot: '#a855f7' },
+  { title: 'Arcade', sub: 'Snake und Easy Ease', host: 'arcade.local', kind: 'arcade', dot: '#ffb03c' }, // Spiele: src/games/
 ];
 
 // Skizzenbücher: eingescannte Seiten (Scans vom 21.12.2026, zugeschnitten mit scripts/sketch-export.py → public/sketches/).
@@ -199,7 +201,7 @@ export const SECTIONS = {
     title: 'Portfolio-Arbeiten & Websites',
     teaser: 'Meine zwei Agenturen: ANK Studios und Add Motion.',
     html: `
-      <p>Die zwei Agenturen, bei denen ich mitarbeite. Die Tabs auf dem Monitor lassen sich anklicken.</p>
+      <p>Die zwei Agenturen, bei denen ich mitarbeite. Die Tabs auf dem Monitor lassen sich anklicken, im letzten warten zwei kleine Spiele.</p>
       <ul class="cards">
         ${SITES.filter((w) => w.url).map((w) => `<li><strong><a href="${w.url}" target="_blank" rel="noopener">${w.title}</a></strong><span>${w.sub} · ${w.host}</span></li>`).join('')}
         ${VIDEOS.map((v) => `<li><strong><a href="${v.url}" target="_blank" rel="noopener">${v.title}</a></strong><span>${v.tag}</span></li>`).join('')}
