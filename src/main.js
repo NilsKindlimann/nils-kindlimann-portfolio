@@ -330,7 +330,7 @@ function monitorCursor(e, clickable) {
       return hit;
     }
   }
-  if (screenCursor.visible) {
+  if (screenCursor.visible || canvas.style.cursor === 'none') {
     screenCursor.hide();
     canvas.style.cursor = focused ? '' : hovered ? HAND : '';
   }

@@ -21,6 +21,7 @@ export function createSnakeGame({ onExit, onChange }) {
   let clock = 0;
   let angle = 0;
   let born = 0; // Alter des Futters
+  let bite = null; // gefressen, aber der Kopf ist noch unterwegs dorthin: { x, y, n }
   let gulps = [];
   let bits = [];
   let record = false;
@@ -68,6 +69,7 @@ export function createSnakeGame({ onExit, onChange }) {
     t = hold = angle = born = 0;
     gulps = [];
     bits = [];
+    bite = null;
     pop.set(0);
   }
   // Vorschau im Startbild: die Schlange dreht Runden am Rand, der Titel in der Mitte bleibt frei
@@ -129,8 +131,18 @@ export function createSnakeGame({ onExit, onChange }) {
       bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: grid.cell * (0.06 + Math.random() * 0.07), life: 1, color });
     }
   }
+  // Die Regeln sind dem Bild ein Feld voraus: Wirkung erst zeigen, wenn der Kopf wirklich da ist
+  function swallow() {
+    if (!bite) return;
+    gulps.push(0);
+    if (bite.n === 1) born = 0;
+    pop.v += 7;
+    burst(bite, bite.n === 3 ? C.gold : C.soft, bite.n === 3 ? 16 : 9);
+    bite = null;
+  }
   function advance(dt) {
     t += dt;
+    if (t > interval() * 0.6) swallow();
     if (t < interval()) return;
     // Wand oder Körper voraus und noch keine Kurve gedrückt: einen Wimpernschlag warten
     if (s.danger() && !s.queue.length && (hold += dt) < GRACE) { t = interval(); return; }
@@ -138,10 +150,8 @@ export function createSnakeGame({ onExit, onChange }) {
     hold = 0;
     const r = s.step();
     if (r === 'eat' || r === 'bonus' || r === 'won') {
-      gulps.push(0);
-      born = 0;
-      pop.v += 7;
-      burst(s.cells[0], r === 'bonus' ? C.gold : C.soft, r === 'bonus' ? 16 : 9);
+      bite = { ...s.cells[0], n: r === 'bonus' ? 3 : 1 };
+      if (r === 'won') swallow();
     }
     if (r === 'dead' || r === 'won') {
       t = interval();
@@ -205,7 +215,8 @@ export function createSnakeGame({ onExit, onChange }) {
     // Futter springt mit einem kleinen Überschwinger ins Feld
     const e = clamp(born / 0.4);
     const grow = calm ? 1 : 1 + 2.4 * (e - 1) ** 3 + 1.4 * (e - 1) ** 2;
-    if (s.food) item(ctx, s.food, '#fff1e4', grow);
+    if (bite) item(ctx, bite, bite.n === 3 ? C.gold : '#fff1e4', 1);
+    if (s.food && bite?.n !== 1) item(ctx, s.food, '#fff1e4', grow);
     if (s.bonus) item(ctx, s.bonus, C.gold, 1.05, s.bonus.left / s.bonus.total);
     // Schlange: Kopf und Schwanzende gleiten zwischen den Feldern
     const p = clamp(t / interval());
@@ -234,13 +245,13 @@ export function createSnakeGame({ onExit, onChange }) {
     const live = mode === 'play' || mode === 'count' || mode === 'pause';
     const pw = big ? 84 : 50;
     const px = grid.x + grid.cols * grid.cell - pw / 2;
-    const y = header(ctx, btn, { big, onBack: exit, left: grid.x, right: best ? `Rekord ${Math.max(best, s && live ? s.score : 0)}` : '', rightEnd: live ? px - pw / 2 - (big ? 30 : 20) : px + pw / 2 });
+    const y = header(ctx, btn, { big, onBack: exit, left: grid.x, right: best ? `Rekord ${Math.max(best, live ? s.score - (bite?.n ?? 0) : 0)}` : '', rightEnd: live ? px - pw / 2 - (big ? 30 : 20) : px + pw / 2 });
     if (!live) return;
     ctx.save();
     ctx.translate(PW / 2, y + 2);
     const k = 1 + Math.max(-0.1, pop.x) * 0.9;
     ctx.scale(k, k);
-    text(ctx, String(s.score), 0, 0, { size: big ? 86 : 58, weight: 750, align: 'center' });
+    text(ctx, String(s.score - (bite?.n ?? 0)), 0, 0, { size: big ? 86 : 58, weight: 750, align: 'center' });
     ctx.restore();
     if (mode === 'pause') return;
     btn.pill(ctx, 'pause', px, y, pw, pw, '', pause, { pad: big ? 24 : 8 });
@@ -304,6 +315,7 @@ export function createSnakeGame({ onExit, onChange }) {
       setMode('ready');
     },
     update, draw, pause,
+    settle: () => panel.set(1),
     get running() { return mode === 'play' || mode === 'count'; },
     get held() { return mode === 'pause'; },
     hideCursor: () => mode === 'play' || mode === 'count',
@@ -334,11 +346,10 @@ export function createSnakeGame({ onExit, onChange }) {
       turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
       anchor = { ...px, moved: true }; // neu ansetzen: mehrere Kurven ohne loszulassen
     },
-    up(p, px, touch) {
+    up(p, tapped) {
       const still = anchor && !anchor.moved;
       anchor = null;
-      if (!still || !this.running) return;
-      if (!(p && btn.tap(p.x, p.y)) && touch) pause();
+      if (still && tapped && this.running && !(p && btn.tap(p.x, p.y))) pause(); // Tippen oder Klicken ohne Ziel
     },
     tap: (x, y) => btn.tap(x, y),
     hover: (x, y) => btn.hover(x, y),

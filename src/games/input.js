@@ -57,9 +57,8 @@ export function createArcadeInput({ canvas, camera, monitor, enabled, onUse }) {
   });
   const end = (e) => {
     if (own?.id !== e.pointerId) return;
-    const { touch } = own;
     own = null;
-    arcade.up(e.type === 'pointerup' ? toPage(e) : null, px(e), touch && e.type === 'pointerup');
+    arcade.up(toPage(e), e.type === 'pointerup');
     e.stopPropagation();
   };
   on('pointerup', end);

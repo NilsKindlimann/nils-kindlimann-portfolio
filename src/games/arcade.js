@@ -2,7 +2,7 @@
 // Bildschirm. So muss pro Bild nur diese Textur neu geladen werden, und nur solange man davor sitzt.
 import * as THREE from 'three';
 import { screenMat } from '../models/util.js';
-import { isMobileLayout } from '../camera.js';
+import { layoutName } from '../layout.js';
 import { createSnakeGame } from './snake.js';
 import { createEaseGame } from './ease.js';
 import { ease } from './ease-core.js';
@@ -174,8 +174,10 @@ export function createArcade(screen, rect, onChange) {
       if (now !== live) {
         live = now;
         stale = true;
+        document.body.classList.toggle('arcade-live', live);
         if (!live) {
           game?.pause(); // verlassen = Pause, weiter geht es nur auf Wunsch
+          game?.settle(); // aus der Ferne steht das Bild still: Tafel sofort ganz zeigen
           btn.hover(null);
           game?.hover(null);
           pick = -1;
@@ -184,7 +186,7 @@ export function createArcade(screen, rect, onChange) {
       }
       const run = live && !!game?.running;
       if (run !== ran) document.body.classList.toggle('arcade-run', (ran = run)); // blendet «Nach oben wischen» aus
-      const compact = isMobileLayout();
+      const compact = layoutName() === 'mobile';
       if (compact !== big) { big = compact; stale = true; game?.pause(); game?.enter(big); }
       if (live) {
         clock += dt;
@@ -209,7 +211,7 @@ export function createArcade(screen, rect, onChange) {
     },
     down: (p, px) => !!game?.down(p, px),
     move: (p, px) => game?.move(p, px),
-    up: (p, px, touch) => game?.up(p, px, touch),
+    up: (p, tapped) => game?.up(p, tapped),
     get live() { return live; },
     get running() { return live && !!game?.running; },
     get held() { return !!game?.held; },

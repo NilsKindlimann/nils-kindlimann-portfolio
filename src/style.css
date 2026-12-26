@@ -1063,6 +1063,7 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 
 /* Handy im Fokus: das iOS hat seinen eigenen Home-Balken, der Tisch-Hinweis würde doppeln */
 .layout-mobile.is-focused[data-focus='phone'] .swipe-home { display: none; }
+.arcade-live .ghint-text { display: none; } /* Arcade offen: der Fingerpunkt zieht sonst einen alten Hinweistext über das Spiel */
 .layout-mobile.arcade-run .swipe-home { visibility: hidden; } /* Spiel läuft: Wischen steuert, statt zurückzuführen */
 
 /* Kamera-App: Sucher lässt sich schwenken */

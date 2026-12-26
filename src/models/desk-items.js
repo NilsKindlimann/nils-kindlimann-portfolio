@@ -490,7 +490,11 @@ export function monitor() {
     // Ohne Fokus: waren alle Seiten zu, kommen die Start-Tabs zurück (die Übersicht zeigt nicht nur «Neuer Tab»)
     if (!tabs.some((t) => t != null)) { tabs = SITES.map((_, i) => i); active = 0; changed(); }
     timer += dt;
-    if (tabs.length > 1 && timer > (siteOf()?.kind === 'watch' ? 11 : 6)) { timer = 0; setTab((active + 1) % tabs.length); }
+    if (tabs.length > 1 && timer > (siteOf()?.kind === 'watch' ? 11 : 6)) {
+      timer = 0;
+      const n = (active + 1) % tabs.length;
+      setTab(SITES[tabs[n]]?.kind === 'arcade' ? (n + 1) % tabs.length : n); // von selbst nur Arbeiten zeigen, keine Spiele
+    }
   };
   draw();
   return g;

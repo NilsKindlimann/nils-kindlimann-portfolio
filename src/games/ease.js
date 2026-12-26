@@ -287,6 +287,7 @@ export function createEaseGame({ onExit, onChange }) {
     },
     update, draw,
     pause() { drag = null; },
+    settle: () => panel.set(1),
     get running() { return mode === 'play' || mode === 'reveal'; },
     get held() { return this.running; },
     hideCursor: () => false,
