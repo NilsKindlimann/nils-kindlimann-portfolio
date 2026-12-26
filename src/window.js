@@ -302,7 +302,7 @@ export function createWindow() {
       ctx.strokeStyle = d > 0.3 ? 'rgba(220,230,240,0.55)' : 'rgba(160,180,210,0.45)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      for (const f of flakes) {
+      for (const f of flakes.slice(0, 140)) {
         const fy = (f.y * 2 + time * 520 * f.s) % H;
         const fx = (f.x * 2 + time * 60) % W;
         ctx.moveTo(fx, fy);

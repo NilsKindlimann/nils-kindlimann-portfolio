@@ -203,6 +203,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     m.raycast = () => {};
     m.userData.fx = true;
     m.frustumCulled = false;
+    m.geometry.boundingBox = new THREE.Box3(); // leer: Fokus und Umrahmung der Lampe messen nur die Lampe
     m.renderOrder = 3;
     lampLight.parent.add(m);
   }
