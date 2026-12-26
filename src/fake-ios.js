@@ -438,7 +438,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   pan(lock, lockPull);
   // Statusleiste herunterziehen: links Mitteilungen, rechts Kontrollzentrum. Tippen links = nach oben scrollen.
   const edge = $('.ios-edge');
-  pan(edge, {
+  const edgePull = {
     axis: 'y',
     start: (e, p) => (cc.open ? false : { cc: p[0] > W / 2, b: cc.p }),
     can: (dx, dy, c) => dy > 0 && (c.cc || (!locked && !cover)),
@@ -453,7 +453,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       if (c.cc) { cc.to(vy > 300 || (dy > 90 && vy > -200), vy); return inertness(); }
       setCover(vy > 400 || (dy > H * 0.3 && vy > -200), vy);
     },
-  });
+  };
+  pan(edge, edgePull);
+  pan($('.ios-island'), edgePull); // die Insel liegt über dem Streifen
   edge.addEventListener('click', (e) => {
     if (cc.open || cover) return;
     if (local(e)[0] > W / 2) { cc.to(true); return inertness(); }

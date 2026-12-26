@@ -30,8 +30,10 @@ export function createIsland(root, { onTap }) {
   function draw() {
     const a = top();
     el.classList.toggle('msg', !!msg);
+    root.classList.toggle('isl-wide', !!msg?.text); // Uhrzeit und Empfang machen Platz
     el.classList.toggle('live', !msg && !!a);
-    el.disabled = !!msg || !a;
+    el.tabIndex = msg || !a ? -1 : 0; // nicht «disabled», sonst käme kein Herunterziehen an
+    el.setAttribute('aria-hidden', String(!msg && !a));
     if (msg) { l.innerHTML = msg.icon; l.style.color = msg.color; t.textContent = msg.text; r.textContent = ''; el.removeAttribute('aria-label'); return; }
     t.textContent = '';
     if (!a) { l.innerHTML = ''; r.textContent = ''; return; }
@@ -235,13 +237,19 @@ export function createStopwatch(island) {
   let laps = [];
   let el = null;
   let timer = 0;
+  let shownSec = '';
   const now = () => sum + (t0 ? performance.now() - t0 : 0);
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
   const fmt = (ms, fine = true) => `${two(ms / 60000)}:${two((ms / 1000) % 60)}${fine ? `,${two((ms % 1000) / 10)}` : ''}`;
   function draw() {
     if (el?.isConnected) el.querySelector('.sw-t').textContent = fmt(now());
-    if (t0) island.set('watch', { icon: UI.watch, value: fmt(now(), false), color: '#ff9f0a', label: 'Stoppuhr läuft, Uhr öffnen' });
+    const sec = t0 ? fmt(now(), false) : '';
+    if (sec === shownSec) return; // Insel nur jede Sekunde neu
+    shownSec = sec;
+    if (t0) island.set('watch', { icon: UI.watch, value: sec, color: '#ff9f0a', label: 'Stoppuhr läuft, Uhr öffnen' });
   }
+  // schnell nur, solange die App offen ist
+  function tick() { clearTimeout(timer); if (!t0) return; draw(); timer = setTimeout(tick, el?.isConnected ? 50 : 500); }
   function buttons() {
     if (!el?.isConnected) return;
     const [a, b] = el.querySelectorAll('.sw-b button');
@@ -258,10 +266,11 @@ export function createStopwatch(island) {
       const [a, b] = el.querySelectorAll('.sw-b button');
       a.addEventListener('click', () => { if (t0) laps.push(now()); else { sum = 0; laps = []; } draw(); buttons(); });
       b.addEventListener('click', () => {
-        if (t0) { sum = now(); t0 = 0; clearInterval(timer); island.set('watch', null); } else { t0 = performance.now(); clearInterval(timer); timer = setInterval(draw, 50); }
+        if (t0) { sum = now(); t0 = 0; clearTimeout(timer); island.set('watch', null); } else { t0 = performance.now(); clearTimeout(timer); tick(); }
         draw();
         buttons();
       });
+      tick();
       draw();
       buttons();
     },

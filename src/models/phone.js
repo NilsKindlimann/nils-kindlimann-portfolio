@@ -46,6 +46,7 @@ export function createPhone() {
   // HTML-iOS darüber (src/fake-ios.js) und nimmt alle Eingaben.
   // Gezeichnet in denselben Punkten (390 × 844) wie das HTML, damit der Übergang nicht springt.
   let wall = WALLS[0];
+  let lampOn = true;
   const dateFmt = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long' });
   const UI = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif';
   const text = (t, x, y, font, align = 'center') => {
@@ -84,7 +85,7 @@ export function createPhone() {
     text(notice?.text ?? 'Hey 👋 Schön, dass du da bist.', 76, 463, '15px', 'left');
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     text('jetzt', 364, 444, '13px', 'right');
-    for (const x of [72, 318]) { ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.arc(x, 764, 26, 0, 7); ctx.fill(); }
+    for (const x of [72, 318]) { ctx.fillStyle = x === 72 && lampOn ? '#fff' : 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.arc(x, 764, 26, 0, 7); ctx.fill(); }
     box(125, 831, 140, 5, 2.5, 'rgba(255,255,255,0.9)');
     ctx.restore();
     tex.needsUpdate = true;
@@ -112,6 +113,7 @@ export function createPhone() {
     notice = n ? { title: n.title, text: n.text } : null;
     draw();
   };
+  g.userData.setLamp = (on) => { if (on !== lampOn) { lampOn = on; draw(); } };
   g.userData.setWall = (w) => { wall = w; draw(); };
   // Vibrieren: das Handy zittert kurz auf dem Tisch (eigener Kanal, die Fokus-Animation nutzt ihn nicht)
   let buzz = 0;

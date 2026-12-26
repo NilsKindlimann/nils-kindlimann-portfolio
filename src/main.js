@@ -925,6 +925,7 @@ function setLamp(on) {
   lampOn = on;
   hope.showPaws(running(quest.stage) && quest.stage < 4 && !on); // Katzenminze leuchtet nur im Dunkeln
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
+  objects.phone.userData.setLamp?.(on);
   const cap = objects.lamp.getObjectByName('cap');
   if (cap?.material?.emissive) {
     cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
