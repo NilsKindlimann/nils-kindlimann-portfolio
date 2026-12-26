@@ -511,6 +511,7 @@ export function macbook() {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.316, 0.207), screenMat(tex));
   screen.rotation.x = -Math.PI / 2;
   screen.position.set(0, 0.0075, -0.122);
+  screen.material.roughness = 0.8; // matt: sonst spiegelt sich das eigene Bildschirmlicht als heller Fleck auf dunklen Fenstern
   screen.name = 'screen';
   lid.add(lidBox, bezel, screen);
   // Fläche für das HTML-macOS in der Nahansicht (lokale Koordinaten von «screen»)
