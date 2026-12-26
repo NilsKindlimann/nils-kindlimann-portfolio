@@ -15,6 +15,25 @@ const BACK = -0.856;
 /** freies Fach für die Jukebox, Weltkoordinaten der Desktop-Ansicht */
 export const FREE_BAY = { min: [0.376, 0.269, -0.856], max: [1.136, 0.505, -0.58] };
 
+const GLOBE_R = 0.07;
+// Landflächen auf dem Globus pro Bildpunkt: glatte Küsten ohne dichtes Gitter und ohne Textur
+function addLand(material, center) {
+  material.userData.patch = (sh) => { // room-detail.js ruft das beim Übersetzen auf
+    sh.uniforms.uGlobe = { value: center };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vShelf;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShelf = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vShelf;\nuniform vec3 uGlobe;')
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        vec3 gp = (vShelf - uGlobe) / ${GLOBE_R.toFixed(3)};
+        float gl = length(gp);
+        vec3 gq = gp * 2.3 + 0.55 * sin(gp.yzx * 3.1 + vec3(0.7, 2.1, 4.4)) + 0.16 * sin(gp.zxy * 9.0 + 1.3) + 0.06 * sin(gp.yzx * 21.0);
+        float land = sin(gq.x * 1.3 + 0.7) * cos(gq.y * 1.1 + gq.x * 0.4) + sin(gq.z * 1.6 + gq.y * 0.9) * 0.7 - 0.3;
+        float aa = fwidth(land) + 0.01;
+        float onGlobe = step(gl, 1.004) * step(0.98, gl);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.485, 0.392, 0.188), onGlobe * smoothstep(-aa, aa, land));`);
+  };
+}
+
 const INK = ['#5b2620', '#22344a', '#2f4a3c', '#a07a3a', '#d9cbb0', '#33302e', '#435c60', '#8c4a2f', '#c9b18c', '#6d6a5c', '#7a3b46', '#e2d8c4'];
 
 export function createShelfDecor() {
@@ -29,6 +48,7 @@ export function createShelfDecor() {
   const one = new THREE.Vector3(1, 1, 1);
   const V = new THREE.Vector3();
   const col = new THREE.Color();
+  const globeAt = new THREE.Vector3();
 
   // Geometrie einfärben (unten und hinten etwas dunkler: dort kommt im Fach wenig Licht hin) und ablegen
   function put(list, geo, color, x, y, z, { ry = 0, rz = 0, rx = 0, h = 0 } = {}) {
@@ -132,7 +152,9 @@ export function createShelfDecor() {
   }
   const lathe = (pts, seg = 36) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg);
   function vase(x, y, z, s, c) {
-    put(gloss, lathe([[0, 0], [0.034, 0], [0.05, 0.03], [0.056, 0.065], [0.046, 0.105], [0.022, 0.135], [0.018, 0.155], [0.024, 0.168], [0.02, 0.168], [0.014, 0.153], [0.014, 0.1]].map(([a, b]) => [a * s, b * s])), c, x, y, z, { h: 0.168 * s });
+    // Bauch und Hals als weiche Kurve, Boden und Lippe bleiben Kanten
+    const wall = new THREE.SplineCurve([[0.034, 0], [0.05, 0.03], [0.056, 0.065], [0.046, 0.105], [0.022, 0.135], [0.018, 0.155], [0.024, 0.168]].map(([a, b]) => new THREE.Vector2(a, b))).getPoints(30).map((q) => [q.x, q.y]);
+    put(gloss, lathe([[0, 0], ...wall, [0.02, 0.168], [0.014, 0.153], [0.014, 0.1]].map(([a, b]) => [a * s, b * s]), 48), c, x, y, z, { h: 0.168 * s });
     contact(x, y, z, 0.03 * s, 0.03 * s, 0.035);
   }
   function bowl(x, y, z, c) {
@@ -152,17 +174,8 @@ export function createShelfDecor() {
   function globe(x, y, z) {
     put(gloss, lathe([[0, 0], [0.04, 0], [0.04, 0.006], [0.01, 0.014], [0.006, 0.03], [0, 0.03]]), '#8f7440', x, y, z);
     put(gloss, new THREE.TorusGeometry(0.076, 0.0026, 8, 40, Math.PI * 1.1).rotateZ(-Math.PI * 0.62), '#8f7440', x, y + 0.104, z, { ry: -0.5 });
-    const s = new THREE.SphereGeometry(0.07, 40, 28);
-    put(gloss, s, '#5d7f8c', x, y + 0.104, z);
-    const c = gloss.at(-1).attributes.color;
-    const q = gloss.at(-1).attributes.position;
-    for (let i = 0; i < q.count; i++) {
-      const a = (q.getX(i) - x) * 34;
-      const b = (q.getY(i) - y) * 30;
-      const e = (q.getZ(i) - z) * 34;
-      const n = Math.sin(a * 1.3 + 0.7) * Math.cos(b * 1.1 + a * 0.4) + Math.sin(e * 1.6 + b * 0.9) * 0.7;
-      if (n > 0.32) { col.set('#b9a878'); c.setXYZ(i, col.r, col.g, col.b); }
-    }
+    put(gloss, new THREE.SphereGeometry(GLOBE_R, 48, 32), '#5d7f8c', x, y + 0.104, z);
+    globeAt.set(x, y + 0.104, z);
     contact(x, y, z, 0.036, 0.036, 0.04);
   }
   // Hängepflanze: Ranken laufen über die Brettkante und fallen nach unten
@@ -239,7 +252,9 @@ export function createShelfDecor() {
   group.name = 'shelf-decor';
   const a = mesh(matte, 0.82);
   a.material.side = THREE.DoubleSide; // Blätter sind einseitige Flächen
-  group.add(a, mesh(gloss, 0.32), contacts.mesh);
+  const shiny = mesh(gloss, 0.32);
+  addLand(shiny.material, globeAt);
+  group.add(a, shiny, contacts.mesh);
   group.traverse((m) => {
     if (!m.isMesh) return;
     m.castShadow = false;

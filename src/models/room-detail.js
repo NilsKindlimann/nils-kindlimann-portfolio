@@ -23,6 +23,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
   const uLampAt = { value: new THREE.Vector3() };
   const bounce = (mat, gain) => {
     mat.onBeforeCompile = (sh) => {
+      mat.userData.patch?.(sh); // eigener Zusatz des Materials (Globus)
       Object.assign(sh.uniforms, { uBounce, uLampAt });
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vBounceP;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\n  vBounceP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -34,7 +35,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
             totalEmissiveRadiance += diffuseColor.rgb * uBounce * ${gain.toFixed(2)} * (0.35 + 0.65 * front) / (1.0 + d * d * 0.9);
           }`);
     };
-    mat.customProgramCacheKey = () => `bounce-${gain}`;
+    mat.customProgramCacheKey = () => `bounce-${gain}${mat.userData.patch ? '-globe' : ''}`;
     mat.needsUpdate = true;
   };
   objects.shelf.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) bounce(o.material, 1); });

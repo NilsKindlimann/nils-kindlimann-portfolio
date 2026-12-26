@@ -36,13 +36,21 @@ export function makeSteam(width = 0.1, height = 0.22) {
       uniform float uTime, uOpacity;
       ${NOISE}
       void main() {
-        vec2 uv = vUv;
-        float wob = (fbm(vec2(uv.y * 3.0 - uTime * 0.25, 3.0)) - 0.5) * 0.35 * uv.y;
-        float x = (uv.x - 0.5 + wob) * 2.0;
-        float n = fbm(vec2(uv.x * 3.0 + wob * 2.0, uv.y * 2.4 - uTime * 0.32));
-        float body = 1.0 - smoothstep(0.1, 1.0, abs(x) * (2.2 - uv.y * 1.5)); // unten schmal (Tasse), oben breiter
-        float fade = smoothstep(0.0, 0.12, uv.y) * (1.0 - smoothstep(0.35, 1.0, uv.y));
-        float a = body * body * fade * smoothstep(0.34, 0.74, n) * uOpacity; // Schwaden statt Säule
+        // drei dünne Fäden, die unten zusammen aus der Tasse steigen, sich eindrehen und oben zerfasern
+        float y = vUv.y;
+        float t = uTime * 0.22;
+        float x = (vUv.x - 0.5) * 2.0;
+        x += (fbm(vec2(x * 1.4 + 9.0, y * 3.2 - t * 1.6)) - 0.5) * 0.9 * y;
+        float a = 0.0;
+        for (int i = 0; i < 3; i++) {
+          float k = float(i);
+          float c = (noise(vec2(y * 3.4 - t * (1.5 + k * 0.25), k * 17.3)) - 0.5) * (0.24 + 1.15 * y) + (k - 1.0) * 0.12;
+          float w = 0.05 + 0.17 * y;
+          float d = (x - c) / w;
+          a += exp(-d * d) * smoothstep(0.3, 0.75, noise(vec2(k * 5.1 + 2.0, y * 3.0 - t * 2.2)));
+        }
+        float fade = smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.4) * smoothstep(1.0, 0.7, abs(vUv.x - 0.5) * 2.0);
+        a = (1.0 - exp(-a * 1.1)) * fade * uOpacity;
         gl_FragColor = vec4(vec3(1.0, 0.98, 0.95), a);
       }`,
   });

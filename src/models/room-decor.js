@@ -67,7 +67,7 @@ export async function loadRoomDecor({ lite = false, onStatus = () => {}, onProgr
         if (DETAIL && obj.name === 'decor-books') {
           const b = new THREE.Box3().setFromObject(obj);
           const k = 0.79;
-          obj.applyMatrix4(new THREE.Matrix4().makeTranslation(b.min.x - 0.07, b.min.y, b.min.z + 0.03)
+          obj.applyMatrix4(new THREE.Matrix4().makeTranslation(b.min.x - 0.035, b.min.y + 0.0085, b.min.z + 0.03)
             .scale(new THREE.Vector3(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-b.min.x, -b.min.y, -b.min.z)));
         }
         const inv = new THREE.Matrix4().makeRotationY(l.r ?? 0).setPosition(...l.p).invert();
