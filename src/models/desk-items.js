@@ -2,7 +2,7 @@
 // Jedes Modell kann userData.tick(dt, t, { focused, hovered }) für Animationen anbieten.
 import * as THREE from 'three';
 import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr, wrapText } from './util.js';
-import { SITES, VIDEOS, TOOLS, PROFILE, CV } from '../content.js';
+import { SITES, VIDEOS } from '../content.js';
 
 const alu = () => std('#b9bcc2', { metalness: 0.55, roughness: 0.35 });
 
@@ -530,116 +530,11 @@ export function macbook() {
   lid.position.set(0, 0.013, -0.12);
   g.add(base, keys, pad, lid);
 
-  // Übersicht: verkleinerte Kopie des macOS aus src/fake-os.js (gleiches Bild, Fenster, Widget und Dock an
-  // gleicher Stelle), damit beim Einblenden des HTML in der Nahansicht nichts springt.
-  const k = W / 1280; // Massstab gegenüber der HTML-Version
-  const ui = (px, weight = 400) => `${weight} ${px}px -apple-system, system-ui, sans-serif`;
-  const pics = {};
-  function draw() {
-    const c = ctx;
-    const text = (t, x, y, px, weight, color, align = 'left') => {
-      c.font = ui(px, weight);
-      c.fillStyle = color;
-      c.textAlign = align;
-      c.fillText(t, x, y);
-    };
-    const box = (x, y, w, h, r, fill) => { rr(c, x, y, w, h, r); c.fillStyle = fill; c.fill(); };
-    c.save();
-    c.scale(k, k); // ab hier in den Massen der HTML-Version (1280 × 838)
-    const SH = H / k;
-    c.fillStyle = '#16243a';
-    c.fillRect(0, 0, 1280, SH);
-    if (pics.wall) { // wie «50% 60% / cover»
-      const f = Math.max(1280 / pics.wall.width, SH / pics.wall.height);
-      c.drawImage(pics.wall, (1280 - pics.wall.width * f) / 2, (SH - pics.wall.height * f) * 0.6, pics.wall.width * f, pics.wall.height * f);
-    }
-    // Menüleiste
-    c.fillStyle = 'rgba(252,246,240,.62)';
-    c.fillRect(0, 0, 1280, 26);
-    text('NK', 16, 18, 12, 700, '#16181a');
-    text('Vorschau', 52, 18, 13, 700, '#16181a');
-    text('Ablage      Darstellung      Gehe zu      Fenster      Hilfe', 134, 18, 13, 400, '#16181a');
-    // Dateien rechts
-    ['Lebenslauf.pdf', 'skills.js', 'Projekte'].forEach((n, i) => {
-      const y = 48 + i * 97;
-      if (i === 2) box(1196, y + 8, 46, 36, 6, '#7fc2f7');
-      else box(1202, y + 4, 34, 44, 4, '#fff');
-      text(n, 1219, y + 70, 11.5, 400, '#fff', 'center');
-    });
-    // Software-Widget
-    box(714, 48, 440, 352, 22, 'rgba(34,42,60,.72)');
-    text('Software', 734, 78, 15, 600, '#fff');
-    text('Alle anzeigen', 1134, 78, 12.5, 400, 'rgba(255,255,255,.72)', 'right');
-    TOOLS.forEach((t, i) => {
-      const x = 781 + (i % 4) * 102;
-      const y = 96 + Math.floor(i / 4) * 99;
-      box(x - 25, y, 50, 50, 11, t.bg);
-      if (t.mark) text(t.mark, x, y + 33, 22, 600, t.fg, 'center');
-      else { c.beginPath(); c.arc(x, y + 25, 12, 0, Math.PI * 2); c.fillStyle = { blender: '#ea7600', c4d: '#2f6bff', figma: '#a259ff', cursor: '#d9d7d0', claude: '#fff' }[t.id]; c.fill(); }
-      text(t.name, x, y + 70, 12, 400, '#fff', 'center');
-    });
-    // Lebenslauf (Vorschau)
-    const [wx, wy, ww, wh] = [32, SH * 0.055, 576, SH * 0.8];
-    c.save();
-    c.shadowColor = 'rgba(0,0,0,.4)';
-    c.shadowBlur = 36 * k;
-    c.shadowOffsetY = 16 * k;
-    box(wx, wy, ww, wh, 11, '#e9ebed');
-    c.restore();
-    c.save();
-    rr(c, wx, wy, ww, wh, 11);
-    c.clip();
-    c.fillStyle = '#dfe1e4';
-    c.fillRect(wx, wy + 38, ww, wh);
-    ['#ff5f57', '#febc2e', '#28c840'].forEach((f, i) => { c.beginPath(); c.arc(wx + 19 + i * 20, wy + 19, 6, 0, Math.PI * 2); c.fillStyle = f; c.fill(); });
-    text('Lebenslauf.pdf', wx + ww / 2, wy + 24, 13, 600, '#16181a', 'center');
-    const px = wx + 60;
-    const pw = ww - 120;
-    let y = wy + 58;
-    c.fillStyle = '#fff';
-    c.fillRect(wx + 20, y, ww - 40, wh);
-    y += 36;
-    if (pics.face) { c.save(); c.beginPath(); c.arc(px + 30, y + 30, 30, 0, Math.PI * 2); c.clip(); c.drawImage(pics.face, px, y, 60, 60); c.restore(); }
-    text(CV.name, px + 76, y + 30, 27, 700, '#1d1d1f');
-    text(`${CV.role} · ${CV.place}`, px + 76, y + 53, 14, 400, '#6e6e73');
-    y += 94;
-    c.font = ui(14.5);
-    c.fillStyle = '#1d1d1f';
-    wrapText(c, CV.about, px, y, pw, 22);
-    y += 82;
-    const section = (t, rows) => {
-      c.fillStyle = '#d2d2d7';
-      c.fillRect(px, y - 28, pw, 1);
-      text(t, px, y, 15, 600, '#1d1d1f');
-      y += 26;
-      rows.forEach((r) => {
-        const x = r.when ? px + 116 : px;
-        if (r.when) text(r.when, px, y, 13, 400, '#6e6e73');
-        text(r.what, x, y, 13, 600, '#1d1d1f');
-        text(r.where, x, y + 19, 13, 400, r.url ? '#06c' : '#6e6e73');
-        y += 50;
-      });
-      y += 26;
-    };
-    section('Ausbildung', CV.education);
-    section('Arbeit', CV.work);
-    c.restore();
-    // Dock
-    const cols = ['#4a93df', '#1c1f27', '#eceef0', '#1f2329', '#45cc58', '#2dada0', '#dfe2e6'];
-    const dw = 18 + cols.length * 48 + 7 * 8 + 7;
-    const dx = (1280 - dw) / 2;
-    const dy = SH - 72;
-    box(dx, dy, dw, 66, 20, 'rgba(235,238,245,.42)');
-    cols.forEach((col, i) => box(dx + 9 + i * 56 + (i === 6 ? 15 : 0), dy + 7, 48, 48, 10.8, col));
-    c.restore();
-    c.textAlign = 'left';
-    tex.needsUpdate = true;
-  }
-  for (const [name, src] of [['wall', 'wall/zh-night.webp'], ['face', PROFILE.linkedin.avatar]]) {
-    const img = new Image();
-    img.onload = () => { pics[name] = img; draw(); };
-    img.src = import.meta.env.BASE_URL + src;
-  }
+  // Übersicht: src/fake-os.js zeichnet hier sein HTML-macOS ab (src/mac-paint.js), gleiche Fenster, Farben und
+  // Plätze wie in der Nahansicht. Bis dahin: Nachthimmel.
+  ctx.fillStyle = '#16243a';
+  ctx.fillRect(0, 0, W, H);
+  tex.needsUpdate = true;
   let angle = 1.75;
   g.userData.tick = (dt, t, s) => {
     // Deckel klappt beim Hover/Fokus weiter auf
@@ -647,7 +542,6 @@ export function macbook() {
     lid.rotation.x = angle;
   };
   lid.rotation.x = angle;
-  draw();
   return g;
 }
 
