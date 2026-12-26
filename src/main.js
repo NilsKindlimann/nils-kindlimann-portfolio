@@ -292,7 +292,7 @@ function windowPx() {
   return Math.max(60, Math.abs(c.x - a.x) * innerWidth * 0.5);
 }
 canvas.addEventListener('pointerdown', (e) => {
-  if (focused === objects.notes) return; // dort wird gezeichnet
+  if (focused === objects.notes || guestbook.reading) return; // dort wird gezeichnet bzw. ein Zettel gelesen
   const m = curtainHit(e.clientX, e.clientY);
   if (!m) return;
   // Liegt etwas anderes Anklickbares davor (Lampe, MacBook), ist das gemeint und nicht der Vorhang
@@ -388,12 +388,14 @@ canvas.addEventListener('click', (e) => {
   // Übersicht: knapp daneben zählt auch (Finger grosszügiger als Maus). In der Nahansicht genau, dort heisst daneben «zurück».
   const obj = pick(e.clientX, e.clientY, focused ? 0 : e.pointerType === 'mouse' ? 6 : 26);
   if (obj === objects.sketchbook && !focused) { pickAt(e.clientX, e.clientY); obj.userData.choose(raycaster); } // welches der drei Bücher
-  if (obj) activate(obj);
+  // Notizwand: links vom Brett liegt die unsichtbare Trefferbox des Fensters, dort heisst daneben auch «zurück»
+  if (obj && !(focused === objects.notewall && obj === objects.window)) activate(obj);
   else if (focused) back();
 });
 
 // ---------- Bedienung im fokussierten Objekt: Handy-Screen antippen, Skizzenbuch blättern ----------
 function deepTap(x, y) {
+  if (focused === objects.notewall) return !rig.busy && guestbook.tap(x, y); // Zettel lesen
   pointer.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   if (focused === objects.phone) {
@@ -587,15 +589,16 @@ const guestbook = createGuestbook({
   wall: objects.notewall,
   scene,
   camera,
+  canvas,
   toast,
   onBack: () => back(),
   onWall: () => activate(objects.notewall),
   onWrite: () => activate(objects.notes),
 });
 canvas.addEventListener('pointerdown', (e) => {
-  if (focused !== objects.notes || rig.busy || !guestbook.down(e)) return;
+  if (!focused || rig.busy || !guestbook.down(e)) return;
   canvas.setPointerCapture(e.pointerId);
-  hintTouched('notes');
+  hintTouched(focused.userData.id);
 });
 canvas.addEventListener('pointermove', (e) => guestbook.move(e));
 const endStroke = (e) => {
@@ -765,7 +768,7 @@ function step(dir) {
 let swipe = null;
 let swiped = false;
 function onSwipeStart(e) {
-  if (focused === objects.notes) { swipe = null; return; } // Striche auf dem Zettel sind keine Gesten
+  if (focused === objects.notes || guestbook.drawing) { swipe = null; return; } // Striche und gezogene Zettel sind keine Gesten
   swipe = { x: e.clientX, y: e.clientY, t: performance.now(), onCanvas: e.currentTarget === canvas };
 }
 function onSwipeEnd(e) {
@@ -1330,6 +1333,7 @@ const HINTS = {
   macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
   // Handy: Tabs sind zu klein, gewechselt wird über die Zeile in der Leiste unten
   notes: () => ['drag', canHover ? 'Ziehen zum Zeichnen' : 'Mit dem Finger zeichnen', atScreen(0.5, 0.42)],
+  notewall: () => ['drag', 'Ziehen: Zettel umhängen', guestbook.wallHint],
   monitor: () => (isMobileLayout() ? ['tap', 'Tab wechseln', nearEl('#fb-sub', -54)] : ['tap', `Tab ${tapWord}`, atScreen(0.5, 0.3)]),
 };
 function showHint(obj) {
@@ -1450,7 +1454,7 @@ function resize() {
       rig.fly(overview(), 2.4, 1.2);
     } else rig.set(overview());
     currentIntroDone = true;
-  }
+  } else if (focused === objects.notewall) rig.set(closeup(focused)); // Brett bleibt über den Knöpfen
 }
 let currentIntroDone = false;
 addEventListener('resize', resize);
