@@ -100,12 +100,13 @@ function cvHtml() {
     </article></div>`;
 }
 
-// skills.js mit einfacher Syntaxfarbe
-function codeLines() {
-  const k = (t) => `<i class="k">${t}</i>`;
-  const s = (t) => `<i class="s">'${esc(t)}'</i>`;
-  const p = (t) => `<i class="p">${t}</i>`;
-  const c = (t) => `<i class="c">${esc(t)}</i>`;
+// skills.js mit einfacher Syntaxfarbe; plain = reiner Text fürs Terminal
+function codeLines(plain) {
+  const tag = (cls, t) => (plain ? t : `<i class="${cls}">${esc(t)}</i>`);
+  const k = (t) => tag('k', t);
+  const s = (t) => tag('s', `'${t}'`);
+  const p = (t) => tag('p', t);
+  const c = (t) => tag('c', t);
   return [
     c('// skills.js – womit ich arbeite'),
     `${k('const')} nils = {`,
@@ -142,10 +143,12 @@ const TRASH = [
   { name: 'meine-erste-website.html', icon: 'doc', text: '<marquee>Willkommen auf meiner Homepage!</marquee> – mit Besucherzähler. Ein Klassiker.' },
 ];
 
+const PLAN_SUB = 'Desk Portfolio · Interaktive Medien V · Abgabe 08.01.2027';
+const PLAN = [['M0', 'Setup', '09.–10.12.', true], ['M1', 'Greybox mit Grundformen', '11.–15.12.', true], ['M2', 'Blender-Szene', '16.–21.12.', true], ['M3', 'Inhalte + Backend', '22.–28.12.', true], ['M4', 'Polish & UX', '29.12.–04.01.', false], ['M5', 'Doku & Abgabe', '05.–07.01.', false]];
+const planText = () => ['# Projektplan', PLAN_SUB, '', ...PLAN.map(([m, t, d, ok]) => `${ok ? '✓' : '○'} ${m}  ${d.padEnd(15)}${t}`)].join('\n');
 const planHtml = () => `
-  <div class="pv-scroll md"><article class="paper"><h1>Projektplan</h1><p>Desk Portfolio · Interaktive Medien V · Abgabe 08.01.2027</p>
-    ${[['M0', 'Setup', '09.–10.12.', true], ['M1', 'Greybox mit Grundformen', '11.–15.12.', true], ['M2', 'Blender-Szene', '16.–21.12.', true], ['M3', 'Inhalte + Backend', '22.–28.12.', true], ['M4', 'Polish & UX', '29.12.–04.01.', false], ['M5', 'Doku & Abgabe', '05.–07.01.', false]]
-      .map(([m, t, d, ok]) => `<div class="cv-row"><span class="cv-when">${m} · ${d}</span><div><strong>${ok ? '✓' : '○'} ${t}</strong></div></div>`).join('')}
+  <div class="pv-scroll md"><article class="paper"><h1>Projektplan</h1><p>${PLAN_SUB}</p>
+    ${PLAN.map(([m, t, d, ok]) => `<div class="cv-row"><span class="cv-when">${m} · ${d}</span><div><strong>${ok ? '✓' : '○'} ${t}</strong></div></div>`).join('')}
   </article></div>`;
 const aboutHtml = () => `
   <div class="ab"><div class="ab-logo">NK</div><h2>MacBook von Nils</h2><p>PortfolioOS 26.12</p>
@@ -231,21 +234,22 @@ const HOPE_HINT = [
 // ---------- Fenster ----------
 // x/y/w/h in Prozent der Arbeitsfläche, damit es auch in der schmalen Variante passt.
 // c: gleiches in der schmalen Variante (Handy, Standard FULL) · bar: Knöpfe in der Titelleiste
+// min/cMin: kleinste Grösse [Breite, Höhe] beim Ziehen, normal und schmal (Standard 360 × 240 und 320 × 220)
 // lights: 3 = Schliessen/Ablegen/Vollbild (Apps im Dock), 1 = nur Schliessen (Fenster ohne Dock-App)
 const FULL = [3, 8.4, 94, 73.5];
 const WINS = {
-  msgs: { title: 'Nachrichten', app: 'Nachrichten', r: [18, 12, 52, 72], cls: 'w-msgs', html: msgsHtml, lights: 3 },
+  msgs: { title: 'Nachrichten', app: 'Nachrichten', r: [18, 12, 52, 72], cls: 'w-msgs', min: [480, 300], html: msgsHtml, lights: 3 },
   about: { title: 'Über diesen Mac', app: 'Finder', r: [33, 14, 34, 64], c: [12, 8.4, 76, 73.5], cls: 'w-about', html: aboutHtml, lights: 1 },
   plan: { title: 'Projektplan.md', app: 'Vorschau', r: [14, 10, 44, 48], cls: 'w-cv', html: planHtml, lights: 1 },
-  quick: { title: 'Übersicht', app: 'Finder', r: [26, 12, 48, 68], c: [8, 8.4, 84, 73.5], cls: 'w-quick', html: quickHtml, lights: 1, bar: quickBar },
+  quick: { title: 'Übersicht', app: 'Finder', r: [26, 12, 48, 68], c: [8, 8.4, 84, 73.5], cls: 'w-quick', min: [420, 300], cMin: [480, 280], html: quickHtml, lights: 1, bar: quickBar },
   note: { title: 'Papierkorb', app: 'Finder', r: [32, 28, 36, 27], c: [16, 22, 68, 44], cls: 'w-note', html: trashNoteHtml, lights: 1 },
   cv: { title: 'Lebenslauf.pdf', app: 'Vorschau', r: [2.5, 5.5, 45, 80], open: true, cls: 'w-cv', html: cvHtml, lights: 3 },
   code: { title: 'skills.js — portfolio', app: 'Code', r: [41, 10, 50, 60], cls: 'w-code dark', html: codeHtml, lights: 3 },
-  files: { title: 'Schreibtisch', app: 'Finder', r: [22, 16, 52, 56], cls: 'w-files', html: () => '<div class="fi"><aside class="fi-side"></aside><div class="fi-main"><div class="fi-view"></div><footer class="fi-foot"></footer></div></div>', lights: 3, bar: finderBar },
+  files: { title: 'Schreibtisch', app: 'Finder', r: [22, 16, 52, 56], cls: 'w-files', min: [430, 290], cMin: [400, 250], html: () => '<div class="fi"><aside class="fi-side"></aside><div class="fi-main"><div class="fi-view"></div><footer class="fi-foot"></footer></div></div>', lights: 3, bar: finderBar },
   term: { title: 'nils — zsh', app: 'Terminal', r: [28, 32, 50, 52], cls: 'w-term dark', html: termHtml, lights: 3 },
   tools: { title: 'Software', app: 'Finder', r: [50, 9, 36, 74], cls: 'w-tools', html: toolsHtml, lights: 1 },
   prefs: { title: 'Einstellungen', app: 'Einstellungen', r: [28, 15, 44, 53], cls: 'w-prefs', html: prefsHtml, lights: 1 },
-  find: { title: 'Wo ist?', app: 'Wo ist?', r: [16, 6, 62, 76], cls: 'w-find', html: findHtml, lights: 3 },
+  find: { title: 'Wo ist?', app: 'Wo ist?', r: [16, 6, 62, 76], cls: 'w-find', min: [580, 380], cMin: [380, 280], html: findHtml, lights: 3 },
 };
 // Diese Fenster schliesst auch Esc (kurze Einblendungen, «Wo ist?»); sonst bringt Esc zurück zum Tisch
 const TRANSIENT = new Set(['about', 'quick', 'note', 'tools', 'prefs', 'find']);
@@ -296,6 +300,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   let H = null; // aktuelle Homographie (für Ziehen)
   let W = 0;
   let zTop = 10;
+  let paintT = 0; // repaint() läuft schon beim Aufbau (gespeichertes Hintergrundbild)
   let shown = false; // HTML liegt sichtbar über dem Bildschirm
   const stage = () => quest?.stage ?? 0;
   const files = () => FILES;
@@ -699,7 +704,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   const artHtml = (f, big) => (f.app ? `<i class="fos-tile" style="background:${f.app.bg}">${ICON[f.app.id]}</i>` : f.img && (big || view !== 'list') ? `<img class="fi-pic" src="${import.meta.env.BASE_URL}${f.img}" alt="" draggable="false">` : ICON[f.icon] ?? ICON.doc);
   const itemAttr = (f) => `${f.open ? ` data-open="${f.open}"` : ''}${f.quick !== undefined ? ` data-quick="${f.quick}"` : ''}${f.trash !== undefined ? ` data-trash="${f.trash}"` : ''}`;
   const kindOf = (f) => (f.app ? 'Programm' : KIND[f.icon] ?? KIND.doc);
-  const itemHtml = (f, cls) => `<button type="button" class="${cls}"${itemAttr(f)}>${artHtml(f)}<span>${cls === 'fi-item' ? esc(f.name).replace(/\.(?=\w+$)/, '<wbr>.') : esc(f.name)}</span>${view === 'list' && cls === 'fi-item' ? `<small>${kindOf(f)}</small>` : ''}</button>`;
+  const itemHtml = (f, cls) => `<button type="button" class="${cls}"${itemAttr(f)}>${artHtml(f)}<span>${cls === 'fi-item' && view === 'icons' ? esc(f.name).replace(/\.(?=\w+$)/, '<wbr>.') : esc(f.name)}</span>${view === 'list' && cls === 'fi-item' ? `<small>${kindOf(f)}</small>` : ''}</button>`;
   function showFolder(id, fromHist) {
     if (id !== folder) sel = 0;
     folder = id;
@@ -803,7 +808,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
       it('skills.js', 'Dokument', ICON.js, () => open('code'), ['Code', 'Können']),
       it('Projektplan.md', 'Dokument', ICON.md, () => open('plan'), ['Termine', 'Abgabe', 'IM5']),
       ...Object.entries(FOLDERS).map(([id, f]) => it(f.name, 'Ordner', id === 'trash' ? ICON.trash : ICON.folder, () => open(id), id === 'proj' ? ['Arbeiten', 'Portfolio', 'Videos'] : [])),
-      ...PROJECTS.map((p, i) => it(p.title, p.icon === 'web' ? 'Website' : 'Film', ICON[p.icon], () => quick(i), [p.text.split('.')[0]])),
+      ...PROJECTS.map((p, i) => it(p.title, p.icon === 'web' ? 'Website' : 'Film', ICON[p.icon], () => quick(i), [p.icon === 'web' ? 'Website' : 'Film', 'Projekt', p.text.split('.')[0]])),
       ...TOOLS.map((t) => it(t.name, `Software · ${t.kind}`, toolTile(t), () => showTool(t.id), [t.kind])),
       ...SKILLS.flatMap((g) => g.items.filter((s) => !TOOLS.some((t) => t.name === s)).map((s) => it(s, `Skill · ${g.label}`, ICON.js, () => open('code'), [g.label]))),
       it('Dunkler Modus', 'Erscheinungsbild', sysTile, () => setDark(true), ['Dark', 'Nacht', 'Theme']), it('Heller Modus', 'Erscheinungsbild', sysTile, () => setDark(false), ['Light', 'Tag', 'Theme']),
@@ -971,9 +976,11 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
       const [dx, dy] = [x - sx, y - sy];
       if (!moved && Math.hypot(dx, dy) < 4) return;
       if (rz) {
-        const minW = compact ? 240 : 320;
-        const nw = rz.includes('e') ? Math.min(Math.max(from.w + dx, minW), W - from.x + 40) : rz.includes('w') ? Math.min(Math.max(from.w - dx, minW), from.x + from.w + 40) : from.w;
-        const nh = rz.includes('s') ? Math.min(Math.max(from.h + dy, 200), SH - from.y) : from.h;
+        const [minW, minH] = WINS[w.dataset.win][compact ? 'cMin' : 'min'] ?? (compact ? [320, 220] : [360, 240]);
+        // nie über den Bildschirmrand hinaus; steht das Fenster schon darüber, bleibt es höchstens so breit
+        const room = Math.max(from.w, rz.includes('w') ? from.x + from.w : W - from.x);
+        const nw = /[ew]/.test(rz) ? Math.min(Math.max(from.w + (rz.includes('w') ? -dx : dx), minW), room) : from.w;
+        const nh = rz.includes('s') ? Math.min(Math.max(from.h + dy, minH), SH - from.y) : from.h;
         delete w.dataset.snap;
         setRect(w, rz.includes('w') ? from.x + from.w - nw : from.x, from.y, nw, nh);
         moved = true;
@@ -1060,7 +1067,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
       items: d.items().map((f) => (f.icon === 'folder' ? { name: f.name, run: () => open(f.open), text: 'Alias auf ~/Projekte. Probier «cd ~/Projekte».' } : {
         name: f.app ? `${f.name}.app` : f.name,
         run: () => (f.quick !== undefined ? quick(f.quick) : f.trash !== undefined ? trashNote(f.trash) : open(f.open)),
-        text: f.open === 'code' && !f.app ? wins.code.querySelector('.ed-code').innerText.replace(/^\s*\d+\n?/gm, '') : f.trash !== undefined ? TRASH[f.trash].text : f.open === 'plan' ? wins.plan.querySelector('.paper').innerText : f.text,
+        text: f.open === 'code' && !f.app ? codeLines(true).join('\n') : f.trash !== undefined ? TRASH[f.trash].text : f.open === 'plan' ? planText() : f.text,
       })),
     })) },
     act: {
@@ -1221,7 +1228,6 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   front(wins.cv);
 
   // ---------- Bildschirm in der Übersicht: Abbild dieses HTML auf der Textur (mac-paint.js) ----------
-  let paintT = 0;
   function paint() {
     const map = screen.material?.emissiveMap;
     if (!map?.image?.getContext) return;
