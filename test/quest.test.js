@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createQuest, QUEST_CODE, QUEST_TEXT, DONE } from '../src/quest.js';
+import { createQuest, QUEST_CODE, QUEST_TEXT, DONE, FINDS } from '../src/quest.js';
 
 // Speicher wie localStorage, aber nur im Test (nie das echte localStorage von Node anfassen)
 function fakeStorage(init = {}) {
@@ -179,4 +179,81 @@ test('Streicheln hält Hope 30 s wach', () => {
   assert.equal(q.hopeAwake(), true);
   t += 2;
   assert.equal(q.hopeAwake(), false);
+});
+
+test('Leckerli: vor dem Orten raschelt die Dose nur, danach kommt Hope hervor', () => {
+  const q = createQuest(null);
+  assert.equal(q.emit('treat'), null, 'ohne Quest keine Dose');
+  explore(q);
+  q.emit('vanish');
+  assert.equal(q.emit('treat'), 'early');
+  assert.equal(q.lured, false);
+  q.emit('locate', { text: QUEST_CODE });
+  const l = log(q);
+  assert.equal(q.emit('photo', { hope: false, eyes: true }), 'eyes', 'nur die Augen: noch nicht fertig');
+  assert.equal(q.stage, 4);
+  assert.equal(q.hintText(4, 0), QUEST_TEXT.hints[4][0]);
+  assert.equal(q.emit('treat'), 'ok');
+  assert.equal(q.lured, true);
+  assert.equal(q.emit('treat'), null, 'nur eines');
+  assert.deepEqual(l, [{ type: 'lured', reason: 'treat' }]);
+  assert.equal(q.hintText(4, 0), QUEST_TEXT.photoHints[0], 'danach helfen die Tipps beim Foto');
+  assert.equal(q.emit('photo', { hope: true }), 'ok');
+  assert.equal(q.lured, false);
+});
+
+test('Augen früh fotografiert: Abkürzung auf Stufe 4, aber nicht ins Ziel', () => {
+  const q = createQuest(null);
+  explore(q);
+  q.emit('vanish');
+  assert.equal(q.emit('photo', { eyes: true }), 'eyes');
+  assert.equal(q.stage, 4);
+});
+
+test('keine Sackgasse: ohne Leckerli kommt Hope mit dem dritten Tipp von selbst, dann neue Tipps', () => {
+  const q = createQuest(null);
+  explore(q);
+  q.emit('vanish');
+  q.emit('spot');
+  const l = log(q);
+  for (let i = 0; i < 180; i++) q.emit('tick', { dt: 1 });
+  assert.deepEqual(l.map((m) => m.type), ['hint', 'hint', 'hint', 'lured']);
+  assert.equal(l.at(-1).reason, 'patience');
+  assert.equal(q.inStage, 0);
+  for (let i = 0; i < 60; i++) q.emit('tick', { dt: 1 });
+  assert.deepEqual(l.at(-1), { type: 'hint', stage: 4, n: 0 });
+  assert.equal(QUEST_TEXT.photoHints.length, 3);
+});
+
+test('Spuren und Leckerli überstehen ein Neuladen, reset räumt auf', () => {
+  const store = fakeStorage();
+  const q = createQuest(store);
+  assert.equal(q.emit('find', { id: 'pen' }), null, 'vor der Quest gibt es nichts zu finden');
+  explore(q);
+  q.emit('vanish');
+  assert.equal(q.emit('find', { id: 'pen' }), 'new');
+  assert.equal(q.emit('find', { id: 'pen' }), 'known');
+  assert.equal(q.emit('find', { id: 'quatsch' }), null);
+  q.emit('spot');
+  q.emit('treat');
+  const q2 = createQuest(store);
+  assert.equal(q2.stage, 4);
+  assert.equal(q2.lured, true);
+  assert.equal(q2.found('pen'), true);
+  assert.equal(q2.found('tin'), false);
+  q2.reset();
+  assert.equal(q2.lured, false);
+  assert.ok(FINDS.every((id) => !q2.found(id)));
+});
+
+test('Stand aus der ersten Fassung (ohne finds/lured) läuft in jeder Stufe weiter', () => {
+  for (let stage = 0; stage <= DONE; stage++) {
+    const q = createQuest(fakeStorage({ 'nk-quest-v2': JSON.stringify({ stage, seen: ['card'], active: 3, at: 1, inStage: 5, hints: 0 }) }));
+    assert.equal(q.stage, stage);
+    assert.equal(q.lured, false);
+    assert.equal(q.found('pen'), false);
+  }
+  const q = createQuest(fakeStorage({ 'nk-quest-v2': JSON.stringify({ stage: 2, finds: 'x', lured: true }) }));
+  assert.equal(q.lured, false, 'hervorgekommen gibt es nur in Stufe 4');
+  assert.equal(q.emit('find', { id: 'hair' }), 'new');
 });

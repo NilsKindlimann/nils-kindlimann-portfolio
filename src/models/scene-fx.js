@@ -79,6 +79,7 @@ export function makeSteam(width = 0.1, height = 0.22) {
 // Bewegte Werte, von allen Fell-Schalen und den Schnurrhaaren geteilt (makeCatDynamics schreibt sie pro Bild).
 // Als feste Objekte ausserhalb von onBeforeCompile: so bleiben sie auch nach Neu-Kompilieren und Klonen verbunden.
 export const CAT_U = {
+  uCatDim: { value: 1 }, // 0 = schwarzer Umriss (Hope springt aus dem Dunkeln, hope-trail.js) … 1 = normal
   uFurLag: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, // Kopf, Rumpf, Schwanz
   uFurTime: { value: 0 },
   uFurPet: { value: -1 },   // Streichel-Welle: 0 (Kopf) … 1 (Schwanz), −1 = aus
@@ -264,6 +265,12 @@ const FUR_COMMON = /* glsl */ `
     return mix(lid, col, open);
   }
 `;
+// Fertig beleuchtete Farbe abdunkeln (nicht die Materialfarbe: an der Helligkeit erkennt der Fell-Shader Haut und Augen)
+function dimmable(sh) {
+  sh.uniforms.uCatDim = CAT_U.uCatDim;
+  sh.fragmentShader = `uniform float uCatDim;\n${sh.fragmentShader}`
+    .replace('#include <opaque_fragment>', 'outgoingLight *= uCatDim;\n#include <opaque_fragment>');
+}
 // Material so ändern, dass es die Fellfarbe trägt; layer > 0 macht daraus eine Fellschale.
 function furPatch(mat, { layer, len, density, key, eye }) {
   mat.onBeforeCompile = (sh) => {
@@ -278,6 +285,7 @@ function furPatch(mat, { layer, len, density, key, eye }) {
     sh.uniforms.uFurLag = CAT_U.uFurLag;
     sh.uniforms.uFurTime = CAT_U.uFurTime;
     sh.uniforms.uFurPet = CAT_U.uFurPet;
+    dimmable(sh);
     sh.vertexShader = sh.vertexShader
       .replace('void main() {', /* glsl */ `uniform float uLayer, uLen, uFurTime, uFurPet;
         uniform vec3 uFurLag[3];
@@ -584,6 +592,7 @@ export function addWhiskers(skinned) {
   const mat = new THREE.MeshStandardMaterial({ color: '#f6f3ee', roughness: 0.5, emissive: '#b9b4ac', emissiveIntensity: 0.15, vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     for (const k of ['uWhiskLag', 'uWhiskLag2', 'uWhiskSweep', 'uWhiskTime']) sh.uniforms[k] = CAT_U[k];
+    dimmable(sh);
     sh.vertexShader = sh.vertexShader
       .replace('void main() {', /* glsl */ `attribute vec3 aRoot; attribute vec4 aHair; // aHair = (Lage 0..1, Zufall, Länge, Stimmungs-Anteil)
         uniform vec3 uWhiskLag, uWhiskLag2; uniform float uWhiskSweep, uWhiskTime;
@@ -660,7 +669,8 @@ export function makeCatDynamics(skinned) {
   const SWEEP = { sleep: -0.14, calm: 0, active: 0.24 }; // schlafend leicht angelegt, aktiv nach vorn gestellt
   return {
     stroke() { petT = 0; },
-    tick(dt, t, mood = 'calm') {
+    // swing: wie weit das Fell nachschwingt (im Sprung wenig, sonst zerfällt es in Punkte)
+    tick(dt, t, mood = 'calm', swing = 1) {
       CAT_U.uFurTime.value = t;
       CAT_U.uWhiskTime.value = t;
       if (petT >= 0) { petT += dt / 0.95; if (petT >= 1) petT = -1; }
@@ -688,7 +698,7 @@ export function makeCatDynamics(skinned) {
           sp.vel.addScaledVector(acc, h);
           sp.p.addScaledVector(sp.vel, h);
         }
-        sp.out.copy(sp.p).sub(sp.a.p).multiplyScalar(sp.sens / ref).clampLength(0, sp.max);
+        sp.out.copy(sp.p).sub(sp.a.p).multiplyScalar(sp.sens / ref).clampLength(0, sp.max * swing);
       }
     },
   };

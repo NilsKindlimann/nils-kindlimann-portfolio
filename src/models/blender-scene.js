@@ -242,6 +242,27 @@ function catHooks(model, clips) {
     if (once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     return a;
   };
+  // Sprunghaltung (hope-trail.js): es gibt keine Sprung-Animation, darum werden nach der Animation einzelne Knochen
+  // um die Querachse gedreht: Vorderbeine nach vorn, Hinterbeine nach hinten gestreckt, Kopf schaut geradeaus
+  const LEAP = [['ORG-spine004', -0.18], ['ORG-spine006', -0.35], ['DEF-upper_armL', -1.15], ['DEF-upper_armR', -1.0], ['DEF-thighL', 1.35], ['DEF-thighR', 1.2]]
+    .map(([name, a]) => ({ b: model.getObjectByName(name), a, q: new THREE.Quaternion() })).filter((x) => x.b);
+  let leap = 0;
+  let posed = false;
+  const side = new THREE.Vector3();
+  const pq = new THREE.Quaternion();
+  const turn = new THREE.Quaternion();
+  function unpose() { if (posed) for (const x of LEAP) x.b.quaternion.copy(x.q); posed = false; }
+  function poseLeap() {
+    if (leap < 0.01) return;
+    side.set(1, 0, 0).applyQuaternion(model.getWorldQuaternion(pq));
+    for (const x of LEAP) {
+      x.q.copy(x.b.quaternion);
+      x.b.parent.getWorldQuaternion(pq);
+      turn.setFromAxisAngle(side, x.a * leap).multiply(pq);
+      x.b.quaternion.premultiply(turn).premultiply(pq.invert());
+    }
+    posed = true;
+  }
   const seated = act(/Idle seated/i) ?? act(/seated/i);
   const sleeping = act(/sleeping/i);
   const tricks = [act(/licking/i, true), act(/yawning/i, true)].filter(Boolean);
@@ -274,13 +295,20 @@ function catHooks(model, clips) {
       return true;
     },
     tick(dt) {
+      unpose();
       mixer.update(dt);
+      poseLeap();
       timer += dt;
       lock = Math.max(0, lock - dt);
       // ohne Zutun: nach einer Weile einschlafen, später wieder aufsetzen
       if (current === seated && timer > 16) { go(sleeping, 1.2); timer = 0; }
       else if (current === sleeping && timer > 22) { go(seated, 1.2); timer = 0; }
     },
+    /** aufwachen (vor einem Sprung, hope-trail.js) */
+    wake() { if (current === sleeping) go(seated, 0.35); timer = 0; },
+    /** 0 = sitzt, 1 = gestreckt im Sprung */
+    setLeap(k) { leap = k; },
+    leap: () => leap,
     // Stimmung für die Schnurrhaare: schläft, sitzt ruhig, oder gerade aktiv (putzt sich, gähnt)
     mood: () => (current === sleeping ? 'sleep' : current === seated ? 'calm' : 'active'),
     onPet(fn) { onPet = fn; },
@@ -349,7 +377,7 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {}, onPr
       const dyn = makeCatDynamics(b);
       const tick = hooks.tick;
       const life = makeCatLife(b); // Blick, Blinzeln, Atem, Ohren, Schwanzspitze
-      hooks.tick = (dt, t) => { tick(dt); life.apply(dt, t, hooks.mood()); dyn.tick(dt, t, hooks.mood()); };
+      hooks.tick = (dt, t) => { tick(dt); life.apply(dt, t, hooks.mood()); dyn.tick(dt, t, hooks.mood(), 1 - 0.75 * hooks.leap()); };
       hooks.lookAt = life.lookAt;
       hooks.setDark = life.setDark;
       hooks.onPet(dyn.stroke);

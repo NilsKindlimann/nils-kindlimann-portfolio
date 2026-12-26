@@ -5,6 +5,7 @@
 // Bleibt absichtlich leer:
 //   Fach links über Brett 0.269 (direkt neben dem Monitor)     → reserviert für die Jukebox
 //   Fach links über Brett 0.537 rechts der Bücher               → Hopes Versteck in der Quest (hope-trail.js)
+//   Fach rechts über Brett 0.537 links des Globus               → dort glänzen vorher ihre Augen im Dunkeln
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './util.js';
@@ -233,7 +234,6 @@ export function createShelfDecor() {
   // rechts
   row(R0 + 0.02, R0 + 0.33, 0.814);
   trailing(R1 - 0.2, 0.814, -0.69);
-  row(R0 + 0.02, R0 + 0.2, 0.537, { lean: false });
   globe(R0 + 0.325, 0.537, -0.7);
   row(R0 + 0.46, R1 - 0.05, 0.537);
   frame(R0 + 0.14, 0.269, 0.15, 0.19);
