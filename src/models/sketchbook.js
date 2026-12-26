@@ -686,7 +686,7 @@ export function createSketchbook() {
     follow();
     const { b, leaf: l, dir, end } = h;
     const v = -vx / h.w; // Seitenbreiten pro Sekunde, + = nach links
-    const moved = Math.abs(h.x - h.x0) / h.w;
+    const moved = ((h.x0 - h.x) * dir) / h.w;
     let commit = null;
     if (l && !end) {
       const { way, pace } = b.way(l);
@@ -694,7 +694,8 @@ export function createSketchbook() {
       const step = left ? Math.max(b.step, l.i + 1) : Math.min(b.step, l.i);
       Object.assign(l, { v: Math.max(-6, Math.min(6, (v * l.from) / 2 / Math.max(0.5, pace))), stiff: 8.5 });
       if (step !== b.step) commit = () => { b.step = step; };
-    } else if (v * dir > FLICK || (moved > 0.45 && v * dir > -FLICK)) commit = () => g.userData.page(dir);
+    // Buch wechseln: gleicher Weg wie bei einer Seite (45 % der Doppelseite)
+    } else if (v * dir > FLICK || (moved > 0.9 && v * dir > -FLICK)) commit = () => g.userData.page(dir);
     g.userData.letGo();
     return commit;
   };

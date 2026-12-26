@@ -338,8 +338,10 @@ function monitorCursor(e, clickable) {
 }
 
 canvas.addEventListener('pointermove', (e) => {
+  if (pageDrag.busy && ghint.key) ghint.hide(); // kein Hinweis über der gehaltenen Seite
   if (guestbook.drawing || pageDrag.busy) return; // beim Zeichnen und Blättern bleibt die Kamera ruhig
-  rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+  // Touch im Skizzenbuch: der Finger blättert, das Buch bleibt in der Bildmitte
+  if (e.pointerType === 'mouse' || focused !== objects.sketchbook) rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
   // Nahansicht Monitor: Karten unter der Maus durchstöbern, Hand über Anklickbarem
   if (e.pointerType === 'mouse' && focused === objects.monitor && !drag) {
     monitorCursor(e, (uv) => objects.monitor.userData.hover(uv.x, uv.y));
@@ -857,7 +859,9 @@ async function activate(obj) {
   if (id === 'cat') return obj.userData.pet();
   if (focused === obj) return;
   stopPulse();
+  pageDrag.drop();
   focused = obj;
+  if (id === 'sketchbook' && !canHover) rig.setParallax(0, 0); // Rest vom Antippen löschen
   histEnter(id);
   guestbook.setFocus(id);
   quest.emit('open', { id }); // erst nach focused: öffnet man gerade das Handy, braucht es keinen Hinweis
@@ -909,6 +913,7 @@ addEventListener('keydown', (e) => {
   // Beim Tippen im Kontaktformular keine Tastenkürzel (Escape schliesst dort nur den Dialog)
   if ($('#contact').open || e.target.closest?.('input, textarea')) return;
   if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
+  if (pageDrag.busy) { if (e.key.startsWith('Page')) e.preventDefault(); return; } // Seite ist gerade in der Hand
   if (focused === objects.sketchbook && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); flipPage(e.key === 'PageDown' ? 1 : -1); }
   if (e.key === 'ArrowRight') step(1);
   if (e.key === 'ArrowLeft') step(-1);
