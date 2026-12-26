@@ -222,6 +222,8 @@ const ADOPT = {
     // Bildfläche = Material «Touch screen» im Glas: 96.05 % der Breite, 98.14 % der Höhe
     const gs = gb.getSize(new THREE.Vector3());
     screen.scale.set((gs.x * 0.9605) / 0.0695, (gs.z * 0.9814) / 0.1506, 1);
+    const frame = byName(model, 'Cube');
+    if (frame) { const fs = new THREE.Box3().setFromObject(frame).getSize(new THREE.Vector3()); coded.userData.addBezel(fs.x, fs.z); }
     return coded;
   },
 };

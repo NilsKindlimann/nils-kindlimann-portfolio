@@ -9,6 +9,10 @@ import { PROFILE, REELS, SKETCH_BOOKS, SECTIONS, CV, SKILLS } from './content.js
 import { createChat } from './chat.js';
 import { getCatCount } from './api.js';
 import { QUEST_TEXT } from './quest.js';
+import { createSpring, createPan, createScroller, clamp, rubber } from './ios-motion.js';
+import { createIsland, createControls, createViewer, createStopwatch, UI } from './ios-panels.js';
+import { WALLS, wallCss } from './ios-walls.js';
+import './ios.css';
 
 const W = 390; // logische iPhone-Punkte
 const H = 844;
@@ -31,10 +35,11 @@ const G = {
   cat: '<path d="M6 8.5 5.4 4l3.7 2.6a7.6 7.6 0 0 1 5.8 0L18.6 4 18 8.5a6.8 6.8 0 0 1 1.3 4c0 4-3.3 6.8-7.3 6.8s-7.3-2.8-7.3-6.8c0-1.5.5-2.9 1.3-4z" fill="#fff"/><circle cx="9.4" cy="12.2" r="1" fill="#e07a3a"/><circle cx="14.6" cy="12.2" r="1" fill="#e07a3a"/><path d="m11 14.3 1 .8 1-.8" stroke="#e07a3a" stroke-width="1" fill="none"/>',
   camera: '<rect x="3.5" y="7" width="17" height="12" rx="3" fill="#2b2b30"/><path d="M9 7l1.3-2h3.4L15 7z" fill="#2b2b30"/><circle cx="12" cy="13" r="3.6" fill="#55555c" stroke="#d7d7dc" stroke-width="1.4"/>',
   safari: '<circle cx="12" cy="12" r="8.6" fill="none" stroke="#fff" stroke-width="1.4"/><path d="m15.8 8.2-2.4 5.2-5.2 2.4 2.4-5.2z" fill="#ff3b30"/><path d="m8.2 15.8 2.4-5.2 2.8 2.8z" fill="#fff"/>',
+  clock: '<circle cx="12" cy="12" r="9.4" fill="#fff"/><path d="M12 12V6.2M12 12l3.8 2.2" stroke="#111" stroke-width="1.7" stroke-linecap="round"/><path d="M12 13.6V5" stroke="#ff9500" stroke-width=".7" transform="rotate(200 12 12)"/>',
   settings: '<g transform="translate(12 12)" fill="#fff">' + Array.from({ length: 8 }, (_, i) => `<rect x="-1.6" y="-9" width="3.2" height="4" rx="1" transform="rotate(${i * 45})"/>`).join('') + '<circle r="6" /><circle r="2.6" fill="#8e8e93"/></g>',
 };
 const glyph = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${G[id]}</svg>`;
-const CAM_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.6l1.5-2h5.8l1.5 2H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" fill="currentColor"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="#fff" stroke-width="1.8"/></svg>';
+const CAM_ICON = UI.camera;
 
 // Apps: bg = Verlauf des Icons
 const APPS = {
@@ -50,15 +55,21 @@ const APPS = {
   cat: { name: 'Hope', bg: 'linear-gradient(180deg,#ffbe7d,#f0803c)' },
   camera: { name: 'Kamera', bg: 'linear-gradient(180deg,#e8e8ed,#b4b4bc)' },
   safari: { name: 'Safari', bg: 'linear-gradient(180deg,#5ac8fa,#1a7cf5)' },
+  clock: { name: 'Uhr', bg: 'linear-gradient(180deg,#2c2c30,#0b0b0d)' },
   settings: { name: 'Einstellungen', bg: 'linear-gradient(180deg,#a2a2a8,#6c6c72)' },
 };
 const PAGE1 = ['insta', 'linkedin', 'github', 'photos', 'weather', 'notes', 'contacts', 'cat'];
-const PAGE2 = ['settings'];
+const PAGE2 = ['clock', 'settings'];
 const DOCK = ['messages', 'reels', 'safari', 'camera'];
 
 // Quest-Doppelseite (Anhänger mit Tracker-Nummer) nicht in Fotos zeigen, sonst ist das Rätsel verraten
 const SKETCHES = SKETCH_BOOKS.flatMap((b) => b.spreads.filter((s) => !s.clue).flatMap((s) => [s.left, s.right, s.wide].filter(Boolean).map((v) => v.src ?? v)));
 const CAT = SECTIONS.cat;
+// bleibt bis zum Neuladen: abgehakte Notizen und Fotos aus der Kamera-App
+const TODO = [{ text: 'Portfolio bauen', done: true }, { text: 'Hope füttern 🐈' }, { text: 'Vorhang aufziehen' }, { text: '↑ ↑ ↓ ↓ ← → ← → B A' }];
+const roll = [];
+// Widget «Projekt»: echte Tage bis zur Abgabe statt eines erfundenen Fortschritts
+const daysLeft = () => Math.ceil((new Date('2027-01-08T00:00:00+01:00') - Date.now()) / 864e5);
 
 const icon = (id, label = true) => `
   <button type="button" class="ios-icon" data-app="${id}" aria-label="${APPS[id].name}">
@@ -70,8 +81,9 @@ const STATUS = `
   <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0zM3.5 6.9a6.4 6.4 0 0 1 9 0l-1.4 1.4a4.4 4.4 0 0 0-6.2 0zM1.3 4.7a9.5 9.5 0 0 1 13.4 0l-1.4 1.4a7.5 7.5 0 0 0-10.6 0z" fill="currentColor"/></svg>
   <svg width="27" height="13" viewBox="0 0 27 13" aria-hidden="true"><rect x=".5" y=".5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2.4" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".4"/></svg>`;
 
-const navBar = (title, { dark = false, back = 'Home' } = {}) => `
-  <header class="ios-nav${dark ? ' dark' : ''}"><button type="button" class="ios-back" data-home>‹ ${esc(back)}</button><span class="ios-nav-t">${esc(title)}</span></header>`;
+// big: der Titel steht gross im Inhalt und erscheint in der Leiste erst, wenn er weggescrollt ist
+const navBar = (title, { dark = false, back = 'Home', big = false } = {}) => `
+  <header class="ios-nav${dark ? ' dark' : ''}${big ? ' big' : ''}"><button type="button" class="ios-back" data-home>‹ ${esc(back)}</button><span class="ios-nav-t">${esc(title)}</span></header>`;
 
 // ---------- Apps (Inhalt als HTML; mount verdrahtet Interaktion) ----------
 const APP_VIEWS = {
@@ -79,7 +91,7 @@ const APP_VIEWS = {
   // und ab Quest-Stufe 1 die Unterhaltung mit Mira (nur Fotos senden, keine Texteingabe)
   messages: () => `
     <div class="ios-msgs">
-      <div class="ios-mpane ios-mlist" data-pane="list">${navBar('Nachrichten')}
+      <div class="ios-mpane ios-mlist" data-pane="list">${navBar('Nachrichten', { big: true })}
         <div class="ios-scroll"><h1 class="ios-large">Nachrichten</h1><div class="ios-mrows"></div></div></div>
       <div class="ios-chat ios-mpane" data-pane="nils">
         <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="Alle Nachrichten">‹<span class="ios-mback-n"></span></button>
@@ -90,6 +102,7 @@ const APP_VIEWS = {
           <textarea name="text" rows="1" aria-label="Nachricht" placeholder="iMessage"></textarea>
           <button type="submit" aria-label="Senden">↑</button>
         </form>
+        <div class="ios-again"><button type="button" class="ios-pill" data-again>Neue Nachricht schreiben</button></div>
       </div>
       <div class="ios-chat ios-mpane ios-qchat" data-pane="quest">
         <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="Alle Nachrichten">‹</button>
@@ -123,8 +136,7 @@ const APP_VIEWS = {
         <p class="ig-name"><b>${esc(ig.name)}</b><br>${esc(ig.bio)}</p>
         <div class="ig-btns"><button type="button" data-open="reels">Reels ansehen</button><button type="button" data-open="messages">Nachricht</button></div>
         <div class="ig-grid">${ig.posts.map((src, i) => `<button type="button" class="ig-post" data-post="${i}"><img src="${BASE}${src}" alt="Beitrag ${i + 1}" loading="lazy"></button>`).join('')}</div>
-      </div>
-      <div class="ig-view" hidden><button type="button" class="ios-back light" data-close-view>‹ Beiträge</button><img alt=""></div>`;
+      </div>`;
   },
   linkedin: () => {
     const li = PROFILE.linkedin;
@@ -148,17 +160,16 @@ const APP_VIEWS = {
         ['gefunden-game', '3D-Browsergame «Gefunden!» aus Visualisieren V.', 'JavaScript', '#f1e05a', 'Private'],
       ].map(([n, d, l, c, vis]) => `<div class="gh-repo"><b>📦 ${n}</b><p>${d}</p><small><i style="background:${c}"></i>${l} · ${vis}</small></div>`).join('')}
     </div>`,
-  photos: () => `${navBar('Skizzen')}
-    <div class="ios-scroll ph"><h1 class="ios-large">Skizzen</h1><p class="ios-sub">${SKETCHES.length} Seiten · ${SKETCH_BOOKS.length} Skizzenbücher</p>
-      <div class="ph-grid">${SKETCHES.map((src, i) => `<button type="button" class="ph-cell" data-photo="${i}"><img src="${BASE}${src}" alt="Skizze ${i + 1}" loading="lazy"></button>`).join('')}</div></div>
-    <div class="ph-view" hidden><button type="button" class="ios-back light" data-close-view>‹ Alle Fotos</button><img alt=""><div class="ph-nav"><button type="button" data-step="-1" aria-label="Vorheriges Foto">‹</button><span></span><button type="button" data-step="1" aria-label="Nächstes Foto">›</button></div></div>`,
+  photos: () => `${navBar('Fotos', { big: true })}
+    <div class="ios-scroll ph"><h1 class="ios-large">Fotos</h1>
+      ${roll.length ? `<h2 class="ph-h">Kamera</h2><p class="ios-sub">${roll.length === 1 ? '1 Foto' : `${roll.length} Fotos`} von diesem Besuch</p>
+      <div class="ph-grid">${roll.map((src, i) => `<button type="button" class="ph-cell" data-photo="${i}"><img src="${src}" alt="Foto ${i + 1} vom Schreibtisch"></button>`).join('')}</div>` : ''}
+      <h2 class="ph-h">Skizzen</h2><p class="ios-sub">${SKETCHES.length} Seiten · ${SKETCH_BOOKS.length} Skizzenbücher</p>
+      <div class="ph-grid">${SKETCHES.map((src, i) => `<button type="button" class="ph-cell" data-photo="${roll.length + i}"><img src="${BASE}${src}" alt="Skizze ${i + 1}" loading="lazy"></button>`).join('')}</div></div>`,
   weather: () => `<div class="wx">${navBar('Wetter', { dark: true })}<div class="wx-body"></div></div>`,
-  notes: () => `${navBar('Notizen')}
+  notes: () => `${navBar('Notizen', { big: true })}
     <div class="ios-scroll nt"><h1 class="ios-large">To-do</h1>
-      <label><input type="checkbox" checked> Portfolio bauen</label>
-      <label><input type="checkbox"> Hope füttern 🐈</label>
-      <label><input type="checkbox"> Vorhang aufziehen</label>
-      <label><input type="checkbox"> ↑ ↑ ↓ ↓ ← → ← → B A</label>
+      ${TODO.map((t, i) => `<label><input type="checkbox" data-todo="${i}"${t.done ? ' checked' : ''}><i></i><span>${t.text}</span></label>`).join('')}
       <p class="nt-p">Psst: Das Letzte funktioniert wirklich. Auf der Tastatur ausprobieren.</p></div>`,
   contacts: () => `${navBar('Kontakte')}
     <div class="ios-scroll ct"><span class="ct-av">NK</span><h2>Nils Kindlimann</h2><p>${esc(CV.role)} · ${esc(CV.place)}</p>
@@ -167,40 +178,44 @@ const APP_VIEWS = {
         <button type="button" data-open="insta"><span>${glyph('insta')}</span>Instagram</button>
         <button type="button" data-open="linkedin"><span>${glyph('linkedin')}</span>LinkedIn</button>
         <button type="button" data-open="github"><span>${glyph('github')}</span>GitHub</button></div>
-      <div class="ios-group"><div><small>Website</small><b>nkstudios.ch</b></div><div><small>Ort</small><b>${esc(CV.place)}</b></div>
+      <div class="ios-group"><button type="button" class="ios-linkrow" data-open="safari"><small>Website</small><b>nkstudios.ch</b></button><div><small>Ort</small><b>${esc(CV.place)}</b></div>
         <div><small>Skills</small><b>${esc(SKILLS.flatMap((g) => g.items).slice(0, 6).join(', '))}</b></div></div>
       <div class="ios-group"><div><small>Notiz</small><b>Am liebsten per Nachricht – ich antworte persönlich.</b></div></div></div>`,
-  cat: () => `${navBar(CAT.name)}
+  cat: () => `${navBar(CAT.name, { big: true })}
     <div class="ios-scroll cat">
-      <div class="cat-hero"><img src="${BASE}hope.jpg" alt="${esc(CAT.name)}" onerror="this.remove()"><span>🐈</span></div>
+      <div class="cat-hero"><span>🐈</span></div>
       <h1 class="ios-large">${esc(CAT.name)}</h1><p class="ios-sub">${esc(CAT.breed)}</p>
       <div class="ios-group"><div><small>Gestreichelt (alle Besucher)</small><b class="cat-count">…</b></div>
         <div><small>Fell</small><b>dreilagig, wasserabweisend, Halskrause</b></div>
         <div><small>Lieblingsplatz</small><b>die Schneidematte auf dem Schreibtisch</b></div></div>
       <button type="button" class="ios-pill cat-pet">Hope streicheln</button><p class="cat-msg" role="status"></p></div>`,
   camera: () => `
-    <div class="cam"><div class="cam-view"><img class="cam-shot" alt="" draggable="false"><div class="cam-grid"></div><span class="cam-hint">↔ Wischen zum Schwenken</span></div>
-      <div class="cam-modes"><span>VIDEO</span><b>FOTO</b><span>PORTRÄT</span></div>
+    <div class="cam"><div class="cam-view"><img class="cam-shot" alt="" draggable="false"><div class="cam-grid"></div><div class="cam-zoom" role="group" aria-label="Zoom"><button type="button" data-zoom="1" aria-pressed="true">1×</button><button type="button" data-zoom="2" aria-pressed="false">2×</button></div><span class="cam-hint">↔ Wischen zum Schwenken</span></div>
+      <div class="cam-modes"><b>FOTO</b></div>
       <button type="button" class="ios-cam-send" hidden>An ${esc(QUEST_TEXT.sender)} senden</button>
-      <div class="cam-bar"><button type="button" class="cam-thumb" aria-label="Letztes Foto"></button><button type="button" class="cam-shutter" aria-label="Foto aufnehmen"></button><button type="button" class="ios-back light cam-close" data-home aria-label="Zurück">✕</button></div>
+      <div class="cam-bar"><button type="button" class="cam-thumb" aria-label="Letztes Foto" disabled></button><button type="button" class="cam-shutter" aria-label="Foto aufnehmen"></button><button type="button" class="ios-back light cam-close" data-home aria-label="Zurück">✕</button></div>
       <div class="cam-flash"></div>
       <div class="cam-review" hidden><img alt="Foto vom Schreibtisch"><div class="cam-rbar"><button type="button" data-close-view>Fertig</button><button type="button" class="cam-save">Sichern</button></div></div></div>`,
   safari: () => `
     <div class="sf"><div class="sf-page">
       <h1>Du bist schon da 👋</h1><p>Dieses Portfolio läuft auf meinem eigenen Server: <b>nkstudios.ch</b>. Alles, was du suchst, liegt auf diesem Schreibtisch.</p>
       <div class="sf-fav"><b>Favoriten</b>${['reels', 'insta', 'linkedin', 'github'].map((id) => `<button type="button" data-open="${id}"><span class="ios-sq" style="background:${APPS[id].bg}">${glyph(id)}</span><small>${APPS[id].name}</small></button>`).join('')}</div></div>
-      <div class="sf-bar"><button type="button" class="ios-back" data-home>‹</button><span class="sf-url">🔒 nkstudios.ch</span><span>⋯</span></div></div>`,
-  settings: () => `${navBar('Einstellungen')}
-    <div class="ios-scroll st"><h1 class="ios-large">Info</h1>
+      <div class="sf-bar"><button type="button" class="ios-back" data-home>‹</button><span class="sf-url">${UI.lock}nkstudios.ch</span><button type="button" class="sf-copy" data-copy aria-label="Link kopieren">${UI.link}</button></div></div>`,
+  clock: () => `${navBar('Uhr', { dark: true })}<div class="ios-scroll ck"><div class="ck-now"><b class="ck-t"></b><span>Zürich</span></div><h2>Stoppuhr</h2><div class="ck-sw"></div></div>`,
+  settings: () => `${navBar('Einstellungen', { big: true })}
+    <div class="ios-scroll st"><h1 class="ios-large">Einstellungen</h1>
+      <div class="ios-group"><div class="st-row"><span id="ios-dk">Dunkelmodus</span><label class="ios-switch"><input type="checkbox" role="switch" aria-labelledby="ios-dk" data-dark><i></i></label></div></div>
+      <p class="st-h">Hintergrund</p>
+      <div class="ios-group st-walls">${WALLS.map((w) => `<button type="button" data-wall="${w.id}" aria-pressed="false"><i style="background:${wallCss(w)}"></i><small>${w.name}</small></button>`).join('')}</div>
+      <p class="st-h">Info</p>
       <div class="ios-group">${[
         ['Name', 'iPhone von Nils'], ['Softwareversion', 'PortfolioOS 26.12'], ['Modell', 'three.js r187'],
         ['Szene', 'Blender, gebacken'], ['Backend', 'Node.js + PostgreSQL'], ['Katzenfell', '36 Schalen'],
       ].map(([k, v]) => `<div class="st-row"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
-      <div class="ios-group"><div class="st-row"><span>Dunkelmodus</span><label class="ios-switch"><input type="checkbox" data-dark><i></i></label></div></div>
       <p class="ios-sub">Gebaut im Modul Interaktive Medien V, FHGR.</p></div>`,
 };
 
-export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, quest, hopeInShot } = {}) {
+export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, quest, hopeInShot, lamp } = {}) {
   const screen = phone.getObjectByName('screen');
   const rect = phone.userData.pageRect;
   const v = new THREE.Vector3();
@@ -212,11 +227,13 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   const widgetReel = REELS[0];
   root.innerHTML = `
     <div class="ios-wall"></div>
-    <div class="ios-status"><span class="ios-time"></span><span class="ios-island"></span><span class="ios-sys">${STATUS}</span></div>
+    <div class="ios-status"><span class="ios-time"></span><span class="ios-sys">${STATUS}</span></div>
+    <div class="ios-edge" aria-hidden="true"></div>
+    <button type="button" class="ios-island"></button>
     <section class="ios-home" aria-label="Home-Bildschirm">
       <div class="ios-pages">
         <div class="ios-page">
-          <button type="button" class="wd wd-clock" data-app="weather" aria-label="Uhr Zürich"><svg viewBox="-50 -50 100 100" class="wd-face">
+          <button type="button" class="wd wd-clock" data-app="clock" aria-label="Uhr Zürich"><svg viewBox="-50 -50 100 100" class="wd-face">
             ${Array.from({ length: 12 }, (_, i) => `<text transform="rotate(${i * 30}) translate(0 -38) rotate(${-i * 30})" text-anchor="middle" dominant-baseline="central">${i || 12}</text>`).join('')}
             <line class="h" y2="-22"/><line class="m" y2="-33"/><line class="s" y1="8" y2="-36"/><circle r="2.6"/></svg><small>ZÜRICH</small></button>
           <button type="button" class="wd wd-reel" data-app="reels" style="background-image:url(${BASE}${widgetReel.poster})"><span class="wd-tag">NK REELS</span><b>${esc(widgetReel.title)}</b><small>${esc(widgetReel.tag)}</small></button>
@@ -227,7 +244,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
           <button type="button" class="wd wd-wide wd-cat" data-app="cat"><span class="wd-cat-pic">🐈</span><div><span class="wd-tag">HOPE</span><b>${esc(CAT.breed)}</b><small class="wd-cat-n">Streichel mich auf dem Tisch</small></div></button>
           <span class="wd-lbl wide">Hope</span>
           <button type="button" class="wd wd-wx" data-app="weather"><small>Zürich</small><b class="wd-wx-t">–°</b><span class="wd-wx-d"></span></button>
-          <button type="button" class="wd wd-now" data-app="github"><span class="wd-tag">IN ARBEIT</span><b>Desk Portfolio</b><small>Abgabe 08.01.</small><i><em></em></i></button>
+          <button type="button" class="wd wd-now" data-app="github"><span class="wd-tag">IN ARBEIT</span><b>Desk Portfolio</b><small>Abgabe 08.01.${daysLeft() > 0 ? `<br>noch ${daysLeft() === 1 ? '1 Tag' : `${daysLeft()} Tage`}` : ''}</small></button>
           <span class="wd-lbl">Wetter</span><span class="wd-lbl">Projekt</span>
           <div class="ios-grid">${PAGE2.map((id) => icon(id)).join('')}</div>
         </div>
@@ -235,7 +252,6 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       <div class="ios-dots"><i class="on"></i><i></i></div>
       <nav class="ios-dock">${DOCK.map((id) => icon(id, false)).join('')}</nav>
     </section>
-    <section class="ios-app" hidden></section>
     <section class="ios-lock" aria-label="Sperrbildschirm">
       <div class="ios-lock-top"><svg class="ios-padlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path class="shackle" d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
         <p class="ios-date"></p><p class="ios-clock"></p></div>
@@ -243,22 +259,21 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         <button type="button" class="ios-notif ios-qnotif" data-unlock-to="messages" data-thread="quest" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
           <span><b>${esc(QUEST_TEXT.sender)}</b><small>jetzt</small><em></em></span></button>
         <button type="button" class="ios-notif" data-unlock-to="messages" data-thread="nils"><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
-          <span><b>Nils Kindlimann</b><small>jetzt</small><em>Hey 👋 Schön, dass du da bist. Schreib mir!</em></span></button>
+          <span><b>Nils Kindlimann</b><small>jetzt</small><em>Hey 👋 Schön, dass du da bist.</em></span></button>
       </div>
-      <div class="ios-lock-btns"><span>🔦</span><span>📷</span></div>
+      <div class="ios-lock-btns"><button type="button" data-lamp aria-label="Schreibtischlampe">${UI.lamp}</button><button type="button" data-unlock-to="camera" aria-label="Kamera">${UI.camera}</button></div>
       <button type="button" class="ios-unlock-hint" data-unlock><span class="chev">⌃</span>Zum Entsperren nach oben wischen</button>
     </section>
     <button type="button" class="ios-banner" data-thread="quest" aria-label="Neue Nachricht öffnen" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
       <span><b>${esc(QUEST_TEXT.sender)}</b><small>jetzt</small><em></em></span></button>
     <button type="button" class="ios-homebar" aria-label="Zum Home-Bildschirm"></button>
-    <div class="ios-toast" role="status" hidden></div>
     <div class="ios-touch" aria-hidden="true"></div>`;
   document.body.append(root);
 
   const $ = (s) => root.querySelector(s);
   const lock = $('.ios-lock');
   const home = $('.ios-home');
-  const appEl = $('.ios-app');
+  let appEl = null; // jede App bekommt ihre eigene Fläche, damit eine schliessen kann, während die nächste aufgeht
   const pages = $('.ios-pages');
   let Hm = null; // aktuelle Homographie (Bildschirm → HTML-Koordinaten)
   let locked = true;
@@ -288,128 +303,405 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     face.querySelector('.h').setAttribute('transform', `rotate(${(h % 12) * 30 + m / 2})`);
     face.querySelector('.m').setAttribute('transform', `rotate(${m * 6 + s / 10})`);
     face.querySelector('.s').setAttribute('transform', `rotate(${s * 6})`);
+    const big = root.querySelector('.ck-t');
+    if (big) big.textContent = t;
   }
   tickClock();
   setInterval(tickClock, 1000);
 
-  // ---------- kleine Meldung im Handy ----------
-  let toastT = 0;
-  function toast(text) {
-    const el = $('.ios-toast');
-    el.textContent = text;
-    el.hidden = false;
-    clearTimeout(toastT);
-    toastT = setTimeout(() => { el.hidden = true; }, 2200);
+  // ---------- Gesten, Meldungen, Schalter ----------
+  const local = (e) => (Hm ? unproject(Hm, e.clientX, e.clientY) : [e.offsetX, e.offsetY]);
+  const pan = createPan(root, local);
+  root.addEventListener('dragstart', (e) => e.preventDefault()); // sonst zieht der Browser Bilder weg statt zu wischen
+  const haptic = () => navigator.vibrate?.(8);
+  const home0 = $('.ios-home');
+  let viewer = null; // offener Fotobetrachter der aktuellen App
+  const island = createIsland(root, { onTap: (id) => (id === 'quest' ? openApp('messages', 'quest') : openApp('clock')) });
+  const watch = createStopwatch(island);
+  const toast = (text, icon) => island.say(text, icon);
+  let dark = false;
+  function setDark(on) {
+    dark = on;
+    root.classList.toggle('dark', on);
+    const box = appEl?.querySelector('[data-dark]');
+    if (box) box.checked = on;
   }
+  let wall = WALLS[0];
+  function setWall(id) {
+    wall = WALLS.find((w) => w.id === id) ?? WALLS[0];
+    root.style.setProperty('--wall', wallCss(wall));
+    phone.userData.setWall?.(wall); // Canvas auf dem Tisch gleich
+    root.querySelectorAll('[data-wall]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wall === wall.id)));
+  }
+  setWall(wall.id);
+  const cc = createControls(root, {
+    lamp: { get: () => !!lamp?.get(), toggle: () => lamp?.toggle() },
+    dark: { get: () => dark, toggle: () => setDark(!dark) },
+    weather: () => weather,
+    haptic,
+    onCamera: () => openApp('camera'),
+    onWeather: () => openApp('weather'),
+    onLock: () => lockNow(),
+  });
+  const syncLamp = () => $('[data-lamp]').setAttribute('aria-pressed', String(!!lamp?.get()));
 
-  // ---------- Sperrbildschirm ----------
-  function unlock(to) {
+  // ---------- Sperrbildschirm und Mitteilungszentrale ----------
+  // Dieselbe Fläche: gesperrt = Sperrbildschirm; entsperrt von oben heruntergezogen = Mitteilungen (cover).
+  let cover = false;
+  let lockY = 0; // 0 = unten (sichtbar), -H = weg
+  let appP = 0; // 0 = Symbol, 1 = App füllt den Bildschirm
+  function renderHome() {
+    const k = locked || lockSpring?.moving ? clamp(-lockY / H) : 1; // beim Entsperren kommt der Home-Bildschirm nach vorn
+    const r = cover || covering ? 1 : k;
+    home.style.transform = r > 0.999 && appP < 0.001 ? '' : `scale(${(0.86 + 0.14 * r) * (1 - 0.1 * appP)})`;
+    home.style.opacity = appP > 0.99 ? 0 : (0.2 + 0.8 * r) * (1 - 0.65 * appP);
+  }
+  let covering = false; // wird gerade als Mitteilungszentrale bewegt
+  let lockSpring = null;
+  lockSpring = createSpring({ y: 0 }, ({ y }) => {
+    lockY = y;
+    lock.style.transform = y ? `translateY(${y}px)` : '';
+    renderHome();
+  }, { response: 0.44, damping: 0.9 });
+  function inertness() {
+    const over = locked || cover;
+    home.inert = over || !!current || cc.open;
+    if (appEl) appEl.inert = over || cc.open;
+    lock.inert = !over;
+    homebar.inert = !over && !current;
+    root.classList.toggle('covered', over);
+  }
+  const homebar = $('.ios-homebar');
+  function unlock(to, vy = 0) {
     if (!locked) return;
     locked = false;
     unlockedOnce = true;
-    root.classList.remove('locked');
-    lock.classList.add('opening');
-    lock.style.transform = '';
-    root.classList.remove('first');
+    haptic();
+    root.classList.remove('locked', 'first');
+    if (!questLive()) island.say('', UI.open, { color: '#fff', ms: 900 }); // Schloss springt auf
+    lockSpring.to({ y: -H }, { velocity: { y: Math.min(vy, -300) }, damping: 1, done: () => { if (!locked && !cover) lock.hidden = true; } });
+    inertness();
     setTimeout(() => {
-      lock.hidden = true;
-      lock.classList.remove('opening');
+      if (locked) return;
       if (to) openApp(to, nextView);
       showBanner();
-    }, reduced() ? 0 : 420);
+    }, reduced() ? 0 : 260);
   }
   function relock() {
     locked = true;
+    cover = covering = false;
     root.classList.add('locked');
+    root.classList.remove('cover');
     lock.hidden = false;
-    lock.style.transform = '';
     closeApp(true);
+    cc.close();
     hideBanner();
     setPage(0, true);
+    lockSpring.set({ y: 0 });
     root.classList.toggle('first', !unlockedOnce);
+    syncLamp();
+    inertness();
+  }
+  // Sperren aus dem Kontrollzentrum: der Sperrbildschirm fällt von oben zu
+  function lockNow() {
+    locked = true;
+    cover = false;
+    root.classList.add('locked');
+    root.classList.remove('cover');
+    lock.hidden = false;
+    syncLamp();
+    lockSpring.set({ y: -H });
+    lockSpring.to({ y: 0 }, { damping: 0.95, done: () => { if (locked) { closeApp(true); setPage(0, true); } } });
+    hideBanner();
+    inertness();
+  }
+  function setCover(on, vy = 0) {
+    cover = on;
+    covering = true;
+    if (on) hideBanner();
+    lockSpring.to({ y: on ? 0 : -H }, { velocity: { y: vy }, damping: on ? 0.85 : 1, done: () => { covering = false; if (!cover && !locked) { lock.hidden = true; root.classList.remove('cover'); } } });
+    inertness();
   }
   root.classList.add('first', 'locked');
   // nach oben ziehen (Maus oder Finger); Klick/Enter auf den Hinweis entsperrt auch
-  const lockDrag = {
-    move: (dy) => { lock.style.transition = 'none'; if (dy < 0) lock.style.transform = `translateY(${dy}px)`; },
-    end: (dy, vy) => { lock.style.transition = ''; if (dy < -110 || vy < -0.6) unlock(); else lock.style.transform = ''; },
+  const lockPull = {
+    axis: 'y',
+    start: () => ((locked || cover) ? { y: lockSpring.state.y } : false),
+    move: (dx, dy, c) => { const y = c.y + dy; lockSpring.set({ y: y > 0 ? rubber(y) * 0.12 : y }); },
+    end: ({ dy, vy }) => {
+      const go = dy < -H * 0.22 ? vy < 250 : vy < -450;
+      if (cover) return setCover(!go, vy);
+      if (go) unlock(null, vy);
+      else lockSpring.to({ y: 0 }, { velocity: { y: vy }, damping: 0.72 });
+    },
   };
-  dragY(lock, lockDrag);
+  pan(lock, lockPull);
+  // Statusleiste herunterziehen: links Mitteilungen, rechts Kontrollzentrum. Tippen links = nach oben scrollen.
+  const edge = $('.ios-edge');
+  pan(edge, {
+    axis: 'y',
+    start: (e, p) => (cc.open ? false : { cc: p[0] > W / 2, b: cc.p }),
+    can: (dx, dy, c) => dy > 0 && (c.cc || (!locked && !cover)),
+    move(dx, dy, c) {
+      if (c.cc) return cc.drag(Math.max(0, dy), c.b);
+      lock.hidden = false;
+      covering = true;
+      root.classList.add('cover');
+      lockSpring.set({ y: Math.min(0, -H + Math.max(0, dy) + 30) });
+    },
+    end({ dy, vy }, c) {
+      if (c.cc) { cc.to(vy > 300 || (dy > 90 && vy > -200), vy); return inertness(); }
+      setCover(vy > 400 || (dy > H * 0.3 && vy > -200), vy);
+    },
+  });
+  edge.addEventListener('click', (e) => {
+    if (cc.open || cover) return;
+    if (local(e)[0] > W / 2) { cc.to(true); return inertness(); }
+    const box = [...(appEl?.querySelectorAll('.ios-scroll, .chat-log') ?? [])].find((b) => b.scrollTop > 4 && !b.closest('[inert]'));
+    if (box) scroller.toTop(box);
+    else if (!locked) { lock.hidden = false; lockSpring.set({ y: -H }); root.classList.add('cover'); setCover(true); }
+  });
+  // Kontrollzentrum hochschieben = schliessen; Helligkeit folgt dem Finger
+  pan(cc.slider, { axis: 'y', start: () => ({ b: cc.bright }), move: (dx, dy, c) => cc.setBright(c.b - dy / 156) });
+  pan(cc.el, { axis: 'y', start: () => (cc.open ? { b: cc.p } : false), move: (dx, dy, c) => cc.drag(dy, c.b), end: ({ dy, vy }) => { cc.to(!(vy < -300 || dy < -70), vy); inertness(); } });
+  cc.el.addEventListener('click', () => setTimeout(inertness, 0));
 
   // ---------- Home: zwei Seiten, wischen ----------
-  function setPage(i, instant) {
-    page = Math.max(0, Math.min(1, i));
-    pages.style.transition = instant || reduced() ? 'none' : '';
-    pages.style.transform = `translateX(${-page * W}px)`;
-    root.querySelectorAll('.ios-dots i').forEach((d, k) => d.classList.toggle('on', k === page));
+  const dots = [...root.querySelectorAll('.ios-dots i')];
+  const pageSpring = createSpring({ x: 0 }, ({ x }) => {
+    pages.style.transform = `translateX(${x}px)`;
+    dots.forEach((d, k) => { d.style.opacity = 0.4 + 0.6 * clamp(1 - Math.abs(-x / W - k)); });
+  }, { response: 0.42, damping: 0.88 });
+  function setPage(i, instant, vx = 0) {
+    page = clamp(i, 0, 1);
+    if (instant) pageSpring.set({ x: -page * W });
+    else pageSpring.to({ x: -page * W }, { velocity: { x: vx } });
+    root.querySelectorAll('.ios-page').forEach((p, k) => { p.inert = k !== page; });
   }
-  dragX(pages, {
-    move: (dx) => { pages.style.transition = 'none'; pages.style.transform = `translateX(${-page * W + dx * (dx > 0 === (page === 0) ? 0.35 : 1)}px)`; },
-    end: (dx, vx) => setPage(dx < -70 || vx < -0.5 ? page + 1 : dx > 70 || vx > 0.5 ? page - 1 : page),
+  setPage(0, true);
+  pan(home, {
+    axis: 'x',
+    start: () => (current ? false : { x: pageSpring.state.x }),
+    move: (dx, dy, c) => {
+      const x = c.x + dx;
+      pageSpring.set({ x: x > 0 ? rubber(x, W) * 0.7 : x < -W ? -W + rubber(x + W, W) * 0.7 : x });
+    },
+    end: ({ dx, vx }) => setPage(vx < -350 || (dx < -W * 0.3 && vx < 200) ? page + 1 : vx > 350 || (dx > W * 0.3 && vx > -200) ? page - 1 : page, false, vx),
   });
   root.querySelector('.ios-dots').addEventListener('click', () => setPage(1 - page));
 
   // ---------- Apps öffnen/schliessen ----------
-  function openApp(id, view) {
+  // Die App-Fläche ist immer 390 × 844 und wird skaliert und beschnitten, bis sie genau auf dem Symbol
+  // (oder Widget) liegt. rect = { x, y, w, h } in Punkten; eine Kopie des Symbols blendet am Anfang darüber.
+  const FULL = { x: 0, y: 0, w: W, h: H };
+  function rectOf(el) {
+    if (!el) return null;
+    const r = { x: 0, y: 0, w: el.offsetWidth, h: el.offsetHeight };
+    for (let n = el; n && n !== root; n = n.offsetParent) {
+      r.x += n.offsetLeft;
+      r.y += n.offsetTop;
+      if (n === pages) r.x += pageSpring.state.x;
+    }
+    for (let n = el.parentElement; n && n !== root; n = n.parentElement) r.y -= n.scrollTop;
+    return r;
+  }
+  const iconFor = (id) => home.querySelector(`.ios-dock [data-app=${id}] .ios-sq`) ?? home.querySelector(`.ios-icon[data-app=${id}] .ios-sq`);
+  // Symbol, in das die App zurückkehrt; liegt es auf der anderen Seite, blättert Home unbemerkt dorthin
+  function landing(app) {
+    const pg = app.src?.closest('.ios-page');
+    if (pg) setPage([...pages.children].indexOf(pg), true);
+    return rectOf(app.src);
+  }
+  function makeApp(id, src) {
+    const el = document.createElement('section');
+    el.className = `ios-app app-${id}`;
+    el.tabIndex = -1;
+    el.setAttribute('aria-label', APPS[id].name);
+    const app = { id, el, src, slide: false, r0: 14 };
+    app.spring = createSpring({ ...FULL }, (r) => {
+      const st = el.style;
+      if (r.w === W && !r.x && !r.y && r.h === H) { st.transform = st.clipPath = ''; app.ghost?.remove(); app.ghost = null; if (!app.slide && appEl === el) { appP = 1; renderHome(); } return; }
+      const s = Math.max(0.02, r.w / W);
+      st.transform = `translate(${r.x}px, ${r.y}px) scale(${s})`;
+      if (app.slide) return;
+      const w0 = app.from?.w ?? 62;
+      const p = clamp((r.w - w0) / (W - w0));
+      const vh = clamp(r.h / s, 1, H);
+      st.clipPath = `inset(0 0 ${H - vh}px 0 round ${(app.r0 + (54 - app.r0) * p) / s}px)`;
+      if (app.ghost) app.ghost.style.opacity = clamp(1 - (p - 0.02) / 0.3);
+      if (appEl === el || !appEl) { appP = p; renderHome(); }
+    }, { response: 0.46, damping: 0.86 });
+    return app;
+  }
+  function addGhost(app) {
+    if (app.ghost || !app.src) return;
+    const g = app.src.cloneNode(true);
+    g.className += ' ios-ghost';
+    g.style.opacity = 0;
+    g.style.visibility = '';
+    g.setAttribute('aria-hidden', 'true');
+    g.inert = true;
+    g.removeAttribute('data-app');
+    g.style.width = `${app.src.offsetWidth}px`;
+    g.style.height = `${app.src.offsetHeight}px`;
+    g.style.setProperty('--z', W / app.src.offsetWidth);
+    app.el.append(g);
+    app.ghost = g;
+  }
+  let app = null; // { id, el, src, spring } der offenen App
+  const leaving = new Set(); // Apps, die gerade noch wegfliegen
+  function drop(a) {
+    leaving.delete(a);
+    a.spring.set({});
+    if (a.src) a.src.style.visibility = '';
+    a.el.remove();
+    if (!appEl) { appP = 0; renderHome(); }
+  }
+  function openApp(id, view, { from, slide = 1 } = {}) {
     if (!APP_VIEWS[id]) return;
     if (locked) { nextView = view ?? null; return unlock(id); }
+    if (cover) setCover(false);
+    if (cc.open) cc.to(false);
     nextView = null;
     if (id !== 'camera') camFor = null;
-    if (id === 'messages' && current === 'messages') return setView(view ?? mview);
-    if (current === 'reels') stopReels();
+    if (id === current) { inertness(); return id === 'messages' ? setView(view ?? mview) : undefined; }
+    const prev = app;
+    if (prev) { leaveApp(); prev.src && (prev.src.style.visibility = ''); }
+    const again = [...leaving].find((a) => a.id === id && a !== prev); // schliesst gerade: von dort weiter
+    const start = again && { ...again.spring.state };
+    for (const a of leaving) if (a !== prev) drop(a);
     current = id;
-    appEl.className = `ios-app app-${id}`;
+    app = makeApp(id, prev ? iconFor(id) : from ?? iconFor(id));
+    appEl = app.el;
     // Nachrichten bleiben bestehen (halb geschriebene Unterhaltung geht nicht verloren)
     const keep = id === 'messages' && msgsNode;
     if (keep) appEl.replaceChildren(msgsNode);
     else appEl.innerHTML = APP_VIEWS[id]();
-    appEl.hidden = false;
+    homebar.before(appEl);
     root.classList.add('in-app');
-    appEl.classList.add('enter');
-    requestAnimationFrame(() => appEl.classList.remove('enter'));
-    root.classList.toggle('dark-status', ['reels', 'insta', 'github', 'camera', 'weather'].includes(id));
+    root.classList.toggle('dark-status', ['reels', 'insta', 'github', 'camera', 'weather', 'clock'].includes(id));
     if (id === 'messages' && !keep) msgsNode = appEl.querySelector('.ios-msgs');
     if (!keep) MOUNT[id]?.(appEl);
     if (id === 'messages') setView(view ?? (qUnread() ? 'list' : mview), true);
+    if (prev) { // von App zu App: die neue schiebt sich von der Seite darüber
+      app.slide = true;
+      const a = app;
+      appP = 1;
+      renderHome();
+      a.spring.set({ x: slide * W });
+      a.spring.to({ x: 0 }, { response: 0.4, damping: 0.95, done: () => { a.slide = false; drop(prev); a.spring.set({ ...FULL }); } });
+    } else {
+      app.from = landing(app);
+      app.r0 = app.src?.classList.contains('wd') ? 22 : 14;
+      addGhost(app);
+      app.spring.set(start ?? app.from ?? { x: W * 0.4, y: H * 0.4, w: 78, h: 78 });
+      if (app.src) app.src.style.visibility = 'hidden';
+      app.spring.to(FULL);
+    }
+    if (!appEl.contains(document.activeElement)) appEl.focus({ preventScroll: true });
+    inertness();
   }
-  function closeApp(instant) {
-    if (!current) return;
+  // Aufräumen, sobald eine App nicht mehr die aktive ist (die Fläche selbst fliegt noch weg)
+  function leaveApp() {
     if (current === 'reels') stopReels();
-    const el = appEl;
+    viewer = null;
+    if (appEl.contains(document.activeElement)) document.activeElement.blur();
+    appEl.inert = true;
+    leaving.add(app);
+  }
+  function closeApp(instant, velocity = {}) {
+    if (instant) for (const a of leaving) drop(a);
+    if (!current) return;
+    const a = app;
+    leaveApp();
     current = null;
+    app = null;
+    appEl = null;
     camFor = null;
     root.classList.remove('dark-status', 'in-app');
-    if (instant || reduced()) { el.hidden = true; el.innerHTML = ''; return; }
-    el.classList.add('leave');
-    setTimeout(() => { if (!current) { el.hidden = true; el.innerHTML = ''; } el.classList.remove('leave'); }, 300);
+    inertness();
+    if (instant) return drop(a);
+    if (a.slide) { a.slide = false; for (const o of leaving) if (o !== a) drop(o); }
+    a.src ??= iconFor(a.id);
+    a.from = landing(a);
+    a.r0 = a.src.classList.contains('wd') ? 22 : 14;
+    a.src.style.visibility = 'hidden';
+    addGhost(a);
+    a.spring.to(a.from, { velocity, response: 0.42, damping: 0.84, done: () => drop(a) });
   }
+  // Home-Balken: gesperrt = entsperren, sonst folgt die App dem Finger und fliegt ins Symbol (oder zurück)
+  pan(homebar, {
+    axis: 'xy',
+    start: () => (locked || cover ? lockPull.start() : current && !app.slide ? {} : false),
+    can: (dx, dy) => (locked || cover ? dy < 0 : true),
+    move(dx, dy, c) {
+      if (locked || cover) return lockPull.move(dx, dy, c);
+      if (!app) return;
+      if (!app.src) app.src = iconFor(app.id);
+      const up = Math.max(0, -dy);
+      const s = Math.max(0.3, 1 - up / (H * 0.8));
+      const w = W * s;
+      const h = H * s;
+      app.src.style.visibility = 'hidden';
+      app.spring.set({ x: (W - w) / 2 + dx * (up > 4 ? 0.9 : 0.35), y: up ? H - up - h : rubber(dy) * 0.3, w, h });
+    },
+    end({ dx, dy, vx, vy }) {
+      if (locked || cover) return lockPull.end({ dy: dy * 1.5, vy });
+      if (!app) return;
+      if (vy < -350 || (dy < -90 && vy < 150)) closeApp(false, { x: vx, y: vy });
+      else app.spring.to(FULL, { velocity: { x: vx, y: vy } });
+    },
+  });
 
-  root.addEventListener('pointerdown', () => onInteract?.());
+  // Druckzustand wie auf dem Gerät: sofort beim Aufsetzen, weg sobald gewischt wird (createPan)
+  root.addEventListener('pointerdown', (e) => {
+    onInteract?.();
+    const b = e.target.closest('button, .nt label');
+    if (!b || b.disabled) return;
+    b.classList.add('press');
+    const off = () => { b.classList.remove('press'); removeEventListener('pointerup', off); removeEventListener('pointercancel', off); };
+    addEventListener('pointerup', off);
+    addEventListener('pointercancel', off);
+  });
   root.addEventListener('click', (e) => {
-    if (root.dataset.dragged) return; // nach einem Wisch kein Klick
     const t = e.target;
     const u = t.closest('[data-unlock-to]');
-    if (u && locked) { nextView = u.dataset.thread ?? null; return unlock(u.dataset.unlockTo); }
-    if (t.closest('[data-unlock]')) return unlock();
+    if (u && (locked || cover)) {
+      if (cover) { const th = u.dataset.thread; return openApp(u.dataset.unlockTo, th); }
+      nextView = u.dataset.thread ?? null;
+      return unlock(u.dataset.unlockTo);
+    }
+    if (t.closest('[data-lamp]')) { haptic(); lamp?.toggle(); return syncLamp(); }
+    if (t.closest('[data-unlock]')) return cover ? setCover(false) : unlock();
     if (t.closest('.ios-banner')) { hideBanner(); return openApp('messages', 'quest'); }
-    if (t.closest('.ios-homebar')) return locked ? unlock() : current ? closeApp() : setPage(0);
+    if (t.closest('.ios-homebar')) return locked ? unlock() : cover ? setCover(false) : current ? closeApp() : undefined;
     if (t.closest('[data-home]')) return closeApp();
+    if (t.closest('[data-again]')) return chat.open();
+    if (t.closest('[data-copy]')) {
+      navigator.clipboard?.writeText('https://nkstudios.ch').then(() => toast('Link kopiert', UI.link), () => toast('Kopieren nicht erlaubt', UI.link));
+      return;
+    }
     const mv = t.closest('[data-mview]');
-    if (mv) return openApp('messages', mv.dataset.mview);
+    if (mv) return openApp('messages', mv.dataset.mview, { slide: -1 });
     if (t.closest('[data-qcam]')) { if (qBusy || !photoOpen()) return; camFor = 'quest'; return openApp('camera'); }
     // Symbol im Dock/Home = Liste der Unterhaltungen, «Nachricht»-Knöpfe in Apps = direkt zu Nils
     const a = t.closest('[data-app], [data-open]');
-    if (a) { camFor = null; openApp(a.dataset.app ?? a.dataset.open, a.dataset.open === 'messages' ? 'nils' : undefined); }
+    if (a) { camFor = null; openApp(a.dataset.app ?? a.dataset.open, a.dataset.open === 'messages' ? 'nils' : undefined, { from: a.classList.contains('wd') ? a : a.querySelector('.ios-sq') }); }
   });
   root.addEventListener('keydown', (e) => {
-    if (locked && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp')) { e.preventDefault(); unlock(); }
-    if (!locked && !current && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) setPage(page + (e.key === 'ArrowRight' ? 1 : -1));
-  });
-  // Home-Balken hochziehen = zurück
-  // Home-Balken hochziehen: gesperrt = entsperren (der Sperrbildschirm zieht mit), sonst zurück
-  dragY($('.ios-homebar'), {
-    move: (dy) => { if (locked) lockDrag.move(dy); },
-    end: (dy, vy) => { if (locked) return lockDrag.end(dy * 1.5, vy); if (dy < -30) current ? closeApp() : setPage(0); },
+    const eat = () => { e.preventDefault(); e.stopPropagation(); }; // sonst wechselt der Pfeil auch das Objekt auf dem Tisch
+    if (locked && e.target.closest('.ios-lock') && !cc.open) {
+      if (e.key === 'ArrowUp') { eat(); unlock(); }
+      return;
+    }
+    if (e.key === 'Escape' && (cc.open || cover || viewer?.open)) {
+      eat();
+      if (cc.open) cc.to(false); else if (cover) setCover(false); else viewer.close();
+      return inertness();
+    }
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!d || e.target.closest('textarea, input')) return;
+    if (viewer?.open) { eat(); viewer.step(d); } else if (!locked && !current && !cc.open && !cover) { eat(); setPage(page + d); }
   });
 
   // ---------- Verdrahtung je App ----------
@@ -419,10 +711,41 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     reelObs = null;
     appEl.querySelectorAll('video').forEach((vd) => { vd.pause(); vd.removeAttribute('src'); vd.load(); });
   }
+  // Kacheln öffnen den Fotobetrachter, der aus der Kachel wächst
+  function gallery(el, back, list, key) {
+    const cell = (i) => el.querySelector(`[data-${key}="${i}"]`);
+    const scroll = el.querySelector('.ios-scroll');
+    const v = createViewer(el, {
+      pan,
+      back,
+      rectOf,
+      onChange(i) { // Kachel des aktuellen Bildes sichtbar halten, dorthin fliegt es beim Schliessen
+        const c = cell(i);
+        if (!c || !viewer?.open) return;
+        const r = rectOf(c);
+        if (r.y < 110) scroll.scrollTop += r.y - 130; else if (r.y + r.h > H - 30) scroll.scrollTop += r.y + r.h - H + 50;
+      },
+    });
+    viewer = v;
+    el.addEventListener('ios-view', (e) => { scroll.inert = e.detail; el.querySelector('.ios-nav').inert = e.detail; el.classList.toggle('viewing', e.detail); });
+    el.addEventListener('click', (e) => { const b = e.target.closest(`[data-${key}]`); if (b) v.show(list, Number(b.dataset[key]), cell); });
+  }
   const MOUNT = {
     messages(el) {
       chat = createChat(el.querySelector('[data-pane=nils]'), { isOpen: () => current === 'messages' && mview === 'nils' && root.classList.contains('on') });
       chat.open();
+      // Wischen vom linken Rand schiebt die Unterhaltung zur Liste zurück
+      pan(el.querySelector('.ios-msgs'), {
+        axis: 'x',
+        start: (e, p) => (mview !== 'list' && p[0] < 44 ? {} : false),
+        can: (dx) => dx > 0,
+        move: (dx) => paneSpring.set({ m: clamp(1 - dx / W) }),
+        end: ({ dx, vx }) => setView(vx > 350 || (dx > W * 0.35 && vx > -200) ? 'list' : mview, false, vx),
+      });
+      for (const k of ['nils', 'quest']) pane(k).style.transform = 'translateX(100%)';
+      // wird der Verlauf niedriger (Feld wächst, Knopf erscheint), bleibt die letzte Nachricht sichtbar
+      const keep = new ResizeObserver((list) => list.forEach(({ target }) => { target.scrollTop = target.scrollHeight; }));
+      el.querySelectorAll('.chat-log').forEach((l) => keep.observe(l));
       renderThread();
     },
     reels(el) {
@@ -443,18 +766,31 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         }
       }, { root: box, threshold: [0, 0.6, 1] });
       box.querySelectorAll('.reel').forEach((r) => reelObs.observe(r));
-      // Ziehen (Finger und Maus) scrollt um ein Reel weiter; Pfeiltasten springen
-      dragY(box, {
-        start: () => { box.style.scrollSnapType = 'none'; return box.scrollTop; },
-        move: (dy, s0) => { box.scrollTop = s0 - dy; },
-        end: (dy, vy, s0) => {
-          const i = Math.round(s0 / H) + (dy < -60 || vy < -0.5 ? 1 : dy > 60 || vy > 0.5 ? -1 : 0);
-          box.style.scrollSnapType = '';
-          box.scrollTo({ top: Math.max(0, Math.min(REELS.length - 1, i)) * H, behavior: reduced() ? 'auto' : 'smooth' });
+      // Ziehen (Finger und Maus) folgt 1:1, danach federt das nächste Reel ein
+      const last = (REELS.length - 1) * H;
+      const glide = createSpring({ y: 0 }, ({ y }) => {
+        box.scrollTop = clamp(y, 0, last);
+        const over = y < 0 ? -y : y > last ? last - y : 0;
+        box.style.transform = over ? `translateY(${over}px)` : '';
+      }, { response: 0.4, damping: 0.95 });
+      const go = (i, vy = 0) => {
+        box.style.scrollSnapType = 'none';
+        if (!glide.moving) glide.set({ y: box.scrollTop });
+        glide.to({ y: clamp(i, 0, REELS.length - 1) * H }, { velocity: { y: -vy }, done: () => { box.style.scrollSnapType = ''; } });
+      };
+      pan(box, {
+        axis: 'y',
+        start: () => ({ y: glide.moving ? glide.state.y : box.scrollTop, i: Math.round(box.scrollTop / H) }),
+        move: (dx, dy, c) => {
+          box.style.scrollSnapType = 'none';
+          const y = c.y - dy;
+          glide.set({ y: y < 0 ? rubber(y) * 0.6 : y > last ? last + rubber(y - last) * 0.6 : y });
         },
+        end: ({ dy, vy }, c) => go(c.i + (vy < -350 || (dy < -H * 0.22 && vy < 200) ? 1 : vy > 350 || (dy > H * 0.22 && vy > -200) ? -1 : 0), vy),
       });
+      box.addEventListener('wheel', () => { if (glide.moving) { glide.set({ y: box.scrollTop }); box.style.scrollSnapType = ''; } }, { passive: true });
       box.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); box.scrollBy({ top: e.key === 'ArrowDown' ? H : -H, behavior: 'smooth' }); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); go(Math.round((glide.moving ? glide.state.y : box.scrollTop) / H) + (e.key === 'ArrowDown' ? 1 : -1)); }
       });
       const like = (reel) => {
         const b = reel.querySelector('[data-like]');
@@ -489,32 +825,15 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       });
       box.focus({ preventScroll: true });
     },
-    insta(el) {
-      const view = el.querySelector('.ig-view');
-      el.addEventListener('click', (e) => {
-        const p = e.target.closest('[data-post]');
-        if (p) { view.querySelector('img').src = p.querySelector('img').src; view.hidden = false; }
-        if (e.target.closest('[data-close-view]')) view.hidden = true;
-      });
-    },
+    insta(el) { gallery(el, 'Beiträge', PROFILE.instagram.posts.map((src, i) => ({ src: BASE + src, alt: `Beitrag ${i + 1}` })), 'post'); },
     photos(el) {
-      const view = el.querySelector('.ph-view');
-      let i = 0;
-      const show = (k) => {
-        i = (k + SKETCHES.length) % SKETCHES.length;
-        view.querySelector('img').src = BASE + SKETCHES[i];
-        view.querySelector('span').textContent = `${i + 1} / ${SKETCHES.length}`;
-        view.hidden = false;
-      };
-      el.addEventListener('click', (e) => {
-        const c = e.target.closest('[data-photo]');
-        if (c) show(Number(c.dataset.photo));
-        const s = e.target.closest('[data-step]');
-        if (s) show(i + Number(s.dataset.step));
-        if (e.target.closest('[data-close-view]')) view.hidden = true;
-      });
-      dragX(view, { end: (dx) => { if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1)); } });
+      gallery(el, 'Fotos', [
+        ...roll.map((src, i) => ({ src, alt: `Foto ${i + 1} vom Schreibtisch` })),
+        ...SKETCHES.map((src, i) => ({ src: BASE + src, alt: `Skizze ${i + 1}` })),
+      ], 'photo');
     },
+    notes(el) { el.addEventListener('change', (e) => { const i = e.target.dataset.todo; if (i) { TODO[i].done = e.target.checked; haptic(); } }); },
+    clock(el) { el.querySelector('.ck-sw').innerHTML = watch.html; watch.mount(el); tickClock(); },
     weather(el) { renderWeather(el.querySelector('.wx')); },
     cat(el) {
       const n = el.querySelector('.cat-count');
@@ -525,6 +844,15 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         const r = await onPet?.();
         if (r === false) { msg.textContent = 'Hope ist gerade beschäftigt … gleich nochmal.'; return; }
         msg.textContent = 'Purrr … schau mal auf den Tisch.';
+        haptic();
+        const hero = el.querySelector('.cat-hero');
+        for (let k = 0; k < 5; k++) {
+          const h = document.createElement('i');
+          h.textContent = '🧡';
+          h.style.cssText = `left:${30 + Math.random() * 40}%;animation-delay:${k * 90}ms;--dx:${(Math.random() - 0.5) * 90}px`;
+          hero.append(h);
+          setTimeout(() => h.remove(), 1700);
+        }
         if (typeof r === 'number') { catCount = r; n.textContent = r.toLocaleString('de-CH'); }
       });
     },
@@ -546,29 +874,44 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       });
       // Sucher: Blick auf den Schreibtisch (erst nach dem Öffnen, damit der Klick nicht wartet)
       let yaw = 0; // Schwenk des Suchers: Wischen nach rechts schaut nach links
-      const live = () => snapshot?.(yaw).then((u) => { if (u) shot.src = u; });
+      let pitch = 0;
+      let zoom = 1;
+      const lens = () => ({ pitch, zoom });
+      const live = () => snapshot?.(yaw, lens()).then((u) => { if (u) shot.src = u; });
       requestAnimationFrame(() => requestAnimationFrame(live));
-      let drag = null;
       let pending = false;
-      view.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw }; view.setPointerCapture(e.pointerId); el.querySelector('.cam-hint')?.remove(); });
-      view.addEventListener('pointermove', (e) => {
-        if (!drag) return;
-        yaw = Math.max(-0.9, Math.min(0.9, drag.yaw + (e.clientX - drag.x) * 0.004));
-        // höchstens ~10 Bilder pro Sekunde: jedes Bild liest die GPU synchron aus
-        if (pending) return;
+      // höchstens ~10 Bilder pro Sekunde: jedes Bild liest die GPU synchron aus
+      const later = () => {
+        if (pending || !el.isConnected) return;
         pending = true;
-        setTimeout(() => live().finally(() => (pending = false)), 100);
+        setTimeout(() => live()?.finally(() => { pending = false; }), 100);
+      };
+      const aim = (y, p) => { yaw = clamp(y, -0.9, 0.9); pitch = clamp(p, -0.3, 0.3); el.querySelector('.cam-hint')?.remove(); };
+      pan(view, {
+        axis: 'xy',
+        start: () => ({ yaw, pitch }),
+        move: (dx, dy, c) => {
+          aim(c.yaw + (dx * 0.004) / zoom, c.pitch + (dy * 0.003) / zoom);
+          later();
+        },
+        end: () => setTimeout(live, 120), // am Ende scharf auf die letzte Lage
       });
-      const end = () => { if (drag) live(); drag = null; }; // am Ende scharf auf die letzte Lage
-      view.addEventListener('pointerup', end);
-      view.addEventListener('pointercancel', end);
+      el.querySelector('.cam-zoom').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-zoom]');
+        if (!b) return;
+        zoom = Number(b.dataset.zoom);
+        el.querySelectorAll('[data-zoom]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        haptic();
+        live();
+      });
       el.querySelector('.cam-shutter').addEventListener('click', async () => {
         el.querySelector('.cam-flash').classList.remove('go');
         void el.offsetWidth;
         el.querySelector('.cam-flash').classList.add('go');
-        url = await snapshot?.(yaw);
-        shotHope = !!hopeInShot?.(yaw); // was auf dem Foto ist, zählt im Moment der Aufnahme
-        if (url) { shot.src = url; thumb.style.backgroundImage = `url(${url})`; thumb.classList.add('has'); }
+        url = await snapshot?.(yaw, lens());
+        shotHope = !!hopeInShot?.(yaw, lens()); // was auf dem Foto ist, zählt im Moment der Aufnahme
+        haptic();
+        if (url) { roll.unshift(url); roll.length = Math.min(roll.length, 9); thumb.disabled = false; shot.src = url; thumb.style.backgroundImage = `url(${url})`; thumb.classList.add('has'); }
         sendBtn.hidden = !url || !photoOpen() || qBusy;
         view.classList.add('snap');
         setTimeout(() => view.classList.remove('snap'), 200);
@@ -586,25 +929,38 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     },
     settings(el) {
       const box = el.querySelector('[data-dark]');
-      box.checked = root.classList.contains('dark');
-      box.addEventListener('change', () => root.classList.toggle('dark', box.checked));
+      box.checked = dark;
+      box.addEventListener('change', () => { haptic(); setDark(box.checked); });
+      el.addEventListener('click', (e) => { const b = e.target.closest('[data-wall]'); if (b) { haptic(); setWall(b.dataset.wall); } });
+      setWall(wall.id);
     },
   };
 
   // ---------- Nachrichten: Liste und Ansichten ----------
   const nilsTime = fmtTime.format(new Date());
-  function setView(v, instant) {
+  let paneOf = null; // Unterhaltung, die gerade über der Liste liegt
+  const pane = (k) => msgsNode?.querySelector(`[data-pane=${k}]`);
+  const paneSpring = createSpring({ m: 0 }, ({ m }) => { // 0 = Liste, 1 = Unterhaltung
+    const l = pane('list');
+    if (!l) return;
+    l.style.transform = m ? `translateX(${-30 * m}%)` : '';
+    l.style.filter = m > 0.01 && m < 0.99 ? `brightness(${1 - 0.12 * m})` : '';
+    if (paneOf) { const p = pane(paneOf); p.style.transform = `translateX(${(1 - m) * 100}%)`; p.classList.toggle('over', m > 0.002); }
+  }, { response: 0.4, damping: 0.96 });
+  function setView(v, instant, vx = 0) {
     if (v === 'quest' && !qMsgs.length) v = 'list';
     mview = v;
     const box = msgsNode;
     if (!box) return;
-    box.querySelectorAll('.ios-mpane').forEach((p) => {
-      const k = p.dataset.pane;
-      p.style.transition = instant || reduced() ? 'none' : '';
-      p.style.transform = k === v ? '' : k === 'list' ? 'translateX(-30%)' : 'translateX(100%)';
-      p.inert = k !== v;
-    });
-    if (instant) requestAnimationFrame(() => box.querySelectorAll('.ios-mpane').forEach((p) => { p.style.transition = ''; }));
+    if (v !== 'list' && paneOf !== v) {
+      for (const k of ['nils', 'quest']) if (k !== v) pane(k).style.transform = 'translateX(100%)';
+      paneOf = v;
+      paneSpring.set({ m: 0 });
+    }
+    box.querySelectorAll('.ios-mpane').forEach((p) => { p.inert = p.dataset.pane !== v; });
+    const m = v === 'list' ? 0 : 1;
+    if (instant) paneSpring.set({ m });
+    else paneSpring.to({ m }, { velocity: { m: -vx / W } });
     if (v === 'quest') {
       qUnreadN = 0;
       bannerText = null;
@@ -729,21 +1085,34 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     showBanner();
   }
   function showBanner() {
-    if (!bannerText || locked || !shown || qVisible()) return;
+    if (!bannerText || locked || cover || !shown || qVisible()) return;
     const b = $('.ios-banner');
     b.querySelector('em').textContent = bannerText;
     bannerText = null;
     b.hidden = false;
-    b.classList.remove('in');
-    void b.offsetWidth;
-    b.classList.add('in');
+    bannerSpring.set({ y: -150 });
+    bannerSpring.to({ y: 0 }, { damping: 0.74 });
     clearTimeout(bannerT);
     bannerT = setTimeout(hideBanner, 6000);
   }
-  function hideBanner() {
+  // Banner federt aus der Insel; hochwischen schickt es weg, herunterziehen geht zäh mit
+  const bannerSpring = createSpring({ y: -150 }, ({ y }) => { $('.ios-banner').style.transform = `translateY(${y}px) scale(${1 + Math.min(0, y) / 900})`; }, { response: 0.5 });
+  function hideBanner(e, vy = 0) {
     clearTimeout(bannerT);
-    $('.ios-banner').hidden = true;
+    if ($('.ios-banner').hidden) return;
+    bannerSpring.to({ y: -150 }, { velocity: { y: vy }, damping: 1, response: 0.36, done: () => { $('.ios-banner').hidden = true; } });
   }
+  pan($('.ios-banner'), {
+    axis: 'y',
+    start: () => ({ y: bannerSpring.state.y }),
+    move: (dx, dy, c) => { clearTimeout(bannerT); const y = c.y + dy; bannerSpring.set({ y: y > 0 ? rubber(y, 200) * 0.5 : y }); },
+    end: ({ dy, vy }) => {
+      if (dy < -24 || vy < -200) return hideBanner(null, vy);
+      if (dy > 60) { hideBanner(); return openApp('messages', 'quest'); }
+      bannerSpring.to({ y: 0 });
+      bannerT = setTimeout(hideBanner, 4000);
+    },
+  });
   function updateBadges() {
     const n = qUnreadN;
     root.querySelectorAll('.ios-icon[data-app=messages]').forEach((ic) => {
@@ -757,6 +1126,13 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     const bn = msgsNode?.querySelector('.ios-mback-n');
     if (bn) bn.textContent = n || '';
     renderList();
+    updateLive();
+  }
+  // Live-Aktivität: solange Hope gesucht wird, zeigt die Insel Pfote und Schritt (tippen = Mira)
+  function questLive() { return photoOpen(); }
+  function updateLive() {
+    const st = quest?.stage ?? 0;
+    island.set('quest', questLive() ? { icon: UI.paw, value: `${st}/${DONE_STAGE - 1}`, color: '#ff9f43', label: `Hope wird gesucht, Schritt ${st} von ${DONE_STAGE - 1}. ${QUEST_TEXT.sender} öffnen` } : null);
   }
   function rebuild(stage) {
     qGen++;
@@ -846,7 +1222,6 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   const touch = $('.ios-touch');
   let down = false;
   let lastTrail = 0;
-  const local = (e) => (Hm ? unproject(Hm, e.clientX, e.clientY) : [e.offsetX, e.offsetY]);
   if (fine) {
     root.addEventListener('pointermove', (e) => {
       const [x, y] = local(e);
@@ -866,83 +1241,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     root.addEventListener('pointerleave', () => touch.classList.remove('show'));
   }
 
-  // ---------- Finger-Scrollen in Listen ----------
-  // Natives Scrollen ist im per matrix3d gekippten Handy nicht verlässlich (Browser rechnen die Geste
-  // nicht immer durch die Transformation). Darum scrollen Listen per Finger selbst, mit Schwung.
-  root.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' || e.button !== 0) return;
-    const box = e.target.closest('.ios-scroll, .ios-chat .chat-log');
-    if (!box || e.target.closest('textarea, input')) return;
-    const y0 = local(e)[1];
-    const s0 = box.scrollTop;
-    let last = [y0, performance.now()];
-    let v = 0;
-    const mv = (ev) => {
-      const y = local(ev)[1];
-      const now = performance.now();
-      v = (y - last[0]) / Math.max(1, now - last[1]);
-      last = [y, now];
-      box.scrollTop = s0 - (y - y0);
-      if (Math.abs(y - y0) > 8) { root.dataset.dragged = '1'; }
-    };
-    const up = () => {
-      removeEventListener('pointermove', mv);
-      removeEventListener('pointerup', up);
-      removeEventListener('pointercancel', up);
-      setTimeout(() => delete root.dataset.dragged, 0);
-      // Schwung: Geschwindigkeit (px/ms) klingt ab
-      let vel = -v * 16;
-      const step = () => {
-        if (Math.abs(vel) < 0.4) return;
-        box.scrollTop += vel;
-        vel *= 0.94;
-        requestAnimationFrame(step);
-      };
-      if (!reduced()) requestAnimationFrame(step);
-    };
-    addEventListener('pointermove', mv);
-    addEventListener('pointerup', up);
-    addEventListener('pointercancel', up);
-  });
-
-  // ---------- Ziehen auf dem schrägen Bildschirm: Wege in HTML-Koordinaten ----------
-  function drag(el, axis, { start, move, end, mouseOnly } = {}) {
-    el.addEventListener('pointerdown', (e) => {
-      if (mouseOnly && e.pointerType !== 'mouse') return;
-      if (e.button !== 0 || e.target.closest('textarea, input, .ios-switch')) return;
-      const p0 = local(e);
-      const t0 = performance.now();
-      const s0 = start?.();
-      let d = 0;
-      let last = [p0, t0];
-      let v = 0;
-      let moved = false;
-      const mv = (ev) => {
-        const p = local(ev);
-        d = p[axis] - p0[axis];
-        const now = performance.now();
-        v = (p[axis] - last[0][axis]) / Math.max(1, now - last[1]);
-        last = [p, now];
-        if (!moved && Math.abs(d) > 8) { moved = true; el.setPointerCapture?.(e.pointerId); }
-        if (moved) move?.(d, s0);
-      };
-      const up = () => {
-        removeEventListener('pointermove', mv);
-        removeEventListener('pointerup', up);
-        removeEventListener('pointercancel', up);
-        if (moved) {
-          root.dataset.dragged = '1';
-          setTimeout(() => delete root.dataset.dragged, 0);
-          end?.(d, v, s0);
-        } else if (end && Math.abs(d) <= 8 && axis === 1 && start) end(0, 0, s0);
-      };
-      addEventListener('pointermove', mv);
-      addEventListener('pointerup', up);
-      addEventListener('pointercancel', up);
-    });
-  }
-  function dragX(el, o) { drag(el, 0, o); }
-  function dragY(el, o) { drag(el, 1, o); }
+  // ---------- Listen: Schwung, Gummiband, Titel in der Leiste ----------
+  const scroller = createScroller(root, pan, '.ios-scroll, .ios-chat .chat-log');
+  root.addEventListener('scroll', (e) => {
+    const nav = e.target.previousElementSibling;
+    if (nav?.classList?.contains('big')) nav.classList.toggle('scrolled', e.target.scrollTop > 40);
+  }, true);
 
   // ---------- jedes Bild ----------
   let shownFor = 0;
@@ -959,6 +1263,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (show !== shown) {
       shown = show;
       root.classList.toggle('on', show);
+      if (show) syncLamp();
       if (show) showBanner();
       if (!show && root.contains(document.activeElement)) document.activeElement.blur();
     }
@@ -977,6 +1282,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (cur.length) $('.ios-qnotif em').textContent = cur[0];
   }
   updateBadges();
+  inertness();
 
   return {
     update,

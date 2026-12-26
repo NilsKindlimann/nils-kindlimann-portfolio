@@ -1,0 +1,201 @@
+/* Handy: Bewegung, Insel, Kontrollzentrum, Fotobetrachter, Uhr (Ergänzung zu «.ios» in style.css).
+   Alles mit «.ios» davor, damit die Reihenfolge der Stylesheets im Build keine Rolle spielt. */
+.ios .ios-wall, .ios .ios-lock { background: var(--wall); }
+.ios .ios-wall::after { content: ''; position: absolute; inset: 0; background: #05060c; opacity: 0; transition: opacity .35s; }
+.ios.dark .ios-wall::after { opacity: .42; }
+.ios :is(button, [role=slider], .ios-switch input):focus-visible { outline: 2.5px solid #0a84ff; outline-offset: 2px; }
+.ios .ios-app:focus, .ios .ios-reels:focus { outline: none; }
+.ios.dark { --blue: #0a84ff; color-scheme: dark; }
+.ios.panning, .ios.panning * { cursor: grabbing; }
+
+/* Druckzustand: sofort runter, federnd zurück */
+.ios :is(.ios-sq, .wd, .ios-pill, .cc-tile, .ct-acts button, .ig-btns button, .ios-qphoto, .ios-cam-send, .ios-lock-btns button, .sw-b button, .ios-notif, .ios-banner, .reel-btn) { transition: scale .38s cubic-bezier(.3, 1.7, .5, 1), filter .25s, background-color .25s; }
+.ios .ios-icon.press .ios-sq, .ios .sf-fav .press .ios-sq { scale: .9; filter: brightness(.72); transition-duration: .08s; }
+.ios .wd.press { scale: .965; filter: brightness(.85); transition-duration: .08s; }
+.ios :is(.ios-pill, .ios-qphoto, .ios-cam-send, .ig-btns button, .ct-acts button, .ios-lock-btns button, .sw-b button, .cc-tile, .ios-notif, .ios-banner).press { scale: .96; filter: brightness(.88); transition-duration: .08s; }
+.ios .reel-btn.press { scale: .82; transition-duration: .08s; }
+.ios :is(.ios-back, .iv-nav button, .sf-copy, .cam-rbar button).press { opacity: .35; }
+.ios :is(.ios-mrow, .ios-linkrow).press { background: rgba(120, 120, 128, .18); }
+.ios :is(.ph-cell, .ig-post).press img { filter: brightness(.75); }
+
+/* Sperrbildschirm / Mitteilungszentrale */
+.ios .ios-lock { will-change: transform; border-radius: 0 0 54px 54px; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
+.ios .ios-lock-btns button { --hole: rgba(255, 255, 255, .5); width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(0, 0, 0, .26); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.ios .ios-lock-btns svg { width: 25px; height: 25px; }
+.ios .ios-lock-btns [data-lamp][aria-pressed=true] { background: #fff; color: #1c1c1e; }
+.ios.cover .ios-padlock { visibility: hidden; }
+.ios.cover .ios-unlock-hint { font-size: 0 !important; }
+.ios .ios-unlock-hint .chev { font-size: 22px; }
+.ios.covered .ios-time, .ios.cover .ios-time { visibility: hidden; }
+.ios.covered .ios-status, .ios.cover .ios-status { color: #fff !important; }
+.ios.covered .ios-homebar::after { background: #fff !important; }
+.ios .ios-notif > span:last-child, .ios .ios-banner > span:last-child { min-width: 0; line-height: 1.25; row-gap: 1px; }
+.ios .ios-notif em { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Statusleiste und Insel */
+.ios .ios-edge { position: absolute; left: 0; right: 0; top: 0; height: 50px; z-index: 52; }
+.ios .ios-status { z-index: 50; }
+.ios .ios-island { position: absolute; z-index: 66; left: 50%; top: 11px; width: 124px; height: 36px; margin: 0; translate: -50% 0; border-radius: 26px; background: #000; color: #fff; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 10px; padding: 0 12px; overflow: hidden;
+  transition: width .5s cubic-bezier(.3, 1.45, .45, 1), height .5s cubic-bezier(.3, 1.45, .45, 1), scale .3s cubic-bezier(.3, 1.6, .5, 1); }
+.ios .ios-island > span { opacity: 0; transition: opacity .18s; }
+.ios .ios-island svg { width: 20px; height: 20px; }
+.ios .isl-t { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ios .isl-r { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ios .ios-island.live { width: 164px; }
+.ios .ios-island.msg { width: 172px; }
+.ios .ios-island.msg:has(.isl-t:not(:empty)) { width: 300px; height: 52px; padding: 0 18px; }
+.ios .ios-island.msg svg { width: 22px; height: 22px; }
+.ios .ios-island:is(.live, .msg) > span { opacity: 1; transition: opacity .25s .16s; }
+.ios .ios-island.press { scale: 1.06; }
+
+/* Home: der Balken gehört zu Apps und Sperrbildschirm, auf dem Home-Bildschirm gibt es ihn nicht */
+.ios .ios-home { transform-origin: 50% 50%; will-change: transform; }
+.ios .ios-pages { will-change: transform; }
+.ios .ios-dots { bottom: 116px; height: 24px; align-items: center; cursor: pointer; }
+.ios .ios-dots i, .ios .ios-dots i.on { background: #fff; transition: none; }
+.ios .ios-homebar { width: 220px; height: 28px; margin-left: -110px; bottom: 0; transition: opacity .25s; }
+.ios .ios-homebar::after { left: 40px; right: 40px; bottom: 8px; transition: background .3s, scale .3s cubic-bezier(.3, 1.6, .5, 1); }
+.ios .ios-homebar.press::after { scale: 1.06 1.2; }
+.ios:not(.in-app):not(.covered) .ios-homebar { opacity: 0; pointer-events: none; }
+.ios .wd small { line-height: 1.25; }
+.ios .wd b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ios .wd-now { transition: scale .38s cubic-bezier(.3, 1.7, .5, 1); }
+
+/* App-Fläche: Skalierung und Beschnitt kommen aus der Feder (fake-ios.js) */
+.ios .ios-app { transform-origin: 0 0; will-change: transform; }
+.ios .ios-ghost { position: absolute !important; left: 0; top: 0; margin: 0; z-index: 90; transform-origin: 0 0; transform: scale(var(--z)); border-radius: 0; box-shadow: none; pointer-events: none; box-sizing: border-box; transition: none !important; }
+
+/* Titel erscheint in der Leiste erst, wenn der grosse Titel weg ist */
+.ios .ios-nav { transition: border-color .2s; }
+.ios .ios-nav.big { border-bottom-color: transparent; }
+.ios .ios-nav.big .ios-nav-t { opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .25s; }
+.ios .ios-nav.big.scrolled { border-bottom-color: var(--sep); }
+.ios .ios-nav.big.scrolled .ios-nav-t { opacity: 1; transform: none; }
+.ios .ios-nav .ios-back { padding: 8px 12px 8px 4px; left: 8px; bottom: 3px; }
+.ios .ios-nav.dark .ios-back { color: #fff !important; }
+.ios .ios-scroll { padding-bottom: 56px; }
+.ios .ios-large { margin-top: 6px; }
+.ios .app-notes .ios-nav { background: #fff; }
+.ios.dark .app-notes .ios-nav { background: #000; }
+.ios .ios-sbar { position: absolute; right: 4px; top: 0; width: 3.5px; border-radius: 2px; background: rgba(120, 120, 128, .75); z-index: 48; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.ios .ios-sbar.on { opacity: 1; transition-duration: .08s; }
+.ios :is(.ios-scroll, .chat-log, .ios-reels)::-webkit-scrollbar { display: none; }
+
+/* Nachrichten */
+.ios .ios-mpane { will-change: transform; }
+.ios .ios-mrow { margin: 0 -16px 0; width: calc(100% + 32px); padding: 8px 16px 8px 4px !important; }
+.ios.dark .ios-banner { background: rgba(44, 44, 48, .86); color: #fff; }
+.ios.dark .ios-banner small { color: rgba(235, 235, 245, .6); }
+.ios.dark .ios-chat .chat-input textarea { border-color: #3a3a3e; }
+.ios.dark .ios-chat .bubble.them.typing { background: #26252a radial-gradient(circle, #98989f 3px, transparent 3.5px) 0 50% / 1.1rem 100% repeat-x; background-origin: content-box; }
+/* leeres Feld: kein Senden-Knopf, wie in iOS */
+.ios .chat-input button { transition: scale .3s cubic-bezier(.3, 1.6, .5, 1), opacity .15s; }
+.ios .chat-input:has(textarea:placeholder-shown) button { scale: .4; opacity: 0; pointer-events: none; }
+/* Unterhaltung fertig: statt eines toten Eingabefelds ein klarer nächster Schritt */
+.ios .ios-again { display: none; padding: 8px 16px 38px; background: var(--card); border-top: .5px solid var(--sep); }
+.ios .ios-chat:has(textarea[placeholder='Nachricht gesendet']) .chat-input { display: none; }
+.ios .ios-chat:has(textarea[placeholder='Nachricht gesendet']) .ios-again { display: block; }
+
+/* Kontrollzentrum */
+.ios .ios-cc { position: absolute; inset: 0; z-index: 45; padding: 74px 27px 0; background: rgba(24, 20, 34, .5); backdrop-filter: blur(28px) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5); color: #fff; opacity: 0; }
+.ios.cc-open .ios-status { color: #fff !important; }
+.ios .cc-grid { display: grid; grid-template-columns: repeat(4, 72px); grid-auto-rows: 72px; gap: 16px; transform-origin: 100% 0; }
+.ios .cc-tile { border-radius: 36px; background: rgba(255, 255, 255, .17); color: #fff; display: flex; align-items: center; gap: 10px; }
+.ios .cc-wide { grid-column: span 2; padding: 0 12px; }
+.ios .cc-wide i { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .16); transition: background .25s, color .25s; }
+.ios .cc-tile svg { width: 26px; height: 26px; }
+.ios .cc-tile span { display: grid; min-width: 0; }
+.ios .cc-tile b { font-size: 16px; font-weight: 600; line-height: 1.12; hyphens: manual; }
+.ios .cc-tile small { font-size: 13px; opacity: .7; }
+.ios .cc-tile[aria-pressed=true] i { background: #ffb340; color: #fff; }
+.ios .cc-tile[data-cc=dark][aria-pressed=true] i { background: #5e5ce6; }
+.ios .cc-round { justify-content: center; }
+.ios .cc-round svg { width: 30px; height: 30px; }
+.ios .cc-slider { grid-column: 3; grid-row: 1 / span 2; position: relative; border-radius: 36px; overflow: hidden; background: rgba(255, 255, 255, .17); display: grid; align-items: end; justify-items: center; padding-bottom: 18px; cursor: grab; touch-action: none; }
+.ios .cc-fill { position: absolute; inset: 0; background: #fff; }
+.ios .cc-slider svg { position: relative; width: 30px; height: 30px; color: #6b6b70; transition: color .2s; }
+.ios .cc-slider.low svg { color: #fff; }
+.ios .cc-wx { grid-column: 1 / -1; justify-content: space-between; padding: 0 24px; }
+.ios .cc-wx b { font-size: 16px; } .ios .cc-wx strong { font-size: 32px; font-weight: 300; }
+.ios .ios-dim { position: absolute; inset: 0; z-index: 97; background: #000; opacity: 0; pointer-events: none; }
+
+/* Fotobetrachter */
+.ios .ios-view { position: absolute; inset: 0; z-index: 6; color: #fff; overflow: hidden; touch-action: none; }
+.ios .iv-bg { position: absolute; inset: 0; background: #000; }
+.ios .iv-stage { position: absolute; inset: 0; clip-path: inset(0); will-change: transform; }
+.ios .iv-track { display: flex; width: 1170px; height: 100%; }
+.ios .iv-slide { width: 390px; height: 844px; flex: none; display: grid; place-items: center; }
+.ios .iv-slide img { max-width: 390px; max-height: 640px; width: 390px; object-fit: contain; display: block; }
+.ios .ios-view > .ios-back, .ios .iv-nav { opacity: var(--ui-a, 1); transition: opacity .2s; }
+.ios .ios-view > .ios-back { position: absolute; top: 58px; left: 8px; padding: 8px 12px 8px 4px; }
+.ios .iv-nav { position: absolute; bottom: 34px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 22px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ios .iv-nav span { min-width: 74px; text-align: center; }
+.ios .iv-nav button { font-size: 30px; line-height: 1; width: 48px; height: 48px; text-align: center; }
+.ios .iv-nav button:disabled { opacity: .25; }
+.ios .ios-view.bare > .ios-back, .ios .ios-view.bare .iv-nav { opacity: 0; pointer-events: none; }
+.ios .ios-app.viewing ~ .ios-homebar::after { background: #fff; }
+.ios .viewing .ios-nav { opacity: 0; }
+.ios:has(.viewing) .ios-status { color: #fff; }
+.ios .ph-h { margin: 14px 0 0; font-size: 22px; }
+.ios .ph .ios-sub { margin-bottom: 10px; }
+.ios :is(.ph-cell, .ig-post) { overflow: hidden; background: rgba(120, 120, 128, .16); }
+
+/* Uhr */
+.ios .app-clock { background: #000; color: #fff; }
+.ios .ck { padding-top: 6px; }
+.ios .ck-now { display: grid; justify-items: center; padding: 18px 0 20px; border-bottom: .5px solid #2c2c2e; }
+.ios .ck-now b { font-size: 76px; font-weight: 200; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.ios .ck-now span { color: #98989f; font-size: 15px; }
+.ios .ck h2 { margin: 18px 0 0; font-size: 22px; }
+.ios .sw-t { margin: 34px 0 30px; text-align: center; font-size: 74px; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.ios .sw-b { display: flex; justify-content: space-between; padding: 0 6px 22px; }
+.ios .sw-b button { width: 84px; height: 84px; border-radius: 50%; text-align: center; font-size: 16px; background: #2c2c2e; color: #fff; }
+.ios .sw-b button:disabled { color: #6b6b70; }
+.ios .sw-b .go { background: #0f3a1c; color: #30d158; } .ios .sw-b .stop { background: #3d1210; color: #ff453a; }
+.ios .sw-laps { list-style: none; margin: 0; padding: 0; }
+.ios .sw-laps li { display: flex; justify-content: space-between; padding: 12px 6px; border-top: .5px solid #2c2c2e; font-variant-numeric: tabular-nums; }
+.ios .sw-laps b { font-weight: 400; }
+
+/* Notizen: runde Häkchen */
+.ios .nt label { position: relative; padding: 11px 0; }
+.ios .nt input { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; }
+.ios .nt label i { flex: none; width: 23px; height: 23px; border-radius: 50%; border: 1.6px solid #b9b9be; box-sizing: border-box; display: grid; place-items: center; transition: background .2s, border-color .2s, scale .4s cubic-bezier(.3, 1.8, .5, 1); }
+.ios .nt label i::after { content: ''; width: 5px; height: 10px; margin-top: -3px; border: solid #fff; border-width: 0 2.2px 2.2px 0; rotate: 45deg; scale: 0; transition: scale .3s cubic-bezier(.3, 1.8, .5, 1); }
+.ios .nt input:checked + i { background: #e9ab00; border-color: #e9ab00; } .ios .nt input:checked + i::after { scale: 1; }
+.ios .nt input:checked ~ span { color: var(--label2); }
+.ios .nt input:focus-visible + i { outline: 2.5px solid #0a84ff; outline-offset: 2px; }
+.ios .nt label.press i { scale: .85; }
+
+/* Kontakte, Hope, Einstellungen, Profile */
+.ios .ios-linkrow { display: grid; width: 100%; padding: 11px 16px; border-bottom: .5px solid var(--sep); } .ios .ios-linkrow b { color: var(--blue); }
+.ios .cat-hero i { position: absolute; bottom: 60px; font-style: normal; font-size: 26px; opacity: 0; animation: ios-heart 1.2s ease-out both; }
+@keyframes ios-heart { 0% { opacity: 0; transform: scale(.3); } 20% { opacity: 1; transform: translateY(-20px) scale(1.1); } 100% { opacity: 0; transform: translate(var(--dx), -130px) scale(.9); } }
+.ios .st-h { margin: 20px 16px -8px; font-size: 13px; text-transform: uppercase; color: var(--label2); }
+.ios .st-walls { display: grid; grid-template-columns: repeat(3, 1fr); padding: 14px 8px 12px; }
+.ios .st-walls button { display: grid; justify-items: center; gap: 7px; text-align: center; }
+.ios .st-walls i { width: 62px; height: 110px; border-radius: 13px; box-shadow: 0 0 0 .5px var(--sep); transition: box-shadow .2s, scale .38s cubic-bezier(.3, 1.7, .5, 1); }
+.ios .st-walls .press i { scale: .94; }
+.ios .st-walls [aria-pressed=true] i { box-shadow: 0 0 0 2.5px var(--card), 0 0 0 5px var(--blue); }
+.ios .st-walls small { font-size: 12px; color: var(--label); }
+.ios .ios-switch input { display: block; position: absolute; opacity: 0; width: 51px; height: 31px; margin: 0; }
+.ios .ios-switch { position: relative; }
+.ios .ios-switch i::after { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.ios .ios-switch input:focus-visible + i { outline: 2.5px solid #0a84ff; outline-offset: 2px; }
+.ios.dark .ios-switch i { background: #39393d; } .ios.dark .ios-switch input:checked + i { background: #30d158; }
+.ios .li-con { color: var(--label2); font-weight: 400; }
+.ios.dark .li .ig-btns button:not(.li-pri) { border-color: #70b5f9; color: #70b5f9; }
+.ios .gh-repo b { color: #e6edf3; }
+
+/* Kamera */
+.ios .cam-thumb { transition: opacity .2s; } .ios .cam-thumb:disabled { opacity: .35; }
+.ios .cam-zoom { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; gap: 6px; padding: 4px; border-radius: 24px; background: rgba(0, 0, 0, .3); }
+.ios .cam-zoom button { width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .45); font-size: 12px; font-weight: 600; text-align: center; transition: scale .3s cubic-bezier(.3, 1.6, .5, 1), color .2s; }
+.ios .cam-zoom button[aria-pressed=true] { color: #ffd60a; scale: 1.1; }
+.ios .cam-hint { bottom: 70px; white-space: nowrap; }
+.ios .ios-cam-send { top: 548px; }
+
+/* Safari */
+.ios .sf-url { display: flex; align-items: center; justify-content: center; gap: 5px; } .ios .sf-url svg { width: 14px; height: 14px; opacity: .6; }
+.ios .sf-copy { width: 34px; height: 34px; margin-right: -6px; display: grid; place-items: center; color: var(--blue); } .ios .sf-copy svg { width: 22px; height: 22px; }
+.ios.dark .sf { background: #1c1c1e; } .ios.dark .sf-page p { color: #c7c7cc; }
+.ios.dark .sf-bar { background: #2c2c2e; }
