@@ -199,3 +199,5 @@
 .ios .sf-copy { width: 34px; height: 34px; margin-right: -6px; display: grid; place-items: center; color: var(--blue); } .ios .sf-copy svg { width: 22px; height: 22px; }
 .ios.dark .sf { background: #1c1c1e; } .ios.dark .sf-page p { color: #c7c7cc; }
 .ios.dark .sf-bar { background: #2c2c2e; }
+/* Dunkel: Nachrichten auf echtem Schwarz wie die anderen Listen */
+.ios.dark :is(.ios-mpane, .ios-mlist .ios-nav, .ios-chat .chat-input, .ios-qbar, .ios-again) { background: #000; }
