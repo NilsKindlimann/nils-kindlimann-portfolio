@@ -230,7 +230,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     <div class="ios-status"><span class="ios-time"></span><span class="ios-sys">${STATUS}</span></div>
     <div class="ios-edge" aria-hidden="true"></div>
     <button type="button" class="ios-island"></button>
-    <section class="ios-home" aria-label="Home-Bildschirm">
+    <section class="ios-home" tabindex="-1" aria-label="Home-Bildschirm">
       <div class="ios-pages">
         <div class="ios-page">
           <button type="button" class="wd wd-clock" data-app="clock" aria-label="Uhr Zürich"><svg viewBox="-50 -50 100 100" class="wd-face">
@@ -252,7 +252,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       <div class="ios-dots"><i class="on"></i><i></i></div>
       <nav class="ios-dock">${DOCK.map((id) => icon(id, false)).join('')}</nav>
     </section>
-    <section class="ios-lock" aria-label="Sperrbildschirm">
+    <section class="ios-lock" tabindex="-1" aria-label="Sperrbildschirm">
       <div class="ios-lock-top"><svg class="ios-padlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path class="shackle" d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
         <p class="ios-date"></p><p class="ios-clock"></p></div>
       <div class="ios-notifs">
@@ -343,7 +343,15 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     onWeather: () => openApp('weather'),
     onLock: () => lockNow(),
   });
-  const syncLamp = () => $('[data-lamp]').setAttribute('aria-pressed', String(!!lamp?.get()));
+  // Die Lampe hat drei Schalter (Sperrbildschirm, Kontrollzentrum, Tisch): alle zeigen den echten Zustand
+  let lampSeen = null;
+  function syncLamp() {
+    const on = !!lamp?.get();
+    if (on === lampSeen) return;
+    lampSeen = on;
+    $('[data-lamp]').setAttribute('aria-pressed', String(on));
+    cc.sync();
+  }
 
   // ---------- Sperrbildschirm und Mitteilungszentrale ----------
   // Dieselbe Fläche: gesperrt = Sperrbildschirm; entsperrt von oben heruntergezogen = Mitteilungen (cover).
@@ -356,11 +364,22 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     home.style.transform = r > 0.999 && appP < 0.001 ? '' : `scale(${(0.86 + 0.14 * r) * (1 - 0.1 * appP)})`;
     home.style.opacity = appP > 0.99 ? 0 : (0.2 + 0.8 * r) * (1 - 0.65 * appP);
   }
+  // Was beim Schieben unter Insel und Statusleiste gerät, blendet vorher aus
+  const lockBits = [...root.querySelectorAll('.ios-padlock, .ios-date, .ios-clock, .ios-notif, .ios-lock-btns')];
+  const topOf = (el) => (el.matches('.ios-notif') ? el.parentElement.offsetTop : 0) + (el.offsetTop ?? el.parentElement.offsetTop);
+  function fadeTop(y) {
+    const tops = y ? lockBits.map(topOf) : null; // zuerst alles messen, dann schreiben
+    lockBits.forEach((el, i) => {
+      const o = tops ? clamp((tops[i] + y - Math.min(92, tops[i]) + 40) / 40) : 1;
+      el.style.opacity = o < 0.999 ? o : '';
+    });
+  }
   let covering = false; // wird gerade als Mitteilungszentrale bewegt
   let lockSpring = null;
   lockSpring = createSpring({ y: 0 }, ({ y }) => {
     lockY = y;
     lock.style.transform = y ? `translateY(${y}px)` : '';
+    fadeTop(y);
     renderHome();
   }, { response: 0.44, damping: 0.9 });
   function inertness() {
@@ -370,6 +389,15 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     lock.inert = !over;
     homebar.inert = !over && !current;
     root.classList.toggle('covered', over);
+    holdFocus();
+  }
+  // Tastatur bleibt im Handy: verschwindet das Element mit dem Fokus, übernimmt die sichtbare Fläche
+  let handsOff = false; // entsperrt sich von selbst: Pfeile wechseln weiter das Objekt auf dem Tisch
+  function holdFocus(el) {
+    if (!wasActive || handsOff) return;
+    const box = el ?? (cc.open ? cc.el : locked || cover ? lock : appEl ?? home);
+    const at = document.activeElement;
+    if ((at === document.body || root.contains(at)) && !box.contains(at)) box.focus({ preventScroll: true });
   }
   const homebar = $('.ios-homebar');
   function unlock(to, vy = 0) {
@@ -388,6 +416,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     }, reduced() ? 0 : 260);
   }
   function relock() {
+    pan.cancel();
     locked = true;
     cover = covering = false;
     root.classList.add('locked');
@@ -399,7 +428,6 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     setPage(0, true);
     lockSpring.set({ y: 0 });
     root.classList.toggle('first', !unlockedOnce);
-    syncLamp();
     inertness();
   }
   // Sperren aus dem Kontrollzentrum: der Sperrbildschirm fällt von oben zu
@@ -409,7 +437,6 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     root.classList.add('locked');
     root.classList.remove('cover');
     lock.hidden = false;
-    syncLamp();
     lockSpring.set({ y: -H });
     lockSpring.to({ y: 0 }, { damping: 0.95, done: () => { if (locked) { closeApp(true); setPage(0, true); } } });
     hideBanner();
@@ -557,7 +584,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     a.spring.set({});
     if (a.src) a.src.style.visibility = '';
     a.el.remove();
-    if (!appEl) { appP = 0; renderHome(); }
+    if (!appEl && !leaving.size) { appP = 0; renderHome(); }
   }
   function openApp(id, view, { from, slide = 1 } = {}) {
     if (!APP_VIEWS[id]) return;
@@ -628,24 +655,36 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     a.from = landing(a);
     a.r0 = a.src.classList.contains('wd') ? 22 : 14;
     a.src.style.visibility = 'hidden';
+    holdFocus(a.src.closest('button:not(.wd)') ?? home); // Widgets sind beim Zufliegen unsichtbar, dort Home
     addGhost(a);
     a.spring.to(a.from, { velocity, response: 0.42, damping: 0.84, done: () => drop(a) });
+  }
+  // Mitten im Wechsel von App zu App gepackt: die neue bleibt am Finger, die alte dahinter blendet aus
+  function grabSlide(a) {
+    const { x } = a.spring.state;
+    a.slide = false;
+    a.spring.set({});
+    for (const o of leaving) {
+      o.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = () => { if (leaving.has(o)) drop(o); };
+    }
+    return x;
   }
   // Home-Balken: gesperrt = entsperren, sonst folgt die App dem Finger und fliegt ins Symbol (oder zurück)
   pan(homebar, {
     axis: 'xy',
-    start: () => (locked || cover ? lockPull.start() : current && !app.slide ? {} : false),
+    start: () => (locked || cover ? lockPull.start() : current ? { x: 0 } : false),
     can: (dx, dy) => (locked || cover ? dy < 0 : true),
     move(dx, dy, c) {
       if (locked || cover) return lockPull.move(dx, dy, c);
       if (!app) return;
+      if (app.slide) c.x = grabSlide(app);
       if (!app.src) app.src = iconFor(app.id);
       const up = Math.max(0, -dy);
       const s = Math.max(0.3, 1 - up / (H * 0.8));
       const w = W * s;
       const h = H * s;
       app.src.style.visibility = 'hidden';
-      app.spring.set({ x: (W - w) / 2 + dx * (up > 4 ? 0.9 : 0.35), y: up ? H - up - h : rubber(dy) * 0.3, w, h });
+      app.spring.set({ x: (W - w) / 2 + dx * (up > 4 ? 0.9 : 0.35) + c.x * clamp(1 - up / 160), y: up ? H - up - h : rubber(dy) * 0.3, w, h });
     },
     end({ dx, dy, vx, vy }) {
       if (locked || cover) return lockPull.end({ dy: dy * 1.5, vy });
@@ -673,7 +712,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       nextView = u.dataset.thread ?? null;
       return unlock(u.dataset.unlockTo);
     }
-    if (t.closest('[data-lamp]')) { haptic(); lamp?.toggle(); return syncLamp(); }
+    if (t.closest('[data-lamp]')) { haptic(); lamp?.toggle(); return; }
     if (t.closest('[data-unlock]')) return cover ? setCover(false) : unlock();
     if (t.closest('.ios-banner')) { hideBanner(); return openApp('messages', 'quest'); }
     if (t.closest('.ios-homebar')) return locked ? unlock() : cover ? setCover(false) : current ? closeApp() : undefined;
@@ -703,7 +742,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     }
     const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!d || e.target.closest('textarea, input')) return;
-    if (viewer?.open) { eat(); viewer.step(d); } else if (!locked && !current && !cc.open && !cover) { eat(); setPage(page + d); }
+    if (viewer?.open) { eat(); viewer.step(d); } else if (!locked && !current && !cc.open && !cover && (e.repeat || page + d === clamp(page + d, 0, 1))) { eat(); setPage(page + d); } // am Rand geht es zum nächsten Objekt
   });
 
   // ---------- Verdrahtung je App ----------
@@ -907,6 +946,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         live();
       });
       el.querySelector('.cam-shutter').addEventListener('click', async () => {
+        el.querySelector('.cam-hint')?.remove();
         el.querySelector('.cam-flash').classList.remove('go');
         void el.offsetWidth;
         el.querySelector('.cam-flash').classList.add('go');
@@ -1258,17 +1298,17 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (active !== wasActive) {
       wasActive = active;
       if (!active) relock();
-      else if (unlockedOnce) setTimeout(() => wasActive && unlock(), 1600); // schon einmal entsperrt: entsperrt sich (wie Face ID)
+      else if (unlockedOnce) setTimeout(() => { if (wasActive && locked) { handsOff = !lock.contains(document.activeElement); unlock(); handsOff = false; } }, 1600); // schon einmal entsperrt: entsperrt sich (wie Face ID)
     }
     shownFor = active ? shownFor + dt : 0;
     const show = active && shownFor > 1.0; // erst nach dem Anheben des Handys
     if (show !== shown) {
       shown = show;
       root.classList.toggle('on', show);
-      if (show) syncLamp();
       if (show) showBanner();
       if (!show && root.contains(document.activeElement)) document.activeElement.blur();
     }
+    syncLamp();
     if (!show) return;
     camera.updateMatrixWorld();
     Hm = homography(W, H, screenCorners(screen, rect, camera, v));

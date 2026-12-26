@@ -76,9 +76,10 @@ export function createSpring(state, draw = () => {}, { response = 0.42, damping 
 export function createPan(root, local) {
   let owner = null;
   let block = false;
+  const running = new Set(); // Abbrecher aller angefangenen Gesten
   root.addEventListener('pointerdown', () => { block = false; }, true);
   root.addEventListener('click', (e) => { if (block && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true);
-  return function pan(el, { axis = 'y', start, can, move, end }) {
+  function pan(el, { axis = 'y', start, can, move, end }) {
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !e.isPrimary || e.target.closest('textarea, input:not([type=checkbox])')) return;
       const p0 = local(e);
@@ -89,10 +90,21 @@ export function createPan(root, local) {
       let at = p0; // ab hier folgt der Inhalt (ohne Sprung nach der Schwelle)
       let track = [[performance.now(), ...p0]];
       const off = () => {
+        running.delete(stop);
         removeEventListener('pointermove', mv);
         removeEventListener('pointerup', up);
         removeEventListener('pointercancel', up);
       };
+      // Handy weggelegt, Finger noch unten: alles zurück an den Anfang, das spätere Loslassen zählt nicht
+      const stop = () => {
+        off();
+        if (!mine) return;
+        owner = null;
+        block = true;
+        root.classList.remove('panning');
+        end?.({ dx: 0, dy: 0, vx: 0, vy: 0 }, ctx);
+      };
+      running.add(stop);
       const mv = (ev) => {
         if (ev.pointerId !== e.pointerId) return;
         const p = local(ev);
@@ -136,7 +148,9 @@ export function createPan(root, local) {
       addEventListener('pointerup', up);
       addEventListener('pointercancel', up);
     });
-  };
+  }
+  pan.cancel = () => { for (const stop of [...running]) stop(); };
+  return pan;
 }
 
 // ---------- Listen scrollen ----------

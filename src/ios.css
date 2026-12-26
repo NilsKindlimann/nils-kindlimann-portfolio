@@ -4,7 +4,7 @@
 .ios .ios-wall::after { content: ''; position: absolute; inset: 0; background: #05060c; opacity: 0; transition: opacity .35s; }
 .ios.dark .ios-wall::after { opacity: .42; }
 .ios :is(button, [role=slider], .ios-switch input):focus-visible { outline: 2.5px solid #0a84ff; outline-offset: 2px; }
-.ios .ios-app:focus, .ios .ios-reels:focus { outline: none; }
+.ios :is(.ios-app, .ios-reels, .ios-home, .ios-lock, .ios-cc):focus { outline: none; }
 .ios.dark { --blue: #0a84ff; color-scheme: dark; }
 .ios.panning, .ios.panning * { cursor: grabbing; }
 
@@ -193,7 +193,7 @@
 .ios .cam-zoom button { width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .45); font-size: 12px; font-weight: 600; text-align: center; transition: scale .3s cubic-bezier(.3, 1.6, .5, 1), color .2s; }
 .ios .cam-zoom button[aria-pressed=true] { color: #ffd60a; scale: 1.1; }
 .ios .cam-view .cam-hint { bottom: 70px; white-space: nowrap; }
-.ios .ios-cam-send { top: 548px; }
+.ios .ios-cam-send { top: 508px; } /* über dem Zoom, mit Abstand */
 
 /* Safari */
 .ios .sf-url { display: flex; align-items: center; justify-content: center; gap: 5px; } .ios .sf-url svg { width: 14px; height: 14px; opacity: .6; }

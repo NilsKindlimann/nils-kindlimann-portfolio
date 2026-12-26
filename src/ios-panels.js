@@ -62,6 +62,7 @@ export function createControls(root, { lamp, dark, onCamera, onLock, onWeather, 
   const el = document.createElement('section');
   el.className = 'ios-cc';
   el.hidden = true;
+  el.tabIndex = -1;
   el.setAttribute('aria-label', 'Kontrollzentrum');
   el.innerHTML = `
     <div class="cc-grid">
@@ -126,6 +127,7 @@ export function createControls(root, { lamp, dark, onCamera, onLock, onWeather, 
   return {
     get open() { return open; },
     to,
+    sync,
     slider,
     get bright() { return bright; },
     setBright,
