@@ -37,7 +37,7 @@ export function makeSteam(width = 0.1, height = 0.22) {
       ${NOISE}
       void main() {
         // drei dünne Fäden, die unten zusammen aus der Tasse steigen, sich eindrehen und oben zerfasern
-        float y = vUv.y;
+        float y = clamp(vUv.y, 0.0, 1.0); // MSAA kann am Rand über 1 liefern, pow() würde sonst NaN (dunkle Linie)
         float t = uTime * 0.22;
         float x = (vUv.x - 0.5) * 2.0;
         x += (fbm(vec2(x * 1.4 + 9.0, y * 3.2 - t * 1.6)) - 0.5) * 0.9 * y;
