@@ -1,7 +1,7 @@
 // Modelle der Tisch-Gegenstände (prozedural). Konvention siehe objects.js.
 // Jedes Modell kann userData.tick(dt, t, { focused, hovered }) für Animationen anbieten.
 import * as THREE from 'three';
-import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr, wrapText } from './util.js';
+import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rng, rr, wrapText } from './util.js';
 import { SITES, VIDEOS, TOOLS, PROFILE, CV } from '../content.js';
 
 const alu = () => std('#b9bcc2', { metalness: 0.55, roughness: 0.35 });
@@ -655,23 +655,67 @@ export function macbook() {
 // (Seitenverhältnis 85:55, z. B. 1700 × 1100 px). Fehlen die Dateien, zeichnet der Code unten eine einfache Karte.
 const CARD_ART = { front: 'card/front.png', back: 'card/back.png' };
 const CARD_PX = [1020, 660];
+const CARD = { w: 0.085, d: 0.055, h: 0.00095, r: 0.0026, bevel: 0.00016 }; // dicker Baumwollkarton
 
-function cardArt(src, ctx, tex) {
-  const img = new Image();
-  img.onload = () => {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(img, 0, 0, CARD_PX[0], CARD_PX[1]);
+// Relief aus dem Kartenbild: feine Papierfasern, und was gedruckt ist, liegt leicht vertieft (Letterpress)
+function pressTexture(src) {
+  const [w, h] = [CARD_PX[0] / 2, CARD_PX[1] / 2];
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  const rand = rng(41);
+  const grain = Float32Array.from({ length: w * h }, () => (rand() - 0.5) * 26);
+  for (let i = 0; i < 900; i++) { // einzelne Fasern
+    const a = rand() * Math.PI;
+    let x = rand() * w;
+    let y = rand() * h;
+    const up = rand() > 0.5 ? 14 : -14;
+    for (let n = 0; n < 9; n++) { x += Math.cos(a); y += Math.sin(a); const k = (y | 0) * w + (x | 0); if (k >= 0 && k < grain.length) grain[k] += up; }
+  }
+  tex.userData.update = () => {
+    ctx.drawImage(src, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const ground = d[4 * (6 * w + 6)] + d[4 * (6 * w + 6) + 1] + d[4 * (6 * w + 6) + 2]; // Papierfarbe in der Ecke
+    for (let i = 0; i < grain.length; i++) {
+      const ink = Math.min(1, Math.abs(d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2] - ground) / 260);
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 178 + grain[i] * (1 - 0.6 * ink) - ink * 110;
+    }
+    ctx.putImageData(img, 0, 0);
     tex.needsUpdate = true;
   };
-  img.src = import.meta.env.BASE_URL + src; // fehlt die Datei, bleibt die gezeichnete Karte
+  tex.userData.update();
+  return tex;
 }
 
 export function card() {
   const g = new THREE.Group();
   const c = new THREE.Group();
   c.name = 'card';
-  const paper = slab(0.085, 0.055, 0.0014, 0.004, std('#f4efe6', { roughness: 0.9 }));
-  const { ctx, tex } = canvasTex(...CARD_PX);
+  const outline = (w, d, r) => {
+    const s = new THREE.Shape();
+    const [x, y] = [w / 2, d / 2];
+    s.moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0);
+    s.lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2);
+    s.lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI);
+    s.lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
+    return s;
+  };
+  const { w: CW, d: CD, h: CH, r: CR, bevel: B } = CARD;
+  // Körper mit gebrochener, eingefärbter Kante (fängt beim Drehen das Licht)
+  const bodyGeo = new THREE.ExtrudeGeometry(outline(CW - 2 * B, CD - 2 * B, CR), { depth: CH - 2 * B, bevelThickness: B, bevelSize: B, bevelSegments: 2, curveSegments: 8 });
+  bodyGeo.rotateX(-Math.PI / 2).translate(0, B, 0);
+  const paper = new THREE.Mesh(bodyGeo, std('#d99a3a', { roughness: 0.42 }));
+  const sideGeo = () => {
+    const geo = new THREE.ShapeGeometry(outline(CW - 2 * B, CD - 2 * B, CR), 8);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) geo.attributes.uv.setXY(i, p.getX(i) / CW + 0.5, p.getY(i) / CD + 0.5);
+    return geo;
+  };
+  const { c: cv, ctx, tex } = canvasTex(...CARD_PX);
   ctx.scale(3, 3); // gezeichnet wird in 340 × 220
   ctx.fillStyle = '#f4efe6';
   ctx.fillRect(0, 0, 340, 220);
@@ -684,37 +728,37 @@ export function card() {
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillText('Media Engineer', 24, 114);
   ctx.fillText('nkstudios.ch', 24, 190);
-  cardArt(CARD_ART.front, ctx, tex);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: tex, roughness: 0.9 }));
+  const press = pressTexture(cv);
+  const face = new THREE.Mesh(sideGeo(), std('#ffffff', { map: tex, roughness: 0.92, bumpMap: press, bumpScale: 1.1 }));
   face.rotation.x = -Math.PI / 2;
-  face.position.y = 0.0016;
-  // Rückseite (sieht man beim Drehen). Wird bei jeder Änderung ganz neu gezeichnet:
-  // gezeichnete Karte → eigenes back.png (sobald geladen)
-  const { ctx: bctx, tex: btex } = canvasTex(...CARD_PX);
-  let backImg = null;
-  function drawBack() {
-    bctx.save();
-    bctx.setTransform(3, 0, 0, 3, 0, 0); // gezeichnet wird in 340 × 220
-    bctx.fillStyle = '#1d1a17';
-    bctx.fillRect(0, 0, 340, 220);
-    bctx.fillStyle = '#e0a23e';
-    bctx.font = '800 64px system-ui, sans-serif';
-    bctx.textAlign = 'center';
-    bctx.fillText('NK', 170, 118);
-    bctx.fillStyle = '#c9bfb2';
-    bctx.font = '18px system-ui, sans-serif';
-    bctx.fillText('nkstudios.ch · Wald (ZH)', 170, 168);
-    if (backImg) bctx.drawImage(backImg, 0, 0, 340, 220);
-    bctx.restore();
-    btex.needsUpdate = true;
-  }
-  drawBack();
-  const img = new Image();
-  img.onload = () => { backImg = img; drawBack(); };
-  img.src = import.meta.env.BASE_URL + CARD_ART.back; // fehlt die Datei, bleibt die gezeichnete Karte
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: btex, roughness: 0.9 }));
+  face.position.y = CH + 0.00008;
+  // Rückseite (sieht man beim Drehen)
+  const { c: bcv, ctx: bctx, tex: btex } = canvasTex(...CARD_PX);
+  bctx.scale(3, 3); // gezeichnet wird in 340 × 220
+  bctx.fillStyle = '#1d1a17';
+  bctx.fillRect(0, 0, 340, 220);
+  bctx.fillStyle = '#e0a23e';
+  bctx.font = '800 64px system-ui, sans-serif';
+  bctx.textAlign = 'center';
+  bctx.fillText('NK', 170, 118);
+  bctx.fillStyle = '#c9bfb2';
+  bctx.font = '18px system-ui, sans-serif';
+  bctx.fillText('nkstudios.ch · Wald (ZH)', 170, 168);
+  const bpress = pressTexture(bcv);
+  const back = new THREE.Mesh(sideGeo(), std('#ffffff', { map: btex, roughness: 0.8, bumpMap: bpress, bumpScale: 1.1 }));
   back.rotation.set(Math.PI / 2, 0, Math.PI); // nach dem Drehen um die Längsachse richtig herum lesbar
-  back.position.y = -0.0002;
+  back.position.y = -0.00008;
+  // Eigene Bilder ersetzen die gezeichnete Karte; fehlt die Datei, bleibt sie
+  for (const [src, x, t, p] of [[CARD_ART.front, ctx, tex, press], [CARD_ART.back, bctx, btex, bpress]]) {
+    const img = new Image();
+    img.onload = () => {
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.drawImage(img, 0, 0, CARD_PX[0], CARD_PX[1]);
+      t.needsUpdate = true;
+      p.userData.update();
+    };
+    img.src = import.meta.env.BASE_URL + src;
+  }
   c.add(paper, face, back);
   g.add(c);
   return g;

@@ -1,0 +1,193 @@
+// Hope lebt auch zwischen den Animationen: schaut dem Zeiger nach (Kopf ruckweise wie eine echte Katze, Augen
+// fein nach), blinzelt, schliesst im Schlaf die Augen, atmet, zuckt mit den Ohren und der Schwanzspitze.
+// Die Animation schreibt Lage und Drehung der Knochen; hier wird danach nur deren Matrix verändert. So summiert
+// sich nichts auf und die Animation bleibt unberührt.
+import * as THREE from 'three';
+import { Spring, calmMotion } from '../spring.js';
+import { CAT_U } from './scene-fx.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const UP = V(0, 1, 0);
+const clamp = THREE.MathUtils.clamp;
+
+export function makeCatLife(skinned) {
+  const { bones, boneInverses } = skinned.skeleton;
+  const bone = (n) => bones.find((b) => b.name === n);
+  // Haut (DEF) und Gesicht (ORG: Ohren, Augen, Kiefer) hängen an getrennten Ketten: beide gleich drehen
+  const neck = ['DEF-spine005', 'ORG-spine005'].map(bone).filter(Boolean);
+  const head = ['DEF-spine006', 'ORG-spine006'].map(bone).filter(Boolean);
+  const ears = ['earL', 'earR'].map(bone).filter(Boolean);
+  const tail = [6, 5, 4, 3, 2, 1].map((i) => bone(`DEF-tail00${i}`)).filter(Boolean); // Eltern zuerst: 006 … 001
+  const ok = neck.length === 2 && head.length === 2 && ears.length === 2;
+  const touched = ok ? [...neck, ...head, ...ears, ...(tail.length === 6 ? tail : [])] : [];
+  for (const b of touched) b.matrixAutoUpdate = false;
+
+  // Blickrichtung und «rechts» des Kopfs, gemessen in der Ruhepose des Meshes (+z vorn, +x links/rechts)
+  const invRot = ok ? new THREE.Matrix3().setFromMatrix4(boneInverses[bones.indexOf(head[0])]) : null;
+  const fwdL = ok ? V(0, 0, 1).applyMatrix3(invRot).normalize() : null;
+  const sideL = ok ? V(1, 0, 0).applyMatrix3(invRot).normalize() : null;
+
+  let target = null;
+  const yaw = new Spring(46, 11.5);
+  const pitch = new Spring(46, 11.5);
+  const attend = new Spring(9, 6);
+  const held = { yaw: 0, pitch: 0 }; // Kopf bleibt stehen, bis das Ziel deutlich weiterwandert
+  const ear = [new Spring(300, 15), new Spring(300, 15)];
+  const flick = new Spring(42, 5);
+  const gx = new Spring(260, 30);
+  const gy = new Spring(260, 30);
+  const pupil = new Spring(8, 5.5, 1);
+  let nextBlink = 2;
+  let blinkT = -1;
+  let blinkLen = 0.17;
+  let nextEar = 4;
+  let nextTail = 3;
+  let stare = 0;
+  let lids = 0;
+
+  const R = new THREE.Quaternion();
+  const Rn = new THREE.Quaternion();
+  const ID = new THREE.Quaternion();
+  const T = new THREE.Matrix4();
+  const M = new THREE.Matrix4();
+  const P = V();
+  const f = V();
+  const d = V();
+  const bodyF = V();
+  const bodyS = V();
+  const q = new THREE.Quaternion();
+
+  // Drehung (Welt) um einen Punkt auf einen Knochen anwenden, Kinder folgen
+  const about = (rot, pivot, out) => out.makeRotationFromQuaternion(rot).setPosition(P.copy(pivot).sub(d.copy(pivot).applyQuaternion(rot)));
+  function setWorld(b, world) {
+    b.matrix.copy(M.copy(b.parent.matrixWorld).invert()).multiply(world);
+    b.matrixWorld.copy(world);
+  }
+  const W = new THREE.Matrix4();
+  const pivot = V();
+  function turn(list, rot) {
+    pivot.setFromMatrixPosition(list[0].matrixWorld);
+    about(rot, pivot, T);
+    for (const b of list) { W.multiplyMatrices(T, b.matrixWorld); setWorld(b, W); }
+  }
+
+  return {
+    lookAt(p) { target = p; },
+    setDark(k) { pupil.goal = 1 + 0.55 * k; },
+    apply(dt, t, mood) {
+      const calm = calmMotion.matches;
+      const sleep = mood === 'sleep';
+      for (const b of touched) b.updateMatrix(); // Stand der Animation
+      // ---- Augen ----
+      nextBlink -= dt;
+      if (nextBlink <= 0 && !calm) {
+        // Schaut Hope länger zurück, blinzelt sie langsam (bei Katzen ein Zeichen von Vertrauen)
+        const slow = stare > 3.5;
+        blinkLen = slow ? 1.15 : 0.17;
+        if (slow) stare = 0;
+        blinkT = 0;
+        nextBlink = 2.6 + Math.random() * 4.4;
+      }
+      let b = 0;
+      if (blinkT >= 0) {
+        blinkT += dt / blinkLen;
+        b = blinkT < 1 ? Math.min(1, Math.sin(Math.PI * blinkT) * 1.25) : 0;
+        if (blinkT >= 1) blinkT = -1;
+      }
+      lids += ((sleep ? 1 : 0) - lids) * (1 - Math.exp(-dt * 2.2));
+      CAT_U.uBlink.value = Math.max(b, lids);
+      CAT_U.uPupil.value = pupil.step(dt);
+      // ---- Atem ----
+      const rate = sleep ? 1.35 : mood === 'active' ? 2.8 : 1.9;
+      breath += dt * rate;
+      CAT_U.uBreath.value = calm ? 0 : (0.5 + 0.5 * Math.sin(breath)) ** 1.5 * (sleep ? 0.017 : 0.011);
+      if (!ok) return;
+
+      // ---- Blick ----
+      head[0].updateWorldMatrix(true, false);
+      head[1].updateWorldMatrix(true, false);
+      const e = skinned.matrixWorld;
+      bodyF.set(0, 0, 1).transformDirection(e).setY(0).normalize();
+      bodyS.crossVectors(UP, bodyF);
+      pivot.setFromMatrixPosition(head[0].matrixWorld);
+      f.copy(fwdL).transformDirection(head[0].matrixWorld);
+      let want = 0;
+      if (target && mood === 'calm') {
+        d.copy(target).sub(pivot).normalize();
+        const y = Math.atan2(d.dot(bodyS), d.dot(bodyF));
+        const x = Math.asin(clamp(d.y, -1, 1));
+        if (Math.abs(y) < 2.1) {
+          want = 1;
+          const near = clamp(y, -1.15, 1.15);
+          const nod = clamp(x, -0.5, 0.45);
+          if (Math.hypot(near - held.yaw, nod - held.pitch) > 0.13 || !attend.goal) Object.assign(held, { yaw: near, pitch: nod });
+          if (attend.x < 0.02) { yaw.snap(Math.atan2(f.dot(bodyS), f.dot(bodyF))); pitch.snap(Math.asin(clamp(f.y, -1, 1))); }
+        }
+      }
+      attend.goal = want;
+      yaw.goal = held.yaw;
+      pitch.goal = held.pitch;
+      yaw.step(dt);
+      pitch.step(dt);
+      const k = clamp(attend.step(dt), 0, 1);
+      stare = want ? stare + dt : 0;
+      if (k > 0.002) {
+        const c = Math.cos(pitch.x);
+        d.copy(bodyF).multiplyScalar(Math.cos(yaw.x) * c).addScaledVector(bodyS, Math.sin(yaw.x) * c).addScaledVector(UP, Math.sin(pitch.x));
+        q.setFromUnitVectors(f, d);
+        R.slerpQuaternions(ID, q, k * 0.92);
+        Rn.slerpQuaternions(ID, R, 0.38);
+        turn(neck, Rn);
+        for (const h of head) h.updateWorldMatrix(false, false);
+        turn(head, R.multiply(Rn.invert()));
+      }
+      // Augen: der Rest, den der Kopf noch nicht macht
+      let ex = 0;
+      let ey = 0;
+      if (want) {
+        f.copy(fwdL).transformDirection(head[0].matrixWorld);
+        d.copy(target).sub(pivot).normalize();
+        ex = clamp(d.dot(P.copy(sideL).transformDirection(head[0].matrixWorld)) * 0.7, -0.34, 0.34);
+        ey = clamp((d.y - f.y) * 0.6, -0.22, 0.22);
+      }
+      gx.goal = ex;
+      gy.goal = ey;
+      CAT_U.uGaze.value.set(gx.step(dt), gy.step(dt));
+
+      // ---- Ohren: ab und zu ein kurzes Zucken, sonst leicht nach vorn gestellt, wenn sie schaut ----
+      nextEar -= dt;
+      if (nextEar <= 0 && !calm) {
+        ear[Math.random() < 0.5 ? 0 : 1].v += 7.5;
+        nextEar = (sleep ? 5 : 2.5) + Math.random() * 6;
+      }
+      f.copy(fwdL).transformDirection(head[0].matrixWorld);
+      ears.forEach((o, i) => {
+        const a = ear[i].step(dt);
+        o.updateWorldMatrix(true, false);
+        turn([o], q.setFromAxisAngle(P.copy(f), (i ? 1 : -1) * a * 0.75));
+      });
+
+      // ---- Schwanz: Spitze pendelt langsam, schlägt manchmal kurz aus ----
+      if (tail.length < 6) return;
+      nextTail -= dt;
+      if (nextTail <= 0 && !calm) {
+        flick.v += (Math.random() < 0.5 ? -1 : 1) * (sleep ? 0.9 : 2.2);
+        nextTail = (sleep ? 7 : 3) + Math.random() * 5;
+      }
+      const a = calm ? 0 : Math.sin(t * 0.7) * 0.05 + flick.step(dt);
+      tail[5].updateWorldMatrix(true, false);
+      worlds.forEach((w, i) => w.copy(tail[i].matrixWorld)); // [006 … 001]
+      acc.identity();
+      for (const [i, share] of [[2, 0.35], [1, 0.5], [0, 0.65]]) { // 004 → 006, jedes Glied biegt weiter
+        pivot.setFromMatrixPosition(worlds[i]).applyMatrix4(acc);
+        about(q.setFromAxisAngle(UP, a * share), pivot, T);
+        acc.premultiply(T);
+        worlds[i].premultiply(acc);
+      }
+      tail.forEach((o, i) => setWorld(o, worlds[i]));
+    },
+  };
+}
+const worlds = Array.from({ length: 6 }, () => new THREE.Matrix4());
+const acc = new THREE.Matrix4();
+let breath = 0;

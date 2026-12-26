@@ -3,12 +3,13 @@
 // Die Kabel hängen an den Objekten: verschiebt das Layout ein Objekt (Handy-Layout, Fenstergrösse),
 // wird das Mesh neu gebaut.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Anschluss am Objekt (lokale Koordinaten, Meter) und seitlicher Versatz des Kabelwegs
 const SPECS = [
   { id: 'monitor', at: [0, 0.015, -0.09], drift: 0.06 },
-  { id: 'macbook', at: [-0.17, 0.006, -0.02], drift: -0.12, side: true },
+  { id: 'macbook', at: [-0.158, 0.006, -0.02], drift: -0.12, side: true },
 ];
 
 export function createCables(scene, objects, desk) {
@@ -46,10 +47,21 @@ export function createCables(scene, objects, desk) {
       );
       const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
       parts.push(new THREE.TubeGeometry(curve, 90, 0.0026, 6, false));
+      if (s.side) parts.push(...plug(curve));
     }
     mesh.geometry.dispose();
     mesh.geometry = parts.length ? mergeGeometries(parts) : new THREE.BufferGeometry();
     parts.forEach((g) => g.dispose());
+  }
+
+  // USB-C-Stecker am MacBook: flaches Gehäuse, Zugentlastung, dann das Kabel
+  function plug(curve) {
+    const dir = curve.getTangentAt(0.004).setY(0).normalize();
+    const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(-dir.z, 0, dir.x), new THREE.Vector3(0, 1, 0), dir.clone().negate()).setPosition(curve.getPointAt(0));
+    return [
+      new RoundedBoxGeometry(0.0105, 0.0058, 0.02, 2, 0.0026).translate(0, 0, -0.008),
+      new THREE.CylinderGeometry(0.0034, 0.0027, 0.009, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.0215),
+    ].map((g) => (g.index ? g : mergeVertices(g)).applyMatrix4(m));
   }
 
   // Neu bauen, wenn sich ein Objekt bewegt hat (billig: nur Positionen vergleichen)

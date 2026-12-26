@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { makeSteam, addFur, addWhiskers, makeCatDynamics, makeDeepView } from './scene-fx.js';
+import { makeCatLife } from './cat-life.js';
 
 const base = import.meta.env.BASE_URL;
 
@@ -343,7 +344,10 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {}, onPr
       // Fell und Schnurrhaare schwingen der Bewegung nach; beim Streicheln läuft eine Welle über den Rücken
       const dyn = makeCatDynamics(b);
       const tick = hooks.tick;
-      hooks.tick = (dt, t) => { tick(dt); dyn.tick(dt, t, hooks.mood()); };
+      const life = makeCatLife(b); // Blick, Blinzeln, Atem, Ohren, Schwanzspitze
+      hooks.tick = (dt, t) => { tick(dt); life.apply(dt, t, hooks.mood()); dyn.tick(dt, t, hooks.mood()); };
+      hooks.lookAt = life.lookAt;
+      hooks.setDark = life.setDark;
       hooks.onPet(dyn.stroke);
     }
     Object.assign(models.cat.userData, hooks);

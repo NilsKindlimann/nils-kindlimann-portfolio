@@ -21,6 +21,9 @@ import { loadBlenderScene } from './models/blender-scene.js';
 import { loadRoomDecor } from './models/room-decor.js';
 import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
+import { createCardMotion } from './card-motion.js';
+import { createLamp } from './lamp.js';
+import { createDeskLife } from './desk-life.js';
 import { createGestureHint } from './gesture-hint.js';
 import { createChat } from './chat.js';
 import { track, settle, loaderDone, loaderOff } from './loader.js';
@@ -310,6 +313,10 @@ canvas.addEventListener('pointerup', () => {
 let curtainAnim = null;
 function animateCurtain(to) { curtainAnim = { from: objects.window.userData.getCurtain(), to, t: 0 }; }
 
+canvas.addEventListener('pointerdown', (e) => {
+  if (!focused && !drag && pickAt(e.clientX, e.clientY) === objects.lamp) lamp.hold(e); // gedrückt halten = dimmen
+});
+
 // Zeiger im Monitor: über dem Bildschirm verschwindet der echte Zeiger, ein gezeichneter erscheint
 // auf der Bildschirmfläche. Gibt zurück, ob die Maus gerade auf dem Bildschirm ist.
 const HAND = 'var(--cur-hand, pointer)'; // eigener Zeiger (cursor-art.js), sonst die System-Hand
@@ -345,8 +352,10 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   if (e.pointerType !== 'mouse' || focused || drag) { monitorCursor(e); return; }
-  const hit = pick(e.clientX, e.clientY);
+  const toy = deskLife.over(e.clientX, e.clientY); // Tasse, Maus, Tastatur, Pflanze liegen davor
+  const hit = toy ? null : pick(e.clientX, e.clientY);
   setHover(hit);
+  canvas.style.cursor = hit || toy ? HAND : '';
   if (!hit && (lookAway += Math.hypot(e.movementX, e.movementY)) > 140) rig.setLook(null);
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
   monitorCursor(e);
@@ -359,7 +368,9 @@ canvas.addEventListener('pointerleave', () => {
 document.addEventListener('pointerleave', () => lookAt(null));
 canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
+  if (lamp.held()) return; // gerade gedimmt
   if (focused && deepTap(e.clientX, e.clientY)) return;
+  if (!focused && deskLife.click(e.clientX, e.clientY)) return;
   // Übersicht: knapp daneben zählt auch (Finger grosszügiger als Maus). In der Nahansicht genau, dort heisst daneben «zurück».
   const obj = pick(e.clientX, e.clientY, focused ? 0 : e.pointerType === 'mouse' ? 6 : 26);
   if (obj === objects.sketchbook && !focused) { pickAt(e.clientX, e.clientY); obj.userData.choose(raycaster); } // welches der drei Bücher
@@ -854,7 +865,7 @@ async function activate(obj) {
   // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
-  if (focused === obj) return;
+  if (focused === obj) return id === 'card' ? spin.flip() : undefined; // Antippen oder Enter wendet die Karte
   stopPulse();
   focused = obj;
   histEnter(id);
@@ -874,7 +885,7 @@ async function activate(obj) {
   toggleInfo(false);
   updateBar(id);
   bar.hidden = false;
-  if (id === 'card') flipCard(obj);
+  if (id === 'card') spin.open();
   if (ghint.key) ghint.hide();
   await rig.fly(closeup(obj));
   showHint(obj);
@@ -910,11 +921,13 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') step(1);
   if (e.key === 'ArrowLeft') step(-1);
 });
-$('#light-btn').addEventListener('click', toggleLamp);
+$('#light-btn').addEventListener('click', () => toggleLamp());
 
 // ---------- Lampe & Visitenkarte ----------
 let lampOn = true;
-function toggleLamp() {
+const lamp = createLamp({ object: objects.lamp, light: lampLight, isOn: () => lampOn, turnOn: () => toggleLamp(false) });
+function toggleLamp(press = true) {
+  if (press) lamp.press();
   setLamp(!lampOn);
   if (!vanish.pending) quest.emit('lamp', { on: lampOn }); // nur der Besucher zählt, nicht die Automatik bei Tag
 }
@@ -927,6 +940,7 @@ function setLamp(on) {
     cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
     cap.userData.base = cap.material.emissiveIntensity;
   }
+  lamp.sync();
   updateLighting();
 }
 
@@ -1098,26 +1112,26 @@ function updateLighting() {
 
   hemi.color.copy(tone(PAL.hemiNight, PAL.hemiDusk, PAL.hemiDay, d, k));
   // Stimmung: eher dunkel und warm, das Licht kommt vom Fenster und von der Lampe
-  hemi.intensity = 0.1 + d * 0.55 * (1 - grey * 0.25) * (0.6 + 0.4 * curtain) + (lampOn ? 0.12 : 0);
+  hemi.intensity = 0.1 + d * 0.55 * (1 - grey * 0.25) * (0.6 + 0.4 * curtain) + 0.12 * lamp.k;
   sun.color.copy(tone(PAL.winNight, PAL.sunDusk, PAL.sunDay, d, k));
   sun.intensity = (d * 1.6 * (1 - grey * 0.7) + k * 1.4) * curtain;
   scene.environmentIntensity = 0.08 + d * 0.25;
   windowLight.color.copy(d > 0.6 && grey > 0.5 ? PAL.winGrey : tone(PAL.winNight, PAL.winDusk, PAL.winDay, d, k));
   windowLight.intensity = (0.15 + d * 1.5 + k * 0.8) * (1 - grey * 0.45) * curtain;
   // Nachts ist die Lampe die Hauptlichtquelle
-  lampLight.intensity = lampOn ? 1.0 + (1 - d) * 1.0 : 0;
+  lampLight.intensity = (1.0 + (1 - d) * 1.0) * lamp.k; // k = Helligkeit 0…1 (Überblenden, Dimmen)
   scene.background.copy(tone(PAL.bgNight, PAL.bgDusk, PAL.bgDay, d * 0.8, k * 0.6));
 
   // Dunkelheit: Nacht und Lampe aus. Dann leuchten nur noch Bildschirme, Tastaturen und der Mond.
   const night = Math.min(1, Math.max(0, 1 - d * 1.8));
-  const dark = lampOn ? 0 : night;
+  const dark = night * (1 - lamp.k);
   hemi.intensity *= 1 - 0.9 * dark;
   sun.intensity *= 1 - 0.95 * dark;
   scene.background.lerp(PAL.bgBlack, dark);
-  for (const l of screenLights) l.intensity = l.userData.power * night * (lampOn ? 0.25 : 1);
+  for (const l of screenLights) l.intensity = l.userData.power * night * (1 - 0.75 * lamp.k);
   for (const id of ['keyboard', 'macbook']) {
     const keys = objects[id].getObjectByName('keys');
-    if (keys) keys.material.emissiveIntensity = night * (lampOn ? 0.25 : 1.4);
+    if (keys) keys.material.emissiveIntensity = night * (1.4 - 1.15 * lamp.k);
   }
   objects.cat.userData.setDark?.(dark);
   // Mondstrahl: nur nachts, breiter je weiter der Vorhang offen ist, bei Wolken schwächer
@@ -1126,7 +1140,7 @@ function updateLighting() {
   // Lichtstrahlen durchs Fenster: tagsüber warm-weiss, in der Dämmerung orange, nachts Mondlicht.
   // Bei Wolken schwächer (diffuses Licht wirft kaum Strahlen), Vorhang zu = kein Strahl.
   const sunRay = (d * 0.09 * (1 - grey * 0.85) + k * 0.2) * open;
-  const moonRay = night * 0.14 * open * (lampOn ? 0.45 : 1) * (1 - grey * 0.4);
+  const moonRay = night * 0.14 * open * (1 - 0.55 * lamp.k) * (1 - grey * 0.4);
   moonBeam.grp.visible = sunRay + moonRay > 0.004 && open > 0.02;
   moonBeam.grp.scale.x = 0.2 + 0.8 * open;
   moonBeam.mat.color.copy(tone(PAL.rayNight, PAL.rayDusk, PAL.rayDay, d, k));
@@ -1204,81 +1218,22 @@ loadWeather().then(() => {
 setInterval(loadWeather, 15 * 60 * 1000);
 setInterval(updateLighting, 60 * 1000);
 
-// ---------- Visitenkarte: frei um alle Achsen drehen (mit Schwung), bleibt liegen, wo man sie loslässt ----------
-// Ziehen nach links/rechts dreht um die Hochachse der Kamera, nach oben/unten um ihre Querachse.
-// Der Schwung (Winkelgeschwindigkeit in Weltkoordinaten) läuft sanft aus. Ohne Fokus legt sich die Karte
-// wieder flach mit der Vorderseite nach oben hin.
-const spin = { w: new THREE.Vector3(), lift: 0, drag: null, intro: 1 };
-const _q = new THREE.Quaternion();
-const _pq = new THREE.Quaternion();
-const _axis = new THREE.Vector3();
-const _right = new THREE.Vector3();
-const _up = new THREE.Vector3();
-const FLAT = new THREE.Quaternion();
-const _zAxis = new THREE.Vector3(0, 0, 1);
-function flipCard() {
-  // beim Öffnen einmal ganz um die Längsachse drehen, landet mit der Vorderseite oben
-  spin.w.set(0, 0, 0);
-  spin.intro = 0;
-}
-canvas.addEventListener('pointerdown', (e) => {
-  if (focused !== objects.card) return;
-  spin.drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
-  spin.w.set(0, 0, 0); // festhalten
-  spin.intro = 1;
+// ---------- Visitenkarte: mit Schwung drehen, antippen wendet (src/card-motion.js) ----------
+const spin = createCardMotion({
+  canvas,
+  camera,
+  object: objects.card,
+  isFocused: () => focused === objects.card,
+  isHovered: () => hovered === objects.card,
+  onDragEnd: () => { swiped = true; setTimeout(() => { swiped = false; }, 0); hintTouched('card'); },
 });
-addEventListener('pointermove', (e) => {
-  const d = spin.drag;
-  if (!d) return;
-  const card = objects.card.getObjectByName('card');
-  if (!card) return;
-  const now = performance.now();
-  const dx = e.clientX - d.x;
-  const dy = e.clientY - d.y;
-  const step = Math.max(0.008, (now - d.t) / 1000);
-  Object.assign(d, { x: e.clientX, y: e.clientY, t: now });
-  d.moved += Math.hypot(dx, dy);
-  const k = 0.011; // Bogenmass pro Pixel
-  camera.matrixWorld.extractBasis(_right, _up, _axis);
-  _axis.copy(_up).multiplyScalar(dx * k).addScaledVector(_right, dy * k); // Drehachse in Weltkoordinaten
-  const angle = _axis.length();
-  if (angle < 1e-6) return;
-  rotateCardWorld(card, _axis.clone().divideScalar(angle), angle);
-  spin.w.copy(_axis).divideScalar(step).clampLength(0, 18);
+
+// ---------- Kleine Reaktionen auf dem Tisch: Tasse, Maus, Tastatur, Pflanze, Stifte, Hopes Blick (src/desk-life.js) ----------
+const deskLife = createDeskLife({
+  canvas, camera, objects, interactive, desk, lite,
+  isFree: () => !focused && !rig.busy && !drag,
+  catHome: () => hope.state === 'home',
 });
-function rotateCardWorld(card, axis, angle) {
-  // Drehung in Weltkoordinaten in das Koordinatensystem der Karte umrechnen
-  card.parent.getWorldQuaternion(_pq);
-  _q.setFromAxisAngle(axis, angle);
-  _q.premultiply(_pq.clone().invert()).multiply(_pq);
-  card.quaternion.premultiply(_q).normalize();
-}
-function endSpin() {
-  if (spin.drag?.moved > 6) { swiped = true; setTimeout(() => { swiped = false; }, 0); hintTouched('card'); }
-  spin.drag = null;
-}
-addEventListener('pointerup', endSpin);
-addEventListener('pointercancel', endSpin);
-function updateCard(dt) {
-  const card = objects.card.getObjectByName('card');
-  if (!card) return;
-  const on = focused === objects.card;
-  if (spin.intro < 1 && !spin.drag) {
-    spin.intro = Math.min(1, spin.intro + dt / 1.1);
-    const e = 1 - (1 - spin.intro) ** 3;
-    card.quaternion.setFromAxisAngle(_zAxis, -Math.PI * 2 * e);
-  } else if (!spin.drag) {
-    const speed = spin.w.length();
-    if (speed > 1e-3) rotateCardWorld(card, _axis.copy(spin.w).divideScalar(speed), speed * dt);
-    spin.w.multiplyScalar(Math.exp(-dt * (on ? 2.4 : 6))); // sanft auslaufen, dann ruhig halten
-    if (!on) card.quaternion.slerp(FLAT, 1 - Math.exp(-dt * 5)); // ohne Fokus: wieder flach, Vorderseite oben
-  }
-  // Angehoben, damit die Karte beim Drehen nicht in den Tisch taucht (halbe Diagonale ≈ 5 cm);
-  // beim Hover schwebt sie leicht, wie das iPhone.
-  const goal = on ? 0.065 : hovered === objects.card ? 0.012 : 0;
-  spin.lift += (goal - spin.lift) * (1 - Math.exp(-dt * 6));
-  card.position.y = spin.lift;
-}
 
 // ---------- Handy: ein Gegenstand leuchtet, damit klar ist, was man antippen kann ----------
 // Ein warmer Lichtfleck flach auf dem Tisch unter dem Objekt (wie ein Spot), atmet ruhig.
@@ -1512,7 +1467,9 @@ renderer.setAnimationLoop(() => {
   fakeIos.update(dt, focused === objects.phone);
   cables.update(dt);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
-  updateCard(dt);
+  spin.update(dt);
+  if (lamp.update(dt, party > 0)) updateLighting();
+  deskLife.update(dt, elapsed);
   lookMode.update(dt);
   nudge(dt);
   ghint.update();
