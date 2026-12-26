@@ -363,7 +363,8 @@ canvas.addEventListener('click', (e) => {
   // Übersicht: knapp daneben zählt auch (Finger grosszügiger als Maus). In der Nahansicht genau, dort heisst daneben «zurück».
   const obj = pick(e.clientX, e.clientY, focused ? 0 : e.pointerType === 'mouse' ? 6 : 26);
   if (obj === objects.sketchbook && !focused) { pickAt(e.clientX, e.clientY); obj.userData.choose(raycaster); } // welches der drei Bücher
-  if (obj) activate(obj);
+  // Notizwand: links vom Brett liegt die unsichtbare Trefferbox des Fensters, dort heisst daneben auch «zurück»
+  if (obj && !(focused === objects.notewall && obj === objects.window)) activate(obj);
   else if (focused) back();
 });
 
@@ -1471,7 +1472,7 @@ function resize() {
       rig.fly(overview(), 2.4, 1.2);
     } else rig.set(overview());
     currentIntroDone = true;
-  }
+  } else if (focused === objects.notewall) rig.set(closeup(focused)); // Brett bleibt über den Knöpfen
 }
 let currentIntroDone = false;
 addEventListener('resize', resize);

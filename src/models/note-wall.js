@@ -466,7 +466,8 @@ export function createNoteWall() {
       if (calm.matches) { o.s = 0; } else { o.vc -= 0.22; o.vp -= 0.3; }
       o.live = true;
     },
-    save() { saved = savePoses(items.map((o) => o.note), items.map((o) => o.goal), order); custom = true; },
+    // o.next: beim Aufräumen noch nicht losgeflogen, zählt schon am neuen Platz
+    save() { saved = savePoses(items.map((o) => o.note), items.map((o) => o.next ?? o.goal), order); custom = true; },
     // Aufräumen: jeder Zettel springt zurück an seinen Platz im Raster, einer nach dem andern
     tidy() {
       clearPoses();
