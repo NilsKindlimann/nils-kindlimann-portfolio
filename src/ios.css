@@ -135,7 +135,7 @@
 .ios .ios-view.bare > .ios-back, .ios .ios-view.bare .iv-nav { opacity: 0; pointer-events: none; }
 .ios .ios-app.viewing ~ .ios-homebar::after { background: #fff; }
 .ios .viewing .ios-nav { opacity: 0; }
-.ios:has(.viewing) .ios-status { color: #fff; }
+.ios.in-app:has(.viewing) .ios-status { color: #fff; }
 .ios .ph-h { margin: 14px 0 0; font-size: 22px; }
 .ios .ph .ios-sub { margin-bottom: 10px; }
 .ios :is(.ph-cell, .ig-post) { overflow: hidden; background: rgba(120, 120, 128, .16); }
@@ -191,7 +191,7 @@
 .ios .cam-zoom { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; gap: 6px; padding: 4px; border-radius: 24px; background: rgba(0, 0, 0, .3); }
 .ios .cam-zoom button { width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .45); font-size: 12px; font-weight: 600; text-align: center; transition: scale .3s cubic-bezier(.3, 1.6, .5, 1), color .2s; }
 .ios .cam-zoom button[aria-pressed=true] { color: #ffd60a; scale: 1.1; }
-.ios .cam-hint { bottom: 70px; white-space: nowrap; }
+.ios .cam-view .cam-hint { bottom: 70px; white-space: nowrap; }
 .ios .ios-cam-send { top: 548px; }
 
 /* Safari */

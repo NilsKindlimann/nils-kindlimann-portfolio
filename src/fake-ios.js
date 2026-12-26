@@ -313,7 +313,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   const local = (e) => (Hm ? unproject(Hm, e.clientX, e.clientY) : [e.offsetX, e.offsetY]);
   const pan = createPan(root, local);
   root.addEventListener('dragstart', (e) => e.preventDefault()); // sonst zieht der Browser Bilder weg statt zu wischen
-  const haptic = () => navigator.vibrate?.(8);
+  const haptic = () => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8); }; // Android; vor der ersten Eingabe verboten
   const home0 = $('.ios-home');
   let viewer = null; // offener Fotobetrachter der aktuellen App
   const island = createIsland(root, { onTap: (id) => (id === 'quest' ? openApp('messages', 'quest') : openApp('clock')) });
