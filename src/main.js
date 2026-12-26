@@ -659,7 +659,7 @@ const questNag = { t: 0, n: 0 };
 const vanish = { pending: false, t: 0 };
 function buzzPhone() {
   objects.phone.userData.buzz?.();
-  navigator.vibrate?.([70, 60, 70]);
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([70, 60, 70]); // vor der ersten Eingabe verboten
 }
 function questNotice() {
   vanish.pending = false;
