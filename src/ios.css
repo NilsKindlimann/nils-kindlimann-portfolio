@@ -28,7 +28,7 @@
 .ios .ios-unlock-hint .chev { font-size: 22px; }
 .ios.covered .ios-time, .ios.cover .ios-time { visibility: hidden; }
 .ios.covered .ios-status, .ios.cover .ios-status { color: #fff !important; }
-.ios.covered .ios-homebar::after { background: #fff !important; }
+.ios:is(.covered, .cc-open) .ios-homebar::after { background: #fff !important; }
 .ios .ios-notif > span:last-child, .ios .ios-banner > span:last-child { min-width: 0; line-height: 1.25; row-gap: 1px; }
 .ios .ios-notif em { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 

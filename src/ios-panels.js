@@ -34,7 +34,7 @@ export function createIsland(root, { onTap }) {
     el.classList.toggle('live', !msg && !!a);
     el.tabIndex = msg || !a ? -1 : 0; // nicht «disabled», sonst käme kein Herunterziehen an
     el.setAttribute('aria-hidden', String(!msg && !a));
-    if (msg) { l.innerHTML = msg.icon; l.style.color = msg.color; t.textContent = msg.text; r.textContent = ''; el.removeAttribute('aria-label'); return; }
+    if (msg) { delete l.dataset.id; /* danach kommt das eigene Symbol zurück */ l.innerHTML = msg.icon; l.style.color = msg.color; t.textContent = msg.text; r.textContent = ''; el.removeAttribute('aria-label'); return; }
     t.textContent = '';
     if (!a) { l.innerHTML = ''; r.textContent = ''; return; }
     if (l.dataset.id !== a[0] || !l.firstChild) l.innerHTML = a[1].icon;

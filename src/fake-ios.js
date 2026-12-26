@@ -387,7 +387,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     home.inert = over || !!current || cc.open;
     if (appEl) appEl.inert = over || cc.open;
     lock.inert = !over;
-    homebar.inert = !over && !current;
+    homebar.inert = cc.open || (!over && !current); // Kontrollzentrum offen: Wischen und Tippen am Balken gehen dorthin
     root.classList.toggle('covered', over);
     holdFocus();
   }
@@ -742,7 +742,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     }
     const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!d || e.target.closest('textarea, input')) return;
-    if (viewer?.open) { eat(); viewer.step(d); } else if (!locked && !current && !cc.open && !cover && (e.repeat || page + d === clamp(page + d, 0, 1))) { eat(); setPage(page + d); } // am Rand geht es zum nächsten Objekt
+    if (viewer?.open) { eat(); if (!cc.open && !cover) viewer.step(d); } else if (!locked && !current && !cc.open && !cover && (e.repeat || page + d === clamp(page + d, 0, 1))) { eat(); setPage(page + d); } // am Rand geht es zum nächsten Objekt
   });
 
   // ---------- Verdrahtung je App ----------
