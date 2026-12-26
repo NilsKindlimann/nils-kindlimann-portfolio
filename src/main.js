@@ -468,8 +468,9 @@ const fakeIos = createFakeIos(camera, objects.phone, {
     if (objects.cat.userData.pet() === false) return false;
     return true;
   },
-  snapshot: (yaw) => Promise.resolve(snapshot(yaw)),
-  hopeInShot: (yaw) => hopeInShot(yaw),
+  snapshot: (yaw, lens) => Promise.resolve(snapshot(yaw, lens)),
+  hopeInShot: (yaw, lens) => hopeInShot(yaw, lens),
+  lamp: { get: () => lampOn, toggle: () => toggleLamp() },
   onInteract: () => hintTouched('phone'),
   quest,
 });
@@ -480,23 +481,25 @@ const snapPx = new Uint8Array(390 * 520 * 4);
 const snapCanvas = document.createElement('canvas');
 snapCanvas.width = 390;
 snapCanvas.height = 520;
-function snapCamera(yaw = 0) {
+function snapCamera(yaw = 0, { pitch = 0, zoom = 1 } = {}) {
   const o = overview();
   const cam = camera.clone();
   cam.position.copy(o.pos);
   cam.fov = o.fov;
   cam.aspect = 390 / 520;
+  cam.zoom = zoom;
   cam.updateProjectionMatrix();
   cam.lookAt(o.target);
   cam.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), yaw); // Sucher schwenken (Wischen in der Kamera-App)
+  cam.rotateX(pitch);
   cam.updateMatrixWorld();
   return cam;
 }
 // Ist Hope auf dem Foto der Kamera-App? Ihr Mittelpunkt muss gut im Bild liegen, egal ob auf der Matte oder im Regal.
 // (Kein Verdeckungstest: im Regal steht nichts vor ihr.)
 const sightRay = new THREE.Raycaster();
-function hopeInShot(yaw = 0) {
-  const cam = snapCamera(yaw);
+function hopeInShot(yaw = 0, lens) {
+  const cam = snapCamera(yaw, lens);
   const p = hope.center();
   const ndc = p.clone().project(cam);
   if (!(Math.abs(ndc.x) < 0.85 && Math.abs(ndc.y) < 0.85 && ndc.z < 1)) return false;
@@ -513,8 +516,8 @@ function hopeInShot(yaw = 0) {
   return !blocked;
 }
 const SNAP_LUT = Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** 0.55));
-function snapshot(yaw = 0) {
-  const cam = snapCamera(yaw);
+function snapshot(yaw = 0, lens) {
+  const cam = snapCamera(yaw, lens);
   const prev = renderer.getRenderTarget();
   renderer.setRenderTarget(snapRT);
   renderer.render(scene, cam);
@@ -946,6 +949,7 @@ function setLamp(on) {
   lampOn = on;
   hope.showPaws(running(quest.stage) && quest.stage < 4 && !on); // Katzenminze leuchtet nur im Dunkeln
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
+  objects.phone.userData.setLamp?.(on);
   const cap = objects.lamp.getObjectByName('cap');
   if (cap?.material?.emissive) {
     cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
