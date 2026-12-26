@@ -270,7 +270,7 @@ export const SECTIONS = {
     nav: false, // erreichbar über die Wand selbst und nach dem Ankleben
     title: 'Notizwand',
     teaser: 'Grüsse von Besucherinnen und Besuchern.',
-    html: '<p>Hier hängen freigegebene Notizen aus dem Gästebuch. Deine eigenen siehst du sofort – bis zur Freigabe nur auf deinem Gerät.</p>',
+    html: '<p>Hier hängen freigegebene Notizen aus dem Gästebuch. Deine eigenen siehst du sofort – bis zur Freigabe nur auf deinem Gerät.</p><p>Zieh die Zettel, wohin du magst, oder tippe einen an, um ihn gross zu lesen. Deine Ordnung bleibt auf deinem Gerät.</p>',
   },
   lamp: {
     label: 'Licht',
