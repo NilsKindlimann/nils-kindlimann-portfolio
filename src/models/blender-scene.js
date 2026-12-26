@@ -276,6 +276,8 @@ function catHooks(model, clips) {
       if (current === seated && timer > 16) { go(sleeping, 1.2); timer = 0; }
       else if (current === sleeping && timer > 22) { go(seated, 1.2); timer = 0; }
     },
+    /** aufwachen (vor einem Sprung, hope-trail.js) */
+    wake() { if (current === sleeping) go(seated, 0.35); timer = 0; },
     // Stimmung für die Schnurrhaare: schläft, sitzt ruhig, oder gerade aktiv (putzt sich, gähnt)
     mood: () => (current === sleeping ? 'sleep' : current === seated ? 'calm' : 'active'),
     onPet(fn) { onPet = fn; },

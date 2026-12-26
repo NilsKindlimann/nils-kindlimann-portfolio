@@ -219,7 +219,7 @@ function setHover(obj) {
   if (obj && SECTIONS[obj.userData.id].outline !== false) obj.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base + 0.15; });
   canvas.style.cursor = obj ? HAND : '';
   nav.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', obj?.userData.id === b.dataset.id));
-  label.textContent = obj ? SECTIONS[obj.userData.id].label : '';
+  label.textContent = obj ? (obj === objects.cat && hope.shy ? 'Was glänzt da?' : SECTIONS[obj.userData.id].label) : '';
   label.classList.toggle('show', !!obj && !focused);
 }
 
@@ -345,8 +345,12 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   if (e.pointerType !== 'mouse' || focused || drag) { monitorCursor(e); return; }
-  const hit = pick(e.clientX, e.clientY);
+  const clue = hope.hover(e.clientX, e.clientY); // Spuren der Quest (Stift, Dose, Anhänger …)
+  const hit = clue !== null ? null : pick(e.clientX, e.clientY);
   setHover(hit);
+  if (clue) label.textContent = clue;
+  label.classList.toggle('show', !!(clue || hit));
+  if (!hit) canvas.style.cursor = clue ? HAND : '';
   if (!hit && (lookAway += Math.hypot(e.movementX, e.movementY)) > 140) rig.setLook(null);
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
   monitorCursor(e);
@@ -360,6 +364,7 @@ document.addEventListener('pointerleave', () => lookAt(null));
 canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
   if (focused && deepTap(e.clientX, e.clientY)) return;
+  if (!focused && hope.tap(e.clientX, e.clientY, e.pointerType === 'mouse' ? 3 : 14)) { label.classList.remove('show'); return; }
   // Übersicht: knapp daneben zählt auch (Finger grosszügiger als Maus). In der Nahansicht genau, dort heisst daneben «zurück».
   const obj = pick(e.clientX, e.clientY, focused ? 0 : e.pointerType === 'mouse' ? 6 : 26);
   if (obj === objects.sketchbook && !focused) { pickAt(e.clientX, e.clientY); obj.userData.choose(raycaster); } // welches der drei Bücher
@@ -433,7 +438,16 @@ const quest = createQuest();
   else if (j) quest.jump(Number(j));
 }
 // Hope in der Szene: verschwinden, Pfoten, Miauen, Rücksprung (src/hope-trail.js)
-const hope = createHopeTrail({ scene, camera, objects, isMobile: () => isMobileLayout() });
+const hope = createHopeTrail({
+  scene, camera, objects, quest,
+  isMobile: () => isMobileLayout(),
+  toast: (t) => toast(t),
+  isFocused: () => focused?.userData.id ?? '',
+  isDark: () => !lampOn,
+  eye: () => overview().pos,
+  portrait: () => hopePhoto(),
+  onHome: () => hopeIsHome(),
+});
 const fakeOs = createFakeOs(camera, objects.macbook, {
   onGo: (id) => activate(byId(id)),
   quest,
@@ -443,11 +457,13 @@ const fakeOs = createFakeOs(camera, objects.macbook, {
 // iOS auf dem iPhone (echtes HTML in der Nahansicht): Apps bleiben im Handy, Kontakt = Nachrichten-App
 const fakeIos = createFakeIos(camera, objects.phone, {
   onPet: async () => {
+    if (hope.state !== 'home') return false; // nicht da: sonst würde die App sie verraten
     if (objects.cat.userData.pet() === false) return false;
     return true;
   },
   snapshot: (yaw) => Promise.resolve(snapshot(yaw)),
   hopeInShot: (yaw) => hopeInShot(yaw),
+  onHopePhoto: (url, yaw) => hope.keepPhoto(hopePhoto(yaw, url)),
   onInteract: () => hintTouched('phone'),
   quest,
 });
@@ -478,6 +494,7 @@ function hopeInShot(yaw = 0) {
   const p = hope.center();
   const ndc = p.clone().project(cam);
   if (!(Math.abs(ndc.x) < 0.85 && Math.abs(ndc.y) < 0.85 && ndc.z < 1)) return false;
+  if (hope.shy) return 'eyes'; // sie sitzt noch im Dunkeln
   // Sichtlinie: steht etwas Sichtbares zwischen Kamera und Hope (z. B. die Seitenwand des Regals)?
   const dir = p.clone().sub(cam.position);
   const dist = dir.length();
@@ -489,6 +506,16 @@ function hopeInShot(yaw = 0) {
     return true;
   });
   return !blocked;
+}
+// Ausschnitt um Hope fürs Sofortbild (hope-trail.js); ohne Foto des Besuchers wird eines aufgenommen
+function hopePhoto(yaw, url) {
+  const c = hope.center();
+  const o = overview();
+  const ang = (v) => Math.atan2(v.x - o.pos.x, v.z - o.pos.z);
+  yaw ??= ang(c) - ang(o.target);
+  const n = c.clone().project(snapCamera(yaw));
+  const r = (0.26 / (c.distanceTo(o.pos) * Math.tan(THREE.MathUtils.degToRad(o.fov / 2)))) * 260;
+  return { url: url ?? snapshot(yaw), x: ((n.x + 1) / 2) * 390, y: ((1 - n.y) / 2) * 520, r };
 }
 const SNAP_LUT = Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** 0.55));
 function snapshot(yaw = 0) {
@@ -533,7 +560,15 @@ function toast(text) {
   toastTimer = setTimeout(() => (toastEl.hidden = true), 2600);
 }
 const petLocal = objects.cat.userData.pet;
+objects.cat.userData.showOff = petLocal; // putzt sich oder gähnt, ohne Zähler (hope-trail.js)
 objects.cat.userData.pet = () => {
+  if (hope.shy) { // nur zwei Augen: gefunden, aber sie braucht noch ein Leckerli
+    hope.ping();
+    const st = quest.stage;
+    quest.emit('spot');
+    toast('👀 Hope! Sie traut sich nicht raus. Leckerli gefällig?');
+    return true;
+  }
   if (hope.state === 'hidden') { // im Versteck entdeckt: Abkürzung in der Quest
     petLocal();
     quest.emit('pet');
@@ -646,10 +681,15 @@ function questNotice() {
 }
 const running = (st) => st >= 1 && st < DONE;
 quest.on((m) => {
+  if (m.type === 'lured') {
+    questNag.t = 0;
+    if (m.reason === 'treat') setTimeout(() => { if (quest.lured && !focused) toast('📸 Da ist sie! Jetzt ein Foto für Mira.'); }, 3600);
+    return;
+  }
   if (m.type === 'hint') {
     questNag.t = 0;
     buzzPhone();
-    if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${QUEST_TEXT.hints[m.stage]?.[m.n] ?? ''}`);
+    if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${quest.hintText(m.stage, m.n)}`);
     return;
   }
   const { stage, prev, reason } = m;
@@ -663,7 +703,7 @@ quest.on((m) => {
   // Schluss: erst zurück am Tisch springt Hope heim (sonst passiert alles hinter dem iPhone)
   if (stage === DONE && live && focused) finale.pending = true;
   else if (!running(stage) && hope.state !== 'home') hope.goHome(stage === DONE && live);
-  hope.showPaws(running(stage) && stage < 4 && !lampOn);
+  hope.showPaws(running(stage) && !lampOn);
   if (!running(stage)) objects.phone.userData.setNotice?.(null);
   if (reason === 'restore' || reason === 'reset') {
     if (running(stage)) objects.phone.userData.setNotice?.(QUEST_NOTICE);
@@ -683,15 +723,18 @@ quest.on((m) => {
   if (running(stage) && stage > 1) { objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.lines[stage][0] }); buzzPhone(); }
   if (stage === DONE && !finale.pending) runFinale(false);
 });
-// Schluss der Quest: Hope springt zurück, Lampe feiert, Zähler «die wievielte Person»
+// Schluss der Quest: Hope springt zurück, das Licht wird warm, sie schnurrt; danach der Zähler «die wievielte Person»
 const finale = { pending: false };
 function runFinale(jump = true) {
   finale.pending = false;
-  if (jump && hope.state !== 'home') hope.goHome(true);
-  party = Math.max(party, 4);
   setLamp(true);
-  setTimeout(() => petLocal(), 1400); // nach dem Sprung: schnurren (zählt nicht als Streicheln)
-  hopeFound().then((n) => toast(n ? `🧡 Hope ist gefunden! Du bist die ${n.toLocaleString('de-CH')}. Person, die sie gefunden hat.` : '🧡 Hope ist gefunden. Danke!'));
+  if (!isMobileLayout()) rig.setLook(objects.cat.position); // Blick gleitet zur Matte
+  if (jump && hope.state === 'hidden') hope.goHome(true);
+}
+function hopeIsHome() {
+  petLocal(); // zählt nicht als Streicheln
+  hopeFound().then((n) => setTimeout(() => toast(n ? `🧡 Hope ist gefunden! Du bist die ${n.toLocaleString('de-CH')}. Person, die sie gefunden hat.` : '🧡 Hope ist gefunden. Danke!'), 900));
+  setTimeout(() => { if (!hovered) lookAt(null); }, 5000);
 }
 function updateQuest(dt) {
   // Hope verschwindet, sobald die Quest bereit ist und weder ihre Matte noch das Versteck im Bild ist
@@ -920,7 +963,7 @@ function toggleLamp() {
 }
 function setLamp(on) {
   lampOn = on;
-  hope.showPaws(running(quest.stage) && quest.stage < 4 && !on); // Katzenminze leuchtet nur im Dunkeln
+  hope.showPaws(running(quest.stage) && !on); // Katzenminze leuchtet nur im Dunkeln
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
   const cap = objects.lamp.getObjectByName('cap');
   if (cap?.material?.emissive) {
@@ -1089,6 +1132,7 @@ function tone(night, duskC, day, d, k) {
   return tmp.copy(night).lerp(duskC, Math.max(k, d)).lerp(day, d).clone();
 }
 
+let lampBase = 0;
 // Ein Ort für alles Licht: Tageszeit (Zürich) + Bewölkung + Vorhang + Schreibtischlampe
 function updateLighting() {
   const d = daylight(weather);
@@ -1105,7 +1149,8 @@ function updateLighting() {
   windowLight.color.copy(d > 0.6 && grey > 0.5 ? PAL.winGrey : tone(PAL.winNight, PAL.winDusk, PAL.winDay, d, k));
   windowLight.intensity = (0.15 + d * 1.5 + k * 0.8) * (1 - grey * 0.45) * curtain;
   // Nachts ist die Lampe die Hauptlichtquelle
-  lampLight.intensity = lampOn ? 1.0 + (1 - d) * 1.0 : 0;
+  lampBase = lampOn ? 1.0 + (1 - d) * 1.0 : 0;
+  lampLight.intensity = lampBase * hope.lamp;
   scene.background.copy(tone(PAL.bgNight, PAL.bgDusk, PAL.bgDay, d * 0.8, k * 0.6));
 
   // Dunkelheit: Nacht und Lampe aus. Dann leuchten nur noch Bildschirme, Tastaturen und der Mond.
@@ -1309,7 +1354,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  const show = !glowDone && !focused && isMobileLayout() && !rig.busy && !motionPending;
+  const show = !glowDone && !focused && !hope.holding && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
   if (!lookHintDone) {
@@ -1481,6 +1526,8 @@ renderer.setAnimationLoop(() => {
   elapsed += dt;
   updateQuest(dt);
   hope.tick(dt);
+  if (hope.holding && hovered) setHover(null);
+  lampLight.intensity = lampBase * hope.lamp;
   layouter.update(dt);
   objects.window.userData.update(dt);
   for (const o of Object.values(objects)) o.userData.tick?.(dt, elapsed, { focused: focused === o, hovered: hovered === o });

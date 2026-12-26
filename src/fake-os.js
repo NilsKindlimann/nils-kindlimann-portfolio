@@ -193,7 +193,7 @@ const HOPE_HINT = [
   'Hope ist nicht auf ihrer Matte! Sie versteckt sich gern. Ihr Halsband hat einen Tracker: probier «ping hope».',
   'Leuchtende Pfoten … Hope schläft gern auf Papier. «ping hope» sucht ihr Halsband.',
   'Auf dem Anhänger steht eine Tracker-Nummer. Öffne «Wo ist?» im Dock oder tipp «find hope».',
-  'Hope sitzt beim Bücherregal. Mira will ein Beweisfoto 📸 (iPhone, Kamera-App)',
+  'Zwei Augen beim Bücherregal … Ein Leckerli hilft, dann das Beweisfoto für Mira 📸 (iPhone, Kamera-App)',
   CAT.slice(1),
 ];
 const help = () => 'Befehle: whoami · skills · ls · open <datei> · projekte · kontakt · hope · ping hope · clear · exit';

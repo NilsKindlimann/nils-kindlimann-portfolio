@@ -200,7 +200,7 @@ const APP_VIEWS = {
       <p class="ios-sub">Gebaut im Modul Interaktive Medien V, FHGR.</p></div>`,
 };
 
-export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, quest, hopeInShot } = {}) {
+export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, quest, hopeInShot, onHopePhoto } = {}) {
   const screen = phone.getObjectByName('screen');
   const rect = phone.userData.pageRect;
   const v = new THREE.Vector3();
@@ -537,12 +537,13 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       // aus der Unterhaltung geöffnet: ✕ führt dorthin zurück statt zum Home-Bildschirm
       if (camFor === 'quest') { const x = el.querySelector('.cam-close'); delete x.dataset.home; x.dataset.mview = 'quest'; }
       let url = null;
-      let shotHope = false;
+      let shotHope = false; // true | 'eyes' (nur die Augen im Dunkeln) | false
+      let shotYaw = 0;
       // Quest: das Foto an Mira schicken (einzige Hauptaktion, erscheint erst nach dem Auslösen)
       sendBtn.addEventListener('click', () => {
         if (!url || qBusy || !photoOpen()) return;
         sendBtn.hidden = true;
-        sendPhoto(url, shotHope);
+        sendPhoto(url, shotHope, shotYaw);
       });
       // Sucher: Blick auf den Schreibtisch (erst nach dem Öffnen, damit der Klick nicht wartet)
       let yaw = 0; // Schwenk des Suchers: Wischen nach rechts schaut nach links
@@ -567,7 +568,8 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         void el.offsetWidth;
         el.querySelector('.cam-flash').classList.add('go');
         url = await snapshot?.(yaw);
-        shotHope = !!hopeInShot?.(yaw); // was auf dem Foto ist, zählt im Moment der Aufnahme
+        shotYaw = yaw;
+        shotHope = hopeInShot?.(yaw) ?? false; // was auf dem Foto ist, zählt im Moment der Aufnahme
         if (url) { shot.src = url; thumb.style.backgroundImage = `url(${url})`; thumb.classList.add('has'); }
         sendBtn.hidden = !url || !photoOpen() || qBusy;
         view.classList.add('snap');
@@ -768,7 +770,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     renderThread();
   }
   // Foto aus der Kamera schicken: Quest entscheidet, Mira antwortet nach kurzem Tippen
-  async function sendPhoto(url, hope) {
+  async function sendPhoto(url, hope, yaw) {
     if (qBusy || !photoOpen()) return;
     qBusy = true;
     const gen = qGen;
@@ -776,8 +778,10 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     openApp('messages', 'quest');
     setQBar();
     // 'ok': die Stufe springt auf «done», die Antwort kommt über das Stufen-Ereignis (ohne zweites Foto)
-    const r = quest.emit('photo', { hope });
+    if (hope === true) onHopePhoto?.(url, yaw); // Andenken, bevor Hope zurückspringt
+    const r = quest.emit('photo', { hope: hope === true, eyes: hope === 'eyes' });
     if (r === 'nohope') deliver([them(QUEST_TEXT.noHope)]);
+    if (r === 'eyes') deliver([them(QUEST_TEXT.onlyEyes)]);
     await qChain;
     if (gen !== qGen) return;
     qBusy = false;
@@ -790,7 +794,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   }
   quest?.on((ev) => {
     if (ev.type === 'hint') {
-      const text = QUEST_TEXT.hints[ev.stage]?.[ev.n];
+      const text = quest.hintText(ev.stage, ev.n);
       if (text && ev.stage === builtStage) deliver([them(text)]);
       return;
     }
