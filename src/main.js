@@ -267,6 +267,13 @@ function pickAt(clientX, clientY) {
   return box ? owner(box.object) : null;
 }
 
+// Objekt, dessen sichtbare Geometrie genau an dieser Stelle liegt (ohne Trefferboxen)
+function seenAt(x, y) {
+  pointer.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  return raycaster.intersectObjects(interactive, true).find((h) => !h.object.userData.hitProxy);
+}
+
 // ---------- Vorhang ziehen ----------
 let drag = null;
 function curtainHit(x, y) {
@@ -365,7 +372,7 @@ document.addEventListener('pointerleave', () => lookAt(null));
 canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
   if (focused && deepTap(e.clientX, e.clientY)) return;
-  if (!focused && hope.tap(e.clientX, e.clientY, e.pointerType === 'mouse' ? 3 : 14)) { label.classList.remove('show'); return; }
+  if (!focused && hope.tap(e.clientX, e.clientY, e.pointerType === 'mouse' ? 6 : 14)) { label.classList.remove('show'); return; }
   // Übersicht: knapp daneben zählt auch (Finger grosszügiger als Maus). In der Nahansicht genau, dort heisst daneben «zurück».
   const obj = pick(e.clientX, e.clientY, focused ? 0 : e.pointerType === 'mouse' ? 6 : 26);
   if (obj === objects.sketchbook && !focused) { pickAt(e.clientX, e.clientY); obj.userData.choose(raycaster); } // welches der drei Bücher
@@ -448,6 +455,7 @@ const hope = createHopeTrail({
   eye: () => overview().pos,
   portrait: () => hopePhoto(),
   onHome: () => hopeIsHome(),
+  covered: (x, y) => !!seenAt(x, y),
   gaze: (p, begin) => questGaze(p, begin),
 });
 const fakeOs = createFakeOs(camera, objects.macbook, {
@@ -726,8 +734,23 @@ quest.on((m) => {
   if (stage === DONE && !finale.pending) runFinale(false);
 });
 // Handy: der Blick gleitet mit dem Geschehen mit und danach zurück (null). Wischen beendet das sofort.
+// Bei «Bewegung reduzieren» steht die Kamera in der Übersicht fest: dann ein Schnitt statt der Fahrt.
+let gazeCut = false;
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function questGaze(p, begin) {
   if (!isMobileLayout()) return;
+  if (calmMotion.matches) {
+    if (focused || (p && !begin && !gazeCut)) { gazeCut = false; return; }
+    const view = overview();
+    if (p) {
+      const a = new THREE.Spherical().setFromVector3(p.clone().sub(view.pos));
+      const b = new THREE.Spherical().setFromVector3(view.target.clone().sub(view.pos));
+      view.target.setFromSpherical(b.set(b.radius, (a.phi + b.phi) / 2, a.theta)).add(view.pos);
+    } else if (!gazeCut) return;
+    gazeCut = !!p;
+    rig.set(view);
+    return;
+  }
   if (!p || focused) return lookMode.glideTo(null);
   const o = overview();
   const a = new THREE.Spherical().setFromVector3(p.clone().sub(o.pos));
@@ -1366,7 +1389,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  const show = !glowDone && !focused && !hope.holding && !lookMode.gliding && isMobileLayout() && !rig.busy && !motionPending;
+  const show = !glowDone && !focused && !hope.holding && !lookMode.gliding && !gazeCut && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
   if (!lookHintDone) {

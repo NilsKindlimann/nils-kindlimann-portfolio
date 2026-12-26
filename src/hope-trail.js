@@ -8,6 +8,7 @@ import { createPaws } from './hope-paws.js';
 import { createDen } from './hope-den.js';
 import { createClues, spring } from './hope-clues.js';
 import { meow, purr, rattle, thump, tink } from './hope-sound.js';
+import { CAT_U } from './models/scene-fx.js';
 import { DONE } from './quest.js';
 
 const SPOT_SCALE = 0.72; // im Regal etwas kleiner, damit sie zwischen die Bretter passt
@@ -17,9 +18,10 @@ const NUDGE_EVERY = 24; // aktive Sekunden bis zum nächsten stillen Hinweis in 
 /**
  * toast(text) · isFocused(): Nahansicht offen · isDark(): Lampe aus · eye(): Blickpunkt der Übersicht
  * portrait(): { url, x, y, r } Bild der Szene mit Hope (Ersatz, falls kein Foto gespeichert ist) · onHome(): Hope ist gelandet
+ * covered(x, y): dort ist ein normales Objekt zu sehen (es gewinnt gegen eine Spur, die nur knapp daneben liegt)
  * gaze(punkt | null, begin): Handy, Blick zu einem Punkt gleiten lassen bzw. zurück
  */
-export function createHopeTrail({ scene, camera, objects, quest, isMobile = () => false, toast, isFocused, isDark, eye, portrait, onHome, gaze = () => {} }) {
+export function createHopeTrail({ scene, camera, objects, quest, isMobile = () => false, toast, isFocused, isDark, eye, portrait, onHome, covered = () => false, gaze = () => {} }) {
   const cat = objects.cat;
   const body = cat.children[0]; // Hope selbst; die Matte (decor-mat) und die Trefferbox bleiben liegen
   const proxy = cat.children.find((c) => c.userData.hitProxy);
@@ -120,6 +122,9 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   scene.add(board);
   body.traverse((m) => { if (m.isMesh && !m.material.transparent && m.renderOrder === 0) m.renderOrder = 1; }); // das Fell hat schon eine eigene Folge
 
+  // Aus dem dunklen Fach springt sie als schwarzer Umriss und wird im Flug hell (k = 0 schwarz … 1 normal)
+  const shade = (k) => { CAT_U.uCatDim.value = k; };
+
   const den = createDen({ scene, camera, reduced });
   let state = 'home'; // home | hidden | jumping
   let shy = false; // versteckt und nur als Augenpaar zu sehen
@@ -133,6 +138,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     if (!h) return false;
     hops = null;
     stretch(0);
+    shade(1);
     warmGoal = 0;
     shy = !quest.lured;
     Object.assign(pose, spotPose(h));
@@ -172,7 +178,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
         to.dir ??= localYaw(Math.atan2(to.p.x - from.p.x, to.p.z - from.p.z)); // in Sprungrichtung drehen
         const k = smooth(Math.min(1, hops.t / 0.34));
         pose.q.slerpQuaternions(from.q, to.dir, k * (to.turn ?? 0.8));
-        if (hops.t >= 0.4) { hops.phase = 'air'; hops.t = 0; hops.q = pose.q.clone(); squash.to = 0.1; squash.v = 3; }
+        if (hops.t >= 0.4) { hops.phase = 'air'; hops.t = 0; hops.q = pose.q.clone(); to.start?.(); squash.to = 0.1; squash.v = 3; }
       } else if (hops.phase === 'air') {
         const T = to.T ?? 0.62;
         const k = Math.min(1, hops.t / T);
@@ -180,6 +186,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
         pose.p.y += 4 * k * (1 - k) * to.h; // Wurfparabel
         pose.p.z += Math.sin(Math.PI * k) * (to.out ?? 0); // um eine Kante herum
         pose.k = from.k + (to.k - from.k) * k;
+        if (to.dawn) shade(smooth(Math.min(1, k / to.dawn)));
         // Nase hoch beim Absprung, waagrecht im Scheitel, vor der Landung wieder aufrecht
         const air = smooth(Math.min(1, k / 0.22)) * smooth(Math.min(1, (1 - k) / 0.3));
         stretch(air, air * (0.62 - 0.4 * Math.cos(Math.PI * k)));
@@ -223,12 +230,14 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
         meow();
       };
       if (reduced()) { land(); return; }
+      // Das Gesicht taucht ab, während sie sich (unsichtbar) duckt; erst der Absprung zeigt sie:
+      // am Handy von unten hinter der Tischkante hervor, am Desktop aus dem Schwarz des Fachs
+      const m = isMobile();
       den.show(false);
       pose.p.copy(h.den);
-      pose.p.y = h.p.y - (isMobile() ? 0.12 : 0);
+      pose.p.y = h.p.y - (m ? 0.3 : 0);
       pose.k = SPOT_SCALE;
-      body.visible = true;
-      leap([{ ...spotPose(h), h: isMobile() ? 0.2 : 0.07, out: isMobile() ? 0 : 0.26, T: 0.6, turn: 1, land }]);
+      leap([{ ...spotPose(h), h: m ? 0.24 : 0.07, out: m ? 0 : 0.26, T: m ? 0.66 : 0.6, turn: 1, dawn: m ? 0 : 0.6, start: () => { shade(m ? 1 : 0); body.visible = true; }, land }]);
     }, reduced() ? 300 : 1300);
   }
   let outT = 0;
@@ -242,6 +251,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     clearTimeout(outT);
     setHidden(false);
     den.show(false);
+    shade(1);
     body.visible = true;
     board.visible = false;
     shy = false;
@@ -256,7 +266,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       body.scale.copy(home.s);
       const was = state;
       state = 'home';
-      if (animate && was === 'hidden') arrive(); else gaze(null);
+      if (animate && was === 'hidden') { gaze(center(), true); arrive(); } else gaze(null);
       return;
     }
     state = 'jumping';
@@ -574,6 +584,12 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   /** Mittelpunkt von Hope in Weltkoordinaten (für «Ist sie auf dem Foto?») */
   const center = () => (shy ? den.group.position.clone() : new THREE.Box3().setFromObject(body).getCenter(new THREE.Vector3()));
 
+  /** Spur unter dem Finger. Liegt dort ein Objekt, muss die Spur selbst getroffen sein */
+  function clueAt(x, y, tol) {
+    const it = clues.hit(x, y, tol);
+    return it && covered(x, y) ? clues.hit(x, y, 0) : it;
+  }
+
   return {
     get state() { return state; },
     /** nur die Augen sind zu sehen */
@@ -590,10 +606,11 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     paws,
     /** Faktor für die Schreibtischlampe: warmes Aufleuchten am Schluss, kurzes Flackern als Hinweis */
     get lamp() { return (1 + warm * 0.55) * (flicker > 0 && Math.sin(flicker * 41) + Math.sin(flicker * 23) > 0.5 ? 0.35 : 1); },
+    clueAt,
     /** Klick in der Übersicht. true = war für die Quest */
     tap(x, y, tol = 0) {
       if (clues.lifted) { clues.putBack(); return true; }
-      const it = clues.hit(x, y, tol);
+      const it = clueAt(x, y, tol);
       if (it) use(it);
       return !!it;
     },
@@ -602,7 +619,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     /** Beschriftung des Dings unter der Maus oder null */
     hover(x, y) {
       if (clues.lifted) return ''; // etwas in der Hand: dahinter wird nichts hervorgehoben
-      const it = clues.hit(x, y, 3);
+      const it = clueAt(x, y, 6);
       if (it && it !== hovered && it.hop && !reduced()) it.hop.v = 1;
       hovered = it;
       return it?.label ?? null;

@@ -178,7 +178,7 @@ export function createClues({ scene, camera, objects, reduced, onTap, height }) 
       mesh(src.geometry, src.material, g);
       const tip = mesh(new THREE.ConeGeometry(0.0042, 0.012, 10), std('#e8e2d6', { roughness: 0.6 }), g);
       tip.position.y = 0.071;
-      pen = add('pen', g, 0.05, 'Umgeworfener Stift', { src, yaw: 0, roll: spring(1, 9, 2.6), home: 1 });
+      pen = add('pen', g, 0.007, 'Umgeworfener Stift', { src, yaw: 0, roll: spring(1, 9, 2.6), home: 1 });
     }
   }
   const hairMat = (seed) => new THREE.MeshStandardMaterial({ map: hairTexture(seed), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 });
@@ -344,6 +344,21 @@ export function createClues({ scene, camera, objects, reduced, onTap, height }) 
 
   // ---------- Treffen ----------
   const c = new THREE.Vector3();
+  const px = (p, out) => { v.copy(p).project(camera); return out.set(((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight); };
+  const at = new THREE.Vector2();
+  const end = [new THREE.Vector2(), new THREE.Vector2()];
+  const axis = new THREE.Vector3();
+  /** Abstand zum Ding in Pixeln. Der Stift ist lang und dünn: Abstand zur Strecke statt zur Mitte */
+  function distTo(it, x, y) {
+    if (it !== pen) return px(c, at).distanceTo(w.set(x, y, 0));
+    axis.set(0, 0.066, 0).applyQuaternion(it.g.quaternion).multiplyScalar(it.g.scale.x);
+    px(w.copy(c).sub(axis), end[0]);
+    px(w.copy(c).add(axis), end[1]);
+    end[1].sub(end[0]);
+    at.set(x, y).sub(end[0]);
+    const k = THREE.MathUtils.clamp(at.dot(end[1]) / Math.max(1, end[1].lengthSq()), 0, 1);
+    return at.addScaledVector(end[1], -k).length();
+  }
   function hit(x, y, tol) {
     let best = null;
     for (const it of Object.values(items)) {
@@ -351,10 +366,9 @@ export function createClues({ scene, camera, objects, reduced, onTap, height }) 
       c.copy(it === pen ? it.g.position : it.rest.p);
       if (it.mid) c.y += it.mid;
       const dist = c.distanceTo(camera.position);
-      const n = v.copy(c).project(camera);
-      if (n.z > 1) continue;
+      if (v.copy(c).project(camera).z > 1) continue;
       const r = (it.r / (dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))) * (innerHeight / 2) + tol;
-      const d = Math.hypot(((n.x + 1) / 2) * innerWidth - x, ((1 - n.y) / 2) * innerHeight - y);
+      const d = distTo(it, x, y);
       if (d < r && (!best || d / r < best.d)) best = { it, d: d / r };
     }
     return best?.it ?? null;
