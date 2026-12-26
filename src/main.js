@@ -409,14 +409,17 @@ function turnPage(turn) {
   setTimeout(() => sketchHint(now), now.book !== before.book ? 1600 : 700);
 }
 // Quest: Doppelseite mit Hopes Anhänger (content.js, clue: true) gesehen
+const onCluePage = (info) => !!SKETCH_BOOKS[info.book]?.spreads[info.step]?.clue;
 function checkClue(info = objects.sketchbook.userData.pageInfo()) {
-  if (!vanish.pending && SKETCH_BOOKS[info.book]?.spreads[info.step]?.clue) quest.emit('clue'); // erst, wenn Mira geschrieben hat
+  if (!vanish.pending && onCluePage(info)) quest.emit('clue'); // erst, wenn Mira geschrieben hat
 }
 // Nach dem Blättern zeigt das System die nächste Wischgeste (jede Art einmal):
 // «nächste Doppelseite» und am Ende eines Buchs «nächstes Buch»
 const sketchHintsShown = new Set();
 function sketchHint(info) {
-  if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next)) return;
+  if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next) || pageDrag.busy) return;
+  // Wurde inzwischen weitergeblättert, meldet sich die neue Seite selbst. Hopes Seite bleibt frei: dort steht der Hinweistext.
+  if (info.key !== objects.sketchbook.userData.pageInfo().key || onCluePage(info)) return;
   sketchHintsShown.add(info.next);
   const label = info.next === 'book' ? `${touchWord}: nächstes Buch` : `${touchWord}: nächste Doppelseite`;
   ghint.show('sketch-next', 'swipe', label, atScreen(0.5, 0.76));
@@ -800,7 +803,8 @@ function updateSub() {
   let sub = '';
   if (focused === objects.sketchbook) {
     const { label, n, book, books } = objects.sketchbook.userData.pageInfo();
-    sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${label} / ${n}`;
+    const pages = isMobileLayout() ? label.replace(/^Seiten? /, 'S. ') : `${label} / ${n}`; // Handy: schmale Leiste
+    sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${pages}`;
   } else if (focused === objects.phone) sub = 'Wischen und Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
