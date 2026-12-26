@@ -81,7 +81,7 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
     }
     const part = new Float32Array(pts.length * 2);
     pts.forEach((p, i) => {
-      if (p.y + 0.0607 * p.z < 0.0093) return; // Gehäuse (die Tastatur steigt nach hinten leicht an)
+      if (p.y + 0.0607 * p.z < 0.0105) return; // Gehäuse und Tastenfuss (die Tastatur steigt nach hinten leicht an)
       const k = keys.findIndex((q) => p.x > q.x0 - 0.0012 && p.x < q.x1 + 0.0012 && p.z > q.z0 - 0.0012 && p.z < q.z1 + 0.0012);
       if (k >= 0) { part[i * 2] = k + 1; part[i * 2 + 1] = 1; keys[k].n = (keys[k].n ?? 0) + 1; }
     });
@@ -91,7 +91,7 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
       part, inv: pinv, uniforms: { uKeys }, key: 'keyboard-keys', head: `uniform vec2 uKeys[${SLOTS}];`,
       move: `for (int i = 0; i < ${SLOTS}; i++) if (abs(uKeys[i].x - aPart.x) < 0.5 && aPart.x > 0.5) off.y -= 0.0017 * uKeys[i].y;`,
       // gedrückte Taste: die Beschriftung leuchtet kurz auf, sonst sähe man den kleinen Weg von weitem nicht
-      glow: `if (vPart.y > 0.99) for (int i = 0; i < ${SLOTS}; i++) if (abs(uKeys[i].x - vPart.x) < 0.5) totalEmissiveRadiance += (0.03 + diffuseColor.rgb * 2.4) * vec3(1.0, 0.8, 0.55) * clamp(uKeys[i].y, 0.0, 1.0);`,
+      glow: `if (vPart.y > 0.99) for (int i = 0; i < ${SLOTS}; i++) if (abs(uKeys[i].x - vPart.x) < 0.5) totalEmissiveRadiance += (0.012 + diffuseColor.rgb * 2.4) * vec3(1.0, 0.8, 0.55) * clamp(uKeys[i].y, 0.0, 1.0);`,
     });
     const slots = uKeys.value.map((u) => ({ u, id: 0, held: false, min: 0, s: new Spring(900, 34) }));
     const press = (id, tap) => {

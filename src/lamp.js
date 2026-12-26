@@ -40,7 +40,8 @@ export function createLamp({ object, light, isOn, turnOn }) {
     if (hold && !hold.on && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) end();
   });
   function end() {
-    if (hold?.on) heldAt = performance.now();
+    // nur etwas langsam gedrückt, kaum gedimmt: zählt als normaler Klick
+    if (hold?.on) { if (hold.lit || Math.abs(dim - hold.from) > 0.12) heldAt = performance.now(); else dim = hold.from; }
     hold = null;
     press.goal = 0;
   }
@@ -61,7 +62,8 @@ export function createLamp({ object, light, isOn, turnOn }) {
         hold.t += dt;
         if (!hold.on && hold.t > HOLD) {
           hold.on = true;
-          if (!isOn()) { dim = DIM_MIN; hold.dir = 1; turnOn(); }
+          hold.from = dim;
+          if (!isOn()) { dim = DIM_MIN; hold.dir = 1; hold.lit = true; turnOn(); }
         }
         if (hold.on) {
           dim += hold.dir * dt * 0.5;
