@@ -47,7 +47,7 @@ export function closeup(obj) {
     // wFill: Anteil der Bildbreite (Handy), z. B. 1 = Kante an Kante
     dist = Math.max(size.y / (mobile ? fb.hFill ?? 0.7 : fill) / tanH, size.x / ((mobile ? fb.wFill ?? 0.92 : 0.8) * aspect) / tanH);
   } else if (mobile) dist *= 1.25; // Hochformat: Breite ist der Engpass
-  dist = Math.max(dist, fb ? 0.16 : 0.28); // angehobene Objekte (Handy) dürfen näher, damit das iOS lesbar gross ist
+  dist = Math.max(dist, fb ? 0.16 : id === 'card' ? 0.24 : 0.28); // angehobene Objekte (Handy) dürfen näher, damit das iOS lesbar gross ist
 
   const target = center.clone();
   // normal: Kamera genau gerade vor die Fläche (z. B. MacBook-Bildschirm am Handy)

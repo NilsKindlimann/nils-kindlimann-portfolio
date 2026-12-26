@@ -346,7 +346,7 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
           const near = nearSegment(a, b, 26);
           if (!near) continue;
           const m = metresPerPixel(dist);
-          const g = near.k * (0.3 + 0.7 * near.f) * 5;
+          const g = near.k * (0.3 + 0.7 * near.f) * 8;
           l.x.v += THREE.MathUtils.clamp(dx * m * g, -0.6, 0.6);
           l.z.v += THREE.MathUtils.clamp(dy * m * g * 0.6, -0.4, 0.4);
         }
@@ -386,8 +386,8 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
           b.set(0, 0.13, 0).applyMatrix4(p.o.matrixWorld);
           const near = nearSegment(a, b, 14);
           if (!near) continue;
-          p.sz.v -= THREE.MathUtils.clamp(dx * near.k * 0.05, -1.6, 1.6);
-          p.sx.v += THREE.MathUtils.clamp(dy * near.k * 0.03, -1, 1);
+          p.sz.v -= THREE.MathUtils.clamp(dx * near.k * 0.16, -2.4, 2.4);
+          p.sx.v += THREE.MathUtils.clamp(dy * near.k * 0.1, -1.6, 1.6);
         }
       },
       update(dt) {

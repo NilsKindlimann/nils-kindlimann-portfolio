@@ -1297,7 +1297,7 @@ const nearEl = (sel, dy) => () => {
   return r && r.width ? { x: r.left + r.width / 2, y: r.top + dy } : null;
 };
 const HINTS = {
-  card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.66)],
+  card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.7)],
   sketchbook: () => ['swipe', `${touchWord}: weiter`, atScreen(0.5, 0.76)],
   // Handy: kein eigener Hinweis, der Sperrbildschirm zeigt «nach oben wischen» (src/fake-ios.js)
   macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
