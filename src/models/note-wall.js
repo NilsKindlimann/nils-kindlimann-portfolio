@@ -537,10 +537,13 @@ export function createNoteWall() {
   g.userData.focusBox = (mobile) => {
     board.updateWorldMatrix(true, false);
     papers.updateWorldMatrix(true, false);
-    const center = papers.localToWorld(new THREE.Vector3(0, BH * (mobile ? 0.5 : 0.455), RIM));
+    // Knöpfe und Fokus-Leiste brauchen unten 135 px: in niedrigen Fenstern wird das Brett kleiner und rückt höher
+    const fill = mobile ? 0.76 : Math.min(0.76, 1 - 185 / innerHeight);
+    const up = mobile ? 0 : Math.max(0.06, 0.5 - (innerHeight / 2 - 135) / (fill * innerHeight));
+    const center = papers.localToWorld(new THREE.Vector3(0, BH * (0.5 - up), RIM));
     const k = board.getWorldScale(new THREE.Vector3()).x;
     const normal = new THREE.Vector3(0, 0, 1).transformDirection(board.matrixWorld);
-    return { center, size: new THREE.Vector3(BW * k, BH * k, 0.02), fill: 0.76, hFill: 0.5, wFill: 0.96, normal };
+    return { center, size: new THREE.Vector3(BW * k, BH * k, 0.02), fill, hFill: 0.5, wFill: 0.96, normal };
   };
   g.userData.setNotes([]);
   return g;

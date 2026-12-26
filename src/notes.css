@@ -56,7 +56,7 @@ body[data-focus='notes'] .ghint.touch { display: none; } /* der Punkt, der dem F
 
 /* Notizwand: Knöpfe über der Fokus-Leiste; beim Lesen stattdessen Blättern durch die Zettel */
 .nw-bar {
-  position: fixed; z-index: 21; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.6rem); transform: translateX(-50%);
+  position: fixed; z-index: 21; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.05rem); transform: translateX(-50%);
   display: flex; align-items: center; justify-content: center; gap: .5rem; width: max-content; max-width: calc(100vw - 1.2rem);
   color: #f4efe6; font: 600 .95rem -apple-system, BlinkMacSystemFont, system-ui, sans-serif; animation: nb-in .3s ease-out;
 }
@@ -78,9 +78,10 @@ body[data-focus='notes'] .ghint.touch { display: none; } /* der Punkt, der dem F
 @keyframes nb-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes nw-pop { from { opacity: 0; transform: scale(.8); } }
 @media (prefers-reduced-motion: reduce) { .nw-bar, .nw-tidy { animation: none; } .nb-ink::before { transition: none; } }
-.layout-mobile .nw-bar { font-size: .88rem; }
+.layout-mobile .nw-bar { font-size: .88rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.6rem); } /* Fokus-Leiste ist dort flacher */
 .layout-mobile .nb-write, .layout-mobile .nw-tidy { padding: 0 1rem; }
 body[data-focus='notewall'].layout-mobile .swipe-home { bottom: calc(env(safe-area-inset-bottom, 0px) + 8.6rem); } /* über den Knöpfen */
+body.nw-reading .swipe-home { display: none !important; } /* dort schliesst Wischen nur den Zettel */
 body[data-focus='notewall'] .ghint.touch { display: none; } /* der Punkt am Finger läge auf dem getragenen Zettel */
 
 /* Schmales Fenster: die Zeichen-Leiste braucht die ganze Breite. Kopfzeile so lange ausblenden, sonst liegen

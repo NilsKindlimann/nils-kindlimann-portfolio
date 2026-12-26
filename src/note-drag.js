@@ -14,7 +14,9 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
   let on = false; // Notizwand im Fokus
   let grab = null; // { id, key, x, y, x0, y0, dx, dy, moved }
   let swipe = null; // Finger in der Leseansicht
+  let dead = null; // Zeiger nach Escape: noch gedrückt, sein Loslassen ist kein Klick mehr
   let lastDrag = -1e9;
+  let hintEl = null; // Gesten-Hinweis (src/gesture-hint.js), für seine Breite
   let hover = -1;
   let picked = null; // mit der Tastatur gewählter Zettel (Schlüssel)
 
@@ -49,6 +51,7 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
     write.hidden = open;
     keys.hidden = open || papers.empty;
     reader.hidden = !open;
+    document.body.classList.toggle('nw-reading', open); // blendet «Nach oben wischen» aus
     if (open) pageText.textContent = `${papers.index(read.key) + 1} von ${papers.list.length}`;
   }
 
@@ -63,6 +66,7 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
 
   // true = der Zeiger gehört uns (Zettel gefasst oder Leseansicht offen)
   function down(e) {
+    if (dead === e.pointerId) dead = null; // Loslassen ging verloren (z. B. ausserhalb des Fensters)
     if (!on || grab || swipe) return false;
     lastDrag = -1e9; // neue Berührung: der nächste Klick zählt wieder
     if (read.key !== null) { swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }; return true; }
@@ -80,7 +84,7 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
       if (!grab.moved && Math.hypot(grab.x - grab.x0, grab.y - grab.y0) > grab.slop) lift();
       return;
     }
-    if (!on || grab || e.pointerType !== 'mouse' || read.key !== null) return;
+    if (!on || grab || dead !== null || e.pointerType !== 'mouse' || read.key !== null) return;
     setHover(hitAt(e.clientX, e.clientY));
   }
   function setHover(i) {
@@ -112,12 +116,14 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
     papers.drop(i);
     if (!cancelled) papers.save();
     lastDrag = performance.now();
+    dead = grab.id; // up() räumt auf; sonst (Escape, Wand verlassen) gilt es bis zum Loslassen
     grab = null;
     cursor('');
     refresh();
   }
   // true = das war ein Ziehen oder Wischen, also kein Klick
   function up(e) {
+    if (dead === e.pointerId) { dead = null; lastDrag = performance.now(); return true; }
     if (swipe?.id === e.pointerId) {
       const dx = e.clientX - swipe.x;
       const dy = e.clientY - swipe.y;
@@ -130,6 +136,7 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
     if (grab?.id !== e.pointerId) return false;
     if (!grab.moved) { grab = null; return false; }
     drop();
+    dead = null;
     return true;
   }
   // Klick auf der Notizwand; true = verbraucht (sonst gilt «daneben = zurück»)
@@ -319,14 +326,21 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
       }
       if (read.mesh?.visible) placeReader(dt);
     },
-    // Ort für den Gesten-Hinweis: auf dem ersten Zettel
+    // Ort für den Gesten-Hinweis: Punkt auf dem untersten Zettel, Text darunter auf dem freien Kork, immer ganz im Bild
     hint() {
-      if (papers.empty || read.key !== null) return null;
-      const { p } = wall.userData.slotPose(0);
-      p.project(camera);
-      return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+      if (papers.empty || papers.custom || read.key !== null) return null;
+      // unterste Reihe, davon der Zettel am nächsten zur Mitte
+      const floor = Math.min(...papers.list.map((o) => o.goal.y)) + WN * 0.3;
+      let low = -1;
+      papers.list.forEach((o, i) => { if (o.goal.y < floor && (low < 0 || Math.abs(o.goal.x) < Math.abs(papers.list[low].goal.x))) low = i; });
+      const { p, q, size } = wall.userData.slotPose(low);
+      p.add(off.set(0, -size / 2, 0).applyQuaternion(q)).project(camera);
+      hintEl ??= document.querySelector('.ghint');
+      const half = (hintEl?.offsetWidth ?? 0) / 2 + 14;
+      const x = ((p.x + 1) / 2) * innerWidth;
+      return { x: Math.max(half, Math.min(innerWidth - half, x)), y: ((1 - p.y) / 2) * innerHeight };
     },
-    get busy() { return !!grab || !!swipe; },
+    get busy() { return !!grab || !!swipe || dead !== null; },
     get reading() { return read.key !== null; },
   };
 }
