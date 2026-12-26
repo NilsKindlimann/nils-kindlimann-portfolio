@@ -638,7 +638,8 @@ export function makeCatDynamics(skinned) {
   const SWEEP = { sleep: -0.14, calm: 0, active: 0.24 }; // schlafend leicht angelegt, aktiv nach vorn gestellt
   return {
     stroke() { petT = 0; },
-    tick(dt, t, mood = 'calm') {
+    // swing: wie weit das Fell nachschwingt (im Sprung wenig, sonst zerfällt es in Punkte)
+    tick(dt, t, mood = 'calm', swing = 1) {
       CAT_U.uFurTime.value = t;
       CAT_U.uWhiskTime.value = t;
       if (petT >= 0) { petT += dt / 0.95; if (petT >= 1) petT = -1; }
@@ -666,7 +667,7 @@ export function makeCatDynamics(skinned) {
           sp.vel.addScaledVector(acc, h);
           sp.p.addScaledVector(sp.vel, h);
         }
-        sp.out.copy(sp.p).sub(sp.a.p).multiplyScalar(sp.sens / ref).clampLength(0, sp.max);
+        sp.out.copy(sp.p).sub(sp.a.p).multiplyScalar(sp.sens / ref).clampLength(0, sp.max * swing);
       }
     },
   };

@@ -283,6 +283,7 @@ function windowPx() {
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (focused === objects.notes) return; // dort wird gezeichnet
+  if (hope.holding) return; // etwas aus der Quest in der Hand: der Klick legt es zurück
   const m = curtainHit(e.clientX, e.clientY);
   if (!m) return;
   // Liegt etwas anderes Anklickbares davor (Lampe, MacBook), ist das gemeint und nicht der Vorhang
@@ -447,6 +448,7 @@ const hope = createHopeTrail({
   eye: () => overview().pos,
   portrait: () => hopePhoto(),
   onHome: () => hopeIsHome(),
+  gaze: (p, begin) => questGaze(p, begin),
 });
 const fakeOs = createFakeOs(camera, objects.macbook, {
   onGo: (id) => activate(byId(id)),
@@ -723,6 +725,15 @@ quest.on((m) => {
   if (running(stage) && stage > 1) { objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.lines[stage][0] }); buzzPhone(); }
   if (stage === DONE && !finale.pending) runFinale(false);
 });
+// Handy: der Blick gleitet mit dem Geschehen mit und danach zurück (null). Wischen beendet das sofort.
+function questGaze(p, begin) {
+  if (!isMobileLayout()) return;
+  if (!p || focused) return lookMode.glideTo(null);
+  const o = overview();
+  const a = new THREE.Spherical().setFromVector3(p.clone().sub(o.pos));
+  const b = new THREE.Spherical().setFromVector3(o.target.clone().sub(o.pos));
+  lookMode.glideTo({ yaw: a.theta - b.theta, pitch: (a.phi - b.phi) * 0.5 }, begin); // Höhe nur halb: der Tisch bleibt im Bild
+}
 // Schluss der Quest: Hope springt zurück, das Licht wird warm, sie schnurrt; danach der Zähler «die wievielte Person»
 const finale = { pending: false };
 function runFinale(jump = true) {
@@ -949,6 +960,7 @@ $('#home-btn').addEventListener('click', back);
 addEventListener('keydown', (e) => {
   // Beim Tippen im Kontaktformular keine Tastenkürzel (Escape schliesst dort nur den Dialog)
   if ($('#contact').open || e.target.closest?.('input, textarea')) return;
+  if (e.key === 'Escape' && hope.holding) return hope.putBack();
   if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
   if (e.key === 'ArrowRight') step(1);
   if (e.key === 'ArrowLeft') step(-1);
@@ -1354,7 +1366,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  const show = !glowDone && !focused && !hope.holding && isMobileLayout() && !rig.busy && !motionPending;
+  const show = !glowDone && !focused && !hope.holding && !lookMode.gliding && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
   if (!lookHintDone) {

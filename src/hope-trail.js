@@ -17,8 +17,9 @@ const NUDGE_EVERY = 24; // aktive Sekunden bis zum nächsten stillen Hinweis in 
 /**
  * toast(text) · isFocused(): Nahansicht offen · isDark(): Lampe aus · eye(): Blickpunkt der Übersicht
  * portrait(): { url, x, y, r } Bild der Szene mit Hope (Ersatz, falls kein Foto gespeichert ist) · onHome(): Hope ist gelandet
+ * gaze(punkt | null, begin): Handy, Blick zu einem Punkt gleiten lassen bzw. zurück
  */
-export function createHopeTrail({ scene, camera, objects, quest, isMobile = () => false, toast, isFocused, isDark, eye, portrait, onHome }) {
+export function createHopeTrail({ scene, camera, objects, quest, isMobile = () => false, toast, isFocused, isDark, eye, portrait, onHome, gaze = () => {} }) {
   const cat = objects.cat;
   const body = cat.children[0]; // Hope selbst; die Matte (decor-mat) und die Trefferbox bleiben liegen
   const proxy = cat.children.find((c) => c.userData.hitProxy);
@@ -59,6 +60,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
 
   // ---------- Fundort: im Regal neben den Büchern. Dorthin kommt sie für ein Leckerli ----------
   const v = new THREE.Vector3();
+  const w = new THREE.Vector3();
   function hideout() {
     const books = scene.getObjectByName('decor-books'); // fehlt in der gecodeten Ersatzszene (?alt)
     const shelf = objects.shelf ? new THREE.Box3().setFromObject(objects.shelf) : null;
@@ -81,7 +83,10 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   const worldQ = new THREE.Quaternion();
   const UP = V(0, 1, 0);
   const squash = spring(0, 260, 15); // Stauchen beim Ducken und Landen, Strecken im Flug
-  const pose = { p: V(0, 0, 0), q: new THREE.Quaternion(), k: 1 }; // Welt-Position, Drehung relativ zur Gruppe, Grösse
+  const PIVOT = V(0, restSize.y * 0.42, 0); // im Sprung dreht sie sich um die Körpermitte, nicht um die Pfoten
+  const tiltQ = new THREE.Quaternion();
+  const X = V(1, 0, 0);
+  const pose = { tilt: 0, p: V(0, 0, 0), q: new THREE.Quaternion(), k: 1 }; // Welt-Position, Drehung relativ zur Gruppe, Grösse
   function localYaw(yaw) {
     cat.updateMatrixWorld(true);
     cat.getWorldQuaternion(worldQ);
@@ -90,6 +95,11 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   function applyPose() {
     body.position.copy(cat.worldToLocal(v.copy(pose.p)));
     body.quaternion.copy(pose.q);
+    if (pose.tilt) {
+      tiltQ.setFromAxisAngle(X, pose.tilt);
+      body.position.add(v.copy(PIVOT).sub(w.copy(PIVOT).applyQuaternion(tiltQ)).applyQuaternion(pose.q).multiplyScalar(pose.k / cat.scale.x));
+      body.quaternion.multiply(tiltQ);
+    }
     const q = squash.x;
     body.scale.copy(home.s).multiply(v.set(1 - q * 0.45, 1 + q, 1 - q * 0.45)).multiplyScalar(pose.k);
   }
@@ -122,6 +132,8 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const h = hideout();
     if (!h) return false;
     hops = null;
+    stretch(0);
+    warmGoal = 0;
     shy = !quest.lured;
     Object.assign(pose, spotPose(h));
     squash.set(0);
@@ -143,6 +155,8 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
 
   // ---------- Springen: ducken, Bogen, landen. Ein Weg kann mehrere Sprünge haben ----------
   let hops = null; // { list, i, phase, t, from, done }
+  // Haltung im Sprung: k = Strecken der Beine, tilt = Körper nach vorn gekippt (rad)
+  function stretch(k, tilt = 0) { cat.userData.setLeap?.(k); pose.tilt = tilt; }
   function leap(list, done) {
     hops = { list, i: 0, phase: 'crouch', t: 0, from: { p: pose.p.clone(), q: pose.q.clone(), k: pose.k }, done };
   }
@@ -153,7 +167,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       const { list, from } = hops;
       const to = list[hops.i];
       hops.t += dt;
-      if (hops.phase === 'crouch') {
+      if (hops.phase === 'crouch' && to.wait > 0) { to.wait -= dt; hops.t = 0; } else if (hops.phase === 'crouch') {
         squash.to = -0.2;
         to.dir ??= localYaw(Math.atan2(to.p.x - from.p.x, to.p.z - from.p.z)); // in Sprungrichtung drehen
         const k = smooth(Math.min(1, hops.t / 0.34));
@@ -166,9 +180,13 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
         pose.p.y += 4 * k * (1 - k) * to.h; // Wurfparabel
         pose.p.z += Math.sin(Math.PI * k) * (to.out ?? 0); // um eine Kante herum
         pose.k = from.k + (to.k - from.k) * k;
+        // Nase hoch beim Absprung, waagrecht im Scheitel, vor der Landung wieder aufrecht
+        const air = smooth(Math.min(1, k / 0.22)) * smooth(Math.min(1, (1 - k) / 0.3));
+        stretch(air, air * (0.62 - 0.4 * Math.cos(Math.PI * k)));
         pose.q.slerpQuaternions(hops.q, to.q ?? hops.q, smooth(k));
         if (k > 0.75) squash.to = 0;
         if (k >= 1) {
+          stretch(0);
           squash.to = 0;
           squash.v = -3.4;
           thump();
@@ -199,6 +217,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
         hide(); // Trefferbox und Lage am Fundort
         squash.v = -3.4;
         clues.eat(2.4);
+        gazeBack(3.6);
         petBody();
         say('Miau!', 2);
         meow();
@@ -213,9 +232,13 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     }, reduced() ? 300 : 1300);
   }
   let outT = 0;
+  // geführter Blick endet nach ein paar Sekunden von selbst
+  let gazeT = 0;
+  const gazeBack = (sec) => { clearTimeout(gazeT); gazeT = setTimeout(() => gaze(null), sec * 1000); };
   const petBody = () => body.children.length && cat.userData.showOff?.();
 
   function goHome(animate = true) {
+    if (animate && state === 'jumping') return; // ist schon unterwegs
     clearTimeout(outT);
     setHidden(false);
     den.show(false);
@@ -225,13 +248,15 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const end = homePose();
     if (!animate || state !== 'hidden' || reduced()) {
       hops = null;
+      stretch(0);
+      warmGoal = 0;
       squash.set(0);
       body.position.copy(home.p);
       body.quaternion.copy(home.q);
       body.scale.copy(home.s);
       const was = state;
       state = 'home';
-      if (animate && was === 'hidden') arrive();
+      if (animate && was === 'hidden') arrive(); else gaze(null);
       return;
     }
     state = 'jumping';
@@ -239,11 +264,12 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     paws.homeward();
     warmGoal = 1;
     const list = [];
-    if (!isMobile()) { // vom Regal zuerst auf die freie Stelle vor der Tastatur
-      const mid = V(0.03, 0, 0.1);
-      mid.y = height(mid.x, mid.z);
-      list.push({ p: mid, k: 0.94, h: 0.16, T: 0.72, rest: 0.1 });
-    }
+    // zuerst auf die freie Stelle in der Tischmitte. Handy: erst gleitet der Blick zu ihr, dann springt sie
+    const mid = isMobile() ? V(0.05, 0, 0.13) : V(0.03, 0, 0.1);
+    mid.y = height(mid.x, mid.z);
+    list.push({ p: mid, k: 0.94, h: 0.16, T: isMobile() ? 0.62 : 0.72, rest: 0.1, wait: isMobile() ? 0.9 : 0 });
+    clearTimeout(gazeT);
+    gaze(center(), true);
     list.push({ ...end, h: isMobile() ? 0.2 : 0.24, T: 0.66, rest: 0.1, land: () => { clues.show(clues.tin, false, true); clues.show(clues.matHair, false, true); } });
     leap(list, () => { state = 'home'; arrive(); });
   }
@@ -257,7 +283,8 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     say('prrrrr', 4.2);
     warmGoal = 1;
     setTimeout(() => { warmGoal = 0; }, 5200);
-    photoIn = 2.6;
+    photoIn = isMobile() ? 5 : 2.6; // Handy: erst Hope, dann zeigt der Blick kurz auf das Bild
+    gazeBack(7.6);
     onHome?.();
   }
 
@@ -450,7 +477,9 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   async function drawPhoto() { if (saved) clues.drawPhoto(await loadImg(saved.img), saved.at); }
   async function showPhoto(instant) {
     if (!saved) { const p = portrait?.(); if (p) await keepPhoto(p); } else await drawPhoto().catch(() => {});
-    if (quest.stage === DONE) clues.show(clues.photo, true, instant);
+    if (quest.stage !== DONE) return;
+    clues.show(clues.photo, true, instant);
+    gaze(clues.photo.rest.p); // nur, wenn der Blick noch geführt wird
   }
 
   // ---------- Stufen → was auf dem Tisch liegt ----------
@@ -489,7 +518,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       nudgeAt = NUDGE_EVERY;
       const h = hideout();
       if (!h || state !== 'hidden') return;
-      if (isFocused()) { shy = true; clues.hideTreat(); comeOut(); } else clues.throwTreat(h.treat, comeOut);
+      if (isFocused()) { shy = true; clues.hideTreat(); comeOut(); } else { clearTimeout(gazeT); gaze(h.treat, true); clues.throwTreat(h.treat, comeOut); }
     }
   });
 
@@ -518,7 +547,8 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const eyes = mouse && !away ? pointer : null;
     paws.tick(away ? 0 : dt, { pointer: eyes, aspect: camera.aspect });
     updateHops(dt);
-    den.tick(dt, { pointer: eyes, dark: isDark() || quest.stage === 4, eye: away ? eye() : camera.position });
+    if (hops) { const h = hops.list[hops.i]; gaze(v.copy(hops.phase === 'crouch' ? pose.p : h.p).setY(h.p.y + 0.12)); } // Blick folgt ihr
+    den.tick(dt, { pointer: eyes, dark: isDark() || quest.stage === 4, lit: isMobile() && !isDark(), eye: away ? eye() : camera.position });
     if (away) {
       if (clues.lifted) clues.putBack();
       // Gästebuch offen: der Stift wird gebraucht
@@ -567,6 +597,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       if (it) use(it);
       return !!it;
     },
+    putBack: clues.putBack,
     get holding() { return !!clues.lifted; },
     /** Beschriftung des Dings unter der Maus oder null */
     hover(x, y) {
@@ -578,8 +609,13 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     },
     /** nach einem Layoutwechsel (Desktop ↔ Handy): Versteck und Pfoten neu berechnen */
     relayout() {
-      if (state === 'hidden') hide();
-      else if (state === 'jumping') goHome(false);
+      if (state === 'hidden') { hide(); clues.hideTreat(); }
+      else if (state === 'jumping') { // mitten im Rücksprung: sie ist einfach da, der Schluss gilt trotzdem
+        clues.show(clues.tin, false, true);
+        clues.show(clues.matHair, false, true);
+        goHome(false);
+        arrive();
+      }
       placeClues();
       if (built) buildPaws();
     },
