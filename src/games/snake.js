@@ -5,6 +5,7 @@ import { C, PW, PH, calm, device, clamp, mix, text, box, diamond, spring, create
 
 const KEYS = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 const GRACE = 0.1; // so lange vor dem Aufprall zählt eine späte Kurve noch
+const LATE = 1; // so lange nach dem Ende gehört Wischen noch dem Spiel, sonst führte eine zu späte Kurve zum Tisch
 
 export function createSnakeGame({ onExit, onChange }) {
   const btn = createButtons();
@@ -105,8 +106,13 @@ export function createSnakeGame({ onExit, onChange }) {
     burst(n, C.soft, 9);
     s.food = ring[(i + 1 + Math.round(ring.length * (0.3 + Math.random() * 0.4))) % ring.length];
   }
-  function start() {
+  function start(dir) {
     fresh();
+    if (dir === 'left') { // gleich nach links los: Startfeld spiegeln
+      for (const c of [...s.cells, s.tail, s.food]) c.x = grid.cols - 1 - c.x;
+      s.dir = DIRS.left;
+      angle = Math.PI;
+    }
     record = false;
     t = -0.35; // kurz ankommen, bevor es losgeht
     setMode('play');
@@ -285,16 +291,16 @@ export function createSnakeGame({ onExit, onChange }) {
     if (mode === 'ready') {
       row('Snake', big ? -86 : -104, { size: big ? 92 : 104, weight: 780 });
       row(big ? 'Sammle Keyframes' : 'Sammle Keyframes. Der goldene zählt dreifach.', big ? -18 : -22, { size: 27, color: '#d3d0cb' });
-      buttons.push(['play', 0, big ? 64 : 60, 230, 'Spielen', start, true]);
-      row(device.touch ? 'Wischen steuert, Tippen pausiert' : 'Pfeiltasten oder WASD, P für Pause', big ? 140 : 142, { size: big ? 25 : 21, color: C.dim });
+      buttons.push(['play', 0, big ? 64 : 60, 230, 'Spielen', () => start(), true]);
+      row(device.touch ? 'Wischen startet und steuert, Tippen pausiert' : 'Pfeiltasten oder WASD, P für Pause', big ? 140 : 142, { size: big ? 25 : 21, color: C.dim });
     } else if (mode === 'pause') {
       row('Pause', -74, { size: 84, weight: 780 });
-      buttons.push(['go', -118, 44, 212, 'Weiter', resume, true], ['new', 118, 44, 212, 'Neu starten', start]);
+      buttons.push(['go', -118, 44, 212, 'Weiter', resume, true], ['new', 118, 44, 212, 'Neu starten', () => start()]);
       if (!big && !device.touch) row('Leertaste: weiter', 122, { size: 21, color: C.dim });
     } else {
       row(s.won ? 'Alles gefressen' : record ? 'Neuer Rekord' : 'Vorbei', -136, { size: 34, weight: 650, color: record || s.won ? C.soft : '#d3d0cb' });
       row(String(s.score), -48, { size: 132, weight: 780 });
-      buttons.push(['again', -118, 74, 212, 'Nochmal', start, true], ['list', 118, 74, 212, 'Spiele', exit]);
+      buttons.push(['again', -118, 74, 212, 'Nochmal', () => start(), true], ['list', 118, 74, 212, 'Spiele', exit]);
       if (!big && !device.touch) row('Leertaste: nochmal', 152, { size: 21, color: C.dim });
     }
     ctx.restore();
@@ -322,13 +328,15 @@ export function createSnakeGame({ onExit, onChange }) {
     update, draw, pause,
     settle: () => panel.set(1),
     get running() { return mode === 'play' || mode === 'count'; },
+    // Wischen gehört dem Spiel: laufend, kurz nach dem Ende und auf dem Startbild (dort startet es)
+    get swipes() { return this.running || (mode === 'over' && since < LATE) || (mode === 'ready' && device.touch); },
     get held() { return mode === 'pause'; },
     hideCursor: () => mode === 'play' || mode === 'count',
     key(key, repeat) {
       const k = key.toLowerCase();
       const dir = KEYS[k];
       if (dir) {
-        if (mode === 'ready' && !repeat) { start(); turn(dir); } else if (!repeat) turn(dir);
+        if (mode === 'ready' && !repeat) { start(dir); turn(dir); } else if (!repeat) turn(dir);
         return true;
       }
       if (k !== ' ' && k !== 'enter' && k !== 'p') return false;
@@ -337,9 +345,9 @@ export function createSnakeGame({ onExit, onChange }) {
       else if (k !== 'p' && (mode === 'ready' || since > 0.6)) start();
       return true;
     },
-    // Laufendes Spiel: jede Berührung auf der ganzen Szene steuert. px = Bildschirmpixel
+    // Jede Berührung auf der ganzen Szene steuert. px = Bildschirmpixel
     down(p, px) {
-      if (!this.running) return false;
+      if (!this.swipes) return false;
       anchor = { ...px, moved: false };
       return true;
     },
@@ -348,13 +356,19 @@ export function createSnakeGame({ onExit, onChange }) {
       const dx = px.x - anchor.x;
       const dy = px.y - anchor.y;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
-      turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+      if (mode === 'ready') start(dir);
+      turn(dir);
       anchor = { ...px, moved: true }; // neu ansetzen: mehrere Kurven ohne loszulassen
     },
+    // true = es war nur ein Tippen auf dem Startbild, der Klick geht normal weiter
     up(p, tapped) {
       const still = anchor && !anchor.moved;
       anchor = null;
-      if (still && tapped && this.running && !(p && btn.tap(p.x, p.y))) pause(); // Tippen oder Klicken ohne Ziel
+      if (!still || !tapped) return false;
+      if (mode === 'ready') return true;
+      if (!(p && btn.tap(p.x, p.y))) pause(); // Tippen oder Klicken ohne Ziel
+      return false;
     },
     tap: (x, y) => btn.tap(x, y),
     hover: (x, y) => btn.hover(x, y),

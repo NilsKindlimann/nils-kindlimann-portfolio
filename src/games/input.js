@@ -63,7 +63,7 @@ export function createArcadeInput({ canvas, camera, monitor, enabled, onUse }) {
   const end = (e) => {
     if (own?.id !== e.pointerId) return;
     own = null;
-    arcade.up(toPage(e), e.type === 'pointerup');
+    if (arcade.up(toPage(e), e.type === 'pointerup')) eatClick = false;
     e.stopPropagation();
   };
   on('pointerup', end);

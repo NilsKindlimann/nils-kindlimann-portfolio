@@ -41,6 +41,7 @@ export function createArcade(screen, rect, onChange) {
   let live = false;
   let ran = false;
   let big = false;
+  let tall = innerHeight > innerWidth;
   let stale = true; // muss neu gezeichnet werden, auch wenn niemand davor sitzt
   let clock = 0;
   let pick = -1; // Auswahl per Tastatur
@@ -185,9 +186,10 @@ export function createArcade(screen, rect, onChange) {
           if (game && !game.held) game = null;
         }
       }
-      const run = live && !!game?.running;
+      const run = live && !!(game?.running || game?.swipes);
       if (run !== ran) document.body.classList.toggle('arcade-run', (ran = run)); // blendet «Nach oben wischen» aus
       const compact = layoutName() === 'mobile' || innerHeight < 500; // auch Handy quer: dort ist der Bildschirm ebenso klein
+      if (tall !== innerHeight > innerWidth) { tall = !tall; game?.pause(); } // Handy gedreht: hoch und quer sind beide kompakt
       if (compact !== big) { big = compact; stale = true; game?.pause(); game?.resize(big); }
       if (live) {
         clock += dt;
