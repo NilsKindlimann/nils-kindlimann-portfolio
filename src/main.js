@@ -813,7 +813,7 @@ function updateSub() {
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
   else if (focused === objects.notewall) sub = `${guestbook.count} ${guestbook.count === 1 ? 'Notiz' : 'Notizen'}`;
-  $('#fb-sub').textContent = sub;
+  if ($('#fb-sub').textContent !== sub) $('#fb-sub').textContent = sub; // gleicher Text neu gesetzt würde einen laufenden Klick darauf schlucken
   // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
   $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
   for (const [k, v] of [['role', 'button'], ['tabindex', '0']]) if (focused === objects.monitor) $('#fb-sub').setAttribute(k, v); else $('#fb-sub').removeAttribute(k);

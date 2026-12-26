@@ -1,7 +1,7 @@
 // «Easy Ease»: eine Bewegung nachbauen. Oben läuft die Vorlage, unten die eigene; die Kurve links wird an zwei Griffen gezogen.
 // Rechnung in ease-core.js.
 import { ease, rate, limit, makeRounds, ROUNDS, Y_MIN, Y_MAX } from './ease-core.js';
-import { C, PW, PH, calm, clamp, mix, text, box, diamond, spring, createButtons, header, bestOf, saveBest } from './ui.js';
+import { C, PW, PH, calm, device, clamp, mix, text, box, diamond, spring, createButtons, header, bestOf, saveBest } from './ui.js';
 
 const START = [0.25, 0.25, 0.75, 0.75];
 const RUN = 1.25; // Sekunden pro Bewegung
@@ -246,7 +246,7 @@ export function createEaseGame({ onExit, onChange }) {
     text(ctx, 'Easy Ease', cx, y0 + 148 * f + dy, { ...o, size: 104 * f, weight: 780 });
     text(ctx, big ? 'Baue die Bewegung nach' : 'Baue die Bewegung nach, nur mit der Kurve. Fünf Runden, 500 Punkte.', cx, y0 + 230 * f + dy, { ...o, size: 27 * f, color: '#d3d0cb' });
     btn.pill(ctx, 'play', cx, y0 + 312 * f + dy, 230 * f, 58 * f, 'Spielen', start, { primary: true, size: 26 * f });
-    if (!big) text(ctx, 'Griffe ziehen. Oder: Pfeiltasten, Leertaste wechselt den Griff, Enter vergleicht.', cx, y0 + 394 + dy, { ...o, size: 21, color: C.dim });
+    if (!big) text(ctx, device.touch ? 'Griffe mit dem Finger ziehen, dann vergleichen.' : 'Griffe ziehen. Oder: Pfeiltasten, Leertaste wechselt den Griff, Enter vergleicht.', cx, y0 + 394 + dy, { ...o, size: 21, color: C.dim });
     ctx.globalAlpha = 1;
   }
 
@@ -285,6 +285,7 @@ export function createEaseGame({ onExit, onChange }) {
       clock = 0;
       if (mode === 'ready' || mode === 'over') setMode('ready'); // angefangene Runde bleibt stehen
     },
+    resize(compact) { big = compact; },
     update, draw,
     pause() { drag = null; },
     settle: () => panel.set(1),

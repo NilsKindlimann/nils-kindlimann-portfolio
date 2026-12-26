@@ -7,7 +7,7 @@ import { createSnakeGame } from './snake.js';
 import { createEaseGame } from './ease.js';
 import { ease } from './ease-core.js';
 import { smooth, drawSnake } from './snake-art.js';
-import { C, PW, PH, calm, text, box, diamond, createButtons, bestOf } from './ui.js';
+import { C, PW, PH, calm, device, text, box, diamond, createButtons, bestOf } from './ui.js';
 
 const light = new URLSearchParams(location.search).has('lite') || matchMedia('(pointer: coarse)').matches;
 const SCALE = light ? 0.7 : 1; // Handy: kleinere Textur, der Bildschirm ist dort nur gut 700 Pixel breit
@@ -146,7 +146,7 @@ export function createArcade(screen, rect, onChange) {
       text(ctx, g.title, x + 36, ty, { size: big ? 60 : 42, weight: 740 });
       const best = bestOf(g.id);
       if (!big) text(ctx, INFO[g.id].line, x + 36, ty + 44, { size: 23, color: C.dim });
-      text(ctx, g.held ? 'Angefangen' : best ? `Rekord ${best}` : big ? 'Noch kein Rekord' : `Taste ${i + 1}`, x + 36, ty + (big ? 82 : 92), { size: big ? 40 : 21, weight: 500, color: g.held ? C.soft : C.dim });
+      text(ctx, g.held ? 'Angefangen' : best ? `Rekord ${best}` : big ? 'Noch kein Rekord' : device.touch ? 'Noch kein Rekord' : `Taste ${i + 1}`, x + 36, ty + (big ? 82 : 92), { size: big ? 40 : 21, weight: 500, color: g.held ? C.soft : C.dim });
       const bw = big ? 226 : 168;
       const bh = big ? 92 : 56;
       box(ctx, x + w - 36 - bw, y + h - 36 - bh, bw, bh, bh / 2, l > 0.4 ? C.orange : 'rgba(255,255,255,.1)');
@@ -175,7 +175,8 @@ export function createArcade(screen, rect, onChange) {
         live = now;
         stale = true;
         document.body.classList.toggle('arcade-live', live);
-        if (!live) {
+        if (live) document.activeElement?.blur?.(); // «Arbeiten» hält sonst den Fokus und damit die Leertaste
+        else {
           game?.pause(); // verlassen = Pause, weiter geht es nur auf Wunsch
           game?.settle(); // aus der Ferne steht das Bild still: Tafel sofort ganz zeigen
           btn.hover(null);
@@ -186,8 +187,8 @@ export function createArcade(screen, rect, onChange) {
       }
       const run = live && !!game?.running;
       if (run !== ran) document.body.classList.toggle('arcade-run', (ran = run)); // blendet «Nach oben wischen» aus
-      const compact = layoutName() === 'mobile';
-      if (compact !== big) { big = compact; stale = true; game?.pause(); game?.enter(big); }
+      const compact = layoutName() === 'mobile' || innerHeight < 500; // auch Handy quer: dort ist der Bildschirm ebenso klein
+      if (compact !== big) { big = compact; stale = true; game?.pause(); game?.resize(big); }
       if (live) {
         clock += dt;
         game?.update(dt);
@@ -206,6 +207,8 @@ export function createArcade(screen, rect, onChange) {
       const n = '12'.indexOf(key);
       if (key.length === 1 && n >= 0) { open(n); return true; }
       if (key === 'ArrowDown' || key === 'ArrowUp') { pick = key === 'ArrowDown' ? (pick + 1) % games.length : (pick <= 0 ? games.length : pick) - 1; return true; }
+      // Karten liegen nebeneinander: ist eine gewählt, wechseln auch links und rechts. Ohne Auswahl geht es zum nächsten Objekt
+      if (pick >= 0 && (key === 'ArrowLeft' || key === 'ArrowRight')) { pick = key === 'ArrowRight' ? games.length - 1 : 0; return true; }
       if (key === 'Enter' && pick >= 0) { open(pick); return true; }
       return false;
     },

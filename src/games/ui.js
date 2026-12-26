@@ -6,6 +6,8 @@ export const PW = 1536;
 export const PH = 756;
 export const C = { bg: '#0b0b0d', panel: '#1a1a1f', cell: '#212127', line: 'rgba(255,255,255,.12)', text: '#f4f1ec', dim: '#9a9aa2', orange: '#ff5a3c', soft: '#ff8a70', gold: '#ffc35a' };
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Womit der Besucher gerade bedient, für die Hinweistexte (input.js führt es nach)
+export const device = { touch: matchMedia('(pointer: coarse)').matches };
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const mix = (a, b, t) => a + (b - a) * t;
 

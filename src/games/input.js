@@ -2,7 +2,7 @@
 // Pfeiltasten wechseln dann kein Objekt, Wischen führt nicht zurück zum Tisch. Escape bleibt immer beim Portfolio.
 // Nur stopPropagation: die Zähler für «Besucher ist aktiv» hören selbst mit capture zu und laufen weiter.
 import * as THREE from 'three';
-import { PW, PH } from './ui.js';
+import { PW, PH, device } from './ui.js';
 
 export function createArcadeInput({ canvas, camera, monitor, enabled, onUse }) {
   const arcade = monitor.userData.arcade;
@@ -15,6 +15,7 @@ export function createArcadeInput({ canvas, camera, monitor, enabled, onUse }) {
   const hit = new THREE.Vector3();
   let own = null; // Zeiger, der gerade dem Spiel gehört
   let eatClick = false;
+  let tabbed = false; // Fokus zuletzt mit der Tab-Taste gesetzt, nicht per Klick
   const active = () => enabled() && arcade.live;
 
   // Bildschirmpixel → Koordinaten der Spielfläche, auch neben dem Bildschirm (Ziehen über den Rand hinaus)
@@ -28,11 +29,13 @@ export function createArcadeInput({ canvas, camera, monitor, enabled, onUse }) {
   const on = (t, fn) => addEventListener(t, fn, true);
 
   on('keydown', (e) => {
+    if (e.key === 'Tab') { tabbed = true; if (active()) arcade.pause(); return; } // zur Leiste: Spiel wartet
     if (!active() || e.metaKey || e.ctrlKey || e.altKey || e.key === 'Escape' || document.querySelector('dialog[open]')) return;
     if (e.target.closest?.('input, textarea')) return;
-    // Knopf der Leiste mit der Tastatur bedienen geht weiter, solange kein Spiel läuft
-    if (!arcade.running && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button, a, [role="button"]')) return;
+    // Mit Tab angesteuerter Knopf behält seine Tasten; ein angeklickter behält nur den Fokus, die Tasten gehören dem Spiel
+    if (tabbed && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button, a, [role="button"]')) return;
     if (!arcade.key(e.key, e.repeat)) return;
+    device.touch = false;
     onUse?.();
     e.preventDefault();
     e.stopPropagation();
@@ -40,6 +43,8 @@ export function createArcadeInput({ canvas, camera, monitor, enabled, onUse }) {
   on('keyup', (e) => { if (e.key === ' ' && active() && arcade.running) e.preventDefault(); });
 
   on('pointerdown', (e) => {
+    tabbed = false;
+    device.touch = e.pointerType === 'touch';
     if (own && e.target === canvas) { e.stopPropagation(); return; } // zweiter Finger
     eatClick = false;
     if (e.target !== canvas) { if (active()) arcade.pause(); return; } // Leiste, Wetter, Info: Spiel wartet

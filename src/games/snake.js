@@ -1,7 +1,7 @@
 // Snake auf dem Monitor: Eingabe, Ablauf (Start, Spiel, Pause, Ende) und Zeichnen. Regeln in snake-core.js.
 import { createSnake, autopilot, DIRS } from './snake-core.js';
 import { smooth, drawSnake } from './snake-art.js';
-import { C, PW, PH, calm, clamp, mix, text, box, diamond, spring, createButtons, header, bestOf, saveBest } from './ui.js';
+import { C, PW, PH, calm, device, clamp, mix, text, box, diamond, spring, createButtons, header, bestOf, saveBest } from './ui.js';
 
 const KEYS = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 const GRACE = 0.1; // so lange vor dem Aufprall zählt eine späte Kurve noch
@@ -10,8 +10,8 @@ export function createSnakeGame({ onExit, onChange }) {
   const btn = createButtons();
   const panel = spring(0, 190, 21); // Einblenden der Tafeln
   const pop = spring(0, 420, 16); // Punktzahl federt beim Fressen
-  let big = false; // Handy: grosses Raster, grosse Schrift
-  let grid = null;
+  let big = false; // Handy: grosse Schrift, neue Spiele im groben Raster
+  let grid = null; // bleibt bis zum Spielende, auch wenn das Handy gedreht wird
   let board = null; // Spielfeld als fertiges Bild
   let s = null;
   let mode = 'ready'; // ready | play | pause | count | over
@@ -28,13 +28,12 @@ export function createSnakeGame({ onExit, onChange }) {
   let anchor = null; // Wischen: letzter Bezugspunkt in Bildschirmpixeln
 
   const at = (c) => [grid.x + (c.x + 0.5) * grid.cell, grid.y + (c.y + 0.5) * grid.cell];
-  function setGrid(compact) {
-    if (grid && big === compact) return;
-    big = compact;
+  function setGrid() {
+    if (grid?.coarse === big) return;
     const cell = big ? 70 : 44;
     const cols = big ? 20 : 28;
     const rows = big ? 9 : 14;
-    grid = { cell, cols, rows, x: (PW - cols * cell) / 2, y: big ? 114 : 106 };
+    grid = { coarse: big, cell, cols, rows, x: (PW - cols * cell) / 2, y: big ? 114 : 106 };
     board = null;
   }
   function paintBoard(scale) {
@@ -65,6 +64,7 @@ export function createSnakeGame({ onExit, onChange }) {
     onChange?.();
   }
   function fresh() {
+    setGrid();
     s = createSnake(grid);
     t = hold = angle = born = 0;
     gulps = [];
@@ -117,11 +117,11 @@ export function createSnakeGame({ onExit, onChange }) {
     if (mode === 'play' || mode === 'count') setMode('pause');
   }
   function turn(name) {
-    if (mode === 'play') return s.turn(DIRS[name]);
+    if (mode === 'play' || mode === 'count') return s.turn(DIRS[name]); // beim Zählen schon vorlenken
     return false;
   }
 
-  const interval = () => 1 / (big ? 5.2 + Math.min(5, s.score * 0.13) : 7.5 + Math.min(8, s.score * 0.16));
+  const interval = () => 1 / (grid.coarse ? 5.2 + Math.min(5, s.score * 0.13) : 7.5 + Math.min(8, s.score * 0.16));
   function burst(c, color, n) {
     if (calm) return;
     const [x, y] = at(c);
@@ -286,16 +286,16 @@ export function createSnakeGame({ onExit, onChange }) {
       row('Snake', big ? -86 : -104, { size: big ? 92 : 104, weight: 780 });
       row(big ? 'Sammle Keyframes' : 'Sammle Keyframes. Der goldene zählt dreifach.', big ? -18 : -22, { size: 27, color: '#d3d0cb' });
       buttons.push(['play', 0, big ? 64 : 60, 230, 'Spielen', start, true]);
-      row(big ? 'Wischen steuert, Tippen pausiert' : 'Pfeiltasten oder WASD, P für Pause', big ? 140 : 142, { size: big ? 25 : 21, color: C.dim });
+      row(device.touch ? 'Wischen steuert, Tippen pausiert' : 'Pfeiltasten oder WASD, P für Pause', big ? 140 : 142, { size: big ? 25 : 21, color: C.dim });
     } else if (mode === 'pause') {
       row('Pause', -74, { size: 84, weight: 780 });
       buttons.push(['go', -118, 44, 212, 'Weiter', resume, true], ['new', 118, 44, 212, 'Neu starten', start]);
-      if (!big) row('Leertaste: weiter', 122, { size: 21, color: C.dim });
+      if (!big && !device.touch) row('Leertaste: weiter', 122, { size: 21, color: C.dim });
     } else {
       row(s.won ? 'Alles gefressen' : record ? 'Neuer Rekord' : 'Vorbei', -136, { size: 34, weight: 650, color: record || s.won ? C.soft : '#d3d0cb' });
       row(String(s.score), -48, { size: 132, weight: 780 });
       buttons.push(['again', -118, 74, 212, 'Nochmal', start, true], ['list', 118, 74, 212, 'Spiele', exit]);
-      if (!big) row('Leertaste: nochmal', 152, { size: 21, color: C.dim });
+      if (!big && !device.touch) row('Leertaste: nochmal', 152, { size: 21, color: C.dim });
     }
     ctx.restore();
     const ready = mode !== 'over' || since > 0.75 || calm;
@@ -309,10 +309,15 @@ export function createSnakeGame({ onExit, onChange }) {
     id: 'snake',
     title: 'Snake',
     enter(compact) {
-      if (mode === 'pause' && big === compact) return; // angefangenes Spiel wartet
-      setGrid(compact);
+      big = compact;
+      if (mode === 'pause') return; // angefangenes Spiel wartet
       demo();
       setMode('ready');
+    },
+    // Fenster umgebaut oder Handy gedreht: nur die Schrift passt sich an, Spiel und Ergebnis bleiben
+    resize(compact) {
+      big = compact;
+      if (mode === 'ready') demo();
     },
     update, draw, pause,
     settle: () => panel.set(1),
@@ -353,6 +358,6 @@ export function createSnakeGame({ onExit, onChange }) {
     },
     tap: (x, y) => btn.tap(x, y),
     hover: (x, y) => btn.hover(x, y),
-    state: () => ({ mode, score: s?.score, eaten: s?.eaten, best: bestOf('snake'), length: s?.cells.length, head: s?.cells[0], dir: s && Object.keys(DIRS).find((k) => DIRS[k] === s.dir), food: s?.food, cols: grid?.cols, rows: grid?.rows, plan: s && mode === 'play' ? Object.keys(DIRS).find((k) => DIRS[k] === autopilot(s)) : null }),
+    state: () => ({ mode, score: s?.score, eaten: s?.eaten, best: bestOf('snake'), length: s?.cells.length, head: s?.cells[0], dir: s && Object.keys(DIRS).find((k) => DIRS[k] === s.dir), food: s?.food, cols: grid?.cols, rows: grid?.rows, plan: s && (mode === 'play' || mode === 'count') ? Object.keys(DIRS).find((k) => DIRS[k] === autopilot(s)) : null }),
   };
 }
