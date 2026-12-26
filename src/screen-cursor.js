@@ -1,24 +1,24 @@
 // Mauszeiger «im» Monitor: Solange die Maus über dem Bildschirm ist, wird der echte Zeiger
 // ausgeblendet und ein gezeichneter macOS-artiger Zeiger direkt auf der Bildschirmfläche gezeigt
 // (perspektivisch, mit dem Monitor). Pfeil im Normalfall, Hand über anklickbaren Stellen.
-// Die Form kommt aus cursor-art.js, damit der Zeiger im Monitor und der über der Seite gleich aussehen.
+// Die Form kommt aus cursor-art.js, gleich wie der Zeiger auf dem MacBook.
 import * as THREE from 'three';
 
 import { paintCursor } from './cursor-art.js';
 
-// gleiche Zeichnung wie der Zeiger über der Seite, hier gross als Textur
+// gleiche Zeichnung wie auf dem MacBook, hier gross als Textur
 const HOT = {};
 function sprite(kind) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
-  HOT[kind] = paintCursor(c.getContext('2d'), kind, 256);
+  HOT[kind] = paintCursor(c.getContext('2d'), kind, 256, 0.86);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
 }
-const arrowTex = sprite('arrow');
-const handTex = sprite('hand');
+const arrowTex = sprite('mac');
+const handTex = sprite('machand');
 
 export function createScreenCursor(screen, size = 0.034) {
   const { width, height } = screen.geometry.parameters;
@@ -30,12 +30,13 @@ export function createScreenCursor(screen, size = 0.034) {
   mesh.visible = false;
   mesh.raycast = () => {}; // nicht selbst getroffen werden
   screen.add(mesh);
-  let kind = 'arrow';
+  let kind = 'mac';
 
-  function show(uv, k = 'arrow') {
+  function show(uv, over = 'arrow') {
+    const k = over === 'hand' ? 'machand' : 'mac';
     if (k !== kind) {
       kind = k;
-      mat.map = k === 'hand' ? handTex : arrowTex;
+      mat.map = k === 'machand' ? handTex : arrowTex;
     }
     const [hx, hy] = HOT[kind];
     // Plane-Mitte so legen, dass der Hotspot genau auf dem Trefferpunkt liegt

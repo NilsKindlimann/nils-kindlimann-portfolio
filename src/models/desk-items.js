@@ -2,7 +2,7 @@
 // Jedes Modell kann userData.tick(dt, t, { focused, hovered }) für Animationen anbieten.
 import * as THREE from 'three';
 import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr, wrapText } from './util.js';
-import { SITES, VIDEOS, SKILLS, CV } from '../content.js';
+import { SITES, VIDEOS, TOOLS, PROFILE, CV } from '../content.js';
 
 const alu = () => std('#b9bcc2', { metalness: 0.55, roughness: 0.35 });
 
@@ -530,200 +530,124 @@ export function macbook() {
   lid.position.set(0, 0.013, -0.12);
   g.add(base, keys, pad, lid);
 
-  // Übersicht: verkleinerte Kopie des macOS aus src/fake-os.js (gleiche Fenster an gleicher
-  // Stelle), damit beim Einblenden des HTML in der Nahansicht nichts springt.
-  const CODE = [
-    ['// skills.js – womit ich arbeite', '#6b7280'],
-    ['const nils = {', '#e5e7eb'],
-    [`  role: '${CV.role}',`, '#7dd3fc'],
-    [`  based: '${CV.place}',`, '#7dd3fc'],
-    ["  study: 'BSc Multimedia Production, FHGR',", '#7dd3fc'],
-    ['  skills: {', '#e5e7eb'],
-    ...SKILLS.map((g) => [`    ${/^\w+$/.test(g.group) ? g.group : `'${g.group}'`}: [${g.items.map((i) => `'${i}'`).join(', ')}],`, '#fca5a5']),
-    ['  },', '#e5e7eb'],
-    ["  now: 'Dieses Portfolio in three.js bauen',", '#7dd3fc'],
-    ['};', '#e5e7eb'],
-    ['', '#e5e7eb'],
-    ['export default nils;', '#c4b5fd'],
-  ];
-  const total = CODE.reduce((n, l) => n + l[0].length, 0);
+  // Übersicht: verkleinerte Kopie des macOS aus src/fake-os.js (gleiches Bild, Fenster, Widget und Dock an
+  // gleicher Stelle), damit beim Einblenden des HTML in der Nahansicht nichts springt.
   const k = W / 1280; // Massstab gegenüber der HTML-Version
-  const pct = (r) => [(r[0] / 100) * 1280 * k, (r[1] / 100) * 838 * k, (r[2] / 100) * 1280 * k, (r[3] / 100) * 838 * k];
-  const ui = (px, weight = 400) => `${weight} ${px * k}px -apple-system, system-ui, sans-serif`;
-
-  function windowFrame(x, y, w, h, dark, title) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.35)';
-    ctx.shadowBlur = 30 * k;
-    ctx.shadowOffsetY = 14 * k;
-    rr(ctx, x, y, w, h, 11 * k);
-    ctx.fillStyle = dark ? '#1e1f24' : '#f6f7f8';
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    rr(ctx, x, y, w, h, 11 * k);
-    ctx.clip();
-    ctx.fillStyle = dark ? '#2a2c33' : '#e9ebed';
-    ctx.fillRect(x, y, w, 38 * k);
-    ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
-      ctx.fillStyle = c;
-      ctx.beginPath();
-      ctx.arc(x + (19 + i * 20) * k, y + 19 * k, 6 * k, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.fillStyle = dark ? '#d1d5db' : '#16181a';
-    ctx.font = ui(13, 600);
-    ctx.textAlign = 'center';
-    ctx.fillText(title, x + w / 2, y + 24 * k);
-    ctx.textAlign = 'left';
-    ctx.restore();
-  }
-
-  // statischer Teil (Hintergrund, Menüleiste, Lebenslauf, Dock) einmal vorzeichnen
-  const still = document.createElement('canvas');
-  still.width = W;
-  still.height = H;
-  {
+  const ui = (px, weight = 400) => `${weight} ${px}px -apple-system, system-ui, sans-serif`;
+  const pics = {};
+  function draw() {
     const c = ctx;
-    const g0 = c.createLinearGradient(0, 0, W * 0.6, H);
-    g0.addColorStop(0, '#e9a46c');
-    g0.addColorStop(0.55, '#c25a34');
-    g0.addColorStop(1, '#5a2c1c');
-    c.fillStyle = g0;
-    c.fillRect(0, 0, W, H);
-    const g1 = c.createRadialGradient(W * 0.78, H * 0.08, 0, W * 0.78, H * 0.08, W * 0.6);
-    g1.addColorStop(0, 'rgba(255,217,168,.9)');
-    g1.addColorStop(1, 'rgba(255,217,168,0)');
-    c.fillStyle = g1;
-    c.fillRect(0, 0, W, H);
+    const text = (t, x, y, px, weight, color, align = 'left') => {
+      c.font = ui(px, weight);
+      c.fillStyle = color;
+      c.textAlign = align;
+      c.fillText(t, x, y);
+    };
+    const box = (x, y, w, h, r, fill) => { rr(c, x, y, w, h, r); c.fillStyle = fill; c.fill(); };
+    c.save();
+    c.scale(k, k); // ab hier in den Massen der HTML-Version (1280 × 838)
+    const SH = H / k;
+    c.fillStyle = '#16243a';
+    c.fillRect(0, 0, 1280, SH);
+    if (pics.wall) { // wie «50% 60% / cover»
+      const f = Math.max(1280 / pics.wall.width, SH / pics.wall.height);
+      c.drawImage(pics.wall, (1280 - pics.wall.width * f) / 2, (SH - pics.wall.height * f) * 0.6, pics.wall.width * f, pics.wall.height * f);
+    }
     // Menüleiste
-    c.fillStyle = 'rgba(252,246,240,.7)';
-    c.fillRect(0, 0, W, 26 * k);
-    c.fillStyle = '#16181a';
-    c.font = ui(13, 600);
-    c.fillText('NK   Vorschau', 14 * k, 18 * k);
-    c.font = ui(13);
-    c.fillText('Ablage    Bearbeiten    Darstellung    Fenster    Hilfe', 128 * k, 18 * k);
-    // Schreibtisch-Icons rechts
+    c.fillStyle = 'rgba(252,246,240,.62)';
+    c.fillRect(0, 0, 1280, 26);
+    text('NK', 16, 18, 12, 700, '#16181a');
+    text('Vorschau', 52, 18, 13, 700, '#16181a');
+    text('Ablage      Darstellung      Gehe zu      Fenster      Hilfe', 134, 18, 13, 400, '#16181a');
+    // Dateien rechts
     ['Lebenslauf.pdf', 'skills.js', 'Projekte'].forEach((n, i) => {
-      const ix = W - 61 * k;
-      const iy = (44 + i * 90) * k;
-      c.fillStyle = i === 2 ? '#6cb8f5' : '#fff';
-      rr(c, ix - 20 * k, iy, 40 * k, 50 * k, 4 * k);
-      c.fill();
-      c.fillStyle = '#fff';
-      c.font = ui(11.5);
-      c.textAlign = 'center';
-      c.fillText(n, ix, iy + 68 * k);
-      c.textAlign = 'left';
+      const y = 48 + i * 97;
+      if (i === 2) box(1196, y + 8, 46, 36, 6, '#7fc2f7');
+      else box(1202, y + 4, 34, 44, 4, '#fff');
+      text(n, 1219, y + 70, 11.5, 400, '#fff', 'center');
     });
-    // Lebenslauf-Fenster (Vorschau)
-    const [x, y, w, h] = pct([3, 6, 47, 85]);
-    windowFrame(x, y, w, h, false, 'Lebenslauf.pdf');
-    c.fillStyle = '#8e9399';
-    c.fillRect(x, y + 62 * k, w, h - 62 * k);
-    const px = x + 26 * k;
-    const pw = w - 52 * k;
-    let py = y + 84 * k;
-    c.fillStyle = '#fffdf9';
-    c.fillRect(px, py, pw, h - 84 * k);
-    c.fillStyle = '#c25a34';
-    c.beginPath();
-    c.arc(px + 64 * k, py + 66 * k, 27 * k, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#fffdf9';
-    c.font = ui(19, 800);
-    c.textAlign = 'center';
-    c.fillText('NK', px + 64 * k, py + 73 * k);
-    c.textAlign = 'left';
-    c.fillStyle = '#1d1a17';
-    c.font = ui(25, 700);
-    c.fillText(CV.name, px + 108 * k, py + 64 * k);
-    c.fillStyle = '#6b635a';
-    c.font = ui(13);
-    c.fillText(`${CV.role} · ${CV.place}`, px + 108 * k, py + 86 * k);
-    c.fillStyle = '#c25a34';
-    c.fillRect(px + 38 * k, py + 108 * k, pw - 76 * k, 2 * k);
-    py += 136 * k;
-    c.fillStyle = '#3b352f';
-    c.font = ui(13);
-    wrapText(c, CV.about, px + 38 * k, py, pw - 76 * k, 18 * k);
-    py += 82 * k;
+    // Software-Widget
+    box(714, 48, 440, 352, 22, 'rgba(34,42,60,.72)');
+    text('Software', 734, 78, 15, 600, '#fff');
+    text('Alle anzeigen', 1134, 78, 12.5, 400, 'rgba(255,255,255,.72)', 'right');
+    TOOLS.forEach((t, i) => {
+      const x = 781 + (i % 4) * 102;
+      const y = 96 + Math.floor(i / 4) * 99;
+      box(x - 25, y, 50, 50, 11, t.bg);
+      if (t.mark) text(t.mark, x, y + 33, 22, 600, t.fg, 'center');
+      else { c.beginPath(); c.arc(x, y + 25, 12, 0, Math.PI * 2); c.fillStyle = { blender: '#ea7600', c4d: '#2f6bff', figma: '#a259ff', cursor: '#d9d7d0', claude: '#fff' }[t.id]; c.fill(); }
+      text(t.name, x, y + 70, 12, 400, '#fff', 'center');
+    });
+    // Lebenslauf (Vorschau)
+    const [wx, wy, ww, wh] = [32, SH * 0.055, 576, SH * 0.8];
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.4)';
+    c.shadowBlur = 36 * k;
+    c.shadowOffsetY = 16 * k;
+    box(wx, wy, ww, wh, 11, '#e9ebed');
+    c.restore();
+    c.save();
+    rr(c, wx, wy, ww, wh, 11);
+    c.clip();
+    c.fillStyle = '#dfe1e4';
+    c.fillRect(wx, wy + 38, ww, wh);
+    ['#ff5f57', '#febc2e', '#28c840'].forEach((f, i) => { c.beginPath(); c.arc(wx + 19 + i * 20, wy + 19, 6, 0, Math.PI * 2); c.fillStyle = f; c.fill(); });
+    text('Lebenslauf.pdf', wx + ww / 2, wy + 24, 13, 600, '#16181a', 'center');
+    const px = wx + 60;
+    const pw = ww - 120;
+    let y = wy + 58;
+    c.fillStyle = '#fff';
+    c.fillRect(wx + 20, y, ww - 40, wh);
+    y += 36;
+    if (pics.face) { c.save(); c.beginPath(); c.arc(px + 30, y + 30, 30, 0, Math.PI * 2); c.clip(); c.drawImage(pics.face, px, y, 60, 60); c.restore(); }
+    text(CV.name, px + 76, y + 30, 27, 700, '#1d1d1f');
+    text(`${CV.role} · ${CV.place}`, px + 76, y + 53, 14, 400, '#6e6e73');
+    y += 94;
+    c.font = ui(14.5);
+    c.fillStyle = '#1d1d1f';
+    wrapText(c, CV.about, px, y, pw, 22);
+    y += 82;
     const section = (t, rows) => {
-      c.fillStyle = '#c25a34';
-      c.font = ui(11, 700);
-      c.fillText(t.toUpperCase(), px + 38 * k, py);
-      py += 22 * k;
+      c.fillStyle = '#d2d2d7';
+      c.fillRect(px, y - 28, pw, 1);
+      text(t, px, y, 15, 600, '#1d1d1f');
+      y += 26;
       rows.forEach((r) => {
-        c.fillStyle = '#8a8178';
-        c.font = ui(12);
-        c.fillText(r.when || '', px + 38 * k, py);
-        c.fillStyle = '#1d1a17';
-        c.font = ui(13, 600);
-        c.fillText(r.what, px + 132 * k, py);
-        c.fillStyle = '#6b635a';
-        c.font = ui(13);
-        c.fillText(r.where, px + 132 * k, py + 17 * k);
-        py += 42 * k;
+        const x = r.when ? px + 116 : px;
+        if (r.when) text(r.when, px, y, 13, 400, '#6e6e73');
+        text(r.what, x, y, 13, 600, '#1d1d1f');
+        text(r.where, x, y + 19, 13, 400, r.url ? '#06c' : '#6e6e73');
+        y += 50;
       });
-      py += 8 * k;
+      y += 26;
     };
     section('Ausbildung', CV.education);
     section('Arbeit', CV.work);
+    c.restore();
     // Dock
-    const n = 6;
-    const dw = (n * 56 + (n - 1) * 7 + 18 + 7) * k;
-    const dx = (W - dw) / 2;
-    const dy = H - (8 + 70) * k;
-    c.fillStyle = 'rgba(250,244,238,.55)';
-    rr(c, dx, dy, dw, 70 * k, 18 * k);
-    c.fill();
-    ['#2b73c8', '#16181e', '#eceef0', '#1a1d22', '#1569d6', '#dde1e5'].forEach((col, i) => {
-      c.fillStyle = col;
-      rr(c, dx + (9 + i * 63 + (i === 5 ? 7 : 0)) * k, dy + 7 * k, 56 * k, 56 * k, 13 * k);
-      c.fill();
-    });
-    still.getContext('2d').drawImage(c.canvas, 0, 0);
-  }
-
-  function draw(chars) {
-    ctx.drawImage(still, 0, 0);
-    const [x, y, w, h] = pct([41, 10, 50, 60]);
-    windowFrame(x, y, w, h, true, 'skills.js — portfolio');
-    ctx.fillStyle = '#191a1f';
-    ctx.fillRect(x, y + 38 * k, 168 * k, h - 38 * k);
-    ctx.font = `${14 * k}px ui-monospace, Menlo, monospace`;
-    let left = chars;
-    const cx = x + 168 * k;
-    CODE.forEach(([line, color], i) => {
-      const ly = y + (38 + 34 + 12 + 16 + i * 23) * k;
-      ctx.fillStyle = '#4b5563';
-      ctx.textAlign = 'right';
-      ctx.fillText(String(i + 1), cx + 30 * k, ly);
-      ctx.textAlign = 'left';
-      if (left <= 0) return;
-      const part = line.slice(0, left);
-      ctx.fillStyle = color;
-      ctx.fillText(part, cx + 46 * k, ly);
-      if (left < line.length) {
-        ctx.fillStyle = '#e5e7eb';
-        ctx.fillRect(cx + 46 * k + ctx.measureText(part).width + 2 * k, ly - 14 * k, 8 * k, 17 * k);
-      }
-      left -= line.length;
-    });
+    const cols = ['#4a93df', '#1c1f27', '#eceef0', '#1f2329', '#45cc58', '#2dada0', '#dfe2e6'];
+    const dw = 18 + cols.length * 48 + 7 * 8 + 7;
+    const dx = (1280 - dw) / 2;
+    const dy = SH - 72;
+    box(dx, dy, dw, 66, 20, 'rgba(235,238,245,.42)');
+    cols.forEach((col, i) => box(dx + 9 + i * 56 + (i === 6 ? 15 : 0), dy + 7, 48, 48, 10.8, col));
+    c.restore();
+    c.textAlign = 'left';
     tex.needsUpdate = true;
   }
-  let lastChars = -1;
+  for (const [name, src] of [['wall', 'wall/zh-night.webp'], ['face', PROFILE.linkedin.avatar]]) {
+    const img = new Image();
+    img.onload = () => { pics[name] = img; draw(); };
+    img.src = import.meta.env.BASE_URL + src;
+  }
   let angle = 1.75;
   g.userData.tick = (dt, t, s) => {
     // Deckel klappt beim Hover/Fokus weiter auf
     angle = damp(angle, s.focused || s.hovered ? 1.3 : 1.68, 6, dt);
     lid.rotation.x = angle;
-    const chars = Math.min(total, Math.floor((t * 16) % (total + 80)));
-    if (chars !== lastChars) draw((lastChars = chars));
   };
   lid.rotation.x = angle;
-  draw(0);
+  draw();
   return g;
 }
 

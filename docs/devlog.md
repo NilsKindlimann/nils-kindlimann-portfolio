@@ -2,6 +2,15 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 26.12.2026 – MacBook: Hintergrundbild, Dock, Mac-Zeiger, Lebenslauf, Software-Widget
+- **Dock:** Beim Vergrössern überlappten sich die Icons, weil sie nur per `transform: scale` wuchsen. Jetzt werden sie wirklich breiter, die Nachbarn rücken zur Seite und das Dock wächst mit. Gerechnet wird mit den Plätzen in Ruhe, und das Dock verschiebt sich so, dass die Stelle unter dem Zeiger liegen bleibt; sonst springen die Icons unter der Maus. Kein Fenster liegt beim Öffnen mehr über dem Dock.
+- **Hintergrund:** Blick über Zürich bei Nacht (aus den Fensterbildern), über «Darstellung» wechselbar: Herbst, Frühling, warmer Verlauf.
+- **Zeiger wie am Mac:** schwarzer Pfeil auch auf Knöpfen und Titelleisten, Hand nur auf Links. Gilt auch für den Zeiger im Monitor.
+- **Lebenslauf neu gestaltet:** Foto, grosse Schrift, viel Weiss, Blau nur für Links. Beim Öffnen steht nur er da, `skills.js` liegt im Dock.
+- **Software-Widget:** 12 Programme, Klick öffnet die Liste. Stunden und Balken erscheinen erst, wenn in `TOOLS` (`src/content.js`) echte Schätzungen stehen.
+- **Übersicht:** Der gezeichnete Bildschirm zeigt dasselbe Bild, darum springt beim Heranfahren nichts.
+- KI-Einsatz: Umsetzung mit Claude Code, Richtung von Nils.
+
 ## 26.12.2026 – Quest und Audit-Fixes live, erfundene Angaben entfernt
 - **Live:** Quest «Wo ist Hope?» und die neun Audit-Fixes gemergt (#46) und ausgerollt; Favicon, 404 und API-Endpunkte auf nkstudios.ch geprüft.
 - **Nur noch belegbare Angaben:** Like-Zahlen der Reels und die GitHub-Beitragsgrafik waren per Formel erzeugt, das Herz ist jetzt ein reiner Schalter (mit `aria-pressed`). `gefunden-game` stand als «Public» da, ist aber nicht öffentlich. Kaffee-Zähler gestrichen.

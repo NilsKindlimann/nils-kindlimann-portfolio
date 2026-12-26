@@ -15,7 +15,7 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 | Gegenstand | Inhalt | Interaktion |
 |---|---|---|
 | Monitor | Arbeiten: eigene Websites und Videos | Browser mit Tabs; echte Websites laufen live im Monitor, Videos aus der Datenbank |
-| MacBook | Skills & Lebenslauf | macOS im Stil des iPhones: Menüs, Finder, Lebenslauf, `skills.js`, Terminal, Nachrichten; jedes Element führt irgendwohin ([Audit](docs/macos-audit.md)) |
+| MacBook | Skills & Lebenslauf | macOS im Stil des iPhones: Menüs, Finder, Lebenslauf, Software-Widget, `skills.js`, Terminal, Nachrichten; jedes Element führt irgendwohin ([Audit](docs/macos-audit.md)) |
 | iPhone | Kontakt & Socials | iOS in HTML: Sperrbildschirm, zwei Home-Seiten, Nachrichten (Kontakt-Chat mit Captcha), NK Reels, Kamera, Fotos mit den Skizzen |
 | Skizzenbücher | Galerie: drei echte Skizzenbücher (Scans) | blättern per Wischen/Ziehen, jeder Scan ist eine Doppelseite |
 | Visitenkarte | Über mich | mit Schwung drehen |
@@ -126,7 +126,7 @@ Skizze → Greybox mit Grundformen in three.js → Concept Art (Licht, Stimmung)
 
 ## Eigenleistung und KI-Einsatz
 - **Eigen:** Konzept, Skizze, Objekt-Mapping, Art Direction, Auswahl und Anordnung der Modelle in Blender, alle Inhalte (Websites, Videos, Skizzen, Texte, Fotos der eigenen Katze als Vorlage), Tests am Gerät, Entscheide.
-- **KI:** Code, Shader und Blender-Skripte entstanden mit Claude Code (Blender über MCP) nach meinen Vorgaben und Rückmeldungen; jeder Schritt ist im Devlog und in den PRs nachvollziehbar. Die Fensterbilder (Blick über die Zürcher Altstadt in Jahreszeit × Wetter × Tag/Nacht) sind mit Gemini aus einem Grundbild abgeleitet.
+- **KI:** Code, Shader und Blender-Skripte entstanden mit Claude Code (Blender über MCP) nach meinen Vorgaben und Rückmeldungen; jeder Schritt ist im Devlog und in den PRs nachvollziehbar. Die Fensterbilder und die Hintergrundbilder des MacBooks (Blick über die Zürcher Altstadt in Jahreszeit × Wetter × Tag/Nacht) sind mit Gemini aus einem Grundbild abgeleitet.
 - **Nicht eigen:** die 3D-Modelle (siehe unten), three.js und die npm-Pakete.
 
 ## Ressourcen

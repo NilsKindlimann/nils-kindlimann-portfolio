@@ -6,7 +6,7 @@ Regel: Jedes sichtbare Element ist klickbar oder öffnet ein Menü. Jedes Fenste
 
 ## Wege zurück
 - **Menüs:** gleicher Knopf, Klick irgendwo daneben (auch ausserhalb des Macs) oder Esc.
-- **Fenster:** rote Ampel. Kurze Einblendungen (Über diesen Mac, Übersicht, Papierkorb-Notiz) und «Wo ist?» schliessen auch mit Esc. Ohne offene Einblendung bringt Esc zurück zum Tisch (main.js).
+- **Fenster:** rote Ampel. Kurze Einblendungen (Über diesen Mac, Übersicht, Papierkorb-Notiz, Software) und «Wo ist?» schliessen auch mit Esc. Ohne offene Einblendung bringt Esc zurück zum Tisch (main.js).
 - **Ruhezustand:** Klick oder Esc weckt. **Neustart:** läuft 2 s und kehrt selbst zurück.
 - **Meldungen (Toast):** verschwinden nach 2.6 s oder per Klick.
 
@@ -31,6 +31,7 @@ Hover über die Leiste wechselt das offene Menü (wie am Mac).
 | Lebenslauf.pdf, skills.js, Projekte | öffnen Vorschau, Code, Finder › Projekte |
 | Dock: Finder, Code, Vorschau, Terminal, Nachrichten, Wo ist? | öffnen bzw. holen ihr Fenster nach vorne. Punkt = App hat ein offenes Fenster |
 | Dock: Papierkorb | Finder › Papierkorb |
+| Widget «Software» | Programm antippen → Fenster «Software» mit markierter Zeile · «Alle anzeigen» → ganze Liste. Schliesst mit der roten Ampel oder Esc |
 
 ## Fenster
 | Fenster | Elemente |

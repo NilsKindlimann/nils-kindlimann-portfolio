@@ -62,6 +62,23 @@ export const SKILLS = [
   { group: 'film', label: 'Film', items: ['Regie', 'Kurzfilm'] },
 ];
 
+// Software fürs Widget auf dem MacBook. hours = geschätzte Stunden (Zahl). Ohne Angabe zeigt das Widget nur die
+// Programme, sobald Zahlen da sind auch Stunden und Balken. Nur echte Schätzungen von Nils eintragen.
+export const TOOLS = [
+  { id: 'ps', name: 'Photoshop', kind: 'Bildbearbeitung', mark: 'Ps', bg: '#001e36', fg: '#31a8ff', hours: null },
+  { id: 'ai', name: 'Illustrator', kind: 'Vektoren, Logos', mark: 'Ai', bg: '#330000', fg: '#ff9a00', hours: null },
+  { id: 'id', name: 'InDesign', kind: 'Layout, Print', mark: 'Id', bg: '#49021f', fg: '#ff3366', hours: null },
+  { id: 'pr', name: 'Premiere Pro', kind: 'Videoschnitt', mark: 'Pr', bg: '#00005b', fg: '#9999ff', hours: null },
+  { id: 'ae', name: 'After Effects', kind: 'Motion Design', mark: 'Ae', bg: '#00005b', fg: '#cf96fd', hours: null },
+  { id: 'lr', name: 'Lightroom', kind: 'Fotografie', mark: 'Lr', bg: '#001e36', fg: '#31a8ff', hours: null },
+  { id: 'me', name: 'Media Encoder', kind: 'Export', mark: 'Me', bg: '#00005b', fg: '#9999ff', hours: null },
+  { id: 'blender', name: 'Blender', kind: '3D, Szene dieses Portfolios', bg: '#f3f4f6', hours: null },
+  { id: 'c4d', name: 'Cinema 4D', kind: '3D, Animation', bg: '#10182c', hours: null },
+  { id: 'figma', name: 'Figma', kind: 'UX/UI', bg: '#1e1e1e', hours: null },
+  { id: 'cursor', name: 'Cursor', kind: 'Code-Editor mit KI', bg: '#14120b', hours: null },
+  { id: 'claude', name: 'Claude', kind: 'KI, Code dieses Portfolios', bg: '#d97757', hours: null },
+];
+
 export const CV = {
   name: 'Nils Kindlimann',
   role: 'Media Engineer',
