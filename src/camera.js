@@ -38,7 +38,7 @@ export function closeup(obj) {
   const flat = !fb && FLAT.includes(id);
   const fov = mobile ? 52 : 42;
   const extent = Math.max(size.x, size.z * (flat ? 1 : 0.5), size.y);
-  const fill = fb?.fill ?? (flat ? (mobile ? 0.42 : 0.4) : (mobile ? 0.62 : 0.55));
+  const fill = fb?.fill ?? (id === 'card' ? (mobile ? 0.46 : 0.52) : flat ? (mobile ? 0.42 : 0.4) : (mobile ? 0.62 : 0.55));
   let dist = extent / fill / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
   if (fb) {
     // Angehobene Objekte: so weit weg, dass Höhe UND Breite in den freien Bildbereich passen
@@ -47,7 +47,7 @@ export function closeup(obj) {
     // wFill: Anteil der Bildbreite (Handy), z. B. 1 = Kante an Kante
     dist = Math.max(size.y / (mobile ? fb.hFill ?? 0.7 : fill) / tanH, size.x / ((mobile ? fb.wFill ?? 0.92 : 0.8) * aspect) / tanH);
   } else if (mobile) dist *= 1.25; // Hochformat: Breite ist der Engpass
-  dist = Math.max(dist, fb ? 0.16 : 0.28); // angehobene Objekte (Handy) dürfen näher, damit das iOS lesbar gross ist
+  dist = Math.max(dist, fb ? 0.16 : id === 'card' ? 0.24 : 0.28); // angehobene Objekte (Handy) dürfen näher, damit das iOS lesbar gross ist
 
   const target = center.clone();
   // normal: Kamera genau gerade vor die Fläche (z. B. MacBook-Bildschirm am Handy)

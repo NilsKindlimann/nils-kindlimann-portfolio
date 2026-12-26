@@ -62,10 +62,10 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     });
     return f.isEmpty() ? null : { cx: (f.min.x + f.max.x) / 2, cz: (f.min.z + f.max.z) / 2, hw: (f.max.x - f.min.x) / 2, hd: (f.max.z - f.min.z) / 2 };
   }
-  // Gegenstände auf dem Tisch: [Objekt, Weichheit, Deckkraft, Teil, das sich heben kann]
+  // Gegenstände auf dem Tisch: [Objekt, Weichheit, Deckkraft, Teil, das sich heben kann (0 = ganzer Körper, der auch rutscht: desk-life.js)]
   const DESK = [
-    ['monitor', 0.05, 0.7], ['keyboard', 0.022, 0.75], ['mouse', 0.02, 0.8], ['macbook', 0.03, 0.75],
-    ['phone', 0.02, 0.8, 'screen'], ['lamp', 0.035, 0.8], ['mug', 0.03, 0.85], ['notes', 0.018, 0.6],
+    ['monitor', 0.05, 0.7], ['keyboard', 0.022, 0.75], ['mouse', 0.02, 0.8, 0], ['macbook', 0.03, 0.75],
+    ['phone', 0.02, 0.8, 'screen'], ['lamp', 0.035, 0.8], ['mug', 0.03, 0.85, 0], ['notes', 0.018, 0.6],
     ['sketchbook', 0.03, 0.75], ['card', 0.01, 0.55, 'card'],
   ];
   const items = [];
@@ -73,14 +73,14 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     if (!objects[id]) continue;
     // Notizen: Block und Stiftebecher stehen getrennt
     const f = footprint(id);
-    if (f) items.push({ o: objects[id], f, soft, op, ref: part ? objects[id].getObjectByName(part) : null, rest: null, i: items.length });
+    if (f) items.push({ o: objects[id], f, soft, op, ref: part === 0 ? objects[id].children[0] : part ? objects[id].getObjectByName(part) : null, slides: part === 0, rest: null, i: items.length });
   }
   const cat = objects.cat?.children[0];
   const catI = items.length;
   const wallI = catI + 1;
   const M = new THREE.Matrix4();
   const R = new THREE.Matrix4();
-  const DESK_Y = 0.0009; // knapp über der Tischplatte (y = 0), unter der Karte (1.4 mm)
+  const DESK_Y = 0.0009; // knapp über der Tischplatte (y = 0), unter der Karte (1 mm)
 
   function placeDesk() {
     for (const it of items) {
@@ -88,12 +88,25 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
       const s = it.o.scale.x;
       if (!it.o.visible || s < 0.01) { contacts.set(it.i, M.identity(), 0, 0, 0.01, 0); it.off = true; continue; }
       it.off = false;
+      it.x = NaN; // slide() setzt neu
       M.copy(it.o.matrixWorld);
       v.set(it.f.cx, 0, it.f.cz).applyMatrix4(M);
       R.makeRotationY(it.o.rotation.y).setPosition(v.x, DESK_Y, v.z);
       contacts.set(it.i, R, it.f.hw * s, it.f.hd * s, it.soft, it.op);
-      if (it.ref) { it.ref.updateWorldMatrix(true, false); it.rest = it.ref.getWorldPosition(v).y; }
+      if (it.ref) { it.ref.updateWorldMatrix(true, false); it.rest = it.slides ? M.elements[13] : it.ref.getWorldPosition(v).y; }
     }
+  }
+  // Tasse und Maus rutschen auf dem Tisch: ihr Fleck geht mit
+  function slide(it) {
+    const e = it.ref.matrixWorld.elements;
+    const yaw = Math.atan2(e[8], e[10]);
+    if (Math.abs(e[12] - it.x) + Math.abs(e[14] - it.z) + Math.abs(yaw - it.yaw) < 1e-5) return;
+    Object.assign(it, { x: e[12], z: e[14], yaw });
+    const s = it.o.scale.x;
+    R.makeRotationY(yaw);
+    v.set(it.f.cx * s, 0, it.f.cz * s).applyMatrix4(R);
+    R.setPosition(e[12] + v.x, DESK_Y, e[14] + v.z);
+    contacts.set(it.i, R, it.f.hw * s, it.f.hd * s, it.soft, it.op);
   }
 
   // Wand und Boden: fest pro Layout
@@ -230,6 +243,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
 
     // hebt sich etwas (Handy, Karte), wird sein Schatten heller
     for (const it of items) if (it.ref && !it.off) {
+      if (it.slides) slide(it);
       const lift = Math.max(0, it.ref.matrixWorld.elements[13] - it.rest);
       contacts.fade(it.i, it.op / (1 + (lift * 55) ** 2));
     }

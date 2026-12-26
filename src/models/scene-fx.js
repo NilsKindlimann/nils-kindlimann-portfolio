@@ -13,22 +13,24 @@ const NOISE = /* glsl */ `
   float fbm(vec2 p) { return noise(p) * 0.6 + noise(p * 2.1 + 7.3) * 0.3 + noise(p * 4.3 + 1.7) * 0.1; }
 `;
 
-// ---------- Dampf: zwei gekreuzte Flächen mit aufsteigenden Schlieren ----------
+// ---------- Dampf über der Tasse ----------
+// Fläche zur Kamera gedreht, darin drei dünne Fäden, die sich eindrehen und oben verwehen.
+const STEAM = 0.4; // Deckkraft bei voller Tasse
 export function makeSteam(width = 0.1, height = 0.22) {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0.4 } },
+    uniforms: { uTime: { value: 0 }, uOpacity: { value: STEAM }, uWind: { value: 0 } },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
-      uniform float uTime;
+      uniform float uWind;
       void main() {
         vUv = uv;
-        // Fläche dreht sich immer zur Kamera (um die Hochachse), oben schwingt der Dampf seitlich aus
+        // Fläche dreht sich immer zur Kamera (um die Hochachse); Wind verschiebt sie nach oben hin immer stärker
         vec4 mv = modelViewMatrix * vec4(0.0, position.y, 0.0, 1.0);
         float sx = length(modelViewMatrix[0].xyz);
-        mv.x += (position.x + sin(uTime * 0.7 + uv.y * 5.0) * 0.012 * uv.y * uv.y) * sx;
+        mv.x += (position.x + uWind * uv.y * uv.y) * sx;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -55,15 +57,14 @@ export function makeSteam(width = 0.1, height = 0.22) {
       }`,
   });
   const g = new THREE.Group();
-  for (const r of [0]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-    m.position.y = height / 2;
-    m.rotation.y = r;
-    m.raycast = () => {};
-    m.userData.fx = true;
-    g.add(m);
-  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+  m.position.y = height / 2;
+  m.raycast = () => {};
+  m.userData.fx = true;
+  g.add(m);
   g.userData.tick = (t) => { mat.uniforms.uTime.value = t; };
+  /** Wind in Metern (Spitze) und Stärke 0…1 (desk-life.js) */
+  g.userData.wind = (x, k) => { mat.uniforms.uWind.value = x; mat.uniforms.uOpacity.value = STEAM * k; };
   return g;
 }
 
@@ -77,7 +78,7 @@ export function makeSteam(width = 0.1, height = 0.22) {
 
 // Bewegte Werte, von allen Fell-Schalen und den Schnurrhaaren geteilt (makeCatDynamics schreibt sie pro Bild).
 // Als feste Objekte ausserhalb von onBeforeCompile: so bleiben sie auch nach Neu-Kompilieren und Klonen verbunden.
-const CAT_U = {
+export const CAT_U = {
   uFurLag: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, // Kopf, Rumpf, Schwanz
   uFurTime: { value: 0 },
   uFurPet: { value: -1 },   // Streichel-Welle: 0 (Kopf) … 1 (Schwanz), −1 = aus
@@ -85,10 +86,16 @@ const CAT_U = {
   uWhiskLag2: { value: new THREE.Vector3() },
   uWhiskSweep: { value: 0 }, // + = nach vorn gestellt, − = angelegt
   uWhiskTime: { value: 0 },
+  // Leben (cat-life.js): Lider 0 offen … 1 zu, Blick (Anteil der Augenhöhe), Pupille (1 = normal), Atem (Ausdehnung)
+  uBlink: { value: 0 },
+  uGaze: { value: new THREE.Vector2() },
+  uPupil: { value: 1 },
+  uBreath: { value: 0 },
 };
 const FUR_COMMON = /* glsl */ `
   uniform vec3 uEyeC, uEyeA, uEyeB;
-  uniform vec2 uEyeSize;
+  uniform vec2 uEyeSize, uGaze;
+  uniform float uBlink, uPupil, uBreath;
   #define EYE_CENTER vec2(0.066, 0.318)
   #define EYE_RADIUS vec2(0.021, 0.021)
   float furHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -230,10 +237,14 @@ const FUR_COMMON = /* glsl */ `
     float R = uEyeSize.y;                                       // halbe Höhe der Lidöffnung
     // Lidöffnung: breite Mandelform, oben flacher, Winkel spitz
     vec2 n = q / uEyeSize;
-    float upper = 0.92 - 0.8 * n.x * n.x;
     float lower = -0.96 + 0.85 * n.x * n.x;
+    float upper = mix(0.92 - 0.8 * n.x * n.x, lower - 0.14, uBlink); // Oberlid senkt sich
     float open = smoothstep(0.0, 0.12, upper - n.y) * smoothstep(0.0, 0.12, n.y - lower);
     vec3 lid = vec3(0.06, 0.04, 0.04);                        // dunkler Lidrand («Kajal»)
+    // geschlossenes Lid: graues Fell, am unteren Rand bleibt die dunkle Linie
+    float fold = smoothstep(0.1, 0.34, n.y - lower) * (1.0 - smoothstep(0.62, 1.0, n.y + 0.8 * n.x * n.x));
+    lid = mix(lid, vec3(0.2, 0.195, 0.215) * (0.8 + 0.4 * furNoise(q * 900.0)), fold * smoothstep(0.35, 0.9, uBlink));
+    q -= vec2(uGaze.x * s, uGaze.y) * R;                      // Blick
     // runde Iris, oben und unten leicht von den Lidern angeschnitten
     float d = length(q) / (R * 1.12);
     float ang = atan(q.y, q.x);
@@ -243,7 +254,7 @@ const FUR_COMMON = /* glsl */ `
     iris = mix(iris, vec3(0.10, 0.08, 0.10), smoothstep(0.84, 1.0, d));       // dunkler Irisrand
     vec3 col = mix(iris, vec3(0.2, 0.2, 0.24), smoothstep(1.0, 1.1, d));      // Augenwinkel dunkel, kaum Augenweiss
     // Pupille
-    float pu = length(q) / (R * 0.46); // rund und gross, wie auf den Fotos
+    float pu = length(q) / (R * 0.46 * uPupil); // rund und gross, wie auf den Fotos
     col = mix(vec3(0.05, 0.028, 0.02), col, smoothstep(0.85, 1.1, pu));
     // Schatten unter dem Oberlid
     col *= mix(0.4, 1.0, smoothstep(0.0, 0.5, upper - n.y));
@@ -263,6 +274,7 @@ function furPatch(mat, { layer, len, density, key, eye }) {
     sh.uniforms.uLayer = { value: layer };
     sh.uniforms.uLen = { value: len };
     sh.uniforms.uDensity = { value: density };
+    for (const k of ['uBlink', 'uGaze', 'uPupil', 'uBreath']) sh.uniforms[k] = CAT_U[k];
     sh.uniforms.uFurLag = CAT_U.uFurLag;
     sh.uniforms.uFurTime = CAT_U.uFurTime;
     sh.uniforms.uFurPet = CAT_U.uFurPet;
@@ -278,7 +290,9 @@ function furPatch(mat, { layer, len, density, key, eye }) {
         // Büschel: lange Stellen sind ungleich lang, damit der Umriss zottig wird statt glatt
         float furTuft = mix(1.0, 0.8 + 0.4 * furNoise(position.zy * 16.0 + position.x * 11.0), smoothstep(0.5, 1.0, vFurL));
         float furReach = uLen * uLayer * vFurL * furTuft;
-        vec3 transformed = position + vBindN * furReach;
+        // Atem: Brustkorb und Flanken weiten sich
+        float furChest = smoothstep(-0.5, -0.15, position.z) * (1.0 - smoothstep(0.35, 0.6, position.z)) * smoothstep(-0.22, -0.02, position.y);
+        vec3 transformed = position + vBindN * (furReach + uBreath * furChest);
         // Streicheln: eine Welle läuft vom Kopf zum Schwanz, drückt das Fell flach und nach hinten
         if (uFurPet >= 0.0) {
           float zc = mix(0.72, -0.9, uFurPet);
