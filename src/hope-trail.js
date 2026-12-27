@@ -73,17 +73,24 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const b = books ? new THREE.Box3().setFromObject(books) : shelf;
     const len = Math.max(restSize.x, restSize.z) * SPOT_SCALE; // Hope liegt längs zum Brett
     if (isMobile()) {
-      // Handy: man sieht das Regal von der Stirnseite, die Seitenwand verdeckt die Bretter (und oben drauf ist ausserhalb
-      // des Kamerabilds) → Hope sitzt rechts auf dem Tisch vor dem Regal. Vorher lauert sie im Spalt hinter der Tischkante.
+      // Handy: das Regal steht zu weit rechts hinten → Hope sitzt rechts auf dem Tisch davor. Vorher lauert sie
+      // hinter der Tischkante auf der unteren Ablage ihres Kratzbaums (room-props.js).
       const p = V(shelf.min.x - 0.27, 0, 0.13);
       p.y = height(p.x, p.z);
-      return { p, yaw: -Math.PI / 2, den: V(shelf.min.x - 0.09, 0.05, 0.1), treat: V(p.x - 0.13, p.y + 0.001, p.z + 0.09) };
+      return { p, yaw: -Math.PI / 2, den: V(shelf.min.x + 0.005, 0.06, 0.1), treat: V(p.x - 0.13, p.y + 0.001, p.z + 0.09) };
     }
     // Desktop: Regal an der Rückwand, Hope liegt rechts neben den Büchern auf demselben Brett und schaut in den Raum
     const y = books ? b.min.y : Math.min(shelf.max.y - 0.4, 0.5);
     const p = V(b.max.x + 0.04 + len / 2, y, (b.min.z + b.max.z) / 2);
     // im Fach nebenan ist es stockdunkel: dort sitzt sie, bis etwas Gutes lockt
     return { p, yaw: -Math.PI / 2, den: V(p.x + 0.4, y + 0.13, p.z), treat: V(p.x - 0.09, y + 0.001, b.max.z + 0.005) };
+  }
+  // Handy: Höhe der Ablage unter dem Versteck. Fehlt der Kratzbaum, gerade so tief, dass nur der Kopf hervorschaut
+  function perch(d) {
+    const tree = scene.getObjectByName('room-cattree');
+    downRay.set(V(d.x, d.y, d.z), V(0, -1, 0));
+    const hit = tree?.visible && downRay.intersectObject(tree, true)[0];
+    return hit && d.y - hit.point.y < 0.22 ? hit.point.y : d.y - 0.155;
   }
   // ---------- Hope hinstellen: p = Standpunkt (Welt), yaw = Blickrichtung, k = Grösse (1 = auf der Matte) ----------
   const UP = V(0, 1, 0);
@@ -141,6 +148,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     board.visible = !shy && !isMobile();
     board.position.copy(h.p).add(v.set(0, -0.041, 0));
     den.place(h.den);
+    perchY = null;
     den.show(shy);
     if (shy) coverSpot(h.den, V(0.2, 0.18, 0.1));
     else {
@@ -243,7 +251,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     pose.yaw = h.yaw;
     const to = { p: h.p.toArray() };
     if (isMobile()) {
-      pose.p.copy(h.den).setY(h.p.y - 0.34);
+      pose.p.copy(h.den).setY(perch(h.den)); // springt von der Ablage auf den Tisch
       return travel([{ type: 'hop', to, apex: 0.13 }], { stand: true, done });
     }
     pose.p.copy(h.p).x = h.p.x + 0.36;
@@ -592,14 +600,16 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   }
 
   // Handy, Lampe an: sie lauert hinter der Tischkante. Dort steht die echte Katze, nur Kopf und Ohren schauen hervor
+  let perchY = null; // gilt, bis sich das Versteck ändert
   function peek() {
     if (!shy || !isMobile() || state !== 'hidden') return;
     const up = isDark() ? 0 : den.up;
     body.visible = up > 0.03;
     if (!body.visible) return;
     const d = den.group.position;
+    if (perchY === null) perchY = perch(d);
     const e = eye();
-    pose.p.set(d.x, d.y - 0.155 - (1 - up) * 0.16, d.z);
+    pose.p.set(d.x, perchY - (1 - up) * 0.2, d.z);
     pose.yaw = Math.atan2(e.x - d.x, e.z - d.z);
     pose.k = SPOT_SCALE;
     applyPose();

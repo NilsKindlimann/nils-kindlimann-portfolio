@@ -7,8 +7,8 @@ Fünf kurze Zwischenszenen erzählen die wichtigen Momente. Die Regeln der Quest
 | 0 → 1 | schaut sich drei Dinge an | kommt zum Tisch zurück | **1 «Wo ist Hope?»** Die Kamera gleitet zur leeren Matte, nur ein paar Haare liegen noch da. Schnitt aufs iPhone: Es vibriert, Mira schreibt. |
 | 1 → 2 | liest Miras Nachricht | macht die Lampe aus | **2 «Pfoten. Sie leuchten!»** Es wird dunkel. Pfote um Pfote leuchtet auf, die Kamera schwebt ihnen nach bis zu den Skizzenbüchern. |
 | 2 → 3 | blättert im Skizzenbuch | findet den Anhänger | keine. Der Anhänger rutscht aus dem Buch auf den Tisch. |
-| 3 → 4 | tippt die Nummer in «Wo ist?» | Ortung auf dem MacBook | **3 «Da ist doch jemand …»** Die Kamera fährt zum dunklen Regal. Zwei Augen gehen auf. Am Handy schaut Hope über die Tischkante. |
-| 4 (hervorgelockt) | gibt ein Leckerli | Hope traut sich | **4 «Ein Leckerli wirkt immer»** Das Leckerli fliegt herein. Hope läuft hinter der Regalwand hervor (Handy: springt auf den Tisch), setzt sich und miaut. |
+| 3 → 4 | tippt die Nummer in «Wo ist?» | Ortung auf dem MacBook | **3 «Da ist doch jemand …»** Die Kamera fährt zum dunklen Regal. Zwei Augen gehen auf. Am Handy lauert Hope auf ihrem Kratzbaum und schaut über die Tischkante. |
+| 4 (hervorgelockt) | gibt ein Leckerli | Hope traut sich | **4 «Ein Leckerli wirkt immer»** Das Leckerli fliegt herein. Hope läuft hinter der Regalwand hervor (Handy: springt vom Kratzbaum auf den Tisch), setzt sich und miaut. |
 | 4 → 5 | schickt Mira ein Foto | Mira antwortet | **5 «Ab nach Hause»** Hope springt über den Tisch auf ihre Matte, die Kamera folgt. Das Licht wird warm, sie schnurrt. Danach steht das Foto als Andenken an ihrem Fundort. |
 
 **Der nächste Schritt ist immer klar.** Nach den Szenen 1 bis 4 sagt ein kurzer Hinweis oben, was jetzt dran ist. Wer hängen bleibt, bekommt zuerst ein stilles Zeichen vom richtigen Gegenstand und nach 60, 120 und 180 Sekunden einen Tipp von Mira. Mira reagiert auch auf Funde (Stift, Haare auf der Tastatur, Dose) und auf das Leckerli.

@@ -111,7 +111,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
       const d = arr(den);
       hope.den.show(false, true);
       const [far, near] = portrait()
-        ? [add(d, [-0.72, 0.34, 0.62]), add(d, [-0.42, 0.13, 0.36])]
+        ? [add(d, [-0.72, 0.1, 0.62]), add(d, [-0.44, -0.015, 0.36])] // tief: die Tischkante verdeckt, wo sie auftaucht
         : [add(d, [-0.95, 0.05, 1.5]), add(d, [-0.1, 0.02, 0.72])];
       s.shot({ pos: far, target: add(d, portrait() ? [-0.2, 0, -0.1] : [-0.5, -0.15, 0]), fov: fov(44, 58) }, { pos: near, target: d, fov: fov(30, 40) }, 4.2);
       yield s.reduced ? 0.6 : 2.3;
