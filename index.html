@@ -7,17 +7,63 @@
     <meta name="description" content="Portfolio von Nils Kindlimann, Media Engineer: Webentwicklung, 3D und Gestaltung – als interaktiver Schreibtisch." />
     <meta name="theme-color" content="#1b1714" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      /* Ladebild = Bildschirmschoner des MacBooks. Steht hier im HTML, damit es sofort da ist, noch vor Stylesheet und Skript.
+         src/intro.js legt .loader-stage nahtlos auf den 3D-Bildschirm; Grösse und Farben gelten für beide. */
+      html { background: #1b1714; }
+      #loader {
+        position: fixed; inset: 0; z-index: 50; overflow: hidden; container-type: size;
+        color: #dfd6c9; background: #1b1714; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      #loader.done { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility .6s; }
+      /* So gross, dass der MacBook-Bildschirm (Seitenverhältnis 1.535) die Ansicht ganz füllt; am Handy schaut man auf seine Mitte */
+      .loader-stage {
+        --w: max(102vw, 156.6vh); --w: max(102cqw, 156.6cqh);
+        position: absolute; left: 50%; top: 50%; width: var(--w); height: calc(var(--w) / 1.535); translate: -50% -50%;
+        background: radial-gradient(circle farthest-side, #2e231b, #1b1714 72%);
+      }
+      .loader-breath { position: absolute; inset: 0; background: radial-gradient(circle farthest-side, rgba(224, 160, 74, .1), transparent 55%); animation: loader-breath 3.6s ease-in-out infinite alternate; transition: opacity .4s; }
+      .loader-logo { position: absolute; left: 39.5%; top: 50%; width: 21%; translate: 0 -50%; }
+      .loader-logo svg { display: block; width: 100%; overflow: visible; }
+      .nk-line { fill: none; stroke: #dfd6c9; stroke-width: .36; opacity: .5; }
+      .nk-line polygon { stroke-width: 4; } /* die Balken sind im SVG auf 9 % verkleinert */
+      .nk-line :is(polygon, path) { stroke-dasharray: 1.01; animation: loader-draw 1.5s cubic-bezier(.6, 0, .2, 1) backwards; }
+      /* Füllung folgt dem echten Fortschritt (--p von 0 bis 1), Kante schräg wie die Balken im Logo */
+      .loader-fill { position: absolute; inset: 0; transition: clip-path .5s cubic-bezier(.3, .6, .3, 1);
+        clip-path: polygon(-100% 0, calc(var(--p, 0) * 185% - 85%) 0, calc(var(--p, 0) * 185%) 100%, -100% 100%); }
+      .loader-fill .nk-mark { fill: #dfd6c9; }
+      .loader-fill .nk-word { fill: #dfd6c9; }
+      .loader-info { position: absolute; left: 0; right: 0; bottom: max(1.6rem, env(safe-area-inset-bottom)); padding: 0 1.5rem; text-align: center; font-size: .95rem; transition: opacity .35s; }
+      .loader-info p { margin: 0; }
+      .loader-role { color: #a89c8e; }
+      .loader-bar { margin-top: .7rem; color: #a89c8e; font-size: .8rem; font-variant-numeric: tabular-nums; }
+      .loader-info .loader-msg { margin-top: .8rem; font-size: .9rem; line-height: 1.5; }
+      .loader-msg a { color: #e0a04a; }
+      #loader.full .loader-info, #loader.full .loader-breath { opacity: 0; }
+      @keyframes loader-draw { from { stroke-dashoffset: 1.01; } }
+      @keyframes loader-breath { from { opacity: .2; } }
+      @media (prefers-reduced-motion: reduce) { .loader-breath, .nk-line :is(polygon, path) { animation: none; } .loader-fill { transition: none; } }
+    </style>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="scene" aria-hidden="true"></canvas>
 
-    <!-- Intro / Loader -->
+    <!-- Ladebild: Bildschirmschoner mit dem NK-Logo (Pfade aus der Visitenkarte), siehe src/loader.js und src/intro.js -->
     <div id="loader" role="status" aria-live="polite">
-      <div class="loader-inner">
-        <p class="loader-name">Nils Kindlimann</p>
-        <p class="loader-role">Media Engineer</p>
-        <div class="loader-bar" role="progressbar" aria-label="Szene lädt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loader-progress"></span></div>
+      <div class="loader-stage" aria-hidden="true">
+        <div class="loader-breath"></div>
+        <div class="loader-logo">
+          <svg class="nk-line" viewBox="74 44 110 93.7">
+            <g class="nk-mark"><g id="nk-mark" transform="translate(74 44) scale(0.09016393442622951)"><polygon pathLength="1" points="0,0 610,610 532.218,610 0,77.782"/><polygon pathLength="1" points="0,377 233,610 0,610"/><polygon pathLength="1" points="582.5,0 637.5,0 637.5,232.828 582.5,287.828"/><polygon pathLength="1" points="948.11,0 1025.892,0 582.5,443.392 582.5,365.61"/><polygon pathLength="1" points="856.837,246.837 1220,610 1142.218,610 817.946,285.728"/></g></g>
+            <g class="nk-word"><g id="nk-word"><path pathLength="1" d="M81.41 134.55C82.3 134.55 83.03 134.45 83.59 134.25C84.64 133.88 85.18 133.18 85.18 132.15C85.18 131.55 84.91 131.09 84.39 130.76C83.86 130.45 83.04 130.16 81.92 129.91L80 129.48C78.11 129.06 76.81 128.6 76.09 128.09C74.87 127.26 74.26 125.95 74.26 124.18C74.26 122.55 74.85 121.2 76.03 120.13C77.21 119.06 78.94 118.52 81.23 118.52C83.14 118.52 84.77 119.03 86.11 120.04C87.46 121.05 88.17 122.52 88.23 124.45L84.6 124.45C84.53 123.36 84.05 122.58 83.17 122.12C82.58 121.82 81.85 121.67 80.97 121.67C79.99 121.67 79.21 121.86 78.64 122.26C78.05 122.65 77.76 123.2 77.76 123.91C77.76 124.55 78.05 125.04 78.62 125.36C78.99 125.57 79.78 125.82 80.98 126.11L84.11 126.86C85.47 127.18 86.5 127.62 87.2 128.17C88.29 129.02 88.82 130.25 88.82 131.87C88.82 133.53 88.19 134.9 86.93 135.99C85.66 137.09 83.87 137.64 81.56 137.64C79.2 137.64 77.34 137.1 75.99 136.02C74.64 134.94 73.96 133.46 73.96 131.57L77.58 131.57C77.69 132.4 77.92 133.02 78.25 133.43C78.87 134.18 79.92 134.55 81.41 134.55"/><path pathLength="1" d="M104.79 119.05L104.79 122.26L99.37 122.26L99.37 137.17L95.56 137.17L95.56 122.26L90.12 122.26L90.12 119.05ZM104.79 119.05"/><path pathLength="1" d="M117.73 130.18L117.73 119.05L121.57 119.05L121.57 130.18C121.57 132.11 121.27 133.61 120.68 134.68C119.56 136.65 117.43 137.64 114.3 137.64C111.16 137.64 109.03 136.65 107.9 134.68C107.3 133.61 107.01 132.11 107.01 130.18L107.01 119.05L110.86 119.05L110.86 130.18C110.86 131.43 111 132.34 111.3 132.91C111.75 133.93 112.75 134.44 114.3 134.44C115.83 134.44 116.82 133.93 117.29 132.91C117.58 132.34 117.73 131.43 117.73 130.18"/><path pathLength="1" d="M135.81 123.67C135.23 122.69 134.08 122.2 132.36 122.2L128.86 122.2L128.86 134.02L132.36 134.02C134.14 134.02 135.39 133.14 136.09 131.38C136.48 130.41 136.67 129.26 136.67 127.93C136.67 126.08 136.38 124.66 135.81 123.67M133 137.17L125.19 137.17L125.19 119.05L133 119.05C134.12 119.07 135.05 119.2 135.8 119.44C137.07 119.86 138.09 120.63 138.88 121.74C139.52 122.64 139.95 123.62 140.17 124.66C140.4 125.71 140.52 126.71 140.52 127.67C140.52 130.07 140.04 132.12 139.07 133.79C137.75 136.04 135.73 137.17 133 137.17"/><path pathLength="1" d="M143.07 119.05L146.84 119.05L146.84 137.17L143.07 137.17ZM143.07 119.05"/><path pathLength="1" d="M161.96 132.8C162.83 131.7 163.27 130.13 163.27 128.08C163.27 126.05 162.83 124.48 161.95 123.37C161.07 122.26 159.88 121.7 158.38 121.7C156.88 121.7 155.68 122.26 154.79 123.36C153.9 124.47 153.45 126.04 153.45 128.08C153.45 130.13 153.9 131.7 154.79 132.8C155.68 133.91 156.88 134.46 158.38 134.46C159.88 134.46 161.07 133.91 161.96 132.8M158.38 137.67C155.79 137.67 153.81 136.97 152.44 135.56C150.61 133.83 149.69 131.34 149.69 128.08C149.69 124.77 150.61 122.27 152.44 120.61C153.81 119.2 155.79 118.5 158.38 118.5C160.97 118.5 162.95 119.2 164.32 120.61C166.14 122.27 167.06 124.77 167.06 128.08C167.06 131.34 166.14 133.83 164.32 135.56C162.95 136.97 160.97 137.67 158.38 137.67"/><path pathLength="1" d="M176.52 134.55C177.42 134.55 178.14 134.45 178.7 134.25C179.76 133.88 180.29 133.18 180.29 132.15C180.29 131.55 180.02 131.09 179.5 130.76C178.97 130.45 178.15 130.16 177.03 129.91L175.11 129.48C173.23 129.06 171.92 128.6 171.2 128.09C169.98 127.26 169.37 125.95 169.37 124.18C169.37 122.55 169.96 121.2 171.14 120.13C172.32 119.06 174.05 118.52 176.34 118.52C178.25 118.52 179.88 119.03 181.23 120.04C182.57 121.05 183.28 122.52 183.35 124.45L179.71 124.45C179.64 123.36 179.17 122.58 178.28 122.12C177.69 121.82 176.96 121.67 176.08 121.67C175.11 121.67 174.33 121.86 173.75 122.26C173.16 122.65 172.87 123.2 172.87 123.91C172.87 124.55 173.16 125.04 173.73 125.36C174.1 125.57 174.89 125.82 176.09 126.11L179.21 126.86C180.58 127.18 181.62 127.62 182.31 128.17C183.39 129.02 183.94 130.25 183.94 131.87C183.94 133.53 183.3 134.9 182.04 135.99C180.77 137.09 178.98 137.64 176.67 137.64C174.31 137.64 172.45 137.1 171.1 136.02C169.75 134.94 169.07 133.46 169.07 131.57L172.69 131.57C172.8 132.4 173.03 133.02 173.36 133.43C173.98 134.18 175.03 134.55 176.52 134.55"/></g></g>
+          </svg>
+          <div class="loader-fill"><svg viewBox="74 44 110 93.7"><use class="nk-mark" href="#nk-mark" /><use class="nk-word" href="#nk-word" /></svg></div>
+        </div>
+      </div>
+      <div class="loader-info">
+        <p class="loader-name">Nils Kindlimann <span class="loader-role">Media Engineer</span></p>
+        <div class="loader-bar" role="progressbar" aria-label="Szene lädt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loader-progress" aria-hidden="true">0 %</span></div>
         <p class="loader-msg" id="loader-msg" hidden></p>
         <noscript><p class="loader-msg">Dieses Portfolio braucht JavaScript. Kontakt: <a href="https://www.linkedin.com/in/nils-kindliman-8751021b9/">LinkedIn</a></p></noscript>
       </div>

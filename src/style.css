@@ -18,19 +18,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; } /* Wischen gehört der Szene, nicht dem Browser */
 
-/* Loader */
-#loader {
-  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-  background: var(--bg); transition: opacity .6s ease, visibility .6s;
-}
-#loader.done { opacity: 0; visibility: hidden; }
-.loader-name { font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 700; margin: 0; letter-spacing: -.02em; }
-.loader-role { margin: .2rem 0 1.2rem; color: var(--muted); }
-.loader-bar { width: 200px; height: 3px; background: #3a332e; border-radius: 3px; overflow: hidden; }
-.loader-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease-out; }
-.loader-inner { text-align: left; max-width: min(22rem, calc(100vw - 2.5rem)); }
-.loader-msg { margin: 1rem 0 0; color: var(--paper); font-size: .9rem; line-height: 1.5; }
-.loader-msg a { color: var(--accent); }
+/* Einstieg (src/intro.js): während des Kameraflugs keine Bedienelemente, danach blenden sie ein.
+   Das Ladebild selbst ist in index.html gestaltet. */
+.intro :is(.topbar, .objnav, .look-toggle, .tour-start, .swipe-home, .ghint, .toast) { visibility: hidden; }
+.intro-end :is(.topbar, .objnav, .look-toggle, .tour-start) { animation: intro-ui .7s ease-out backwards; }
+@keyframes intro-ui { from { opacity: 0; } }
 
 /* Topbar */
 .topbar {

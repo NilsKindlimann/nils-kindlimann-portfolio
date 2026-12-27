@@ -305,7 +305,6 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   function arrive() {
     purr(5.5);
     navigator.vibrate?.([30, 60, 30, 60, 30, 60, 30]);
-    say('prrrrr', 4.2);
     warmGoal = 1;
     setTimeout(() => { warmGoal = 0; }, 5200);
     photoIn = 4.5;

@@ -12,7 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 
-export function createDeskLife({ canvas, camera, objects, interactive, desk, lite, isFree, catHome }) {
+export function createDeskLife({ canvas, camera, objects, interactive, desk, lite, isFree, catHome, onTap }) {
   const calm = () => calmMotion.matches;
   const shown = (o) => o?.visible && o.scale.x > 0.01;
   const ray = new THREE.Raycaster();
@@ -229,7 +229,7 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
       obj, mesh, box: new THREE.Box3().setFromPoints(pointsIn(mesh, obj).pts),
       brush(hit, dir) { sx.v += dir.x * 24; sz.v += dir.z * 24; },
       click() {
-        if (t >= 0) return;
+        if (t >= 0) return false;
         if (sips >= LEVEL.length - 1) { sips = 0; level.goal = LEVEL[0]; puff.goal = 1; return; } // leer: nachgeschenkt
         if (calm()) { sips++; level.snap(LEVEL[sips]); stain(); return; }
         t = 0;
@@ -436,7 +436,7 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
     click(x, y) {
       const h = toyAt(x, y);
       if (!h || !isFree()) return false;
-      h.toy.click(h.p);
+      if (h.toy.click(h.p) !== false) onTap?.(h.toy.obj, h.p);
       return true;
     },
     update(dt, time) {

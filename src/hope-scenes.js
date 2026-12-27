@@ -45,7 +45,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
 
   // ---------- 1 «Weg!» ----------
   const gone = () => {
-    const say = once(() => { notice(); pop('badge', { at: objects.phone }); });
+    const say = once(notice); // die rote 1 am Handy folgt dem Stand der Quest (main.js)
     return {
       id: 1,
       caption: 'Wo ist Hope?',
@@ -167,7 +167,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
 
   // ---------- 5 «Heimkehr» ----------
   const home = () => {
-    const arrive = once(() => { hope.arrive(); pop('heart', { at: objects.cat }); });
+    const arrive = once(() => hope.arrive()); // Schnurren und Herz: main.js
     return {
       id: 5,
       caption: 'Ab nach Hause',

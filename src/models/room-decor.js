@@ -1,5 +1,5 @@
 // Deko aus Blender (public/models/room-decor.glb, erzeugt mit blender/decor-prep.py).
-// Sehr leicht: pro Gegenstand ein Gitter und eine kleine Farbtextur, zusammen ≈ 20 000 Dreiecke.
+// Sehr leicht: pro Gegenstand ein Gitter und eine kleine Farbtextur, zusammen ≈ 26 000 Dreiecke.
 // Möbel im Raum stehen fest in Weltkoordinaten (für Desktop und Handy gleich). Kleinteile auf dem Tisch
 // hängen an einem Objekt, das mit dem Layout wandert, oder sind nur im Desktop-Layout zu sehen.
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const base = import.meta.env.BASE_URL;
 
-const ROOM = ['decor-door', 'decor-sofa', 'decor-cabinet', 'decor-flower', 'decor-lamptable', 'decor-drafting', 'decor-carpet'];
+const ROOM = ['decor-door', 'decor-sofa', 'decor-cabinet', 'decor-flower', 'decor-lamptable', 'decor-drafting', 'decor-carpet', 'decor-bonsai'];
 const FOLLOW = { 'decor-books': 'shelf', 'decor-mat': 'cat' }; // wandert mit diesem Objekt
 // am Handy ist der Tisch schmaler. Den Stiftehalter bringt jetzt das Gästebuch mit (models/notes.js), auch am Handy.
 const DESKTOP_ONLY = ['decor-binder'];
@@ -46,6 +46,11 @@ export async function loadRoomDecor({ lite = false, onStatus = () => {}, onProgr
   const room = new THREE.Group();
   room.name = 'room-decor';
   for (const n of ROOM) { const o = take(n); if (o) room.add(o); }
+  // Dunkles Holz und Leder im Abendlicht aufhellen (Faktor auf die Farbtextur)
+  for (const [n, k] of Object.entries({ 'decor-door': 4.6, 'decor-sofa': 1.7, 'decor-cabinet': 1.9, 'decor-drafting': 1.8, 'decor-lamptable': 1.8 })) room.getObjectByName(n)?.traverse((x) => { if (x.isMesh) x.material.color.multiplyScalar(k); });
+  // Der Bonsai ist einzeln aufbereitet (blender/bonsai-prep.py) und steht im Ursprung: ab auf das Sideboard (room-props.js)
+  const bonsai = room.getObjectByName('decor-bonsai');
+  if (bonsai) { bonsai.position.set(0.97, -0.128, 2.38); bonsai.rotation.y = 2.7; bonsai.scale.setScalar(0.48); }
   const carpet = room.getObjectByName('decor-carpet');
   carpet?.traverse((x) => { if (x.isMesh) x.receiveShadow = true; });
   const desktopOnly = new THREE.Group();

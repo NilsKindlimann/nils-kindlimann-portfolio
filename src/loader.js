@@ -1,6 +1,7 @@
 // Ladeanzeige: echter Fortschritt aus den geladenen Bytes der 3D-Dateien.
 // Bleibt das Laden stehen oder bricht das Skript ab, erscheint ein Hinweis mit «Neu laden»
-// und einem Weg zu den Inhalten ohne 3D (?liste), statt eines Balkens, der nie fertig wird.
+// und einem Weg zu den Inhalten ohne 3D (?liste), statt eines Ladebilds, das nie fertig wird.
+// Der Fortschritt füllt das Logo (--p in index.html); den Übergang in die Szene macht src/intro.js.
 const box = document.querySelector('#loader');
 const bar = document.querySelector('#loader-progress');
 const msg = document.querySelector('#loader-msg');
@@ -17,7 +18,12 @@ function paint() {
   for (const p of parts.values()) { got += Math.min(p.got, p.total); total += p.total; }
   // Die letzten 10 % gehören dem Aufbau der Szene nach dem Download
   const pct = Math.round((total ? got / total : 0) * 90);
-  if (bar) bar.style.width = `${pct}%`;
+  show(pct);
+}
+
+function show(pct) {
+  box?.style.setProperty('--p', pct / 100);
+  if (bar) bar.textContent = `${pct} %`;
   bar?.parentElement.setAttribute('aria-valuenow', pct);
 }
 
@@ -55,12 +61,20 @@ export function settle(name) {
   arm();
 }
 
-export function loaderDone() {
-  if (finished) return;
+// Szene steht: Logo ganz füllen, Texte ausblenden. Erfüllt, sobald nur noch das ruhige Logo zu sehen ist.
+export function loaderFull() {
   finished = true;
   clearTimeout(watchdog);
-  if (bar) bar.style.width = '100%';
-  setTimeout(() => box?.classList.add('done'), 350);
+  if (msg) msg.hidden = true;
+  show(100);
+  box?.classList.add('full');
+  return new Promise((r) => { setTimeout(r, 600); }); // so lange dauern die Übergänge in index.html
+}
+
+export function loaderDone() {
+  finished = true;
+  clearTimeout(watchdog);
+  box?.classList.add('done');
 }
 
 // Ladeanzeige ohne Animation entfernen (Ansicht ohne 3D)

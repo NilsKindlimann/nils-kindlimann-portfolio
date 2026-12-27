@@ -1,5 +1,5 @@
-// Raum rundherum, damit man am Handy 360° schauen kann. Vorerst schlicht mit Platzhaltern;
-// was an die Wände kommt, wird später entschieden.
+// Hülle des Raums, damit man am Handy 360° schauen kann: Wände, Decke, Sockelleisten und einfache Platzhalter,
+// falls die Deko aus Blender nicht lädt. Die Einrichtung steht in room-decor.js (Blender) und room-props.js (gecodet).
 import * as THREE from 'three';
 import { plant } from './desk-items.js';
 import { wallMaterial, metricUV, skirting, DETAIL, WALL_TILE } from './surfaces.js';
@@ -49,13 +49,14 @@ export function createRoom() {
   g.add(side(-W), side(W), rear, ceiling,
     skirt(depth, -W + 0.008, (BACK - 0.9) / 2, Math.PI / 2), skirt(depth, W - 0.008, (BACK - 0.9) / 2, Math.PI / 2), skirt(W * 2, 0, BACK - 0.008, 0));
 
-  // Deckenleuchte: nur leuchtende Scheibe, kein zusätzliches Schattenlicht
-  const lampDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 32), mat('#fff3df', { emissive: '#ffe2b0', emissiveIntensity: 0.6 }));
+  // Deckenleuchte: Scheibe, die mit den anderen Lampen mitleuchtet (room-light.js). Kein echtes Licht
+  const lampDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 32), mat('#fff3df', { emissive: '#ffe2b0', emissiveIntensity: 0.12 }));
   lampDisc.position.set(0, CEIL - 0.03, 0.9);
-  // Weiches Licht für den hinteren Raumteil (ohne Schatten, kurze Reichweite: der Tisch bleibt wie er ist)
-  const back = new THREE.PointLight('#ffe2b0', 2.2, 3.2, 2);
-  back.position.set(0, 1.5, BACK - 0.7);
-  g.add(lampDisc, back);
+  // Einziges echtes Zusatzlicht: hellt Tisch und Hope von vorn auf. Helligkeit folgt der Tischlampe (room-detail.js)
+  const fill = new THREE.PointLight('#ffe2b0', 1.8, 3.2, 2);
+  fill.name = 'room-fill';
+  fill.position.set(0, 1.45, 1.75);
+  g.add(lampDisc, fill);
 
   // Tür hinter dem Betrachter
   const door = new THREE.Group();
