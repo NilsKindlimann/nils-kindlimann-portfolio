@@ -652,6 +652,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
 
   return {
     get state() { return state; },
+    get dark() { return isDark(); },
     /** nur die Augen sind zu sehen */
     get shy() { return state === 'hidden' && shy; },
     hide,

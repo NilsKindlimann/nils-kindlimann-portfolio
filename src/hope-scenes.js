@@ -298,6 +298,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, live
         if (next.back < BACK_AFTER && (next.back += dt) >= BACK_AFTER) tell(BACK[next.n]);
         return;
       }
+      if (ok && next.n === 2 && !hope.dark) { next = null; return; } // Lampe wieder an: ohne Dunkelheit keine Spur
       if (ok && (next.wait -= dt) <= 0) play(next.n, next.make);
     },
     preview(n) { trial = n; },

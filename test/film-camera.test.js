@@ -24,7 +24,7 @@ function stage(layout, { sway = () => 0, reduced = false } = {}) {
   let jobs = [];
   const later = (sec, fn) => { jobs.push({ at: time + sec, fn }); return sec; };
   const hope = {
-    pose: { p: V([0, 0, 0]) }, shy: true, state: 'hidden',
+    pose: { p: V([0, 0, 0]) }, shy: true, state: 'hidden', dark: true,
     places: () => Object.fromEntries(Object.entries(d.places).map(([k, p]) => [k, V(p)])),
     obstacles: () => ({ boxes: d.boxes }), center: () => V(hopeAt),
     paws: { prints: d.prints.map((p) => ({ p, trail: 0 })), lightTo() {} }, den: { show() {}, perk() {} }, look() {}, say() {}, slipped() {},
@@ -46,7 +46,7 @@ function stage(layout, { sway = () => 0, reduced = false } = {}) {
     camera: (v) => views.push(v), begin() {}, end() {}, fade() { views.push('fade'); }, state: () => state, notice() {}, light() {}, tell() {},
   });
   return {
-    films, quest, state, live, boxes: d.boxes, get views() { return views; },
+    hope, films, quest, state, live, boxes: d.boxes, get views() { return views; },
     tick(dt = 1 / 60) { time += dt; jobs = jobs.filter((j) => (j.at <= time ? (j.fn(), false) : true)); if (!films.moving) views.push(live()); films.tick(dt); },
   };
 }
@@ -174,5 +174,14 @@ test('Warteschlange: nie über einer Nahansicht, nur die neuste Szene, danach ni
   run(0.2);
   assert.equal(s.films.id, 3);
   run(12);
+  assert.deepEqual([s.films.moving, s.films.pending], [false, 0]);
+});
+
+test('Lampe vor der Szene wieder an: die Spur-Szene fällt weg, statt ins Leere zu fliegen', () => {
+  const s = stage('desktop');
+  s.quest.jump(1);
+  s.quest.emit('lamp', { on: false });
+  s.hope.dark = false;
+  for (let i = 0; i < 300; i++) s.tick();
   assert.deepEqual([s.films.moving, s.films.pending], [false, 0]);
 });
