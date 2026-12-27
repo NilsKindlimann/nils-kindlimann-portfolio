@@ -139,15 +139,16 @@ const UP = new THREE.Vector3(0, 1, 0);
 export function clearance(scene, p, far = 0.6) {
   const ray = new THREE.Raycaster();
   ray.far = far;
-  const real = (o) => {
-    if (o.userData.fx || o.userData.hitProxy || o.material?.visible === false || (o.material?.transparent && o.material.opacity < 0.1)) return false;
-    for (let x = o; x; x = x.parent) if (!x.visible || x.userData.fx) return false;
-    return true;
-  };
+  const solid = []; // nur sichtbare Körper: Sprites (Dampf, «z») brauchen beim Strahlen eine Kamera und sind keine Möbel
+  scene.traverseVisible((o) => {
+    if (!o.isMesh || o.userData.fx || o.userData.hitProxy || o.material?.visible === false || (o.material?.transparent && o.material.opacity < 0.1)) return;
+    for (let x = o.parent; x; x = x.parent) if (x.userData.fx) return;
+    solid.push(o);
+  });
   let min = far;
   const probe = (dir) => {
     ray.set(p, dir);
-    const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && real(h.object));
+    const [hit] = ray.intersectObjects(solid, false);
     if (hit) min = Math.min(min, hit.distance);
   };
   for (const tilt of [-0.6, 0, 0.5]) for (let i = 0; i < 12; i++) probe(new THREE.Vector3(Math.cos(tilt), Math.sin(tilt), 0).applyAxisAngle(UP, (i / 12) * Math.PI * 2));
