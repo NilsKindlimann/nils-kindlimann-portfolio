@@ -39,6 +39,7 @@ import { ShaderChunk } from 'three';
 
 export function softenShadows() {
   const tap = /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \)[\s\S]*?\) \* 0\.2;/;
+  if (!tap.test(ShaderChunk.shadowmap_pars_fragment)) console.warn('[schatten] three.js hat den Shader geändert, weiche Schatten bleiben beim Standard');
   ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment.replace(tap, `shadow = 0.0;
     for ( int i = 0; i < 12; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 12, phi ) * radius, shadowCoord.z ) );
     shadow /= 12.0;`);

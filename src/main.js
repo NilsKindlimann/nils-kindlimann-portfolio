@@ -1259,6 +1259,7 @@ const moonBeam = (() => {
   };
   return { grp, mat, dmat, tick, shaft };
 })();
+let warming = true;
 const look = createLook({ scene, renderer, quality, env, sun, lampLight, objects, beam: moonBeam, depthFx, grade, lite });
 
 const C = (h) => new THREE.Color(h);
@@ -1659,7 +1660,7 @@ renderer.setAnimationLoop(() => {
   pop.hold('zzz', hope.state === 'home' && objects.cat.userData.mood?.() === 'sleep', { at: catHead, up: 0.07 });
   pop.hold('badge', (!films.active || films.id === 1) && running(quest.stage) && !vanish.pending && focused !== objects.phone && fakeIos.questUnread(), { at: objects.phone, offset: PHONE_CORNER });
   pop.update(dt);
-  look.update(dt, { focused: !!focused, flying: rig.busy || films.active, opening: opening.close, busy: rig.busy || films.active || opening.active });
+  look.update(dt, { focused: !!focused, flying: rig.busy || films.active, opening: opening.close, intro: opening.active, busy: rig.busy || films.active || opening.active || warming });
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
 });
@@ -1690,7 +1691,10 @@ opening.run();
 quest.restore();
 
 window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, films, hopeInShot, snapCamera, opening, pop, quality, env, depthFx };
-opening.done.then(() => warmUp({ renderer, scene, camera, target: composer?.readBuffer })).then(() => env.useScene(scene, sceneFx()));
+// Bilder während des Vorbereitens zählen nicht für die Qualitätsstufe. __portfolio.warm(objekt) bereitet später Erzeugtes vor.
+const warm = (root) => warmUp({ renderer, scene, camera, root, lite, target: composer?.readBuffer });
+window.__portfolio.warm = warm;
+opening.done.then(() => warm()).then(() => { warming = false; env.useScene(scene, sceneFx()); });
 // ?cut=1…5: Zwischenszene ansehen (sobald Ladebildschirm und Startfahrt vorbei sind)
 const cut = Number(query.get('cut'));
 if (cut) films.preview(cut);

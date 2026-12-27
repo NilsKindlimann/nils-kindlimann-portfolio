@@ -34,6 +34,7 @@ export function createLook({ scene, renderer, quality, env, sun, lampLight, obje
     if (lampLight.castShadow) lampLight.shadow.radius = q.on('soft') ? 9 : 4;
     care.redraw();
     if (depthFx) depthFx.enabled = q.on('ao') || q.on('beam');
+    if (depthFx && !depthFx.enabled) grade.uniforms.tZ.value = null; // sonst hält die Farbstimmung einen Tiefenpuffer in alter Grösse fest
     beam.shaft.visible = !(depthFx && q.on('beam')); // sonst käme das Licht im Dunst doppelt
     blurOk = q.on('blur') && !!depthFx && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (q.tier !== 'high' && !lite) renderer.setPixelRatio(Math.min(devicePixelRatio, q.tier === 'low' ? 1 : 1.5));
@@ -47,9 +48,9 @@ export function createLook({ scene, renderer, quality, env, sun, lampLight, obje
       const day2 = state.day ** 1.6; // Dämmerung bleibt stimmungsvoll
       AMBIENT.uAmbFill.value.copy(FILL_NIGHT).multiplyScalar(0.13 * state.lamp).add(tint.copy(FILL_DARK).multiplyScalar(0.5 * (1 - state.lamp) * (1 - state.day))).add(tint.copy(FILL_DAY).multiplyScalar(1.25 * day2 + 0.15 * state.dusk));
       AMBIENT.uAmbGain.value = 1.4 + day2;
-      scene.environmentIntensity = 1 + day2 * 1.5 + (lite ? 9 : 1.5) * (1 - state.lamp) * (1 - state.day); // Material ohne eigenen Zusatz (Fell, Karte)
+      scene.environmentIntensity = 1 + day2 * 1.5 + (lite ? 3 : 1.5) * (1 - state.lamp) * (1 - state.day); // Material ohne eigenen Zusatz (Fell, Karte)
     },
-    update(dt, { focused, flying, opening, busy }) {
+    update(dt, { focused, flying, opening, intro, busy }) {
       scene.updateMatrixWorld();
       care.update(dt);
       quality.frame(busy);
@@ -69,7 +70,7 @@ export function createLook({ scene, renderer, quality, env, sun, lampLight, obje
       g.uAoK.value = deep && quality.on('ao') ? 0.85 * g.uAmount.value : 0;
       g.uLampHaze.value.copy(lampLight.color).multiplyScalar(haze * lampLight.intensity * 0.0045);
       g.uBeamHaze.value.copy(beam.mat.color).multiplyScalar(haze * beam.mat.opacity * 9 * (beam.grp.visible ? 1 : 0));
-      grade.update(dt, focused || opening, { blur: blurOk && flying && !opening ? 1 : 0 });
+      grade.update(dt, focused || opening, { blur: blurOk && deep && flying && !intro ? 1 : 0 });
       if (!deep) return;
       const f = depthFx.material.uniforms;
       f.uAo.value = g.uAoK.value;

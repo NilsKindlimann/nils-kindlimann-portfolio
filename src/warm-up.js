@@ -4,12 +4,12 @@ import { Color } from 'three';
 
 const frame = () => new Promise((r) => requestAnimationFrame(r));
 
-/** target = Ziel, in das die Szene sonst gezeichnet wird (Desktop: Puffer des composer). Davon hängt der Shader ab. */
-export async function warmUp({ renderer, scene, camera, target = null }) {
+/** root = nur dieses Objekt (sonst die ganze Szene) · target = Ziel, in das die Szene sonst gezeichnet wird (Desktop: Puffer des composer). Davon hängt der Shader ab. */
+export async function warmUp({ renderer, scene, camera, target = null, root: only = null, lite = false }) {
   const roots = [];
   const find = (o) => { if (!o.visible) roots.push(o); else o.children.forEach(find); };
-  find(scene);
-  roots.push(...scene.children); // Sichtbares ausserhalb des Bildes (hinter dem Stuhl) wurde auch noch nie gezeichnet
+  if (only) roots.push(only); else find(scene);
+  if (!only) roots.push(...scene.children); // Sichtbares ausserhalb des Bildes (hinter dem Stuhl) wurde auch noch nie gezeichnet
   const textures = new Set();
   // Pfoten bekommen ihre Farbe je Abdruck erst beim ersten Zeigen und bräuchten dann einen anderen Shader
   scene.traverse((o) => { if (o.name === 'hope-paws' && !o.instanceColor) o.setColorAt(0, new Color(0)); });
@@ -18,7 +18,8 @@ export async function warmUp({ renderer, scene, camera, target = null }) {
     renderer.setRenderTarget(target);
     const ready = renderer.compileAsync(root, camera, scene).catch(() => {});
     renderer.setRenderTarget(was);
-    root.traverse((o) => {
+    if (lite && !root.visible) { await ready; await frame(); continue; } // Handy: Speicher erst belegen, wenn es wirklich erscheint
+    (lite ? root.traverseVisible : root.traverse).call(root, (o) => {
       for (const m of [o.material].flat()) for (const k in m) if (m[k]?.isTexture && !m[k].isRenderTargetTexture && !m[k].isVideoTexture && m[k].image && m[k].version) textures.add(m[k]);
     });
     await ready;

@@ -9,8 +9,8 @@ import * as THREE from 'three';
 const SIZE = 256; // kleinste Grösse, die PMREMGenerator macht
 const FROM = new THREE.Vector3(0, 0.42, 0.4); // über der Tischmitte
 
-const cube = (mips) => {
-  const rt = new THREE.WebGLCubeRenderTarget(SIZE, { minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: false, type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: !mips });
+const cube = (mips, size = SIZE) => {
+  const rt = new THREE.WebGLCubeRenderTarget(size, { minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, generateMipmaps: false, type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: !mips });
   if (mips) { // Aufbau wie bei PMREMGenerator: Rauheit in den Mipmaps, kleinste 8 × 8
     for (let s = SIZE; s >= 8; s >>= 1) rt.texture.mipmaps.push({ width: s, height: s });
     rt.texture.isPMREMTexture = true;
@@ -19,6 +19,7 @@ const cube = (mips) => {
 };
 
 // ---------- Modell des Raums ----------
+const NIGHT = new THREE.Color('#8fa0cc').multiplyScalar(0.06);
 function model() {
   const scene = new THREE.Scene();
   const parts = {};
@@ -39,8 +40,9 @@ function model() {
   box('desk', [1.7, 0.02, 0.85], [0, -0.02, 0]);
   return { scene, set(s) {
     const c = (k, hex, v) => parts[k].set(hex).multiplyScalar(v);
-    const amb = 0.02 + 0.32 * s.day + 0.16 * s.lamp;
-    c('room', '#dcc3a6', amb); c('ceil', '#efe3d2', amb * 0.9); c('floor', '#6e4b35', amb * 0.6); c('desk', '#1a1413', amb);
+    const dark = (1 - s.lamp) * (1 - s.day); // nur Bildschirme und Mond: kühl statt beige
+    const amb = 0.02 + 0.32 * s.day + 0.16 * s.lamp + 0.04 * dark;
+    c('room', '#dcc3a6', amb); parts.room.lerp(NIGHT, dark); c('ceil', '#efe3d2', amb * 0.9); c('floor', '#6e4b35', amb * 0.6); c('desk', '#1a1413', amb);
     c('shelf', '#3a1f16', amb); c('glow', '#ffb866', 1.6 * s.lamp + amb); c('lamp', '#ffc27a', 14 * s.lamp);
     c('window', s.dusk > 0.3 ? '#ffb27a' : '#cfe0f5', 0.12 + 2.4 * s.day * (0.3 + 0.7 * s.curtain) + 0.8 * s.dusk); c('monitor', '#9fb4d8', 0.35);
   } };
@@ -52,7 +54,7 @@ export function createEnvironment({ renderer, lite }) {
   const live = cube(true);
   const next = lite ? null : cube(true);
   const prev = lite ? null : cube(true);
-  const shot = cube(false);
+  const shot = cube(false, lite ? 64 : SIZE); // das Modell des Raums hat keine feinen Einzelheiten
   const cams = new THREE.CubeCamera(0.02, 30, shot);
   const uEnvK = { value: 1 }; // dämpft die Spiegelung, bis die neue Aufnahme da ist
   const proxy = model();
