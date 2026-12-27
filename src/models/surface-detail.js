@@ -127,7 +127,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
   return patchShader(mat, `detail-${flags}`, (sh) => {
     Object.assign(sh.uniforms, u, shared, AMBIENT, thin ? THROUGH : null);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', `varying vec3 vDetP; varying vec3 vDetN;${thin ? ' varying vec3 vDetW; varying vec3 vDetWN;' : ''}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vDetP; varying vec3 vDetN;${leather ? ' varying vec2 vDetL;' : ''}${thin ? ' varying vec3 vDetW; varying vec3 vDetWN;' : ''}\nvoid main() {`)
       .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
         {
           mat4 dm = modelMatrix;
@@ -136,6 +136,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
           #endif
           vec3 ds = vec3(length(dm[0].xyz), length(dm[1].xyz), length(dm[2].xyz));
           vDetP = position * ds; // Meter
+          ${leather ? 'vDetL = position.xz;' : ''}
           vDetN = normal / max(ds, vec3(1e-5));
           #ifdef USE_INSTANCING
             vDetP += instanceMatrix[3].xyz; // jede Kopie bekommt eine andere Stelle
@@ -144,7 +145,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
         }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', /* glsl */ `
-        varying vec3 vDetP; varying vec3 vDetN;
+        varying vec3 vDetP; varying vec3 vDetN;${leather ? ' varying vec2 vDetL;' : ''}
         uniform highp sampler2DArray tDetail;
         uniform float uDetailK, uAmbGain, uEnvK; uniform vec3 uAmbFill; uniform vec4 uDet, uDet2;
         uniform mat3 normalMatrix;
@@ -166,8 +167,8 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
         void main() {`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         ${leather ? `{
-          // Einlage der Tischplatte: Rechteck in Metern um die Mitte des Tisches
-          bool hide = abs(vDetP.x) < 0.93 && abs(vDetP.z) < 0.412 && normalize(vDetN).y > 0.8;
+          // Einlage der Tischplatte: Rechteck in Koordinaten des Modells (Handy und Desktop strecken den Tisch verschieden)
+          bool hide = abs(vDetL.x) < 0.87 && abs(vDetL.y) < 0.335 && normalize(vDetN).y > 0.8;
           detailAt(hide ? ${LAYERS.indexOf('leather')}.0 : uDet.x, hide ? ${(1 / TILE.leather).toFixed(3)} : uDet.y, diffuseColor);
           if (hide) { // abgegriffene und stumpfere Stellen, viel grösser als die Narben
             vec4 worn = texture(tDetail, vec3(vDetP.xz * 1.3, ${LAYERS.indexOf('plaster')}.0)) - 0.5;
