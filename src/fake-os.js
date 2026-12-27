@@ -1192,7 +1192,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   findInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findForm.requestSubmit(); } });
   function ping() {
     onPing?.();
-    findStatus.textContent = hopeHome() ? 'Hope miaut auf ihrer Matte … 🐾' : 'Hope miaut im Regal …';
+    findStatus.textContent = hopeHome() ? 'Hope miaut auf ihrer Matte … 🐾' : 'Hope miaut beim Regal …';
   }
 
   // Quest: Pfote in der Menüleiste zeigt den Stand (Punkt, solange Hope verschwunden ist)
@@ -1201,7 +1201,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     'Hope ist verschwunden! Mira hat dir geschrieben.',
     'Leuchtende Pfoten … wohin führen sie?',
     'Ein Anhänger mit Tracker-Nummer.',
-    'Hope sitzt im Regal. Beweisfoto an Mira?',
+    'Hope sitzt beim Regal. Beweisfoto an Mira?',
     'Hope ist gefunden 🧡',
   ];
   const paw = $('.fos-paw');

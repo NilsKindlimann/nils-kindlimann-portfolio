@@ -30,7 +30,7 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 2. **Licht aus:** Hope hat in Katzenminze gewühlt. Bei ausgeschalteter Lampe leuchten ihre Pfotenabdrücke über den Tisch bis zu den Skizzenbüchern.
 3. **Skizzenbuch:** Im obersten Buch ist sie über eine Doppelseite gelaufen und hat ihren Halsband-Anhänger verloren, mit Tracker-Nummer.
 4. **«Wo ist?» im MacBook:** Die Nummer ortet sie beim Bücherregal (Raumplan), «Ton abspielen» lässt sie miauen; ein «Miau!» zeigt an, in welcher Richtung sie ist.
-5. **Leckerli und Beweisfoto:** Im dunklen Regal glänzen zwei Augen. Ein Leckerli aus der Dose auf der Matte lockt Hope hervor. Mit der Kamera-App des iPhones (Sucher schwenken) Hope fotografieren und Mira schicken. Hope springt zurück auf ihre Matte, und man erfährt, als wievielte Person man sie gefunden hat (Zähler im Backend).
+5. **Leckerli und Beweisfoto:** Im dunklen Regal (am Handy im Katzenbaum davor) glänzen zwei Augen. Ein Leckerli aus der Dose auf der Matte lockt Hope hervor. Mit der Kamera-App des iPhones (Sucher schwenken) Hope fotografieren und Mira schicken. Hope springt zurück auf ihre Matte, und man erfährt, als wievielte Person man sie gefunden hat (Zähler im Backend).
 
 **Fünf Zwischenszenen** ([`src/hope-scenes.js`](src/hope-scenes.js), Fahrplan: [`docs/quest-roadmap.md`](docs/quest-roadmap.md)) erzählen die wichtigen Momente wie im Film: leere Matte, Pfotenspur, zwei Augen im Regal, Hope kommt hervor, Heimkehr. Jede dauert höchstens 6 Sekunden und lässt sich überspringen, ohne dass etwas verloren geht. Hopes Weg berechnet der Code zur Laufzeit um alles herum, was auf dem Tisch steht.
 
@@ -153,7 +153,7 @@ Während der Entwicklung haben Freunde, Mitstudierende und auch Eltern die Seite
 | Alles, was man sieht, soll auch anklickbar sein | Jedes Element in iPhone und MacBook führt irgendwohin; Attrappen wurden entfernt ([Audit](docs/macos-audit.md)) |
 
 ## Learnings
-- **Performance ist am Handy die eigentliche Design-Aufgabe.** Die Blender-Szene hatte entpackt ≈ 700 MB Texturen; iOS Safari brach das Laden still ab. Lösung: eigene Handy-Szene (`desk-scene-mobile.glb`), einfarbige Texturen als Materialfarbe, kleinere Selbstverschattung, Grafikspeicher ≈ 146 → 89 MB. Messen (`?debug`) statt schätzen.
+- **Performance ist am Handy die eigentliche Design-Aufgabe.** Die Blender-Szene hatte entpackt ≈ 700 MB Texturen; iOS Safari brach das Laden still ab. Lösung: eigene Handy-Szene (`desk-scene-mobile.glb`), einfarbige Texturen als Materialfarbe, kleinere Selbstverschattung, Grafikspeicher ≈ 146 → 89 MB (Stand vor der letzten Runde; seither lädt die Handy-Szene nochmals weniger Texturen). Messen (`?debug`) statt schätzen.
 - **Zeichenreihenfolge schlägt Polygonzahl.** Das Katzenfell kostete Bildrate nicht wegen der Eckpunkte, sondern weil jede Schicht voll beleuchtet wurde. Aussen zuerst zeichnen → verdeckte Pixel fallen durch den Tiefentest.
 - **Echtes HTML in 3D:** Bildschirme sind eine Canvas-Textur; in der Nahansicht liegt echtes HTML per CSS-`matrix3d` exakt auf denselben vier Ecken. Dafür müssen die Bildflächen auf den Millimeter stimmen.
 - **Touch braucht andere Regeln als die Maus:** Trefferflächen nur um sichtbare Teile, Toleranzring für Finger, `touch-action: none`, damit Safari Wischen nicht als Scrollen nimmt; die Erlaubnis für den Bewegungssensor darf nur nach einem Antippen kommen.
