@@ -16,7 +16,7 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 |---|---|---|
 | Monitor | Arbeiten: eigene Websites und Videos | Browser mit Tabs; Add Motion läuft live im Monitor, ANK Studios als Bild (die Seite verbietet das Einbetten), Videos aus der Datenbank; Tab «Arcade» mit zwei eigenen Spielen (Snake, Easy Ease) |
 | MacBook | Skills & Lebenslauf | macOS im Stil des iPhones: Menüs, Finder, Lebenslauf, Software-Widget, `skills.js`, Terminal, Suche, Nachrichten, heller und dunkler Modus; jedes Element führt irgendwohin ([Audit](docs/macos-audit.md)) |
-| iPhone | Kontakt & Socials | iOS in HTML: Sperrbildschirm, zwei Home-Seiten, Nachrichten (Kontakt-Chat mit Captcha), NK Reels (sechs Videos, Doppeltipp = Like), Kamera, Fotos mit den Skizzen |
+| iPhone | Kontakt & Socials | iOS in HTML: Sperrbildschirm, zwei Home-Seiten, Nachrichten (Kontakt-Chat, Spam-Schutz als kurze Runde Snake), NK Reels (sechs Videos, Doppeltipp = Like), Kamera, Fotos mit den Skizzen |
 | Skizzenbücher | Galerie: drei echte Skizzenbücher (Scans) | blättern per Wischen/Ziehen, jeder Scan ist eine Doppelseite |
 | Visitenkarte | Über mich (QR-Code zur Website) | mit Schwung drehen |
 | Fenster | Live-Wetter Zürich | Ausblick nach Jahreszeit, Wetter und Tageszeit; Vorhang ziehen |
@@ -57,7 +57,7 @@ Keine Sackgassen: Wer Hope früh entdeckt oder die Nummer kennt, darf abkürzen,
 - **Backend:** Node.js 22 (Express 5) + PostgreSQL 17: REST-API, Kontakt mit Captcha, Rate-Limit und Mails (nodemailer), Streichel-Zähler
 - **API:** Open-Meteo (Live-Wetter Zürich, ohne Key)
 - **Betrieb:** Docker, GitHub Actions (Test + Image), Coolify auf eigenem Hetzner-Server, Domain nkstudios.ch
-- **Tests:** `node --test` (77 Tests: API, Validierung, Captcha, Mailer, Quest, Gästebuch, Spiele, Terminal, Skizzenbuch)
+- **Tests:** `node --test` (80 Tests: API, Validierung, Captcha, Mailer, Quest, Gästebuch, Spiele, Terminal, Skizzenbuch)
 
 ## Setup
 ```bash
@@ -91,7 +91,7 @@ docs/           Projektplan, Devlog, Deployment, Bilder
 |---|---|
 | `GET /api/health` | Server und Datenbank erreichbar? |
 | `GET /api/videos` | Video-Projekte für den Monitor (Tabelle `videos`) |
-| `GET /api/captcha` | signierte Rechenaufgabe (HMAC, 10 min gültig, nur einmal verwendbar) |
+| `GET /api/captcha` | sagt, welche Prüfung gilt: Add Captcha oder als Ersatz eine signierte Rechenaufgabe (HMAC, 10 min gültig, nur einmal verwendbar) |
 | `POST /api/contact` | Nachricht aus dem Kontakt-Chat (Tabelle `messages`): Validierung, Captcha, Honeypot, max. 5 pro 10 min und IP, Mail an mich + Bestätigung |
 | `GET /api/cat`, `POST /api/cat/pet` | Wie oft die Katze gestreichelt wurde, über alle Besucher (Tabelle `counters`) |
 | `POST /api/hope/found` | Quest gelöst: zählt mit und meldet, als wievielte Person man Hope gefunden hat (Tabelle `counters`) |
@@ -102,6 +102,8 @@ docs/           Projektplan, Devlog, Deployment, Bilder
 | `GET /api/admin/notes?status=…`, `POST`/`DELETE /api/admin/notes/:id` | Notizen freigeben, ablehnen, löschen, nur mit `ADMIN_TOKEN` |
 
 **Gästebuch freigeben:** `/admin.html` öffnen und das `ADMIN_TOKEN` eingeben (bleibt nur in diesem Tab gespeichert). Öffentlich sind nur freigegebene Notizen. Ist SMTP eingerichtet, kommt bei jeder neuen Notiz eine Mail.
+
+**Spam-Schutz im Kontakt-Chat:** Zuerst drei Punkte Snake ([`src/chat-game.js`](src/chat-game.js), überspringbar), dann ein Häkchen bei **Add Captcha**, der selbst gehosteten [Cap](https://capjs.js.org/)-Instanz von Add Use. Das Spiel ist nur Spass; sicher ist erst die Prüfung auf dem Server ([`server/cap.js`](server/cap.js)): Jedes Token gilt einmal, ohne gültiges Token wird nichts gespeichert.
 
 Schema: [`server/schema.sql`](server/schema.sql). Zugangsdaten nur als Umgebungsvariablen (Coolify), nie im Repo; Abfragen mit Prepared Statements. Deployment: [docs/deploy.md](docs/deploy.md).
 
@@ -170,5 +172,5 @@ Während der Entwicklung haben Freunde, Mitstudierende und auch Eltern die Seite
 
 **Daten und Bibliotheken**
 - Wetterdaten: [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0 (Quellenangabe auch im Fenster-Panel)
-- [three.js](https://threejs.org/) r187 · [Vite](https://vite.dev/) · [Express](https://expressjs.com/) · [node-postgres](https://node-postgres.com/) · [Nodemailer](https://nodemailer.com/) · [gltf-transform](https://gltf-transform.dev/)
+- [three.js](https://threejs.org/) r187 · [Vite](https://vite.dev/) · [Express](https://expressjs.com/) · [node-postgres](https://node-postgres.com/) · [Nodemailer](https://nodemailer.com/) · [Cap](https://capjs.js.org/) (Captcha-Widget) · [gltf-transform](https://gltf-transform.dev/)
 - [Blender](https://www.blender.org/) 5.2, BlenderKit-Add-on

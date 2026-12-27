@@ -27,10 +27,10 @@ export async function loadVideos() {
 
 export const sendContact = (form) => request('/contact', { method: 'POST', body: form, timeout: 20000 });
 
-// Rechenaufgabe gegen Spam: { token, prompt } oder null
+// Prüfung gegen Spam: Add Captcha { type: 'cap', endpoint } oder Rechenaufgabe { type: 'math', token, prompt }; null = Server nicht erreichbar
 export async function getCaptcha() {
   const r = await request('/captcha');
-  return r.ok && r.data.token ? r.data : null;
+  return r.ok && (r.data.token || r.data.type === 'cap') ? r.data : null;
 }
 
 // Wie oft die Katze schon gestreichelt wurde (oder null)

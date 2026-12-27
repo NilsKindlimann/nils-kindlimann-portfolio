@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { createDb } from './db.js';
 import { createMailer } from './mailer.js';
+import { createCap } from './cap.js';
 
 const port = Number(process.env.PORT ?? 3000);
 const db = createDb();
@@ -21,7 +22,9 @@ for (let i = 1; ; i++) {
 
 const mailer = createMailer();
 if (!mailer) console.warn('SMTP nicht eingerichtet: Kontaktnachrichten werden nur gespeichert, keine Mails.');
-const app = createApp({ db, mailer, distDir: fileURLToPath(new URL('../dist', import.meta.url)) });
+const cap = createCap();
+if (!cap) console.warn('Add Captcha (CAP_ENDPOINT/CAP_SECRET) nicht eingerichtet: Rechenaufgabe als Ersatz.');
+const app = createApp({ db, mailer, cap, distDir: fileURLToPath(new URL('../dist', import.meta.url)) });
 const server = app.listen(port, () => console.log(`Server läuft auf http://localhost:${port}`));
 
 for (const sig of ['SIGTERM', 'SIGINT']) {

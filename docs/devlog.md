@@ -2,6 +2,15 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 27.12.2026 – Kontakt-Chat: Snake und Add Captcha statt Rechenaufgabe
+- **Idee (Nils):** Der Spam-Schutz soll Spass machen: kurz Snake spielen, dann das Häkchen des eigenen Add Captcha, danach geht die Nachricht von selbst raus.
+- **Umsetzung:** Spielregeln und Zeichnung kommen aus der Arcade, das Feld ist kleiner und langsamer. Es startet mit der ersten Eingabe, ein Crash kostet keine Punkte. Steuerung mit Wischen, Tippen oder Pfeiltasten, in allen drei Chats (iPhone, MacBook, Seite ohne 3D).
+- **Entscheid:** Ein Spiel statt drei, weil man sonst drei Regeln lernen müsste, nur um eine Nachricht zu schicken. «Überspringen» bleibt immer da, damit niemand ausgeschlossen wird.
+- **Sicherheit:** Das Spiel läuft im Browser und lässt sich fälschen. Darum zählt nur das Token von Add Captcha, das der Server prüft.
+- **Fehler beim Testen:** Die Antwort des Servers für Add Captcha wurde im Browser verworfen, weil nur Rechenaufgaben erwartet waren. Behoben.
+- **Geprüft:** 80 Tests; ganzer Ablauf in Headless Chrome auf allen drei Oberflächen gegen einen lokalen Cap-Server. Offen: echtes iPhone.
+- KI-Einsatz: Umsetzung mit Claude Code.
+
 ## 27.12.2026 – README: Gestaltung und Nutzertests
 - Gestaltung (Leitidee, Farben, Licht, Kamera, Schrift) und Rückmeldungen aus den Nutzertests im README zusammengefasst. Getestet haben Freunde, Mitstudierende und Eltern; daraus kamen die zwei Umschau-Arten am Handy, die Quest, die Reels und die Regel «alles Sichtbare ist anklickbar».
 - Kontakt-Mails über SMTP eingerichtet, neue Version live.
