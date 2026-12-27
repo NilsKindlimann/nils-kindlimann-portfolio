@@ -95,11 +95,11 @@ const APP_VIEWS = {
         <div class="ios-scroll"><h1 class="ios-large">Nachrichten</h1><div class="ios-mrows"></div></div></div>
       <div class="ios-chat ios-mpane" data-pane="nils">
         <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="Alle Nachrichten">‹<span class="ios-mback-n"></span></button>
-          <span class="ios-chat-av">NK</span><b>Nils Kindlimann</b><small>iMessage</small></header>
+          <span class="ios-chat-av">NK</span><b>Assistent von Nils</b><small>Chatbot · antwortet automatisch</small></header>
         <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
         <form class="chat-input" novalidate>
           <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-          <textarea name="text" rows="1" aria-label="Nachricht" placeholder="iMessage"></textarea>
+          <textarea name="text" rows="1" aria-label="Nachricht" placeholder="Nachricht"></textarea>
           <button type="submit" aria-label="Senden">↑</button>
         </form>
         <div class="ios-again"><button type="button" class="ios-pill" data-again>Neue Nachricht schreiben</button></div>
@@ -263,7 +263,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         <button type="button" class="ios-notif ios-qnotif" data-unlock-to="messages" data-thread="quest" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
           <span><b>${esc(QUEST_TEXT.sender)}</b><small>jetzt</small><em></em></span></button>
         <button type="button" class="ios-notif" data-unlock-to="messages" data-thread="nils"><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
-          <span><b>Nils Kindlimann</b><small>jetzt</small><em>Hey 👋 Schön, dass du da bist.</em></span></button>
+          <span><b>Assistent von Nils</b><small>jetzt</small><em>Hallo 👋 Wollen wir kurz plaudern?</em></span></button>
       </div>
       <div class="ios-lock-btns"><button type="button" data-lamp aria-label="Schreibtischlampe">${UI.lamp}</button><button type="button" data-unlock-to="camera" aria-label="Kamera">${UI.camera}</button></div>
       <button type="button" class="ios-unlock-hint" data-unlock><span class="chev">⌃</span>Zum Entsperren nach oben wischen</button>
@@ -1085,7 +1085,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         <span class="ios-chat-av${pane === 'quest' ? ' q' : ''}">${av}</span>
         <span class="ios-mtxt"><b>${esc(name)}</b><small>${esc(time)} ›</small><em>${esc(prev)}</em></span></button>`;
     rows.innerHTML = (ql ? row('quest', glyph('contacts'), QUEST_TEXT.sender, ql.img ? 'Foto' : ql.text, qTime, qUnreadN > 0) : '')
-      + row('nils', 'NK', 'Nils Kindlimann', nb?.textContent ?? 'Hey 👋 Schön, dass du vorbeischaust.', nilsTime, false);
+      + row('nils', 'NK', 'Assistent von Nils', nb?.textContent ?? 'Hallo 👋 Wollen wir kurz plaudern?', nilsTime, false);
   }
 
   // ---------- Quest «Wo ist Hope?»: Unterhaltung mit Mira ----------
