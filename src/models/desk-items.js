@@ -1,8 +1,9 @@
 // Modelle der Tisch-Gegenstände (prozedural). Konvention siehe objects.js.
 // Jedes Modell kann userData.tick(dt, t, { focused, hovered }) für Animationen anbieten.
 import * as THREE from 'three';
-import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rr, wrapText } from './util.js';
-import { SITES, VIDEOS, SKILLS, CV } from '../content.js';
+import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rng, rr, wrapText } from './util.js';
+import { SITES, VIDEOS } from '../content.js';
+import { createArcade } from '../games/arcade.js';
 
 const alu = () => std('#b9bcc2', { metalness: 0.55, roughness: 0.35 });
 
@@ -350,6 +351,7 @@ export function monitor() {
     ctx.fillRect(0, y0, W, ph);
     if (site.kind === 'newtab') drawNewTab(y0, ph);
     else if (site.kind === 'watch') drawWatch(y0, ph);
+    else if (site.kind === 'arcade') { /* eigene Fläche davor, siehe src/games/arcade.js */ }
     else if (ready(img)) cover(img, 0, y0, W, ph, true);
     else {
       ctx.fillStyle = '#f1f3f4';
@@ -423,7 +425,8 @@ export function monitor() {
       // Adressleiste: laufendes Video schliessen, sonst Seite in neuem Browser-Tab öffnen
       if (playing >= 0) stop();
       else if (site?.url) hooks().onAction?.('link', site.url);
-    } else if (!site || site.kind === 'watch') {
+    } else if (site?.kind === 'arcade') arcade.tap(x, y - TAB_H - BAR_H);
+    else if (!site || site.kind === 'watch') {
       idle = 0;
       hitAt(u, v)?.act();
     } else if (site.url) hooks().onAction?.('link', site.url);
@@ -438,8 +441,9 @@ export function monitor() {
       plusHover = !!t?.plus;
       draw();
     }
-    if (y < TAB_H + 8) return !!t;
     const site = siteOf();
+    if (site?.kind === 'arcade') return y > TAB_H + BAR_H ? arcade.hover(u * W, y - TAB_H - BAR_H) : arcade.hover(null) || !!t;
+    if (y < TAB_H + 8) return !!t;
     if (site && site.kind !== 'watch') return y > TAB_H + BAR_H;
     const h = hitAt(u, v);
     if (h?.card !== undefined) {
@@ -450,15 +454,18 @@ export function monitor() {
   };
   // Fläche der Seite (unter Tab- und Adressleiste) in Koordinaten der Bildschirm-Plane, für das Live-iframe
   g.userData.pageRect = { half: 0.965 / 2, top: 0.545 / 2 - (0.545 * (TAB_H + BAR_H)) / H, bottom: -0.545 / 2 };
+  const arcade = createArcade(screen, g.userData.pageRect, () => hooks().onChange?.());
+  g.userData.arcade = arcade;
   g.userData.nextTab = () => setTab((active + 1) % tabs.length);
   g.userData.tabInfo = () => {
     const site = siteOf();
     if (!site) return { ...NEW_TAB, hint: 'Neuer Tab · Lesezeichen' };
+    if (site.kind === 'arcade') return { ...site, hint: arcade.hint };
     if (site.kind === 'watch' && playing >= 0) {
       const v = VIDEOS[playing];
       return { ...site, hint: `▶ ${v.title}`, url: `https://www.youtube-nocookie.com/embed/${v.yt}?autoplay=1&rel=0&playsinline=1` };
     }
-    return site.kind === 'watch' ? { ...site, hint: `▶ ${VIDEOS[featured].title}` } : { ...site, hint: site.title };
+    return site.kind === 'watch' ? { ...site, hint: `▶ ${VIDEOS[featured].title}` } : { ...site, hint: site.title, url: site.embed === false ? null : site.url };
   };
   // Nahansicht: der Bildschirm füllt das Bild
   g.userData.focusBox = () => {
@@ -473,16 +480,21 @@ export function monitor() {
   g.userData.tick = (dt, t, s) => {
     // Video-Ansicht blättert von selbst durch die Projekte, solange niemand etwas wählt
     if (!s.focused) stop();
+    arcade.tick(dt, siteOf()?.kind === 'arcade', s.focused);
     if (siteOf()?.kind === 'watch' && playing < 0) {
       idle += dt;
       step += dt;
       if (step > 3.5 && idle > 8) { step = 0; setFeatured((featured + 1) % VIDEOS.length); }
     }
-    if (s.focused) { timer = 0; return; }
+    if (s.focused || (arcade.held && siteOf()?.kind === 'arcade')) { timer = 0; return; } // angefangenes Spiel bleibt stehen
     // Ohne Fokus: waren alle Seiten zu, kommen die Start-Tabs zurück (die Übersicht zeigt nicht nur «Neuer Tab»)
     if (!tabs.some((t) => t != null)) { tabs = SITES.map((_, i) => i); active = 0; changed(); }
     timer += dt;
-    if (tabs.length > 1 && timer > (siteOf()?.kind === 'watch' ? 11 : 6)) { timer = 0; setTab((active + 1) % tabs.length); }
+    if (tabs.length > 1 && timer > (siteOf()?.kind === 'watch' ? 11 : 6)) {
+      timer = 0;
+      const n = (active + 1) % tabs.length;
+      setTab(SITES[tabs[n]]?.kind === 'arcade' ? (n + 1) % tabs.length : n); // von selbst nur Arbeiten zeigen, keine Spiele
+    }
   };
   draw();
   return g;
@@ -511,6 +523,7 @@ export function macbook() {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.316, 0.207), screenMat(tex));
   screen.rotation.x = -Math.PI / 2;
   screen.position.set(0, 0.0075, -0.122);
+  screen.material.roughness = 0.8; // matt: sonst spiegelt sich das eigene Bildschirmlicht als heller Fleck auf dunklen Fenstern
   screen.name = 'screen';
   lid.add(lidBox, bezel, screen);
   // Fläche für das HTML-macOS in der Nahansicht (lokale Koordinaten von «screen»)
@@ -530,200 +543,18 @@ export function macbook() {
   lid.position.set(0, 0.013, -0.12);
   g.add(base, keys, pad, lid);
 
-  // Übersicht: verkleinerte Kopie des macOS aus src/fake-os.js (gleiche Fenster an gleicher
-  // Stelle), damit beim Einblenden des HTML in der Nahansicht nichts springt.
-  const CODE = [
-    ['// skills.js – womit ich arbeite', '#6b7280'],
-    ['const nils = {', '#e5e7eb'],
-    [`  role: '${CV.role}',`, '#7dd3fc'],
-    [`  based: '${CV.place}',`, '#7dd3fc'],
-    ["  study: 'BSc Multimedia Production, FHGR',", '#7dd3fc'],
-    ['  skills: {', '#e5e7eb'],
-    ...SKILLS.map((g) => [`    ${/^\w+$/.test(g.group) ? g.group : `'${g.group}'`}: [${g.items.map((i) => `'${i}'`).join(', ')}],`, '#fca5a5']),
-    ['  },', '#e5e7eb'],
-    ["  now: 'Dieses Portfolio in three.js bauen',", '#7dd3fc'],
-    ['};', '#e5e7eb'],
-    ['', '#e5e7eb'],
-    ['export default nils;', '#c4b5fd'],
-  ];
-  const total = CODE.reduce((n, l) => n + l[0].length, 0);
-  const k = W / 1280; // Massstab gegenüber der HTML-Version
-  const pct = (r) => [(r[0] / 100) * 1280 * k, (r[1] / 100) * 838 * k, (r[2] / 100) * 1280 * k, (r[3] / 100) * 838 * k];
-  const ui = (px, weight = 400) => `${weight} ${px * k}px -apple-system, system-ui, sans-serif`;
-
-  function windowFrame(x, y, w, h, dark, title) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.35)';
-    ctx.shadowBlur = 30 * k;
-    ctx.shadowOffsetY = 14 * k;
-    rr(ctx, x, y, w, h, 11 * k);
-    ctx.fillStyle = dark ? '#1e1f24' : '#f6f7f8';
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    rr(ctx, x, y, w, h, 11 * k);
-    ctx.clip();
-    ctx.fillStyle = dark ? '#2a2c33' : '#e9ebed';
-    ctx.fillRect(x, y, w, 38 * k);
-    ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
-      ctx.fillStyle = c;
-      ctx.beginPath();
-      ctx.arc(x + (19 + i * 20) * k, y + 19 * k, 6 * k, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.fillStyle = dark ? '#d1d5db' : '#16181a';
-    ctx.font = ui(13, 600);
-    ctx.textAlign = 'center';
-    ctx.fillText(title, x + w / 2, y + 24 * k);
-    ctx.textAlign = 'left';
-    ctx.restore();
-  }
-
-  // statischer Teil (Hintergrund, Menüleiste, Lebenslauf, Dock) einmal vorzeichnen
-  const still = document.createElement('canvas');
-  still.width = W;
-  still.height = H;
-  {
-    const c = ctx;
-    const g0 = c.createLinearGradient(0, 0, W * 0.6, H);
-    g0.addColorStop(0, '#e9a46c');
-    g0.addColorStop(0.55, '#c25a34');
-    g0.addColorStop(1, '#5a2c1c');
-    c.fillStyle = g0;
-    c.fillRect(0, 0, W, H);
-    const g1 = c.createRadialGradient(W * 0.78, H * 0.08, 0, W * 0.78, H * 0.08, W * 0.6);
-    g1.addColorStop(0, 'rgba(255,217,168,.9)');
-    g1.addColorStop(1, 'rgba(255,217,168,0)');
-    c.fillStyle = g1;
-    c.fillRect(0, 0, W, H);
-    // Menüleiste
-    c.fillStyle = 'rgba(252,246,240,.7)';
-    c.fillRect(0, 0, W, 26 * k);
-    c.fillStyle = '#16181a';
-    c.font = ui(13, 600);
-    c.fillText('NK   Vorschau', 14 * k, 18 * k);
-    c.font = ui(13);
-    c.fillText('Ablage    Bearbeiten    Darstellung    Fenster    Hilfe', 128 * k, 18 * k);
-    // Schreibtisch-Icons rechts
-    ['Lebenslauf.pdf', 'skills.js', 'Projekte'].forEach((n, i) => {
-      const ix = W - 61 * k;
-      const iy = (44 + i * 90) * k;
-      c.fillStyle = i === 2 ? '#6cb8f5' : '#fff';
-      rr(c, ix - 20 * k, iy, 40 * k, 50 * k, 4 * k);
-      c.fill();
-      c.fillStyle = '#fff';
-      c.font = ui(11.5);
-      c.textAlign = 'center';
-      c.fillText(n, ix, iy + 68 * k);
-      c.textAlign = 'left';
-    });
-    // Lebenslauf-Fenster (Vorschau)
-    const [x, y, w, h] = pct([3, 6, 47, 85]);
-    windowFrame(x, y, w, h, false, 'Lebenslauf.pdf');
-    c.fillStyle = '#8e9399';
-    c.fillRect(x, y + 62 * k, w, h - 62 * k);
-    const px = x + 26 * k;
-    const pw = w - 52 * k;
-    let py = y + 84 * k;
-    c.fillStyle = '#fffdf9';
-    c.fillRect(px, py, pw, h - 84 * k);
-    c.fillStyle = '#c25a34';
-    c.beginPath();
-    c.arc(px + 64 * k, py + 66 * k, 27 * k, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#fffdf9';
-    c.font = ui(19, 800);
-    c.textAlign = 'center';
-    c.fillText('NK', px + 64 * k, py + 73 * k);
-    c.textAlign = 'left';
-    c.fillStyle = '#1d1a17';
-    c.font = ui(25, 700);
-    c.fillText(CV.name, px + 108 * k, py + 64 * k);
-    c.fillStyle = '#6b635a';
-    c.font = ui(13);
-    c.fillText(`${CV.role} · ${CV.place}`, px + 108 * k, py + 86 * k);
-    c.fillStyle = '#c25a34';
-    c.fillRect(px + 38 * k, py + 108 * k, pw - 76 * k, 2 * k);
-    py += 136 * k;
-    c.fillStyle = '#3b352f';
-    c.font = ui(13);
-    wrapText(c, CV.about, px + 38 * k, py, pw - 76 * k, 18 * k);
-    py += 82 * k;
-    const section = (t, rows) => {
-      c.fillStyle = '#c25a34';
-      c.font = ui(11, 700);
-      c.fillText(t.toUpperCase(), px + 38 * k, py);
-      py += 22 * k;
-      rows.forEach((r) => {
-        c.fillStyle = '#8a8178';
-        c.font = ui(12);
-        c.fillText(r.when || '', px + 38 * k, py);
-        c.fillStyle = '#1d1a17';
-        c.font = ui(13, 600);
-        c.fillText(r.what, px + 132 * k, py);
-        c.fillStyle = '#6b635a';
-        c.font = ui(13);
-        c.fillText(r.where, px + 132 * k, py + 17 * k);
-        py += 42 * k;
-      });
-      py += 8 * k;
-    };
-    section('Ausbildung', CV.education);
-    section('Arbeit', CV.work);
-    // Dock
-    const n = 6;
-    const dw = (n * 56 + (n - 1) * 7 + 18 + 7) * k;
-    const dx = (W - dw) / 2;
-    const dy = H - (8 + 70) * k;
-    c.fillStyle = 'rgba(250,244,238,.55)';
-    rr(c, dx, dy, dw, 70 * k, 18 * k);
-    c.fill();
-    ['#2b73c8', '#16181e', '#eceef0', '#1a1d22', '#1569d6', '#dde1e5'].forEach((col, i) => {
-      c.fillStyle = col;
-      rr(c, dx + (9 + i * 63 + (i === 5 ? 7 : 0)) * k, dy + 7 * k, 56 * k, 56 * k, 13 * k);
-      c.fill();
-    });
-    still.getContext('2d').drawImage(c.canvas, 0, 0);
-  }
-
-  function draw(chars) {
-    ctx.drawImage(still, 0, 0);
-    const [x, y, w, h] = pct([41, 10, 50, 60]);
-    windowFrame(x, y, w, h, true, 'skills.js — portfolio');
-    ctx.fillStyle = '#191a1f';
-    ctx.fillRect(x, y + 38 * k, 168 * k, h - 38 * k);
-    ctx.font = `${14 * k}px ui-monospace, Menlo, monospace`;
-    let left = chars;
-    const cx = x + 168 * k;
-    CODE.forEach(([line, color], i) => {
-      const ly = y + (38 + 34 + 12 + 16 + i * 23) * k;
-      ctx.fillStyle = '#4b5563';
-      ctx.textAlign = 'right';
-      ctx.fillText(String(i + 1), cx + 30 * k, ly);
-      ctx.textAlign = 'left';
-      if (left <= 0) return;
-      const part = line.slice(0, left);
-      ctx.fillStyle = color;
-      ctx.fillText(part, cx + 46 * k, ly);
-      if (left < line.length) {
-        ctx.fillStyle = '#e5e7eb';
-        ctx.fillRect(cx + 46 * k + ctx.measureText(part).width + 2 * k, ly - 14 * k, 8 * k, 17 * k);
-      }
-      left -= line.length;
-    });
-    tex.needsUpdate = true;
-  }
-  let lastChars = -1;
+  // Übersicht: src/fake-os.js zeichnet hier sein HTML-macOS ab (src/mac-paint.js), gleiche Fenster, Farben und
+  // Plätze wie in der Nahansicht. Bis dahin: Nachthimmel.
+  ctx.fillStyle = '#16243a';
+  ctx.fillRect(0, 0, W, H);
+  tex.needsUpdate = true;
   let angle = 1.75;
   g.userData.tick = (dt, t, s) => {
     // Deckel klappt beim Hover/Fokus weiter auf
     angle = damp(angle, s.focused || s.hovered ? 1.3 : 1.68, 6, dt);
     lid.rotation.x = angle;
-    const chars = Math.min(total, Math.floor((t * 16) % (total + 80)));
-    if (chars !== lastChars) draw((lastChars = chars));
   };
   lid.rotation.x = angle;
-  draw(0);
   return g;
 }
 
@@ -731,23 +562,67 @@ export function macbook() {
 // (Seitenverhältnis 85:55, z. B. 1700 × 1100 px). Fehlen die Dateien, zeichnet der Code unten eine einfache Karte.
 const CARD_ART = { front: 'card/front.png', back: 'card/back.png' };
 const CARD_PX = [1020, 660];
+const CARD = { w: 0.085, d: 0.055, h: 0.00095, r: 0.0026, bevel: 0.00016 }; // dicker Baumwollkarton
 
-function cardArt(src, ctx, tex) {
-  const img = new Image();
-  img.onload = () => {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(img, 0, 0, CARD_PX[0], CARD_PX[1]);
+// Relief aus dem Kartenbild: feine Papierfasern, und was gedruckt ist, liegt leicht vertieft (Letterpress)
+function pressTexture(src) {
+  const [w, h] = [CARD_PX[0] / 2, CARD_PX[1] / 2];
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  const rand = rng(41);
+  const grain = Float32Array.from({ length: w * h }, () => (rand() - 0.5) * 26);
+  for (let i = 0; i < 900; i++) { // einzelne Fasern
+    const a = rand() * Math.PI;
+    let x = rand() * w;
+    let y = rand() * h;
+    const up = rand() > 0.5 ? 14 : -14;
+    for (let n = 0; n < 9; n++) { x += Math.cos(a); y += Math.sin(a); const k = (y | 0) * w + (x | 0); if (k >= 0 && k < grain.length) grain[k] += up; }
+  }
+  tex.userData.update = () => {
+    ctx.drawImage(src, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const ground = d[4 * (6 * w + 6)] + d[4 * (6 * w + 6) + 1] + d[4 * (6 * w + 6) + 2]; // Papierfarbe in der Ecke
+    for (let i = 0; i < grain.length; i++) {
+      const ink = Math.min(1, Math.abs(d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2] - ground) / 260);
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 178 + grain[i] * (1 - 0.6 * ink) - ink * 110;
+    }
+    ctx.putImageData(img, 0, 0);
     tex.needsUpdate = true;
   };
-  img.src = import.meta.env.BASE_URL + src; // fehlt die Datei, bleibt die gezeichnete Karte
+  tex.userData.update();
+  return tex;
 }
 
 export function card() {
   const g = new THREE.Group();
   const c = new THREE.Group();
   c.name = 'card';
-  const paper = slab(0.085, 0.055, 0.0014, 0.004, std('#f4efe6', { roughness: 0.9 }));
-  const { ctx, tex } = canvasTex(...CARD_PX);
+  const outline = (w, d, r) => {
+    const s = new THREE.Shape();
+    const [x, y] = [w / 2, d / 2];
+    s.moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0);
+    s.lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2);
+    s.lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI);
+    s.lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
+    return s;
+  };
+  const { w: CW, d: CD, h: CH, r: CR, bevel: B } = CARD;
+  // Körper mit gebrochener, eingefärbter Kante (fängt beim Drehen das Licht)
+  const bodyGeo = new THREE.ExtrudeGeometry(outline(CW - 2 * B, CD - 2 * B, CR), { depth: CH - 2 * B, bevelThickness: B, bevelSize: B, bevelSegments: 2, curveSegments: 8 });
+  bodyGeo.rotateX(-Math.PI / 2).translate(0, B, 0);
+  const paper = new THREE.Mesh(bodyGeo, std('#d99a3a', { roughness: 0.42 }));
+  const sideGeo = () => {
+    const geo = new THREE.ShapeGeometry(outline(CW - 2 * B, CD - 2 * B, CR), 8);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) geo.attributes.uv.setXY(i, p.getX(i) / CW + 0.5, p.getY(i) / CD + 0.5);
+    return geo;
+  };
+  const { c: cv, ctx, tex } = canvasTex(...CARD_PX);
   ctx.scale(3, 3); // gezeichnet wird in 340 × 220
   ctx.fillStyle = '#f4efe6';
   ctx.fillRect(0, 0, 340, 220);
@@ -760,37 +635,37 @@ export function card() {
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillText('Media Engineer', 24, 114);
   ctx.fillText('nkstudios.ch', 24, 190);
-  cardArt(CARD_ART.front, ctx, tex);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: tex, roughness: 0.9 }));
+  const press = pressTexture(cv);
+  const face = new THREE.Mesh(sideGeo(), std('#ffffff', { map: tex, roughness: 0.92, bumpMap: press, bumpScale: 1.1 }));
   face.rotation.x = -Math.PI / 2;
-  face.position.y = 0.0016;
-  // Rückseite (sieht man beim Drehen). Wird bei jeder Änderung ganz neu gezeichnet:
-  // gezeichnete Karte → eigenes back.png (sobald geladen)
-  const { ctx: bctx, tex: btex } = canvasTex(...CARD_PX);
-  let backImg = null;
-  function drawBack() {
-    bctx.save();
-    bctx.setTransform(3, 0, 0, 3, 0, 0); // gezeichnet wird in 340 × 220
-    bctx.fillStyle = '#1d1a17';
-    bctx.fillRect(0, 0, 340, 220);
-    bctx.fillStyle = '#e0a23e';
-    bctx.font = '800 64px system-ui, sans-serif';
-    bctx.textAlign = 'center';
-    bctx.fillText('NK', 170, 118);
-    bctx.fillStyle = '#c9bfb2';
-    bctx.font = '18px system-ui, sans-serif';
-    bctx.fillText('nkstudios.ch · Wald (ZH)', 170, 168);
-    if (backImg) bctx.drawImage(backImg, 0, 0, 340, 220);
-    bctx.restore();
-    btex.needsUpdate = true;
-  }
-  drawBack();
-  const img = new Image();
-  img.onload = () => { backImg = img; drawBack(); };
-  img.src = import.meta.env.BASE_URL + CARD_ART.back; // fehlt die Datei, bleibt die gezeichnete Karte
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(0.083, 0.0537), std('#ffffff', { map: btex, roughness: 0.9 }));
+  face.position.y = CH + 0.00008;
+  // Rückseite (sieht man beim Drehen)
+  const { c: bcv, ctx: bctx, tex: btex } = canvasTex(...CARD_PX);
+  bctx.scale(3, 3); // gezeichnet wird in 340 × 220
+  bctx.fillStyle = '#1d1a17';
+  bctx.fillRect(0, 0, 340, 220);
+  bctx.fillStyle = '#e0a23e';
+  bctx.font = '800 64px system-ui, sans-serif';
+  bctx.textAlign = 'center';
+  bctx.fillText('NK', 170, 118);
+  bctx.fillStyle = '#c9bfb2';
+  bctx.font = '18px system-ui, sans-serif';
+  bctx.fillText('nkstudios.ch · Wald (ZH)', 170, 168);
+  const bpress = pressTexture(bcv);
+  const back = new THREE.Mesh(sideGeo(), std('#ffffff', { map: btex, roughness: 0.8, bumpMap: bpress, bumpScale: 1.1 }));
   back.rotation.set(Math.PI / 2, 0, Math.PI); // nach dem Drehen um die Längsachse richtig herum lesbar
-  back.position.y = -0.0002;
+  back.position.y = -0.00008;
+  // Eigene Bilder ersetzen die gezeichnete Karte; fehlt die Datei, bleibt sie
+  for (const [src, x, t, p] of [[CARD_ART.front, ctx, tex, press], [CARD_ART.back, bctx, btex, bpress]]) {
+    const img = new Image();
+    img.onload = () => {
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.drawImage(img, 0, 0, CARD_PX[0], CARD_PX[1]);
+      t.needsUpdate = true;
+      p.userData.update();
+    };
+    img.src = import.meta.env.BASE_URL + src;
+  }
   c.add(paper, face, back);
   g.add(c);
   return g;

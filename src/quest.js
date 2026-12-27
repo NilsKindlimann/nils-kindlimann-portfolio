@@ -12,20 +12,23 @@
 //   1 gone     – Mira fragt nach Hope: Licht ausmachen. Lampe aus ('lamp' {on:false}) → 2
 //   2 prints   – leuchtende Pfoten führen zu den Skizzenbüchern. Doppelseite mit dem Anhänger ('clue') → 3
 //   3 tag      – Anhänger mit Tracker-Nummer. Nummer in «Wo ist?» auf dem MacBook ('locate') → 4
-//   4 located  – Hope sitzt im Regal. Foto mit Hope an Mira ('photo' {hope:true}) → 5
+//   4 located  – Im Dunkeln glänzen zwei Augen. Ein Leckerli aus der Dose lockt sie hervor ('treat' → lured),
+//                dann Foto mit Hope an Mira ('photo' {hope:true}) → 5
 //   5 done     – Hope springt zurück auf ihre Matte. Quest im Mac-Menü zurücksetzbar.
 //
 // Keine Sackgassen: Abkürzungen sind erlaubt. Wer Hope früh entdeckt ('spot') oder die Nummer schon kennt,
-// springt vor. Bleibt jemand hängen, kommt nach 60/120/180 s aktiver Zeit ein stärkerer Tipp ('hint').
+// springt vor. Wer kein Leckerli findet, wartet: mit dem dritten Tipp kommt sie von selbst. Bleibt jemand hängen, kommt nach 60/120/180 s aktiver Zeit ein stärkerer Tipp ('hint').
 //
 // Ereignisse (emit): 'open' {id} · 'tick' {dt} · 'vanish' · 'lamp' {on} · 'clue' · 'locate' {text}
-//                    · 'spot' · 'photo' {hope} · 'pet' · 'app' {id} · 'mac' {id}
+//                    · 'spot' · 'treat' · 'photo' {hope, eyes} · 'find' {id} · 'pet' · 'app' {id} · 'mac' {id}
 // Nachrichten (on):  'stage' {stage, prev, reason} – alle Stufenwechsel, auch beim Laden ('restore')
-//                    'hint'  {stage, n} – n-ter Tipp (0, 1, 2) für die aktuelle Stufe
+//                    'hint'  {stage, n} – n-ter Tipp (0, 1, 2) für die aktuelle Stufe, Text: hintText(stage, n)
+//                    'lured' {reason}   – Hope traut sich aus dem Dunkeln ('treat' | 'patience')
 
 export const QUEST_CODE = 'HOPE-2511'; // Tracker-Nummer auf dem Halsband-Anhänger
 export const STAGES = ['idle', 'gone', 'prints', 'tag', 'located', 'done'];
 export const DONE = STAGES.length - 1;
+export const FINDS = ['pen', 'hair', 'tin', 'tag']; // kleine Spuren auf dem Tisch, alle freiwillig
 const KEY = 'nk-quest-v2';
 const PET_WINDOW = 30; // Sekunden, so lange bleibt Hope nach dem Streicheln wach
 const TRIGGER_OBJECTS = 3;
@@ -47,7 +50,7 @@ export const QUEST_TEXT = {
     ],
     ['Siehst du die Pfoten? 🐾', 'Wohin führen sie? Sie schläft gern auf Papier …'],
     ['Ihr Anhänger! Da ist ein Tracker drin.', 'Auf Nils’ MacBook gibt es die App «Wo ist?». Gib dort die Nummer vom Anhänger ein.'],
-    ['Beim Bücherregal?! Typisch 😂', 'Schick mir bitte ein Foto, sonst glaub ich es nicht. Die Kamera lässt sich schwenken.'],
+    ['Beim Bücherregal?! Typisch 😂', 'Siehst du ihre Augen? Für ein Leckerli kommt sie raus, die Dose steht auf ihrer Matte.', 'Dann bitte ein Foto, sonst glaub ich es nicht. Die Kamera lässt sich schwenken.'],
     ['DA IST SIE 🧡🧡🧡', 'Danke dir! Sie springt gerade zurück auf ihre Matte.', 'Nils freut sich bestimmt über eine Notiz an der Pinnwand.'],
   ],
   // Tipps, wenn es nicht weitergeht (Index = Stufe, dann immer deutlicher)
@@ -56,9 +59,12 @@ export const QUEST_TEXT = {
     ['Ist das Licht schon aus?', 'Klick auf die Lampe auf dem Tisch, dann wird es dunkel.', 'Licht aus: die Lampe anklicken oder der Knopf «Licht» 💡'],
     ['Die Pfoten führen zu den Skizzenbüchern. Blätter mal durch.', 'Schau ins oberste Skizzenbuch.', 'Gleich die erste Doppelseite im obersten Buch!'],
     ['Auf dem Anhänger steht eine Nummer. Ab damit in «Wo ist?» auf dem MacBook.', 'MacBook öffnen, im Dock «Wo ist?» antippen.', `Die Nummer ist ${QUEST_CODE}.`],
-    ['Kamera-App öffnen und nach rechts Richtung Regal schwenken.', 'In der Kamera nach links wischen, bis das Regal im Bild ist.', 'Regal ins Bild, auslösen, «An Mira senden».'],
+    ['Sie traut sich noch nicht raus. Probier es mit einem Leckerli.', 'Die kleine Dose auf ihrer Matte: einfach antippen.', 'Schau, jetzt kommt sie von selbst! Schnell ein Foto 📸'],
     [],
   ],
+  // Stufe 4, sobald Hope aus dem Dunkeln gekommen ist: es fehlt nur noch das Foto
+  photoHints: ['Kamera-App öffnen und nach rechts Richtung Regal schwenken.', 'In der Kamera nach links wischen, bis das Regal im Bild ist.', 'Regal ins Bild, auslösen, «An Mira senden».'],
+  onlyEyes: 'Ich sehe nur zwei Augen 👀 Leg ihr ein Leckerli hin, die Dose steht auf ihrer Matte.',
   noHope: 'Da sehe ich keine Katze 🤔 Sie war zuletzt beim Bücherregal.',
   early: 'Moment, wo bist du gerade? Sie ist doch noch auf der Matte 😄',
   done: 'Hope ist gefunden. Danke!',
@@ -69,7 +75,7 @@ const norm = (t) => String(t ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function createQuest(storage = typeof localStorage !== 'undefined' ? localStorage : null, clock = now) {
   const listeners = new Set();
-  const fresh = () => ({ stage: 0, seen: [], active: 0, at: 0, inStage: 0, hints: 0 });
+  const fresh = () => ({ stage: 0, seen: [], active: 0, at: 0, inStage: 0, hints: 0, finds: [], lured: false });
   const clampStage = (n) => (Number.isFinite(n) ? Math.max(0, Math.min(DONE, Math.round(n))) : 0);
   const num = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0);
   let s = fresh();
@@ -83,6 +89,8 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
       s.at = Number.isFinite(raw.at) ? raw.at : 0;
       s.inStage = num(raw.inStage);
       s.hints = Math.min(HINT_AFTER.length, Math.round(num(raw.hints)));
+      s.finds = Array.isArray(raw.finds) ? FINDS.filter((x) => raw.finds.includes(x)) : [];
+      s.lured = raw.lured === true && s.stage === 4;
     }
   } catch { /* kaputter Speicher: neu anfangen */ }
   let lastPet = -Infinity;
@@ -98,8 +106,17 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
     s.at = Date.now();
     s.inStage = 0;
     s.hints = 0;
+    s.lured = false;
     save();
     tell({ type: 'stage', stage, prev, reason });
+  }
+  // Hope kommt hervor; die Tipps beginnen von vorn, jetzt zum Foto
+  function lure(reason) {
+    s.lured = true;
+    s.inStage = 0;
+    s.hints = 0;
+    save();
+    tell({ type: 'lured', reason });
   }
   const running = () => s.stage >= 1 && s.stage < DONE;
 
@@ -111,6 +128,12 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
     get ready() { return s.stage === 0 && (s.seen.length >= TRIGGER_OBJECTS || s.active >= TRIGGER_SECONDS); },
     /** Hope ist nicht auf ihrer Matte (versteckt im Regal) */
     get hidden() { return running(); },
+    /** Hope ist im Versteck hervorgekommen (nur Stufe 4) */
+    get lured() { return s.lured; },
+    /** aktive Sekunden in dieser Stufe (für stille Hinweise in der Szene) */
+    get inStage() { return s.inStage; },
+    found: (id) => s.finds.includes(id),
+    hintText: (stage, n) => (stage === 4 && s.lured ? QUEST_TEXT.photoHints : QUEST_TEXT.hints[stage])?.[n] ?? '',
     /** Hope ist wach, wenn sie in den letzten 30 s gestreichelt wurde */
     hopeAwake: () => clock() - lastPet < PET_WINDOW,
     on(fn) {
@@ -124,6 +147,9 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
      * photo  → 'ok' | 'nohope' | 'early' | null (null = schon erledigt)
      * locate → 'ok' | 'wrong' | 'early' | null
      * spot   → 'ok' | null
+     * treat  → 'ok' | 'early' | null (früh: die Dose raschelt nur)
+     * photo mit {eyes} (nur ihre Augen im Dunkeln) → 'eyes'
+     * find   → 'new' | 'known' | null
      */
     emit(type, data = {}) {
       if (type === 'tick') {
@@ -140,6 +166,7 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
             unsaved = 0;
             save();
             tell({ type: 'hint', stage: s.stage, n });
+            if (s.stage === 4 && !s.lured && n === HINT_AFTER.length - 1) lure('patience'); // keine Sackgasse
           } else if (unsaved >= 10) { unsaved = 0; save(); }
         }
         return null;
@@ -152,6 +179,19 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
       if (type === 'lamp') { if (s.stage === 1 && data.on === false) go(2, 'lamp'); return null; }
       if (type === 'clue') { if (running() && s.stage < 3) go(3, 'clue'); return null; }
       if (type === 'spot') { if (!running()) return null; if (s.stage < 4) go(4, 'spot'); return 'ok'; }
+      if (type === 'treat') {
+        if (!running() || s.lured) return null;
+        if (s.stage < 4) return 'early';
+        lure('treat');
+        return 'ok';
+      }
+      if (type === 'find') {
+        if (!running() || !FINDS.includes(data.id)) return null;
+        if (s.finds.includes(data.id)) return 'known';
+        s.finds.push(data.id);
+        save();
+        return 'new';
+      }
       if (type === 'pet') { lastPet = clock(); return null; }
       if (type === 'locate') {
         if (s.stage === DONE) return null;
@@ -163,6 +203,7 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
       if (type === 'photo') {
         if (s.stage === DONE) return null;
         if (s.stage === 0) return 'early';
+        if (!data.hope && data.eyes) { go(4, 'spot'); return 'eyes'; } // nur die Augen erwischt: gefunden, aber noch scheu
         if (!data.hope) return 'nohope';
         go(DONE, 'photo');
         return 'ok';

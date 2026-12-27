@@ -40,6 +40,21 @@ services:
 - `MX`, SPF-`TXT`, `autoconfig`/`autodiscover` und die Wildcards blieben unverändert.
 - Rückgängig: in Hostpoint *DNS-Zone → History* die Version vom 30.11.2026 wiederherstellen. Das alte WordPress liegt weiter auf dem Hostpoint-Webhosting.
 
+## Mails (Kontakt-Chat und Gästebuch)
+
+In Coolify beim Service **portfolio** unter *Environment Variables* setzen, danach neu starten. Die Werte gehören nie ins Repo:
+
+| Variable | Wert |
+|---|---|
+| `SMTP_HOST` | `asmtp.mail.hostpoint.ch` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | volle Adresse des Hostpoint-Postfachs |
+| `SMTP_PASS` | Passwort dieses Postfachs |
+| `CONTACT_TO` | Adresse, an die Nachrichten gehen |
+| `CONTACT_FROM` | leer lassen oder gleich wie `SMTP_USER` |
+
+Test: im Kontakt-Chat eine Nachricht mit eigener Adresse schicken. Es kommen zwei Mails (Benachrichtigung und Bestätigung). Ohne SMTP landet die Nachricht trotzdem in der Datenbank.
+
 ## Nachrichten lesen
 
 ```bash

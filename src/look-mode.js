@@ -32,6 +32,26 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
   let vel = { x: 0, y: 0 };
 
   const emit = () => onLook(yaw, pitch);
+  // Geführter Blick (Quest): gleitet zu einem Ziel und danach dorthin zurück, wo der Besucher hingeschaut hat.
+  // { yaw, pitch, home, back, v, turned }; ziehen oder das Handy deutlich drehen beendet ihn sofort.
+  let glide = null;
+  const GLIDE_W = 5; // Eigenfrequenz der (kritisch gedämpften) Feder
+  function glideStep(dt) {
+    const to = glide.back ? glide.home : glide;
+    const step = (x, goal, axis) => {
+      const h = Math.min(dt, 0.05);
+      const a = (goal - x) * GLIDE_W * GLIDE_W - 2 * GLIDE_W * glide.v[axis];
+      glide.v[axis] += a * h;
+      return glide.v[axis] * h;
+    };
+    const dy = step(yaw, to.yaw, 'x');
+    const dp = step(pitch, to.pitch, 'y');
+    yaw += dy;
+    pitch += dp;
+    if (gyroBase) { gyroBase.heading -= dy; gyroBase.phi -= dp; } // sonst springt der Blick beim nächsten Sensorwert zurück
+    emit();
+    if (glide.back && Math.abs(to.yaw - yaw) + Math.abs(to.pitch - pitch) < 0.002) glide = null;
+  }
   const clampPitch = (p) => THREE.MathUtils.clamp(p, -1.1, 1.1);
 
   function onOrient(e) {
@@ -46,6 +66,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
       if (d > Math.PI) d -= Math.PI * 2;
       if (d < -Math.PI) d += Math.PI * 2;
       heading += d;
+      if (glide && Math.abs(glide.turned += d) > 0.3) glide = null; // Besucher schaut selbst weiter
     }
     lastHeading = h;
     const phi = Math.acos(THREE.MathUtils.clamp(f.y, -1, 1));
@@ -79,6 +100,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
   function setMode(m) {
     if (m === mode) return;
     mode = m;
+    glide = null;
     gyroBase = null; // beim Wechsel zu Gyro: aktuelle Blickrichtung bleibt
     lastHeading = null;
     vel = { x: 0, y: 0 };
@@ -102,6 +124,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     drag.y = e.clientY;
     drag.t = now;
     drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.moved > 6) glide = null; // der Finger gewinnt, der Blick bleibt, wo er gerade ist
     const k = 0.0055; // rad pro Pixel
     yaw += dx * k; // Finger nach rechts = Inhalt nach rechts = Blick dreht nach links
     pitch = clampPitch(pitch - dy * k);
@@ -117,13 +140,29 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
 
   return {
     get mode() { return mode; },
+    /** Blick wird gerade geführt (oder gleitet zurück) */
+    get gliding() { return !!glide; },
     get needsPermission() { return needsPermission && !granted; },
     setMode,
     request,
     // Blick wieder nach vorn; Gyro nimmt die aktuelle Haltung als neue Mitte
-    reset() { yaw = 0; pitch = 0; gyroBase = null; vel = { x: 0, y: 0 }; emit(); },
+    reset() { glide = null; yaw = 0; pitch = 0; gyroBase = null; vel = { x: 0, y: 0 }; emit(); },
+    /**
+     * Blick zu {yaw, pitch} gleiten lassen; null = zurück. begin startet eine neue Fahrt,
+     * ohne begin wird nur eine laufende nachgeführt (hat der Besucher sie beendet, bleibt sie beendet).
+     */
+    glideTo(goal, begin = false) {
+      if (!goal) { if (glide) glide.back = true; return; }
+      if (!glide && (!begin || drag || !active())) return;
+      glide ??= { home: { yaw, pitch }, v: { x: 0, y: 0 }, turned: 0 };
+      vel = { x: 0, y: 0 };
+      glide.back = false;
+      glide.yaw = goal.yaw + Math.round((yaw - goal.yaw) / (Math.PI * 2)) * Math.PI * 2; // kürzester Weg
+      glide.pitch = clampPitch(goal.pitch);
+    },
     // jedes Bild: Schwung nach dem Loslassen
     update(dt) {
+      if (glide && active()) glideStep(dt);
       if (mode !== 'drag' || drag || !active()) return;
       if (Math.abs(vel.x) + Math.abs(vel.y) < 0.02) return;
       yaw += vel.x * dt;

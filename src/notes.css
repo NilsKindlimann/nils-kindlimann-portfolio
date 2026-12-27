@@ -1,4 +1,4 @@
-/* Gästebuch: Werkzeugleiste beim Zeichnen (iOS-artig) und Knopf an der Notizwand. Logik: src/models/notes.js */
+/* Gästebuch: Werkzeugleiste beim Zeichnen (iOS-artig) und Knöpfe an der Notizwand. Logik: src/models/notes.js, src/note-drag.js */
 .nb { position: fixed; inset: 0; z-index: 30; pointer-events: none; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; }
 .nb[hidden] { display: none; }
 .nb button { font: inherit; color: inherit; cursor: var(--cur-hand, pointer); -webkit-tap-highlight-color: transparent; }
@@ -54,17 +54,35 @@ body[data-focus='notes'] .swipe-home { display: none !important; }
 body[data-focus='notes'] #scene { cursor: crosshair; }
 body[data-focus='notes'] .ghint.touch { display: none; } /* der Punkt, der dem Finger folgt, würde die Zeichnung verdecken */
 
-/* Notizwand: Knopf «Eigene Notiz schreiben» über der Fokus-Leiste */
-.nb-write {
-  position: fixed; z-index: 21; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.6rem); transform: translateX(-50%);
-  min-height: 2.75rem; padding: 0 1.2rem; border: 0; border-radius: 999px; cursor: var(--cur-hand, pointer); white-space: nowrap;
-  background: #0a84ff; color: #fff; font: 600 .95rem -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .3); animation: nb-in .3s ease-out;
+/* Notizwand: Knöpfe über der Fokus-Leiste; beim Lesen stattdessen Blättern durch die Zettel */
+.nw-bar {
+  position: fixed; z-index: 21; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.05rem); transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; gap: .5rem; width: max-content; max-width: calc(100vw - 1.2rem);
+  color: #f4efe6; font: 600 .95rem -apple-system, BlinkMacSystemFont, system-ui, sans-serif; animation: nb-in .3s ease-out;
 }
+.nw-bar[hidden], .nw-bar [hidden] { display: none; }
+.nw-bar button { min-height: 2.75rem; border: 0; border-radius: 999px; font: inherit; color: inherit; cursor: var(--cur-hand, pointer); white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.nw-bar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.nb-write { padding: 0 1.2rem; background: #0a84ff; color: #fff !important; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
 .nb-write:hover { background: #0071e3; }
-.nb-write[hidden] { display: none; }
+.nw-tidy, .nw-keys, .nw-read { background: rgba(20, 16, 14, .62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(244, 239, 230, .16); }
+.nw-tidy { padding: 0 1.1rem; animation: nw-pop .45s cubic-bezier(.3, 1.5, .5, 1); }
+.nw-tidy:hover { background: rgba(60, 50, 44, .8); }
+/* nur für die Tastatur: erscheint, wenn man mit Tab hinkommt */
+.nw-keys { padding: 0 1.1rem; font-weight: 500 !important; }
+.nw-keys:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.nw-read { display: flex; align-items: center; border-radius: 999px; }
+.nw-read button { width: 2.75rem; background: none; font-size: 1.3rem; line-height: 1; }
+.nw-read button:hover { background: rgba(244, 239, 230, .16); }
+.nw-read output { min-width: 5.2rem; text-align: center; font-size: .88rem; font-variant-numeric: tabular-nums; }
 @keyframes nb-in { from { opacity: 0; transform: translate(-50%, 8px); } }
-@media (prefers-reduced-motion: reduce) { .nb-write { animation: none; } .nb-ink::before { transition: none; } }
+@keyframes nw-pop { from { opacity: 0; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .nw-bar, .nw-tidy { animation: none; } .nb-ink::before { transition: none; } }
+.layout-mobile .nw-bar { font-size: .88rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.6rem); } /* Fokus-Leiste ist dort flacher */
+.layout-mobile .nb-write, .layout-mobile .nw-tidy { padding: 0 1rem; }
+body[data-focus='notewall'].layout-mobile .swipe-home { bottom: calc(env(safe-area-inset-bottom, 0px) + 8.6rem); } /* über den Knöpfen */
+body.nw-reading .swipe-home { display: none !important; } /* dort schliesst Wischen nur den Zettel */
+body[data-focus='notewall'] .ghint.touch { display: none; } /* der Punkt am Finger läge auf dem getragenen Zettel */
 
 /* Schmales Fenster: die Zeichen-Leiste braucht die ganze Breite. Kopfzeile so lange ausblenden, sonst liegen
    Name, Wetter und Licht unter der Leiste («Zurück» steht in der Leiste selbst). */

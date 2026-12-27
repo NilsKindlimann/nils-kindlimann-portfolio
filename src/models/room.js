@@ -2,6 +2,7 @@
 // was an die Wände kommt, wird später entschieden.
 import * as THREE from 'three';
 import { plant } from './desk-items.js';
+import { wallMaterial, metricUV, skirting, DETAIL, WALL_TILE } from './surfaces.js';
 
 const WALL = '#dcc3a6';
 const W = 3.4; // halbe Raumbreite (Seitenwände bei ±W, ausserhalb der Desktop-Ansicht samt Orbit)
@@ -13,18 +14,18 @@ export function createRoom() {
   const g = new THREE.Group();
   g.name = 'room';
   const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
-  const wallMat = mat(WALL);
+  const wallMat = wallMaterial(WALL);
   const depth = BACK + 0.9;
   const h = CEIL - FLOOR;
 
   const side = (x) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(depth, h), wallMat);
+    const m = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(depth, h), depth, h, WALL_TILE), wallMat);
     m.position.set(x, FLOOR + h / 2, (BACK - 0.9) / 2);
     m.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
     m.receiveShadow = true;
     return m;
   };
-  const rear = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, h), wallMat);
+  const rear = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(W * 2, h), W * 2, h, WALL_TILE), wallMat);
   rear.position.set(0, FLOOR + h / 2, BACK);
   rear.rotation.y = Math.PI;
   rear.receiveShadow = true;
@@ -32,8 +33,14 @@ export function createRoom() {
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(0, CEIL, (BACK - 0.9) / 2);
   // Sockelleisten
-  const skirtMat = mat('#c4a888');
+  const skirtMat = mat('#c4a888', { roughness: DETAIL ? 0.6 : 0.9 });
   const skirt = (w, x, z, ry) => {
+    if (DETAIL) {
+      const m = skirting(w, skirtMat);
+      m.position.set(x, FLOOR, z);
+      m.rotation.y = ry === 0 ? Math.PI : x < 0 ? Math.PI / 2 : -Math.PI / 2; // Vorderseite zum Raum
+      return m;
+    }
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.015), skirtMat);
     m.position.set(x, FLOOR + 0.04, z);
     m.rotation.y = ry;

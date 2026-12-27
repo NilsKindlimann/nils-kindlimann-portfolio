@@ -5,6 +5,8 @@
 // Gespeichert werden Striche, keine Pixel: klein, und jede Ansicht zeichnet sie in ihrer Grösse neu.
 import * as THREE from 'three';
 import { loadNotes, sendNote } from '../api.js';
+import { createWallTouch } from '../note-drag.js';
+import { SLOTS } from '../note-layout.js';
 
 export const INK = ['#1d1d1f', '#1f5fd6', '#d6336c', '#2f9e44'];
 export const WIDTHS = [2.5, 5, 10]; // Strichbreite bei 256 px Zettelgrösse
@@ -172,155 +174,8 @@ export function createNotes() {
   return g;
 }
 
-// ---------- Objekt: Notizwand (Korkbrett mit bis zu 24 Zetteln, ein Atlas, zwei Zeichenaufrufe) ----------
-const COLS = 6;
-const ROWS = 4;
-const SLOTS = COLS * ROWS;
-const TILE = 160;
-const WN = 0.085; // Zettel an der Wand etwas grösser als echt, damit man sie aus der Übersicht erkennt
-const GAP = 0.102;
-const MARGIN = 0.035;
-const BW = COLS * GAP + MARGIN * 2;
-const BH = ROWS * GAP + MARGIN * 2;
-const BD = 0.016;
-
-export function createNoteWall() {
-  const g = new THREE.Group();
-  // Korkbrett mit Holzrahmen, alles in einer Textur
-  const cork = document.createElement('canvas');
-  cork.width = 512;
-  cork.height = Math.round((512 * BH) / BW);
-  const cc = cork.getContext('2d');
-  cc.fillStyle = '#b98a5a';
-  cc.fillRect(0, 0, cork.width, cork.height);
-  for (let i = 0; i < 2600; i++) {
-    const l = Math.random();
-    cc.fillStyle = l < 0.5 ? `rgba(120,78,42,${0.15 + Math.random() * 0.25})` : `rgba(226,186,140,${0.12 + Math.random() * 0.2})`;
-    cc.fillRect(Math.random() * cork.width, Math.random() * cork.height, 1 + Math.random() * 3, 1 + Math.random() * 3);
-  }
-  const fr = 14;
-  cc.strokeStyle = '#6b4a30';
-  cc.lineWidth = fr * 2;
-  cc.strokeRect(0, 0, cork.width, cork.height);
-  cc.strokeStyle = 'rgba(0,0,0,.25)';
-  cc.lineWidth = 2;
-  cc.strokeRect(fr, fr, cork.width - fr * 2, cork.height - fr * 2);
-  const corkTex = new THREE.CanvasTexture(cork);
-  corkTex.colorSpace = THREE.SRGBColorSpace;
-  const board = new THREE.Mesh(new THREE.BoxGeometry(BW, BH, BD), new THREE.MeshStandardMaterial({ map: corkTex, roughness: 0.95 }));
-  board.position.set(0, BH / 2, BD / 2);
-  board.name = 'board';
-  g.add(board);
-
-  // Atlas: eine Kachel pro Zettel
-  const atlas = document.createElement('canvas');
-  atlas.width = COLS * TILE;
-  atlas.height = ROWS * TILE;
-  const ac = atlas.getContext('2d');
-  const atlasTex = new THREE.CanvasTexture(atlas);
-  atlasTex.colorSpace = THREE.SRGBColorSpace;
-  atlasTex.anisotropy = 4;
-
-  // Ein Gitter aus 24 leicht verdrehten Vierecken
-  const pos = [];
-  const uv = [];
-  const idx = [];
-  const slots = [];
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
-  for (let i = 0; i < SLOTS; i++) {
-    const col = i % COLS;
-    const row = Math.floor(i / COLS);
-    const cx = -BW / 2 + MARGIN + GAP * (col + 0.5) + rnd() * 0.01;
-    const cy = BH - MARGIN - GAP * (row + 0.5) + rnd() * 0.01;
-    const rot = rnd() * 0.16;
-    const z = BD + 0.0012 + i * 0.00005;
-    slots.push({ cx, cy, z, rot });
-    const c = Math.cos(rot);
-    const s = Math.sin(rot);
-    const h = WN / 2;
-    for (const [x, y] of [[-h, -h], [h, -h], [-h, h], [h, h]]) pos.push(cx + x * c - y * s, cy + x * s + y * c, z);
-    const u0 = col / COLS;
-    const u1 = (col + 1) / COLS;
-    const v0 = 1 - (row + 1) / ROWS;
-    const v1 = 1 - row / ROWS;
-    uv.push(u0, v0, u1, v0, u0, v1, u1, v1);
-    const b = i * 4;
-    idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(SLOTS * 4).fill([0, 0, 1]).flat(), 3));
-  geo.setIndex(idx);
-  const papers = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    map: atlasTex, roughness: 0.9, emissive: '#ffffff', emissiveMap: atlasTex, emissiveIntensity: 0.22,
-    polygonOffset: true, polygonOffsetFactor: -1,
-  }));
-  papers.name = 'papers';
-  papers.userData.noShadow = true;
-  g.add(papers);
-
-  let count = 0;
-  function drawTile(i, note) {
-    const x = (i % COLS) * TILE;
-    const y = Math.floor(i / COLS) * TILE;
-    ac.save();
-    ac.translate(x, y);
-    if (note.text) {
-      ac.fillStyle = PAPER[0];
-      ac.fillRect(0, 0, TILE, TILE);
-      ac.fillStyle = '#5a4a1a';
-      ac.textAlign = 'center';
-      ac.font = 'italic 21px Georgia, serif';
-      note.text.forEach((line, k) => ac.fillText(line, TILE / 2, 62 + k * 28));
-    } else renderNote(ac, note, TILE);
-    // Klebestreifen oben etwas dunkler, eigene Zettel mit kleinem Vermerk
-    ac.fillStyle = 'rgba(0,0,0,.05)';
-    ac.fillRect(0, 0, TILE, 18);
-    if (note.mark) {
-      ac.font = '600 13px -apple-system, system-ui, sans-serif';
-      ac.textAlign = 'right';
-      ac.fillStyle = 'rgba(0,0,0,.45)';
-      ac.fillText(note.mark, TILE - 8, TILE - 9);
-    }
-    ac.restore();
-  }
-  // Liste setzen (neueste zuerst). hideFirst: Platz 1 bleibt leer, bis der fliegende Zettel ankommt.
-  g.userData.setNotes = (list, { hideFirst = false } = {}) => {
-    const shown = list.length ? list.slice(0, SLOTS) : [{ text: ['Noch leer –', 'schreib die', 'erste Notiz!'] }];
-    ac.clearRect(0, 0, atlas.width, atlas.height);
-    shown.forEach((n, i) => drawTile(i, n));
-    atlasTex.needsUpdate = true;
-    count = shown.length;
-    g.userData.count = list.length;
-    const skip = hideFirst ? 1 : 0;
-    geo.setDrawRange(skip * 6, (count - skip) * 6);
-  };
-  g.userData.showAll = () => geo.setDrawRange(0, count * 6);
-  // Weltlage von Platz i (Ziel für den Flug)
-  g.userData.slotPose = (i) => {
-    const s = slots[i];
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(s.cx, s.cy, s.z + 0.001), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), s.rot), new THREE.Vector3(1, 1, 1));
-    papers.updateWorldMatrix(true, false);
-    m.premultiply(papers.matrixWorld);
-    const p = new THREE.Vector3();
-    const q = new THREE.Quaternion();
-    const sc = new THREE.Vector3();
-    m.decompose(p, q, sc);
-    return { p, q, scale: (sc.x * WN) / S };
-  };
-  // Nahansicht: gerade vor das Brett
-  g.userData.focusBox = () => {
-    board.updateWorldMatrix(true, false);
-    const center = board.localToWorld(new THREE.Vector3(0, 0, BD / 2));
-    const k = board.getWorldScale(new THREE.Vector3()).x;
-    const normal = new THREE.Vector3(0, 0, 1).transformDirection(board.matrixWorld);
-    return { center, size: new THREE.Vector3(BW * k, BH * k, 0.02), fill: 0.78, hFill: 0.5, wFill: 0.96, normal };
-  };
-  g.userData.setNotes([]);
-  return g;
-}
+// Objekt: Notizwand (Korkbrett mit verschiebbaren Zetteln)
+export { createNoteWall } from './note-wall.js';
 
 // ---------- Zeichnen, Werkzeugleiste, Speichern, Flug an die Wand ----------
 const KEY = 'nk-notes-v1';
@@ -339,12 +194,13 @@ const loadLocal = () => {
  * @param {THREE.Object3D} o.wall   Objekt 'notewall'
  * @param {THREE.Scene} o.scene
  * @param {THREE.Camera} o.camera
+ * @param {HTMLCanvasElement} o.canvas
  * @param {(t: string) => void} o.toast
  * @param {() => void} o.onBack   zurück zum Tisch
  * @param {() => void} o.onWall   Kamera zur Notizwand
  * @param {() => void} o.onWrite  Kamera zum Zettelstapel
  */
-export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onWall, onWrite }) {
+export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onBack, onWall, onWrite }) {
   let local = loadLocal();
   let approved = [];
   let draft = { bg: 0, strokes: [] };
@@ -382,12 +238,8 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
         <button type="button" class="nb-text nb-clear" title="Zettel leeren (lässt sich rückgängig machen)">Leeren</button>
       </div>
     </div>`;
-  const write = document.createElement('button');
-  write.type = 'button';
-  write.className = 'nb-write';
-  write.hidden = true;
-  write.textContent = '✏️ Eigene Notiz schreiben';
-  document.body.append(ui, write);
+  document.body.append(ui);
+  const touch = createWallTouch({ wall, scene, camera, canvas, onWrite });
   const $ = (s) => ui.querySelector(s);
 
   function refreshUi() {
@@ -411,7 +263,6 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
     if (b.classList.contains('nb-stick')) stick();
     refreshUi();
   });
-  write.addEventListener('click', () => onWrite());
   function undo() {
     if (!draft.strokes.length && cleared) { draft.strokes = cleared; cleared = null; } else draft.strokes.pop();
     notes.userData.render(draft);
@@ -428,7 +279,7 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
     const ids = new Set(local.map((n) => n.id).filter((id) => id != null));
     return [...own, ...approved.filter((a) => !ids.has(a.id))].slice(0, SLOTS);
   }
-  const refreshWall = (opts) => wall.userData.setNotes(wallList(), opts);
+  const refreshWall = (opts) => { touch.cancel(); wall.userData.setNotes(wallList(), opts); touch.refresh(); };
   refreshWall();
   loadNotes().then((list) => {
     if (!list) return;
@@ -446,7 +297,8 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
     return notes.userData.hitSheet(raycaster.ray);
   }
   function down(e) {
-    if (!open || flight || drawing) return false;
+    if (!open) return !flight && touch.down(e);
+    if (flight || drawing) return false;
     const h = hit(e);
     if (!h?.inside) return false;
     if (draft.strokes.length >= NOTE_MAX.strokes || notePoints(draft) >= NOTE_MAX.points) {
@@ -462,6 +314,7 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
     return true;
   }
   function move(e) {
+    touch.move(e);
     if (!drawing || e.pointerId !== drawing.id) return;
     const { stroke } = drawing;
     for (const ev of e.getCoalescedEvents?.() ?? [e]) {
@@ -475,6 +328,7 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
     }
   }
   function up(e) {
+    if (touch.up(e)) return true;
     if (!drawing || e.pointerId !== drawing.id) return false;
     drawing = null;
     refreshUi();
@@ -514,6 +368,7 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const _b = new THREE.Vector3();
   function update(dt) {
+    touch.update(dt);
     if (!flight) return;
     const f = flight;
     f.t += dt;
@@ -532,7 +387,7 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
       _b.copy(a).multiplyScalar((1 - k) ** 2).addScaledVector(f.ctrl, 2 * (1 - k) * k).addScaledVector(f.to.p, k * k);
       m.position.copy(_b);
       m.quaternion.slerpQuaternions(f.lifted, f.to.q, k);
-      m.scale.setScalar(f.from.s + (f.to.scale - f.from.s) * k);
+      m.scale.setScalar(f.from.s + (f.to.size / S - f.from.s) * k);
     }
     if (f.t >= PEEL + FLY) {
       scene.remove(m);
@@ -541,6 +396,7 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
       m.material.dispose();
       flight = null;
       refreshWall();
+      wall.userData.land();
       refreshUi();
       f.sent.then((r) => {
         if (r.ok && r.data?.id != null) toast('Klebt! Nils schaut sie sich an – auf deinem Gerät hängt sie schon.');
@@ -556,7 +412,7 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
     open = id === 'notes';
     if (!open) drawing = null;
     ui.hidden = !open;
-    write.hidden = id !== 'notewall';
+    touch.setFocus(id === 'notewall');
     if (open) { notes.userData.render(draft); notes.userData.setInk(ink); refreshUi(); }
   }
   notes.userData.render(draft);
@@ -564,7 +420,10 @@ export function createGuestbook({ notes, wall, scene, camera, toast, onBack, onW
 
   return {
     down, move, up, update, setFocus,
-    get drawing() { return !!drawing; },
+    tap: (x, y) => !flight && touch.tap(x, y), // Klick auf der Notizwand: true = verbraucht
+    wallHint: touch.hint,
+    get reading() { return touch.reading; },
+    get drawing() { return !!drawing || touch.busy; }, // Zeiger gehört dem Zettel: Kamera ruhig, keine Wischgesten
     get count() { return wallList().length; },
   };
 }

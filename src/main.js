@@ -15,21 +15,28 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildScene } from './scene.js';
 import { focusInfo } from './objects.js';
 import { createScreenCursor } from './screen-cursor.js';
+import { createArcadeInput } from './games/input.js';
 import { installCursors } from './cursor-art.js';
 import { loadModels } from './models/gltf.js';
 import { loadBlenderScene } from './models/blender-scene.js';
 import { loadRoomDecor } from './models/room-decor.js';
 import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
+import { createCardMotion } from './card-motion.js';
+import { createLamp } from './lamp.js';
+import { createDeskLife } from './desk-life.js';
 import { createGestureHint } from './gesture-hint.js';
 import { createChat } from './chat.js';
 import { track, settle, loaderDone, loaderOff } from './loader.js';
 import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER } from './layout.js';
+import { createPageDrag } from './page-drag.js';
 import { SECTIONS, SKETCH_BOOKS, CV, LINKS } from './content.js';
 import { createGuestbook } from './models/notes.js';
 import './notes.css';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
+import { createRoomDetail } from './models/room-detail.js';
+import { gradeOutput } from './grade.js';
 
 const $ = (s) => document.querySelector(s);
 installCursors(); // eigener Mauszeiger über der ganzen Seite (nur mit Maus), schon während des Ladens
@@ -144,7 +151,7 @@ if (blender) {
   // Fenster am Handy: gleiche Höhe und Wand wie in Blender, nur weiter zur Mitte
   if (blender.layout.window) LAYOUTS.mobile.items.window = { p: [-0.42, blender.layout.window.p[1], blender.layout.window.p[2]], s: 1 };
 }
-const { objects, interactive, desk, lampLight } = buildScene(scene, models);
+const { objects, interactive, desk, lampLight } = buildScene(scene, models, { lite });
 const layouter = createLayouter(objects, desk);
 const cables = createCables(scene, objects, desk);
 if (decor) {
@@ -153,6 +160,7 @@ if (decor) {
   scene.add(decor.room, decor.desktopOnly);
   decor.attach(objects, blender.layout);
 }
+const roomDetail = createRoomDetail({ scene, objects, desk, lampLight, decor, shelfHome: blender?.layout.shelf, lite });
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
@@ -160,6 +168,7 @@ const canHover = matchMedia('(hover: hover)').matches;
 if (!canHover) createTilt((x, y) => rig.setParallax(x, y));
 let composer = null;
 let outline = null;
+let grade = null;
 if (canHover) {
   const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt);
@@ -171,7 +180,9 @@ if (canHover) {
   outline.visibleEdgeColor.set('#ffe2b0');
   outline.hiddenEdgeColor.set('#5a4630');
   composer.addPass(outline);
-  composer.addPass(new OutputPass());
+  const output = new OutputPass();
+  grade = gradeOutput(output);
+  composer.addPass(output);
 }
 // Umriss nur um sichtbare Meshes (ohne die unsichtbare Trefferbox)
 function outlineMeshes(obj) {
@@ -219,7 +230,7 @@ function setHover(obj) {
   if (obj && SECTIONS[obj.userData.id].outline !== false) obj.traverse((m) => { if (m.userData.base !== undefined) m.material.emissiveIntensity = m.userData.base + 0.15; });
   canvas.style.cursor = obj ? HAND : '';
   nav.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', obj?.userData.id === b.dataset.id));
-  label.textContent = obj ? SECTIONS[obj.userData.id].label : '';
+  label.textContent = obj ? (obj === objects.cat && hope.shy ? 'Was glänzt da?' : SECTIONS[obj.userData.id].label) : '';
   label.classList.toggle('show', !!obj && !focused);
 }
 
@@ -267,6 +278,13 @@ function pickAt(clientX, clientY) {
   return box ? owner(box.object) : null;
 }
 
+// Objekt, dessen sichtbare Geometrie genau an dieser Stelle liegt (ohne Trefferboxen)
+function seenAt(x, y) {
+  pointer.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  return raycaster.intersectObjects(interactive, true).find((h) => !h.object.userData.hitProxy);
+}
+
 // ---------- Vorhang ziehen ----------
 let drag = null;
 function curtainHit(x, y) {
@@ -282,7 +300,8 @@ function windowPx() {
   return Math.max(60, Math.abs(c.x - a.x) * innerWidth * 0.5);
 }
 canvas.addEventListener('pointerdown', (e) => {
-  if (focused === objects.notes) return; // dort wird gezeichnet
+  if (focused === objects.notes || guestbook.reading) return; // dort wird gezeichnet bzw. ein Zettel gelesen
+  if (hope.holding) return; // etwas aus der Quest in der Hand: der Klick legt es zurück
   const m = curtainHit(e.clientX, e.clientY);
   if (!m) return;
   // Liegt etwas anderes Anklickbares davor (Lampe, MacBook), ist das gemeint und nicht der Vorhang
@@ -310,6 +329,10 @@ canvas.addEventListener('pointerup', () => {
 let curtainAnim = null;
 function animateCurtain(to) { curtainAnim = { from: objects.window.userData.getCurtain(), to, t: 0 }; }
 
+canvas.addEventListener('pointerdown', (e) => {
+  if (!focused && !drag && !hope.holding && pickAt(e.clientX, e.clientY) === objects.lamp) lamp.hold(e); // gedrückt halten = dimmen
+});
+
 // Zeiger im Monitor: über dem Bildschirm verschwindet der echte Zeiger, ein gezeichneter erscheint
 // auf der Bildschirmfläche. Gibt zurück, ob die Maus gerade auf dem Bildschirm ist.
 const HAND = 'var(--cur-hand, pointer)'; // eigener Zeiger (cursor-art.js), sonst die System-Hand
@@ -329,7 +352,7 @@ function monitorCursor(e, clickable) {
       return hit;
     }
   }
-  if (screenCursor.visible) {
+  if (screenCursor.visible || canvas.style.cursor === 'none') {
     screenCursor.hide();
     canvas.style.cursor = focused ? '' : hovered ? HAND : '';
   }
@@ -337,38 +360,57 @@ function monitorCursor(e, clickable) {
 }
 
 canvas.addEventListener('pointermove', (e) => {
-  if (guestbook.drawing) return; // beim Zeichnen bleibt die Kamera ruhig
-  rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+  if (pageDrag.busy && ghint.key) ghint.hide(); // kein Hinweis über der gehaltenen Seite
+  if (guestbook.drawing || pageDrag.busy) return; // beim Zeichnen und Blättern bleibt die Kamera ruhig
+  // Touch im Skizzenbuch: der Finger blättert, das Buch bleibt in der Bildmitte
+  if (e.pointerType === 'mouse' || focused !== objects.sketchbook) rig.setParallax((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
   // Nahansicht Monitor: Karten unter der Maus durchstöbern, Hand über Anklickbarem
   if (e.pointerType === 'mouse' && focused === objects.monitor && !drag) {
     monitorCursor(e, (uv) => objects.monitor.userData.hover(uv.x, uv.y));
     return;
   }
   if (e.pointerType !== 'mouse' || focused || drag) { monitorCursor(e); return; }
-  const hit = pick(e.clientX, e.clientY);
+  const clue = hope.hover(e.clientX, e.clientY); // Spuren der Quest (Stift, Dose, Anhänger …)
+  const over = deskLife.over(e.clientX, e.clientY); // Tasse, Maus, Tastatur, Pflanze liegen davor
+  const toy = clue !== null ? null : over;
+  const hit = clue !== null || toy ? null : pick(e.clientX, e.clientY);
   setHover(hit);
+  if (toy === objects.plant) lookAt(toy); // steht ganz am Rand: Kamera holt sie ins Bild wie die anderen Dinge
+  if (clue) label.textContent = clue;
+  label.classList.toggle('show', !!(clue || hit));
+  canvas.style.cursor = hit || toy || clue ? HAND : '';
   if (!hit && (lookAway += Math.hypot(e.movementX, e.movementY)) > 140) rig.setLook(null);
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
   monitorCursor(e);
 });
+// Finger weg: Blick wieder gerade, sonst bliebe das Objekt in der Nahansicht neben der Mitte (Neigen übernimmt weiter)
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => {
+  if (e.pointerType !== 'mouse' && isMobileLayout()) rig.setParallax(0, 0);
+});
 canvas.addEventListener('pointerleave', () => {
   setHover(null);
+  label.classList.remove('show'); // Name einer Quest-Spur
   screenCursor.hide();
   canvas.style.cursor = '';
 });
 document.addEventListener('pointerleave', () => lookAt(null));
 canvas.addEventListener('click', (e) => {
   if (swiped) { swiped = false; return; }
+  if (lamp.held()) return; // gerade gedimmt
   if (focused && deepTap(e.clientX, e.clientY)) return;
+  if (!focused && hope.tap(e.clientX, e.clientY, e.pointerType === 'mouse' ? 6 : 14)) { label.classList.remove('show'); return; }
+  if (!focused && deskLife.click(e.clientX, e.clientY)) return;
   // Übersicht: knapp daneben zählt auch (Finger grosszügiger als Maus). In der Nahansicht genau, dort heisst daneben «zurück».
   const obj = pick(e.clientX, e.clientY, focused ? 0 : e.pointerType === 'mouse' ? 6 : 26);
   if (obj === objects.sketchbook && !focused) { pickAt(e.clientX, e.clientY); obj.userData.choose(raycaster); } // welches der drei Bücher
-  if (obj) activate(obj);
+  // Notizwand: links vom Brett liegt die unsichtbare Trefferbox des Fensters, dort heisst daneben auch «zurück»
+  if (obj && !(focused === objects.notewall && obj === objects.window)) activate(obj);
   else if (focused) back();
 });
 
 // ---------- Bedienung im fokussierten Objekt: Handy-Screen antippen, Skizzenbuch blättern ----------
 function deepTap(x, y) {
+  if (focused === objects.notewall) return !rig.busy && guestbook.tap(x, y); // Zettel lesen
   pointer.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   if (focused === objects.phone) {
@@ -391,11 +433,12 @@ function deepTap(x, y) {
   }
   return false;
 }
-function flipPage(dir) {
+function flipPage(dir) { turnPage(() => objects.sketchbook.userData.page(dir)); }
+function turnPage(turn) {
   hintTouched('sketchbook');
   const sb = objects.sketchbook;
   const before = sb.userData.pageInfo();
-  sb.userData.page(dir);
+  turn();
   const now = sb.userData.pageInfo();
   updateSub();
   if (now.key === before.key) return;
@@ -405,25 +448,38 @@ function flipPage(dir) {
   setTimeout(() => sketchHint(now), now.book !== before.book ? 1600 : 700);
 }
 // Quest: Doppelseite mit Hopes Anhänger (content.js, clue: true) gesehen
+const onCluePage = (info) => !!SKETCH_BOOKS[info.book]?.spreads[info.step]?.clue;
 function checkClue(info = objects.sketchbook.userData.pageInfo()) {
-  if (!vanish.pending && SKETCH_BOOKS[info.book]?.spreads[info.step]?.clue) quest.emit('clue'); // erst, wenn Mira geschrieben hat
+  if (!vanish.pending && onCluePage(info)) quest.emit('clue'); // erst, wenn Mira geschrieben hat
 }
 // Nach dem Blättern zeigt das System die nächste Wischgeste (jede Art einmal):
 // «nächste Doppelseite» und am Ende eines Buchs «nächstes Buch»
 const sketchHintsShown = new Set();
 function sketchHint(info) {
-  if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next)) return;
+  if (focused !== objects.sketchbook || !info.next || sketchHintsShown.has(info.next) || pageDrag.busy) return;
+  // Wurde inzwischen weitergeblättert, meldet sich die neue Seite selbst. Hopes Seite bleibt frei: dort steht der Hinweistext.
+  if (info.key !== objects.sketchbook.userData.pageInfo().key || onCluePage(info)) return;
   sketchHintsShown.add(info.next);
   const label = info.next === 'book' ? `${touchWord}: nächstes Buch` : `${touchWord}: nächste Doppelseite`;
   ghint.show('sketch-next', 'swipe', label, atScreen(0.5, 0.76));
   setTimeout(() => { if (ghint.key === 'sketch-next') ghint.hide(); }, 3200);
 }
 $('#fb-sub').addEventListener('click', () => {
-  if (focused === objects.monitor) objects.monitor.userData.nextTab();
+  if (focused !== objects.monitor) return;
+  objects.monitor.userData.nextTab();
+  hintTouched('monitor');
+});
+$('#fb-sub').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  e.currentTarget.click();
 });
 const liveSite = createLiveSite(camera, objects.monitor);
 const monitorScreen = objects.monitor.getObjectByName('screen');
 const screenCursor = createScreenCursor(monitorScreen);
+// Spiele auf dem Monitor (src/games/): eigene Eingaben, solange der Arcade-Tab offen ist
+const { arcade } = objects.monitor.userData;
+createArcadeInput({ canvas, camera, monitor: objects.monitor, enabled: () => focused === objects.monitor && !rig.busy, onUse: () => hintTouched('monitor') });
 // Quest «Wo ist Hope?» (src/quest.js): Module melden Ereignisse, die Quest schaltet Stufen weiter
 const quest = createQuest();
 {
@@ -433,7 +489,18 @@ const quest = createQuest();
   else if (j) quest.jump(Number(j));
 }
 // Hope in der Szene: verschwinden, Pfoten, Miauen, Rücksprung (src/hope-trail.js)
-const hope = createHopeTrail({ scene, camera, objects, isMobile: () => isMobileLayout() });
+const hope = createHopeTrail({
+  scene, camera, objects, quest,
+  isMobile: () => isMobileLayout(),
+  toast: (t) => toast(t),
+  isFocused: () => focused?.userData.id ?? '',
+  isDark: () => !lampOn,
+  eye: () => overview().pos,
+  portrait: () => hopePhoto(),
+  onHome: () => hopeIsHome(),
+  covered: (x, y) => !!(seenAt(x, y) || deskLife.over(x, y)),
+  gaze: (p, begin) => questGaze(p, begin),
+});
 const fakeOs = createFakeOs(camera, objects.macbook, {
   onGo: (id) => activate(byId(id)),
   quest,
@@ -443,11 +510,14 @@ const fakeOs = createFakeOs(camera, objects.macbook, {
 // iOS auf dem iPhone (echtes HTML in der Nahansicht): Apps bleiben im Handy, Kontakt = Nachrichten-App
 const fakeIos = createFakeIos(camera, objects.phone, {
   onPet: async () => {
+    if (hope.state !== 'home') return false; // nicht da: sonst würde die App sie verraten
     if (objects.cat.userData.pet() === false) return false;
     return true;
   },
-  snapshot: (yaw) => Promise.resolve(snapshot(yaw)),
-  hopeInShot: (yaw) => hopeInShot(yaw),
+  snapshot: (yaw, lens) => Promise.resolve(snapshot(yaw, lens)),
+  hopeInShot: (yaw, lens) => hopeInShot(yaw, lens),
+  onHopePhoto: (url, yaw, lens) => hope.keepPhoto(hopePhoto(yaw, url, lens)),
+  lamp: { get: () => lampOn, toggle: () => toggleLamp() },
   onInteract: () => hintTouched('phone'),
   quest,
 });
@@ -458,26 +528,29 @@ const snapPx = new Uint8Array(390 * 520 * 4);
 const snapCanvas = document.createElement('canvas');
 snapCanvas.width = 390;
 snapCanvas.height = 520;
-function snapCamera(yaw = 0) {
+function snapCamera(yaw = 0, { pitch = 0, zoom = 1 } = {}) {
   const o = overview();
   const cam = camera.clone();
   cam.position.copy(o.pos);
   cam.fov = o.fov;
   cam.aspect = 390 / 520;
+  cam.zoom = zoom;
   cam.updateProjectionMatrix();
   cam.lookAt(o.target);
   cam.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), yaw); // Sucher schwenken (Wischen in der Kamera-App)
+  cam.rotateX(pitch);
   cam.updateMatrixWorld();
   return cam;
 }
 // Ist Hope auf dem Foto der Kamera-App? Ihr Mittelpunkt muss gut im Bild liegen, egal ob auf der Matte oder im Regal.
 // (Kein Verdeckungstest: im Regal steht nichts vor ihr.)
 const sightRay = new THREE.Raycaster();
-function hopeInShot(yaw = 0) {
-  const cam = snapCamera(yaw);
+function hopeInShot(yaw = 0, lens) {
+  const cam = snapCamera(yaw, lens);
   const p = hope.center();
   const ndc = p.clone().project(cam);
   if (!(Math.abs(ndc.x) < 0.85 && Math.abs(ndc.y) < 0.85 && ndc.z < 1)) return false;
+  if (hope.shy) return 'eyes'; // sie sitzt noch im Dunkeln
   // Sichtlinie: steht etwas Sichtbares zwischen Kamera und Hope (z. B. die Seitenwand des Regals)?
   const dir = p.clone().sub(cam.position);
   const dist = dir.length();
@@ -490,9 +563,19 @@ function hopeInShot(yaw = 0) {
   });
   return !blocked;
 }
+// Ausschnitt um Hope fürs Sofortbild (hope-trail.js); ohne Foto des Besuchers wird eines aufgenommen
+function hopePhoto(yaw, url, lens) {
+  const c = hope.center();
+  const o = overview();
+  const ang = (v) => Math.atan2(v.x - o.pos.x, v.z - o.pos.z);
+  yaw ??= ang(c) - ang(o.target);
+  const n = c.clone().project(snapCamera(yaw, lens));
+  const r = ((0.26 * (lens?.zoom ?? 1)) / (c.distanceTo(o.pos) * Math.tan(THREE.MathUtils.degToRad(o.fov / 2)))) * 260;
+  return { url: url ?? snapshot(yaw), x: ((n.x + 1) / 2) * 390, y: ((1 - n.y) / 2) * 520, r };
+}
 const SNAP_LUT = Uint8Array.from({ length: 256 }, (_, v) => Math.round(255 * (v / 255) ** 0.55));
-function snapshot(yaw = 0) {
-  const cam = snapCamera(yaw);
+function snapshot(yaw = 0, lens) {
+  const cam = snapCamera(yaw, lens);
   const prev = renderer.getRenderTarget();
   renderer.setRenderTarget(snapRT);
   renderer.render(scene, cam);
@@ -533,7 +616,15 @@ function toast(text) {
   toastTimer = setTimeout(() => (toastEl.hidden = true), 2600);
 }
 const petLocal = objects.cat.userData.pet;
+objects.cat.userData.showOff = petLocal; // putzt sich oder gähnt, ohne Zähler (hope-trail.js)
 objects.cat.userData.pet = () => {
+  if (hope.shy) { // nur zwei Augen: gefunden, aber sie braucht noch ein Leckerli
+    hope.ping();
+    const st = quest.stage;
+    quest.emit('spot');
+    toast('👀 Hope! Sie traut sich nicht raus. Leckerli gefällig?');
+    return true;
+  }
   if (hope.state === 'hidden') { // im Versteck entdeckt: Abkürzung in der Quest
     petLocal();
     quest.emit('pet');
@@ -555,15 +646,16 @@ const guestbook = createGuestbook({
   wall: objects.notewall,
   scene,
   camera,
+  canvas,
   toast,
   onBack: () => back(),
   onWall: () => activate(objects.notewall),
   onWrite: () => activate(objects.notes),
 });
 canvas.addEventListener('pointerdown', (e) => {
-  if (focused !== objects.notes || rig.busy || !guestbook.down(e)) return;
+  if (!focused || rig.busy || !guestbook.down(e)) return;
   canvas.setPointerCapture(e.pointerId);
-  hintTouched('notes');
+  hintTouched(focused.userData.id);
 });
 canvas.addEventListener('pointermove', (e) => guestbook.move(e));
 const endStroke = (e) => {
@@ -634,7 +726,7 @@ const questNag = { t: 0, n: 0 };
 const vanish = { pending: false, t: 0 };
 function buzzPhone() {
   objects.phone.userData.buzz?.();
-  navigator.vibrate?.([70, 60, 70]);
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([70, 60, 70]); // vor der ersten Eingabe verboten
 }
 function questNotice() {
   vanish.pending = false;
@@ -646,10 +738,15 @@ function questNotice() {
 }
 const running = (st) => st >= 1 && st < DONE;
 quest.on((m) => {
+  if (m.type === 'lured') {
+    questNag.t = 0;
+    if (m.reason === 'treat') setTimeout(() => { if (quest.lured && !focused) toast('📸 Da ist sie! Jetzt ein Foto für Mira.'); }, 3600);
+    return;
+  }
   if (m.type === 'hint') {
     questNag.t = 0;
     buzzPhone();
-    if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${QUEST_TEXT.hints[m.stage]?.[m.n] ?? ''}`);
+    if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${quest.hintText(m.stage, m.n)}`);
     return;
   }
   const { stage, prev, reason } = m;
@@ -663,7 +760,7 @@ quest.on((m) => {
   // Schluss: erst zurück am Tisch springt Hope heim (sonst passiert alles hinter dem iPhone)
   if (stage === DONE && live && focused) finale.pending = true;
   else if (!running(stage) && hope.state !== 'home') hope.goHome(stage === DONE && live);
-  hope.showPaws(running(stage) && stage < 4 && !lampOn);
+  hope.showPaws(running(stage) && !lampOn);
   if (!running(stage)) objects.phone.userData.setNotice?.(null);
   if (reason === 'restore' || reason === 'reset') {
     if (running(stage)) objects.phone.userData.setNotice?.(QUEST_NOTICE);
@@ -683,15 +780,42 @@ quest.on((m) => {
   if (running(stage) && stage > 1) { objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.lines[stage][0] }); buzzPhone(); }
   if (stage === DONE && !finale.pending) runFinale(false);
 });
-// Schluss der Quest: Hope springt zurück, Lampe feiert, Zähler «die wievielte Person»
+// Handy: der Blick gleitet mit dem Geschehen mit und danach zurück (null). Wischen beendet das sofort.
+// Bei «Bewegung reduzieren» steht die Kamera in der Übersicht fest: dann ein Schnitt statt der Fahrt.
+let gazeCut = false;
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function questGaze(p, begin) {
+  if (!isMobileLayout()) return;
+  if (calmMotion.matches) {
+    if (focused || (p && !begin && !gazeCut)) { gazeCut = false; return; }
+    const view = overview();
+    if (p) {
+      const a = new THREE.Spherical().setFromVector3(p.clone().sub(view.pos));
+      const b = new THREE.Spherical().setFromVector3(view.target.clone().sub(view.pos));
+      view.target.setFromSpherical(b.set(b.radius, (a.phi + b.phi) / 2, a.theta)).add(view.pos);
+    } else if (!gazeCut) return;
+    gazeCut = !!p;
+    rig.set(view);
+    return;
+  }
+  if (!p || focused) return lookMode.glideTo(null);
+  const o = overview();
+  const a = new THREE.Spherical().setFromVector3(p.clone().sub(o.pos));
+  const b = new THREE.Spherical().setFromVector3(o.target.clone().sub(o.pos));
+  lookMode.glideTo({ yaw: a.theta - b.theta, pitch: (a.phi - b.phi) * 0.5 }, begin); // Höhe nur halb: der Tisch bleibt im Bild
+}
+// Schluss der Quest: Hope springt zurück, das Licht wird warm, sie schnurrt; danach der Zähler «die wievielte Person»
 const finale = { pending: false };
 function runFinale(jump = true) {
   finale.pending = false;
-  if (jump && hope.state !== 'home') hope.goHome(true);
-  party = Math.max(party, 4);
   setLamp(true);
-  setTimeout(() => petLocal(), 1400); // nach dem Sprung: schnurren (zählt nicht als Streicheln)
-  hopeFound().then((n) => toast(n ? `🧡 Hope ist gefunden! Du bist die ${n.toLocaleString('de-CH')}. Person, die sie gefunden hat.` : '🧡 Hope ist gefunden. Danke!'));
+  if (!isMobileLayout()) rig.setLook(objects.cat.position); // Blick gleitet zur Matte
+  if (jump && hope.state === 'hidden') hope.goHome(true);
+}
+function hopeIsHome() {
+  petLocal(); // zählt nicht als Streicheln
+  hopeFound().then((n) => setTimeout(() => toast(n ? `🧡 Hope ist gefunden! Du bist die ${n.toLocaleString('de-CH')}. Person, die sie gefunden hat.` : '🧡 Hope ist gefunden. Danke!'), 900));
+  setTimeout(() => { if (!hovered) lookAt(null); }, 5000);
 }
 function updateQuest(dt) {
   // Hope verschwindet, sobald die Quest bereit ist und weder ihre Matte noch das Versteck im Bild ist
@@ -733,11 +857,11 @@ function step(dir) {
 let swipe = null;
 let swiped = false;
 function onSwipeStart(e) {
-  if (focused === objects.notes) { swipe = null; return; } // Striche auf dem Zettel sind keine Gesten
+  if (focused === objects.notes || guestbook.drawing) { swipe = null; return; } // Striche und gezogene Zettel sind keine Gesten
   swipe = { x: e.clientX, y: e.clientY, t: performance.now(), onCanvas: e.currentTarget === canvas };
 }
 function onSwipeEnd(e) {
-  if (!swipe || drag) { swipe = null; return; }
+  if (!swipe || drag || pageDrag.claimed) { swipe = null; return; }
   const dx = e.clientX - swipe.x;
   const dy = e.clientY - swipe.y;
   const fast = performance.now() - swipe.t < 600;
@@ -752,15 +876,14 @@ function onSwipeEnd(e) {
     setTimeout(() => { swiped = false; }, 0);
     return back();
   }
-  if (!fast || Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-  // Im offenen Skizzenbuch blättert Wischen die Seiten (auch am Desktop mit der Maus)
-  if (focused === objects.sketchbook && onCanvas) {
-    swiped = true;
-    setTimeout(() => { swiped = false; }, 0);
-    return flipPage(dx < 0 ? 1 : -1);
-  }
   // Handy: kein Wischen zwischen Objekten mehr – zurück zum Tisch und den nächsten antippen
 }
+// Im offenen Skizzenbuch folgt die Seite dem Finger (auch am Desktop mit der Maus)
+const pageDrag = createPageDrag({
+  canvas, camera, book: objects.sketchbook.userData, turn: turnPage,
+  active: () => focused === objects.sketchbook && !drag,
+  onDragged: () => { swiped = true; setTimeout(() => { swiped = false; }, 0); hintTouched('sketchbook'); },
+});
 canvas.addEventListener('pointerdown', onSwipeStart);
 canvas.addEventListener('pointerup', onSwipeEnd);
 
@@ -797,14 +920,16 @@ function updateSub() {
   let sub = '';
   if (focused === objects.sketchbook) {
     const { label, n, book, books } = objects.sketchbook.userData.pageInfo();
-    sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${label} / ${n}`;
+    const pages = isMobileLayout() ? label.replace(/^Seiten? /, 'S. ') : `${label} / ${n}`; // Handy: schmale Leiste
+    sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${pages}`;
   } else if (focused === objects.phone) sub = 'Wischen und Apps antippen';
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
   else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
   else if (focused === objects.notewall) sub = `${guestbook.count} ${guestbook.count === 1 ? 'Notiz' : 'Notizen'}`;
-  $('#fb-sub').textContent = sub;
+  if ($('#fb-sub').textContent !== sub) $('#fb-sub').textContent = sub; // gleicher Text neu gesetzt würde einen laufenden Klick darauf schlucken
   // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
   $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
+  for (const [k, v] of [['role', 'button'], ['tabindex', '0']]) if (focused === objects.monitor) $('#fb-sub').setAttribute(k, v); else $('#fb-sub').removeAttribute(k);
   if (focused !== objects.monitor) canvas.style.cursor = '';
 }
 
@@ -854,9 +979,11 @@ async function activate(obj) {
   // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
-  if (focused === obj) return;
+  if (focused === obj) return id === 'card' ? spin.flip() : undefined; // Antippen oder Enter wendet die Karte
   stopPulse();
+  pageDrag.drop();
   focused = obj;
+  if (id === 'sketchbook' && !canHover) rig.setParallax(0, 0); // Rest vom Antippen löschen
   histEnter(id);
   guestbook.setFocus(id);
   quest.emit('open', { id }); // erst nach focused: öffnet man gerade das Handy, braucht es keinen Hinweis
@@ -874,7 +1001,7 @@ async function activate(obj) {
   toggleInfo(false);
   updateBar(id);
   bar.hidden = false;
-  if (id === 'card') flipCard(obj);
+  if (id === 'card') spin.open();
   if (ghint.key) ghint.hide();
   await rig.fly(closeup(obj));
   showHint(obj);
@@ -883,6 +1010,7 @@ async function activate(obj) {
 
 async function back() {
   if (!focused) return;
+  pageDrag.drop();
   focused = null;
   histLeave();
   guestbook.setFocus(null);
@@ -906,27 +1034,34 @@ $('#home-btn').addEventListener('click', back);
 addEventListener('keydown', (e) => {
   // Beim Tippen im Kontaktformular keine Tastenkürzel (Escape schliesst dort nur den Dialog)
   if ($('#contact').open || e.target.closest?.('input, textarea')) return;
+  if (e.key === 'Escape' && hope.holding) return hope.putBack();
   if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
+  if (pageDrag.busy) { if (e.key.startsWith('Page')) e.preventDefault(); return; } // Seite ist gerade in der Hand
+  if (focused === objects.sketchbook && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); flipPage(e.key === 'PageDown' ? 1 : -1); }
   if (e.key === 'ArrowRight') step(1);
   if (e.key === 'ArrowLeft') step(-1);
 });
-$('#light-btn').addEventListener('click', toggleLamp);
+$('#light-btn').addEventListener('click', () => toggleLamp());
 
 // ---------- Lampe & Visitenkarte ----------
 let lampOn = true;
-function toggleLamp() {
+const lamp = createLamp({ object: objects.lamp, light: lampLight, isOn: () => lampOn, turnOn: () => toggleLamp(false) });
+function toggleLamp(press = true) {
+  if (press) lamp.press();
   setLamp(!lampOn);
   if (!vanish.pending) quest.emit('lamp', { on: lampOn }); // nur der Besucher zählt, nicht die Automatik bei Tag
 }
 function setLamp(on) {
   lampOn = on;
-  hope.showPaws(running(quest.stage) && quest.stage < 4 && !on); // Katzenminze leuchtet nur im Dunkeln
+  hope.showPaws(running(quest.stage) && !on); // Katzenminze leuchtet nur im Dunkeln
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
+  objects.phone.userData.setLamp?.(on);
   const cap = objects.lamp.getObjectByName('cap');
   if (cap?.material?.emissive) {
     cap.material.emissiveIntensity = lampOn ? 0.8 : 0.05;
     cap.userData.base = cap.material.emissiveIntensity;
   }
+  lamp.sync();
   updateLighting();
 }
 
@@ -1089,6 +1224,7 @@ function tone(night, duskC, day, d, k) {
   return tmp.copy(night).lerp(duskC, Math.max(k, d)).lerp(day, d).clone();
 }
 
+let lampBase = 0;
 // Ein Ort für alles Licht: Tageszeit (Zürich) + Bewölkung + Vorhang + Schreibtischlampe
 function updateLighting() {
   const d = daylight(weather);
@@ -1098,26 +1234,27 @@ function updateLighting() {
 
   hemi.color.copy(tone(PAL.hemiNight, PAL.hemiDusk, PAL.hemiDay, d, k));
   // Stimmung: eher dunkel und warm, das Licht kommt vom Fenster und von der Lampe
-  hemi.intensity = 0.1 + d * 0.55 * (1 - grey * 0.25) * (0.6 + 0.4 * curtain) + (lampOn ? 0.12 : 0);
+  hemi.intensity = 0.1 + d * 0.55 * (1 - grey * 0.25) * (0.6 + 0.4 * curtain) + 0.12 * lamp.k;
   sun.color.copy(tone(PAL.winNight, PAL.sunDusk, PAL.sunDay, d, k));
   sun.intensity = (d * 1.6 * (1 - grey * 0.7) + k * 1.4) * curtain;
   scene.environmentIntensity = 0.08 + d * 0.25;
   windowLight.color.copy(d > 0.6 && grey > 0.5 ? PAL.winGrey : tone(PAL.winNight, PAL.winDusk, PAL.winDay, d, k));
   windowLight.intensity = (0.15 + d * 1.5 + k * 0.8) * (1 - grey * 0.45) * curtain;
   // Nachts ist die Lampe die Hauptlichtquelle
-  lampLight.intensity = lampOn ? 1.0 + (1 - d) * 1.0 : 0;
+  lampBase = (1.0 + (1 - d) * 1.0) * lamp.k; // k = Helligkeit 0…1 (Überblenden, Dimmen)
+  lampLight.intensity = lampBase * hope.lamp;
   scene.background.copy(tone(PAL.bgNight, PAL.bgDusk, PAL.bgDay, d * 0.8, k * 0.6));
 
   // Dunkelheit: Nacht und Lampe aus. Dann leuchten nur noch Bildschirme, Tastaturen und der Mond.
   const night = Math.min(1, Math.max(0, 1 - d * 1.8));
-  const dark = lampOn ? 0 : night;
+  const dark = night * (1 - lamp.k);
   hemi.intensity *= 1 - 0.9 * dark;
   sun.intensity *= 1 - 0.95 * dark;
   scene.background.lerp(PAL.bgBlack, dark);
-  for (const l of screenLights) l.intensity = l.userData.power * night * (lampOn ? 0.25 : 1);
+  for (const l of screenLights) l.intensity = l.userData.power * night * (1 - 0.75 * lamp.k);
   for (const id of ['keyboard', 'macbook']) {
     const keys = objects[id].getObjectByName('keys');
-    if (keys) keys.material.emissiveIntensity = night * (lampOn ? 0.25 : 1.4);
+    if (keys) keys.material.emissiveIntensity = night * (1.4 - 1.15 * lamp.k);
   }
   objects.cat.userData.setDark?.(dark);
   // Mondstrahl: nur nachts, breiter je weiter der Vorhang offen ist, bei Wolken schwächer
@@ -1126,7 +1263,7 @@ function updateLighting() {
   // Lichtstrahlen durchs Fenster: tagsüber warm-weiss, in der Dämmerung orange, nachts Mondlicht.
   // Bei Wolken schwächer (diffuses Licht wirft kaum Strahlen), Vorhang zu = kein Strahl.
   const sunRay = (d * 0.09 * (1 - grey * 0.85) + k * 0.2) * open;
-  const moonRay = night * 0.14 * open * (lampOn ? 0.45 : 1) * (1 - grey * 0.4);
+  const moonRay = night * 0.14 * open * (1 - 0.55 * lamp.k) * (1 - grey * 0.4);
   moonBeam.grp.visible = sunRay + moonRay > 0.004 && open > 0.02;
   moonBeam.grp.scale.x = 0.2 + 0.8 * open;
   moonBeam.mat.color.copy(tone(PAL.rayNight, PAL.rayDusk, PAL.rayDay, d, k));
@@ -1204,81 +1341,22 @@ loadWeather().then(() => {
 setInterval(loadWeather, 15 * 60 * 1000);
 setInterval(updateLighting, 60 * 1000);
 
-// ---------- Visitenkarte: frei um alle Achsen drehen (mit Schwung), bleibt liegen, wo man sie loslässt ----------
-// Ziehen nach links/rechts dreht um die Hochachse der Kamera, nach oben/unten um ihre Querachse.
-// Der Schwung (Winkelgeschwindigkeit in Weltkoordinaten) läuft sanft aus. Ohne Fokus legt sich die Karte
-// wieder flach mit der Vorderseite nach oben hin.
-const spin = { w: new THREE.Vector3(), lift: 0, drag: null, intro: 1 };
-const _q = new THREE.Quaternion();
-const _pq = new THREE.Quaternion();
-const _axis = new THREE.Vector3();
-const _right = new THREE.Vector3();
-const _up = new THREE.Vector3();
-const FLAT = new THREE.Quaternion();
-const _zAxis = new THREE.Vector3(0, 0, 1);
-function flipCard() {
-  // beim Öffnen einmal ganz um die Längsachse drehen, landet mit der Vorderseite oben
-  spin.w.set(0, 0, 0);
-  spin.intro = 0;
-}
-canvas.addEventListener('pointerdown', (e) => {
-  if (focused !== objects.card) return;
-  spin.drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
-  spin.w.set(0, 0, 0); // festhalten
-  spin.intro = 1;
+// ---------- Visitenkarte: mit Schwung drehen, antippen wendet (src/card-motion.js) ----------
+const spin = createCardMotion({
+  canvas,
+  camera,
+  object: objects.card,
+  isFocused: () => focused === objects.card,
+  isHovered: () => hovered === objects.card,
+  onDragEnd: () => { swiped = true; setTimeout(() => { swiped = false; }, 0); hintTouched('card'); },
 });
-addEventListener('pointermove', (e) => {
-  const d = spin.drag;
-  if (!d) return;
-  const card = objects.card.getObjectByName('card');
-  if (!card) return;
-  const now = performance.now();
-  const dx = e.clientX - d.x;
-  const dy = e.clientY - d.y;
-  const step = Math.max(0.008, (now - d.t) / 1000);
-  Object.assign(d, { x: e.clientX, y: e.clientY, t: now });
-  d.moved += Math.hypot(dx, dy);
-  const k = 0.011; // Bogenmass pro Pixel
-  camera.matrixWorld.extractBasis(_right, _up, _axis);
-  _axis.copy(_up).multiplyScalar(dx * k).addScaledVector(_right, dy * k); // Drehachse in Weltkoordinaten
-  const angle = _axis.length();
-  if (angle < 1e-6) return;
-  rotateCardWorld(card, _axis.clone().divideScalar(angle), angle);
-  spin.w.copy(_axis).divideScalar(step).clampLength(0, 18);
+
+// ---------- Kleine Reaktionen auf dem Tisch: Tasse, Maus, Tastatur, Pflanze, Stifte, Hopes Blick (src/desk-life.js) ----------
+const deskLife = createDeskLife({
+  canvas, camera, objects, interactive, desk, lite,
+  isFree: () => !focused && !rig.busy && !drag && !hope.holding,
+  catHome: () => hope.state === 'home',
 });
-function rotateCardWorld(card, axis, angle) {
-  // Drehung in Weltkoordinaten in das Koordinatensystem der Karte umrechnen
-  card.parent.getWorldQuaternion(_pq);
-  _q.setFromAxisAngle(axis, angle);
-  _q.premultiply(_pq.clone().invert()).multiply(_pq);
-  card.quaternion.premultiply(_q).normalize();
-}
-function endSpin() {
-  if (spin.drag?.moved > 6) { swiped = true; setTimeout(() => { swiped = false; }, 0); hintTouched('card'); }
-  spin.drag = null;
-}
-addEventListener('pointerup', endSpin);
-addEventListener('pointercancel', endSpin);
-function updateCard(dt) {
-  const card = objects.card.getObjectByName('card');
-  if (!card) return;
-  const on = focused === objects.card;
-  if (spin.intro < 1 && !spin.drag) {
-    spin.intro = Math.min(1, spin.intro + dt / 1.1);
-    const e = 1 - (1 - spin.intro) ** 3;
-    card.quaternion.setFromAxisAngle(_zAxis, -Math.PI * 2 * e);
-  } else if (!spin.drag) {
-    const speed = spin.w.length();
-    if (speed > 1e-3) rotateCardWorld(card, _axis.copy(spin.w).divideScalar(speed), speed * dt);
-    spin.w.multiplyScalar(Math.exp(-dt * (on ? 2.4 : 6))); // sanft auslaufen, dann ruhig halten
-    if (!on) card.quaternion.slerp(FLAT, 1 - Math.exp(-dt * 5)); // ohne Fokus: wieder flach, Vorderseite oben
-  }
-  // Angehoben, damit die Karte beim Drehen nicht in den Tisch taucht (halbe Diagonale ≈ 5 cm);
-  // beim Hover schwebt sie leicht, wie das iPhone.
-  const goal = on ? 0.065 : hovered === objects.card ? 0.012 : 0;
-  spin.lift += (goal - spin.lift) * (1 - Math.exp(-dt * 6));
-  card.position.y = spin.lift;
-}
 
 // ---------- Handy: ein Gegenstand leuchtet, damit klar ist, was man antippen kann ----------
 // Ein warmer Lichtfleck flach auf dem Tisch unter dem Objekt (wie ein Spot), atmet ruhig.
@@ -1309,7 +1387,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  const show = !glowDone && !focused && isMobileLayout() && !rig.busy && !motionPending;
+  const show = !glowDone && !focused && !hope.holding && !lookMode.gliding && !gazeCut && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
   if (!lookHintDone) {
@@ -1342,17 +1420,18 @@ const nearEl = (sel, dy) => () => {
   return r && r.width ? { x: r.left + r.width / 2, y: r.top + dy } : null;
 };
 const HINTS = {
-  card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.66)],
+  card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.7)],
   sketchbook: () => ['swipe', `${touchWord}: weiter`, atScreen(0.5, 0.76)],
   // Handy: kein eigener Hinweis, der Sperrbildschirm zeigt «nach oben wischen» (src/fake-ios.js)
   macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
   // Handy: Tabs sind zu klein, gewechselt wird über die Zeile in der Leiste unten
   notes: () => ['drag', canHover ? 'Ziehen zum Zeichnen' : 'Mit dem Finger zeichnen', atScreen(0.5, 0.42)],
+  notewall: () => ['drag', 'Ziehen: Zettel umhängen', guestbook.wallHint],
   monitor: () => (isMobileLayout() ? ['tap', 'Tab wechseln', nearEl('#fb-sub', -54)] : ['tap', `Tab ${tapWord}`, atScreen(0.5, 0.3)]),
 };
 function showHint(obj) {
   const id = obj.userData.id;
-  if (hintDone.has(id) || !HINTS[id] || focused !== obj) return;
+  if (hintDone.has(id) || !HINTS[id] || focused !== obj || (id === 'monitor' && arcade.live)) return;
   const [kind, label, anchor] = HINTS[id]();
   ghint.show(id, kind, label, anchor);
 }
@@ -1370,7 +1449,7 @@ addEventListener('pointerdown', (e) => {
 let idleT = 0;
 const nudges = new Map(); // höchstens zweimal pro Objekt: in eingebetteten Seiten sieht man Berührungen nicht
 function nudge(dt) {
-  if (canHover && !isMobileLayout()) return;
+  if ((canHover && !isMobileLayout()) || arcade.running) return;
   if (ghint.touching || !focused || rig.busy) { idleT = 0; if (ghint.key === 'nudge') ghint.hide(); return; }
   idleT += dt;
   const id = focused.userData.id;
@@ -1468,7 +1547,7 @@ function resize() {
       rig.fly(overview(), 2.4, 1.2);
     } else rig.set(overview());
     currentIntroDone = true;
-  }
+  } else if (focused === objects.notewall) rig.set(closeup(focused)); // Brett bleibt über den Knöpfen
 }
 let currentIntroDone = false;
 addEventListener('resize', resize);
@@ -1481,6 +1560,8 @@ renderer.setAnimationLoop(() => {
   elapsed += dt;
   updateQuest(dt);
   hope.tick(dt);
+  if (hope.holding && hovered) setHover(null);
+  lampLight.intensity = lampBase * hope.lamp;
   layouter.update(dt);
   objects.window.userData.update(dt);
   for (const o of Object.values(objects)) o.userData.tick?.(dt, elapsed, { focused: focused === o, hovered: hovered === o });
@@ -1505,17 +1586,22 @@ renderer.setAnimationLoop(() => {
     pointer.set((lastMouse.clientX / innerWidth) * 2 - 1, -(lastMouse.clientY / innerHeight) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObject(monitorScreen, false)[0];
-    if (hit && !rig.busy) screenCursor.show(hit.uv, cursorKind);
-    else { screenCursor.hide(); canvas.style.cursor = focused ? '' : hovered ? HAND : ''; }
+    if (hit && arcade.live) cursorKind = objects.monitor.userData.hover(hit.uv.x, hit.uv.y) ? 'hand' : 'arrow'; // Knöpfe wechseln auch unter ruhender Maus
+    if (hit && !rig.busy && !arcade.hideCursor) screenCursor.show(hit.uv, cursorKind);
+    else { screenCursor.hide(); canvas.style.cursor = arcade.hideCursor ? 'none' : focused ? '' : hovered ? HAND : ''; }
   }
   fakeOs.update(dt, focused === objects.macbook);
   fakeIos.update(dt, focused === objects.phone);
   cables.update(dt);
   liveSite.update(dt, focused === objects.monitor ? objects.monitor.userData.tabInfo().url ?? null : null);
-  updateCard(dt);
+  spin.update(dt);
+  if (lamp.update(dt, party > 0)) updateLighting();
+  deskLife.update(dt, elapsed);
   lookMode.update(dt);
   nudge(dt);
   ghint.update();
+  roomDetail.update(dt);
+  grade?.update(dt, !!focused);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
 });

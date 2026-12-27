@@ -2,6 +2,42 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 27.12.2026 – Letzter Ausbau vor der Abgabe
+Mehrere Teile entstanden parallel, je in einem eigenen Branch, und wurden danach zusammengeführt und gemeinsam geprüft.
+- **iPhone:** Gesten folgen dem Finger, Apps zoomen aus ihrem Symbol, Dynamic Island und Kontrollzentrum. Alle Lichtschalter zeigen den Zustand der echten Lampe.
+- **MacBook:** Suche, Kontextmenüs, Fenster in der Grösse ändern, heller und dunkler Modus, Terminal mit kleinem Dateisystem. Das Bild auf dem Tisch wird aus dem echten HTML gezeichnet, darum stimmen beide überein.
+- **Zettelwand:** Notizen abnehmen, verschieben, gross lesen, aufräumen. Die Positionen bleiben nur auf dem eigenen Gerät.
+- **Skizzenbuch:** Seiten rollen über einen wandernden Falz und folgen dem Finger; beim Loslassen blättern sie um oder fallen zurück.
+- **Raum:** Kontaktschatten, gefülltes Regal, Parkett, lebendigeres Fenster.
+- **Arcade:** neuer Tab auf dem Monitor mit Snake und Easy Ease. Die Spiellogik ist vom Zeichnen getrennt und hat eigene Tests.
+- **Quest:** Im dunklen Regal glänzen Hopes Augen, ein Leckerli lockt sie hervor, das Foto bleibt als Andenken.
+- **Visitenkarte:** Vorder- und Rückseite mit NK-Logo und QR-Code, nach dem Layout der ANK-Karte.
+- **Weggelassen:** Plattenspieler und neue Gesten-Hinweise. Beide änderten dieselben Dateien; so kurz vor der Abgabe war das Risiko zu gross.
+- **Geprüft:** 77 Tests, Build, alle Ansichten in Headless Chrome (Desktop und Handy-Layout) ohne Konsolenfehler. Offen: echtes iPhone, Safari, Firefox.
+- KI-Einsatz: Umsetzung mit Claude Code, Richtung und Auswahl von Nils.
+
+## 26.12.2026 – Handy: Zeigerpunkt sprang beim Halten weg
+
+- **Fehler:** Hielt man die Maustaste auf dem Handy gedrückt, sass der runde Zeiger bis zu 110 px neben der Maus. Ursache: Position über `transform`, Verkleinern über `scale`. Der Browser wendet `scale` ausserhalb von `transform` an und verkleinerte so auch die Verschiebung. Jetzt läuft die Position über `translate` (Punkt und Spur), gemessen 0 px Abstand.
+- **Dazu:** Der Punkt bleibt unter der Maus, wenn sich das Handy bewegt, löst sich bei abgebrochenem Druck und erscheint nicht bei Fingerberührung am Laptop. Am Touchscreen sitzt der Fingerpunkt nun genau unter dem Finger (vorher 9 px zu hoch).
+
+## 26.12.2026 – NK Reels mit echten Videos, Likes und Kommentaren
+- **Videos:** sechs eigene Reels statt Vorschaubilder, auf 1080 × 1920 und unter 8 MB verkleinert (Originale bis 261 MB, nicht im Repo). Geladen wird erst der sichtbare Reel.
+- **Likes sind echt:** Doppeltipp oder Herz, gezählt in PostgreSQL (`counters`), zurücknehmbar. Der Browser merkt sich die eigenen Likes. Speichert der Server nicht, springt das Herz zurück.
+- **Kommentare:** Es kommentieren nur Dinge vom Schreibtisch (Hope, Lampe, Kaffee …), damit niemand sie für echte Personen hält.
+- **Einfacher Tipp** schaltet den Ton, wie auf Instagram.
+- **Geprüft:** Headless Chrome am Desktop und im Handy-Layout (Doppeltipp, Wischen, Ton, Herz an/aus, erneut öffnen), SQL gegen ein lokales PostgreSQL, 77 Tests. Offen: echtes iPhone.
+- KI-Einsatz: Umsetzung und Texte mit Claude Code, Auswahl der Videos und Idee von Nils.
+
+## 26.12.2026 – MacBook: Hintergrundbild, Dock, Mac-Zeiger, Lebenslauf, Software-Widget
+- **Dock:** Beim Vergrössern überlappten sich die Icons, weil sie nur per `transform: scale` wuchsen. Jetzt werden sie wirklich breiter, die Nachbarn rücken zur Seite und das Dock wächst mit. Gerechnet wird mit den Plätzen in Ruhe, und das Dock verschiebt sich so, dass die Stelle unter dem Zeiger liegen bleibt; sonst springen die Icons unter der Maus. Kein Fenster liegt beim Öffnen mehr über dem Dock.
+- **Hintergrund:** Blick über Zürich bei Nacht (aus den Fensterbildern), über «Darstellung» wechselbar: Herbst, Frühling, warmer Verlauf.
+- **Zeiger wie am Mac:** schwarzer Pfeil auch auf Knöpfen und Titelleisten, Hand nur auf Links. Gilt auch für den Zeiger im Monitor.
+- **Lebenslauf neu gestaltet:** Foto, grosse Schrift, viel Weiss, Blau nur für Links. Beim Öffnen steht nur er da, `skills.js` liegt im Dock.
+- **Software-Widget:** 12 Programme, Klick öffnet die Liste. Stunden und Balken erscheinen erst, wenn in `TOOLS` (`src/content.js`) echte Schätzungen stehen.
+- **Übersicht:** Der gezeichnete Bildschirm zeigt dasselbe Bild, darum springt beim Heranfahren nichts.
+- KI-Einsatz: Umsetzung mit Claude Code, Richtung von Nils.
+
 ## 26.12.2026 – Quest und Audit-Fixes live, erfundene Angaben entfernt
 - **Live:** Quest «Wo ist Hope?» und die neun Audit-Fixes gemergt (#46) und ausgerollt; Favicon, 404 und API-Endpunkte auf nkstudios.ch geprüft.
 - **Nur noch belegbare Angaben:** Like-Zahlen der Reels und die GitHub-Beitragsgrafik waren per Formel erzeugt, das Herz ist jetzt ein reiner Schalter (mit `aria-pressed`). `gefunden-game` stand als «Public» da, ist aber nicht öffentlich. Kaffee-Zähler gestrichen.

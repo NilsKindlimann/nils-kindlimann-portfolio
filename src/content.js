@@ -42,16 +42,23 @@ export const VIDEOS = [
   { title: 'Hermès', tag: 'Brand-Kampagne · Markenstudie', text: 'Ein Promovideo rund um die Birkin-Bag und die ikonischen Seidenscarfs – konzipiert als High-End-Markenstudie.', img: 'videos/hermes.webp', yt: '-LxYmhg8IkY', url: 'https://www.youtube.com/watch?v=-LxYmhg8IkY' },
 ];
 
-// NK Reels (App im Handy): senkrechte Videos zum Durchscrollen. src = MP4 in public/reels/ (9:16, H.264,
-// möglichst < 8 MB); ohne src zeigt die App das Vorschaubild. Videos laden erst, wenn der Reel sichtbar ist.
+// NK Reels (App im Handy): senkrechte Videos zum Durchscrollen wie auf Instagram. id = Schlüssel für den
+// Like-Zähler in der Datenbank (nicht mehr ändern). Videos in public/reels/ (1080×1920, H.264, < 8 MB) laden erst,
+// wenn der Reel sichtbar ist. comments: Es kommentieren nur Dinge vom Schreibtisch, keine erfundenen Personen.
 export const REELS = [
-  { title: 'Fashion Fish', tag: 'Kampagne · Animation', poster: 'videos/fashion-fish.webp', src: null },
-  { title: 'Amore Magazine', tag: 'Motion Graphics · Opener', poster: 'videos/amore-magazine.webp', src: null },
-  { title: '3D Logos', tag: '3D · Eigenprojekt', poster: 'videos/logo-variations.webp', src: null },
-  { title: 'Traumoffice', tag: '3D · Konzeptstudie', poster: 'videos/office-space.webp', src: null },
-  { title: 'Hermès', tag: 'Brand-Kampagne', poster: 'videos/hermes.webp', src: null },
-  { title: 'Nachts im Medienhaus', tag: 'Kurzfilm · NK Studios', poster: 'videos/yt-0lEJQ6AR5vk.jpg', src: null },
-];
+  { id: 'nachts-im-medienhaus', title: 'Nachts im Medienhaus', text: 'Eine Nacht. Ein Laptop. Und das Gefühl, nicht allein zu sein. 🌙', tag: 'Kurzfilm · Best of',
+    comments: [['lampe', 'Ich hätte einfach das Licht angemacht'], ['hope', 'Nachts wach sein ist mein Spezialgebiet'], ['kaffee', 'Um diese Zeit braucht es mich doppelt ☕']] },
+  { id: 'saint-michel', title: 'Saint Michel × New Orchard', text: 'Einmal durch die Halle, raus in die Wolken. ☁️', tag: '3D-Animation',
+    comments: [['hope', 'Auf dieser Wolke würde ich schlafen'], ['pflanze', 'Die Bäume sind auch sehr gut'], ['monitor', 'So viel Weiss, ich blende mich selbst']] },
+  { id: 'bts-clay', title: 'Behind the Stage', text: 'Erst grau, dann Laser: vom Clay-Modell zum fertigen Bild. 🔴', tag: '3D · Making-of',
+    comments: [['macbook', 'Mein Lüfter erinnert sich 🥵'], ['lampe', 'Laser. Warum habe ich keine Laser?'], ['hope', 'ROTER PUNKT. WO.']] },
+  { id: 'ottolinger', title: 'Ottolinger × House of Intuition', text: 'Basel Social Club, einmal quer durch die Nacht. 🔊', tag: 'Aftermovie',
+    comments: [['kaffee', 'Wir sehen uns am Morgen danach'], ['hope', 'Zu laut. Trotzdem geschaut.'], ['stift', 'Mein Kopf nickt mit']] },
+  { id: 'usm', title: 'USM', text: 'Ein Möbel nimmt sich auseinander und setzt sich neu zusammen. 🟥🟩⬜', tag: '3D-Animation',
+    comments: [['skizzenbuch', 'So ordentlich war es hier noch nie'], ['hope', 'Passt da eine Katze rein? Frage für mich'], ['pflanze', 'Endlich Kolleginnen im Bild 🌿']] },
+  { id: 'motion-graphic-ui', title: 'Logo Generator', text: 'Ein Logo rein, viele Stile raus. ✨', tag: 'Motion Graphics · ANK Studios', silent: true,
+    comments: [['visitenkarte', 'Ich nehme das in Chrom, bitte'], ['monitor', 'Dieser Zeiger ist grösser als meiner'], ['hope', 'Der Zeiger bewegt sich. Ich beobachte ihn.']] },
+].map((r) => ({ ...r, poster: `reels/${r.id}.jpg`, src: `reels/${r.id}.mp4` }));
 
 // Skills & Lebenslauf: Quelle für das macOS auf dem MacBook und das Info-Panel.
 // Nur belegte Angaben (LinkedIn, Agentur-Seiten). TODO Nils: Jahre und weitere Stationen ergänzen.
@@ -60,6 +67,23 @@ export const SKILLS = [
   { group: 'motion', label: '3D & Motion', items: ['Blender', 'Motion Design', 'Animation'] },
   { group: 'design', label: 'Design', items: ['UX/UI', 'Branding'] },
   { group: 'film', label: 'Film', items: ['Regie', 'Kurzfilm'] },
+];
+
+// Software fürs Widget auf dem MacBook. hours = geschätzte Stunden (Zahl). Ohne Angabe zeigt das Widget nur die
+// Programme, sobald Zahlen da sind auch Stunden und Balken. Nur echte Schätzungen von Nils eintragen.
+export const TOOLS = [
+  { id: 'ps', name: 'Photoshop', kind: 'Bildbearbeitung', mark: 'Ps', bg: '#001e36', fg: '#31a8ff', hours: null },
+  { id: 'ai', name: 'Illustrator', kind: 'Vektoren, Logos', mark: 'Ai', bg: '#330000', fg: '#ff9a00', hours: null },
+  { id: 'id', name: 'InDesign', kind: 'Layout, Print', mark: 'Id', bg: '#49021f', fg: '#ff3366', hours: null },
+  { id: 'pr', name: 'Premiere Pro', kind: 'Videoschnitt', mark: 'Pr', bg: '#00005b', fg: '#9999ff', hours: null },
+  { id: 'ae', name: 'After Effects', kind: 'Motion Design', mark: 'Ae', bg: '#00005b', fg: '#cf96fd', hours: null },
+  { id: 'lr', name: 'Lightroom', kind: 'Fotografie', mark: 'Lr', bg: '#001e36', fg: '#31a8ff', hours: null },
+  { id: 'me', name: 'Media Encoder', kind: 'Export', mark: 'Me', bg: '#00005b', fg: '#9999ff', hours: null },
+  { id: 'blender', name: 'Blender', kind: '3D, Szene dieses Portfolios', bg: '#f3f4f6', hours: null },
+  { id: 'c4d', name: 'Cinema 4D', kind: '3D, Animation', bg: '#10182c', hours: null },
+  { id: 'figma', name: 'Figma', kind: 'UX/UI', bg: '#1e1e1e', hours: null },
+  { id: 'cursor', name: 'Cursor', kind: 'Code-Editor mit KI', bg: '#14120b', hours: null },
+  { id: 'claude', name: 'Claude', kind: 'KI, Code dieses Portfolios', bg: '#d97757', hours: null },
 ];
 
 export const CV = {
@@ -79,10 +103,12 @@ export const CV = {
 
 // Browser-Tabs auf dem Monitor: meine zwei Agenturen (img = Screenshot in public/) und die Video-Ansicht.
 // Reihenfolge = Tabs beim Start (und Lesezeichen im neuen Tab)
+// embed: false = die Seite verbietet das Einbetten (frame-ancestors 'self'): Screenshot zeigen, ein Klick öffnet sie
 export const SITES = [
   { title: 'NK Studios · Watch', sub: 'Meine Video-Projekte', host: 'nkstudios.ch', kind: 'watch', dot: '#ff5a3c' },
-  { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
+  { title: 'ANK Studios', sub: 'Motion Design & 3D · Zürich', host: 'ankstudios.ch', url: 'https://ankstudios.ch', embed: false, img: 'sites/ankstudios.jpg', dot: '#f4f4f4' },
   { title: 'Add Motion', sub: 'Motion Design & Video · Wald ZH', host: 'motion.add-use.ch', url: 'https://motion.add-use.ch', img: 'sites/addmotion.jpg', dot: '#a855f7' },
+  { title: 'Arcade', sub: 'Snake und Easy Ease', host: 'arcade.local', kind: 'arcade', dot: '#ffb03c' }, // Spiele: src/games/
 ];
 
 // Skizzenbücher: eingescannte Seiten (Scans vom 21.12.2026, zugeschnitten mit scripts/sketch-export.py → public/sketches/).
@@ -182,7 +208,7 @@ export const SECTIONS = {
     title: 'Portfolio-Arbeiten & Websites',
     teaser: 'Meine zwei Agenturen: ANK Studios und Add Motion.',
     html: `
-      <p>Die zwei Agenturen, bei denen ich mitarbeite. Die Tabs auf dem Monitor lassen sich anklicken.</p>
+      <p>Die zwei Agenturen, bei denen ich mitarbeite. Die Tabs auf dem Monitor lassen sich anklicken, im letzten warten zwei kleine Spiele.</p>
       <ul class="cards">
         ${SITES.filter((w) => w.url).map((w) => `<li><strong><a href="${w.url}" target="_blank" rel="noopener">${w.title}</a></strong><span>${w.sub} · ${w.host}</span></li>`).join('')}
         ${VIDEOS.map((v) => `<li><strong><a href="${v.url}" target="_blank" rel="noopener">${v.title}</a></strong><span>${v.tag}</span></li>`).join('')}
@@ -253,7 +279,7 @@ export const SECTIONS = {
     nav: false, // erreichbar über die Wand selbst und nach dem Ankleben
     title: 'Notizwand',
     teaser: 'Grüsse von Besucherinnen und Besuchern.',
-    html: '<p>Hier hängen freigegebene Notizen aus dem Gästebuch. Deine eigenen siehst du sofort – bis zur Freigabe nur auf deinem Gerät.</p>',
+    html: '<p>Hier hängen freigegebene Notizen aus dem Gästebuch. Deine eigenen siehst du sofort – bis zur Freigabe nur auf deinem Gerät.</p><p>Zieh die Zettel, wohin du magst, oder tippe einen an, um ihn gross zu lesen. Deine Ordnung bleibt auf deinem Gerät.</p>',
   },
   lamp: {
     label: 'Licht',

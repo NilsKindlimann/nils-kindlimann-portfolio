@@ -4,6 +4,7 @@
 // hängen an einem Objekt, das mit dem Layout wandert, oder sind nur im Desktop-Layout zu sehen.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DETAIL } from './surfaces.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const base = import.meta.env.BASE_URL;
@@ -62,6 +63,13 @@ export async function loadRoomDecor({ lite = false, onStatus = () => {}, onProgr
         const host = objects[id];
         const l = layout[id];
         if (!host || !l) continue;
+        // Bücher auf echte Grösse: das höchste war 31 cm und stach durch das Brett darüber
+        if (DETAIL && obj.name === 'decor-books') {
+          const b = new THREE.Box3().setFromObject(obj);
+          const k = 0.79;
+          obj.applyMatrix4(new THREE.Matrix4().makeTranslation(b.min.x - 0.035, b.min.y + 0.0085, b.min.z + 0.03)
+            .scale(new THREE.Vector3(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-b.min.x, -b.min.y, -b.min.z)));
+        }
         const inv = new THREE.Matrix4().makeRotationY(l.r ?? 0).setPosition(...l.p).invert();
         obj.applyMatrix4(inv);
         host.add(obj);
