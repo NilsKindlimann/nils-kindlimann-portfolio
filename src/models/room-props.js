@@ -488,26 +488,31 @@ export function createRoomProps() {
   hall.position.set(-1.2, FLOOR + 0.0075, BACK - 0.06 - 0.4);
   g.add(hall);
 
-  // ---------- Lichtschein um alle Lampen: ein Punkte-Gitter ----------
-  const hg = new THREE.BufferGeometry();
-  hg.setAttribute('position', new THREE.Float32BufferAttribute(halos.flatMap((h) => h.slice(0, 3)), 3));
-  hg.setAttribute('aSize', new THREE.Float32BufferAttribute(halos.map((h) => h[3]), 1));
-  hg.setAttribute('aCol', new THREE.Float32BufferAttribute(halos.flatMap((h) => new THREE.Color(h[4]).toArray()), 3));
-  const uPx = { value: 1 };
-  const glowDots = new THREE.Points(hg, new THREE.ShaderMaterial({
-    uniforms: { uPx, uRoomK: ROOM_U.uRoomK },
+  // ---------- Lichtschein um alle Lampen: ein Gitter aus Flächen, die immer zur Kamera schauen ----------
+  // (keine Punkte: die verschwinden auf manchen Handys, sobald ihre Mitte aus dem Bild ist)
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const hg = new THREE.InstancedBufferGeometry();
+  hg.index = quad.index;
+  hg.setAttribute('position', quad.attributes.position);
+  hg.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(halos.flatMap((h) => h.slice(0, 4))), 4)); // Ort, Grösse
+  hg.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array(halos.flatMap((h) => new THREE.Color(h[4]).toArray())), 3));
+  hg.instanceCount = halos.length;
+  const glowDots = new THREE.Mesh(hg, new THREE.ShaderMaterial({
+    uniforms: { uRoomK: ROOM_U.uRoomK },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: /* glsl */ `attribute float aSize; attribute vec3 aCol; uniform float uPx; varying vec3 vC;
-      void main() { vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.z += 0.03; gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(aSize * uPx * projectionMatrix[1][1] / -mv.z, 512.0); }`,
-    fragmentShader: /* glsl */ `uniform float uRoomK; varying vec3 vC;
-      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = max(0.0, exp(-d * d * 5.0) - 0.0067);
+    vertexShader: /* glsl */ `attribute vec4 aAt; attribute vec3 aCol; varying vec3 vC; varying vec2 vP;
+      void main() { vC = aCol; vP = position.xy * 2.0; vec4 mv = modelViewMatrix * vec4(aAt.xyz, 1.0);
+        mv.xy += position.xy * aAt.w; mv.z += 0.03; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `uniform float uRoomK; varying vec3 vC; varying vec2 vP;
+      void main() { float d = length(vP); float a = max(0.0, exp(-d * d * 5.0) - 0.0067);
         gl_FragColor = vec4(vC * a * uRoomK * 0.2, 1.0); }`,
   }));
+  glowDots.frustumCulled = false;
+  glowDots.userData.fx = true;
   glowDots.renderOrder = 3;
   g.add(glowDots);
 
-  g.traverse((m) => { if (m.isMesh || m.isPoints) { m.raycast = () => {}; m.castShadow = m.receiveShadow = false; } });
+  g.traverse((m) => { if (m.isMesh) { m.raycast = () => {}; m.castShadow = m.receiveShadow = false; } });
   return {
     group: g,
     contacts,
@@ -515,7 +520,6 @@ export function createRoomProps() {
     update(dt, level, mobile) {
       ROOM_U.uRoomK.value = level;
       glowDots.visible = level > 0.02;
-      uPx.value = (innerHeight * Math.min(devicePixelRatio, 2)) / 2;
       tree.visible = mobile;
       rec.material.emissiveIntensity = 0.12 + 0.8 * level;
       if (!calm.matches) record.rotation.y -= dt * 3.49; // 33⅓ Umdrehungen pro Minute
