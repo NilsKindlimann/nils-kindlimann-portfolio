@@ -302,16 +302,17 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 }
 .chat-input button:disabled { opacity: .45; cursor: var(--cur-arrow, default); }
 .chat .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-/* Prüfung im Chat: Snake und danach Add Captcha (Farben von Add Use), je als Blase */
+/* Prüfung im Chat: ASCII-Spiel in den Farben des Zimmers und danach Add Captcha (Farben von Add Use), je als Blase */
 .bubble.cap-game, .bubble.cap-box { flex: none; width: min(88%, 300px); max-width: none; padding: .5rem; display: grid; gap: .4rem; white-space: normal; }
-.cap-game canvas { display: block; width: 100%; height: auto; border-radius: 12px; touch-action: none; outline: none; cursor: var(--cur-hand, pointer); }
-.cap-game canvas:focus-visible { box-shadow: 0 0 0 2px #2a8cff; }
+.cap-game canvas { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px #3a3029; touch-action: none; outline: none; cursor: var(--cur-hand, pointer); }
+.cap-game canvas:focus-visible { box-shadow: 0 0 0 1.5px #e0a04a; }
 .cg-top, .cg-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 .25rem; font-size: 13px; line-height: 1.3; }
-.cg-dots { display: flex; gap: .4rem; }
-.cg-dots i { width: 9px; height: 9px; rotate: 45deg; border-radius: 2px; background: rgba(120, 120, 128, .35); }
-.cg-dots i.on { background: #f0a020; }
+.chat-log .bubble.cap-game.them.them { background: #1b1714; color: #f4efe6; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.cg-top b { font-weight: 600; }
+.cg-dots { display: flex; gap: .5rem; }
+.cg-dots i { font-style: normal; font-weight: 700; color: #5a4d41; }
+.cg-dots i.on { color: #e0a04a; }
 .cg-foot button { border: 0; background: none; padding: .35rem 0; font: inherit; color: inherit; opacity: .75; text-decoration: underline; cursor: var(--cur-hand, pointer); }
-.cap-game.done { opacity: .75; }
 .cap-game.done :is(canvas, button) { pointer-events: none; }
 .cap-game.done button { visibility: hidden; }
 .chat-log cap-widget {

@@ -4,7 +4,8 @@ Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Proble
 
 ## 27.12.2026 – Kontakt-Chat: Snake und Add Captcha statt Rechenaufgabe
 - **Idee (Nils):** Der Spam-Schutz soll Spass machen: kurz Snake spielen, dann das Häkchen des eigenen Add Captcha, danach geht die Nachricht von selbst raus.
-- **Umsetzung:** Spielregeln und Zeichnung kommen aus der Arcade, das Feld ist kleiner und langsamer. Es startet mit der ersten Eingabe, ein Crash kostet keine Punkte. Steuerung mit Wischen, Tippen oder Pfeiltasten, in allen drei Chats (iPhone, MacBook, Seite ohne 3D).
+- **Umsetzung:** Die Spielregeln kommen aus der Arcade, das Feld ist kleiner und langsamer. Es startet mit der ersten Eingabe, ein Crash kostet nichts. Steuerung mit Wischen, Tippen oder Pfeiltasten, in allen drei Chats (iPhone, MacBook, Seite ohne 3D).
+- **Gestaltung:** Die rote Schlange aus der Arcade passte nicht in den Chat. Jetzt ist es Hope in ASCII (`^.^###~`), die Fische (`<><`) fängt, in den Farben des Zimmers: dunkles Braun, Creme, Lampengelb.
 - **Entscheid:** Ein Spiel statt drei, weil man sonst drei Regeln lernen müsste, nur um eine Nachricht zu schicken. «Überspringen» bleibt immer da, damit niemand ausgeschlossen wird.
 - **Sicherheit:** Das Spiel läuft im Browser und lässt sich fälschen. Darum zählt nur das Token von Add Captcha, das der Server prüft.
 - **Fehler beim Testen:** Die Antwort des Servers für Add Captcha wurde im Browser verworfen, weil nur Rechenaufgaben erwartet waren. Behoben.

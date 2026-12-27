@@ -1,9 +1,7 @@
-// Kleine Runde Snake im Kontakt-Chat: 3 Keyframes sammeln, dann kommt die Prüfung von Add Captcha.
+// Kleine Runde Snake im Kontakt-Chat, gezeichnet in ASCII: Hope fängt 3 Fische, dann kommt die Prüfung von Add Captcha.
 // Das Spiel ist Spass und keine Sicherheit (der Browser könnte schummeln). Geprüft wird auf dem Server (server/cap.js).
-// Bewusst nachsichtig: Es startet erst mit der ersten Eingabe, ein Crash kostet keine Punkte, und man darf überspringen.
+// Bewusst nachsichtig: Es startet erst mit der ersten Eingabe, ein Crash kostet keine Fische, und man darf überspringen.
 import { createSnake, DIRS } from './games/snake-core.js';
-import { drawSnake, smooth } from './games/snake-art.js';
-import { C, diamond } from './games/ui.js';
 
 const COLS = 11;
 const ROWS = 8;
@@ -11,14 +9,17 @@ const GOAL = 3;
 const STEP = 0.21; // Sekunden pro Feld, langsamer als in der Arcade
 const CELL = 48; // Zeichenraster, die Anzeige skaliert per CSS
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
-const DELTA = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 };
+// Farben des Zimmers (wie :root in style.css): dunkles Braun, Creme, warmes Gelb der Lampe
+const INK = { bg: '#1b1714', dot: '#4a3f35', fur: '#c9b8a3', tail: '#8d8378', face: '#f4efe6', fish: '#e0a04a' };
+const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+const FACE = { rest: '^.^', eat: '^o^', crash: 'x.x', won: '^w^' };
 
 /** Hängt das Spiel an «parent» und löst auf, sobald es geschafft oder übersprungen ist: 'won' | 'skipped' | 'gone' (Chat neu gestartet) */
 export function playCaptchaGame(parent, { focus = false } = {}) {
   const el = document.createElement('div');
   el.className = 'bubble them cap-game';
-  el.innerHTML = `<div class="cg-top"><b>Snake</b><span class="cg-dots" aria-hidden="true">${'<i></i>'.repeat(GOAL)}</span></div>
-    <canvas width="${COLS * CELL}" height="${ROWS * CELL}" tabindex="0" role="application" aria-label="Snake: mit den Pfeiltasten ${GOAL} Punkte sammeln. Ohne Spiel geht es mit dem Knopf darunter weiter."></canvas>
+  el.innerHTML = `<div class="cg-top"><b>hope.txt</b><span class="cg-dots" aria-hidden="true">${'<i>&lt;&gt;&lt;</i>'.repeat(GOAL)}</span></div>
+    <canvas width="${COLS * CELL}" height="${ROWS * CELL}" tabindex="0" role="application" aria-label="Spiel: Hope mit den Pfeiltasten zu ${GOAL} Fischen lenken. Ohne Spiel geht es mit dem Knopf darunter weiter."></canvas>
     <div class="cg-foot"><span class="cg-tip" role="status">${matchMedia('(pointer: coarse)').matches ? 'Wischen zum Starten' : 'Pfeiltasten oder ziehen'}</span><button type="button">Überspringen</button></div>`;
   const canvas = el.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -32,19 +33,24 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
   let last = 0;
   let raf = 0;
 
-  function draw(part) {
-    ctx.fillStyle = C.bg;
+  let ate = 0; // Restzeit des offenen Mauls
+
+  function draw(won = false) {
+    ctx.fillStyle = INK.bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = C.cell;
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { ctx.beginPath(); ctx.arc((x + 0.5) * CELL, (y + 0.5) * CELL, 2.5, 0, 7); ctx.fill(); }
-    const px = (c) => [(c.x + 0.5) * CELL, (c.y + 0.5) * CELL];
-    if (game.food) diamond(ctx, ...px(game.food), CELL * 0.22, C.gold);
-    // weich zwischen zwei Feldern: der Kopf schiebt sich vor, das Schwanzende zieht nach
-    const cells = game.cells.map(px);
-    const between = (a, b) => [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part];
-    const pts = [between(cells[1], cells[0]), ...cells.slice(1), between(px(game.tail), cells.at(-1))];
-    const dir = Object.keys(DIRS).find((k) => DIRS[k] === game.dir);
-    drawSnake(ctx, smooth(pts, CELL), CELL, { angle: DELTA[dir], look: game.food && px(game.food), grey: crash ? 0.8 : 0 });
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const put = (str, c, color, size = 25, weight = 700) => {
+      ctx.font = `${weight} ${size}px ${FONT}`;
+      ctx.fillStyle = color;
+      ctx.fillText(str, (c.x + 0.5) * CELL, (c.y + 0.5) * CELL);
+    };
+    const used = new Set([...game.cells, ...(game.food && !won ? [game.food] : [])].map((c) => c.x + c.y * COLS));
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (!used.has(x + y * COLS)) put('.', { x, y: y - 0.12 }, INK.dot, 24);
+    if (game.food && !won) put('<><', game.food, INK.fish);
+    const n = game.cells.length - 1;
+    game.cells.forEach((c, i) => { if (i) put(i === n ? '~' : '###', c, i === n ? INK.tail : INK.fur, i === n ? 34 : 25); });
+    put(won ? FACE.won : crash ? FACE.crash : ate ? FACE.eat : FACE.rest, game.cells[0], INK.face, 27);
   }
 
   return new Promise((resolve) => {
@@ -53,7 +59,7 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
       el.classList.add('done');
       canvas.tabIndex = -1;
       el.querySelector('button').disabled = true;
-      tip.textContent = how === 'won' ? 'Geschafft!' : 'Übersprungen';
+      tip.textContent = how === 'won' ? 'Satt und zufrieden.' : 'Übersprungen';
       resolve(how);
     };
     const tick = (now) => {
@@ -61,6 +67,7 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.1, (now - last) / 1000 || 0);
       last = now;
+      ate = Math.max(0, ate - dt);
       if (crash) {
         crash = Math.max(0, crash - dt);
         if (!crash) { game = createSnake({ cols: COLS, rows: ROWS }); running = false; acc = 0; }
@@ -69,22 +76,23 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
         if (acc >= STEP) {
           acc -= STEP;
           const r = game.step();
-          if (r === 'dead') { crash = 0.7; acc = STEP; tip.textContent = 'Hoppla! Deine Punkte bleiben.'; }
+          if (r === 'dead') { crash = 0.7; acc = STEP; tip.textContent = 'Autsch! Die Fische bleiben.'; }
           if (r === 'eat') {
+            ate = 0.3;
             dots[score++].classList.add('on');
             tip.textContent = `${score} von ${GOAL}`;
-            if (score === GOAL) { draw(1); return end('won'); }
+            if (score === GOAL) { draw(true); return end('won'); }
           }
         }
       }
-      draw(running ? Math.min(1, acc / STEP) : 1);
+      draw();
     };
 
     const go = (name) => {
       if (crash || el.classList.contains('done')) return;
       // Zum Start nach links geht nicht (dort ist der Körper): einfach loslaufen
       game.turn(DIRS[name]);
-      if (!running) { running = true; acc = STEP; if (!score) tip.textContent = `Sammle ${GOAL} Punkte`; }
+      if (!running) { running = true; acc = STEP; if (!score) tip.textContent = `Fang ${GOAL} Fische`; }
     };
     canvas.addEventListener('keydown', (e) => {
       const d = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];

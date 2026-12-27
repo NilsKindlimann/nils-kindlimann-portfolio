@@ -1,6 +1,6 @@
 // Kontakt als Chat (Nachrichten-App): Nils fragt nacheinander nach Nachricht, Name, E-Mail und
 // einer kurzen Prüfung gegen Spam, dann geht alles an POST /api/contact.
-// Prüfung: drei Punkte Snake (chat-game.js, überspringbar), danach Add Captcha. Ist das nicht eingerichtet, eine Rechenaufgabe.
+// Prüfung: Hope fängt drei Fische (Snake in ASCII, chat-game.js, überspringbar), danach Add Captcha. Ist das nicht eingerichtet, eine Rechenaufgabe.
 // Der Server speichert die Nachricht, schickt Nils eine Mail und der Person eine Bestätigung.
 import { sendContact, getCaptcha } from './api.js';
 import { playCaptchaGame } from './chat-game.js';
@@ -69,12 +69,12 @@ export function createChat(root, { isOpen } = {}) {
     const mine = round;
     if (!played) {
       lock('Erst kurz spielen …');
-      await nils('Letzter Schritt: Beweis mir, dass du kein Bot bist. Drei Punkte Snake reichen 🐍');
+      await nils('Letzter Schritt: Zeig mir, dass du kein Bot bist. Hilf Hope, drei Fische zu fangen 🐟');
       if (mine !== round) return;
       const how = await playCaptchaGame(log, { focus: visible() && matchMedia('(hover: hover)').matches });
       if (mine !== round || how === 'gone') return;
       played = true;
-      intro = how === 'won' ? 'Stark! Jetzt noch kurz bestätigen:' : 'Kein Problem. Dann nur kurz bestätigen:';
+      intro = how === 'won' ? 'Hope mag dich. Jetzt noch kurz bestätigen:' : 'Kein Problem. Dann nur kurz bestätigen:';
     }
     const r = await getCaptcha();
     if (mine !== round) return;
