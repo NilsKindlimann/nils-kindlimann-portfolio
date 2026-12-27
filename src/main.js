@@ -1724,7 +1724,7 @@ renderer.setAnimationLoop(() => {
   pop.hold('zzz', hope.state === 'home' && objects.cat.userData.mood?.() === 'sleep', { at: catHead, up: 0.07 });
   pop.hold('badge', (!films.active || films.id === 1) && running(quest.stage) && !vanish.pending && focused !== objects.phone && fakeIos.questUnread(), { at: objects.phone, offset: PHONE_CORNER });
   pop.update(dt);
-  look.update(dt, { focused: !!focused, flying: rig.busy || films.active, opening: opening.close, intro: opening.active, busy: rig.busy || films.active || opening.active || warming });
+  look.update(dt, { focused: !!focused, flying: (rig.busy || films.active) && !chair.moving, opening: opening.close, intro: opening.active, busy: rig.busy || films.active || opening.active || warming });
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
 });

@@ -46,9 +46,10 @@ export function createLook({ scene, renderer, quality, env, sun, lampLight, obje
       day = state;
       env.light(state);
       const day2 = state.day ** 1.6; // Dämmerung bleibt stimmungsvoll
-      AMBIENT.uAmbFill.value.copy(FILL_NIGHT).multiplyScalar(0.13 * state.lamp).add(tint.copy(FILL_DARK).multiplyScalar(0.5 * (1 - state.lamp) * (1 - state.day))).add(tint.copy(FILL_DAY).multiplyScalar(1.25 * day2 + 0.15 * state.dusk));
-      AMBIENT.uAmbGain.value = 1.4 + day2;
-      scene.environmentIntensity = 1 + day2 * 1.5 + (lite ? 3 : 1.5) * (1 - state.lamp) * (1 - state.day); // Material ohne eigenen Zusatz (Fell, Karte)
+      AMBIENT.uAmbFill.value.copy(FILL_NIGHT).multiplyScalar(0.13 * state.lamp).add(tint.copy(FILL_DARK).multiplyScalar(0.85 * (1 - state.lamp) * (1 - state.day))).add(tint.copy(FILL_DAY).multiplyScalar(1.6 * day2 + 0.15 * state.dusk));
+      AMBIENT.uAmbGain.value = 1.4 + 1.8 * day2;
+      AMBIENT.uAmbRoom.value = 0.5 + 0.55 * day2 + 0.7 * (1 - state.lamp) * (1 - state.day);
+      scene.environmentIntensity = 1 + day2 * 2.6 + (lite ? 3 : 1.5) * (1 - state.lamp) * (1 - state.day); // Material ohne eigenen Zusatz (Fell, Karte)
     },
     update(dt, { focused, flying, opening, intro, busy }) {
       scene.updateMatrixWorld();

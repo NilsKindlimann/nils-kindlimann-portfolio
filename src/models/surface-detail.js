@@ -90,7 +90,7 @@ const BAKE = /* glsl */ `
 
 const shared = { tDetail: { value: null }, uDetailK: { value: 1 } };
 // Umgebungslicht: Aufnahme des Zimmers (mal gain) plus ein gleichmässiger Anteil, den mehrfaches Zurückwerfen bringt
-export const AMBIENT = { uAmbGain: { value: 1.4 }, uAmbFill: { value: new THREE.Color(0) }, uEnvK: { value: 1 } };
+export const AMBIENT = { uAmbGain: { value: 1.4 }, uAmbFill: { value: new THREE.Color(0) }, uEnvK: { value: 1 }, uAmbRoom: { value: 0.5 } };
 
 /** Stapel rechnen (einmal, wenige Millisekunden). lite = halbe Auflösung */
 export function bakeDetail(renderer, { lite = false } = {}) {
@@ -116,7 +116,8 @@ export const THROUGH = {
 /**
  * layer = Name aus LAYERS · bump, rough, tone = Stärke · turn = Maserung um 90° drehen · leather = die Einlage der
  * Tischplatte bekommt Leder statt Holz (beides ist ein einziges Material) · thin = Anteil Licht, der hindurchscheint
- * ao = gebackene Verschattung dunkelt auch direktes Licht etwas ab · ambient = Anteil Umgebungslicht
+ * ao = gebackene Verschattung dunkelt auch direktes Licht etwas ab · ambient = Anteil Umgebungslicht,
+ * -1 = Raum mit gebackenem Licht (uAmbRoom, folgt in look.js dem Licht)
  */
 export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, tile, turn = false, leather = false, thin = 0, ambient = 1 }, lite) {
   const u = {
@@ -147,7 +148,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
       .replace('void main() {', /* glsl */ `
         varying vec3 vDetP; varying vec3 vDetN;${leather ? ' varying vec2 vDetL;' : ''}
         uniform highp sampler2DArray tDetail;
-        uniform float uDetailK, uAmbGain, uEnvK; uniform vec3 uAmbFill; uniform vec4 uDet, uDet2;
+        uniform float uDetailK, uAmbGain, uEnvK, uAmbRoom; uniform vec3 uAmbFill; uniform vec4 uDet, uDet2;
         uniform mat3 normalMatrix;
         ${thin ? 'varying vec3 vDetW; varying vec3 vDetWN; uniform vec3 uSunTo, uSunCol, uLampAtW, uLampColW;' : ''}
         vec3 detN; float detR;
@@ -180,7 +181,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
       // Umgebung spiegelt voll, hellt aber nur gedämpft auf: das Grundlicht kommt schon von hemi und fill
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
-          iblIrradiance = (mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.55) * uAmbGain * uEnvK + uAmbFill * (0.8 + 0.2 * normal.y)) * uDet2.w;
+          iblIrradiance = (mix(vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), iblIrradiance, 0.55) * uAmbGain * uEnvK + uAmbFill * (0.8 + 0.2 * normal.y)) * (uDet2.w < 0.0 ? uAmbRoom : uDet2.w);
           radiance *= uEnvK;
         #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>

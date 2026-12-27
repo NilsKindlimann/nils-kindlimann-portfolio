@@ -5,6 +5,8 @@
 //            geändert und dann beruhigt hat; alter und neuer Stand blenden ineinander.
 // Alle Materialien zeigen auf dieselbe Textur (env.texture), sie wird nie ausgetauscht.
 import * as THREE from 'three';
+import { ROOM } from './models/room-size.js';
+import { ROOM_LAMPS } from './models/room-light.js';
 
 const SIZE = 256; // kleinste Grösse, die PMREMGenerator macht
 const FROM = new THREE.Vector3(0, 0.42, 0.4); // über der Tischmitte
@@ -29,10 +31,15 @@ function model() {
     parts[name] = m.material.color;
     scene.add(m);
   };
-  box('room', [6.8, 2.9, 3.6], [0, 0.66, 0.9]);
-  box('floor', [6.8, 0.02, 3.6], [0, -0.75, 0.9]);
-  box('ceil', [6.8, 0.02, 3.6], [0, 2.1, 0.9]);
-  box('window', [0.5, 1.05, 0.02], [-0.4, 0.72, -0.86]);
+  const { W, FRONT, BACK, FLOOR, CEIL, DOOR } = ROOM;
+  const D = BACK - FRONT;
+  const cz = (FRONT + BACK) / 2;
+  box('room', [2 * W, CEIL - FLOOR, D], [0, (CEIL + FLOOR) / 2, cz]);
+  box('floor', [2 * W, 0.02, D], [0, FLOOR, cz]);
+  box('ceil', [2 * W, 0.02, D], [0, CEIL, cz]);
+  box('window', [0.5, 1.05, 0.02], [-0.4, 0.72, FRONT + 0.04]);
+  box('door', [0.02, DOOR.h - 0.3, DOOR.w], [-W + 0.04, FLOOR + DOOR.h / 2, DOOR.z]); // verglaste Fenstertür
+  ROOM_LAMPS.slice(0, 3).forEach((l, i) => box(`bulb${i}`, [0.22, 0.24, 0.22], l.at)); // Steh-, Kugel- und Tischlampe
   box('glow', [1.1, 1.1, 0.01], [-0.1, 0.5, -0.88]); // Lampenschein an der Wand
   box('lamp', [0.09, 0.03, 0.09], [-0.1, 0.18, -0.45]);
   box('shelf', [1.5, 2.6, 0.3], [1.4, 0.55, -0.7]);
@@ -44,6 +51,8 @@ function model() {
     const amb = 0.02 + 0.32 * s.day + 0.16 * s.lamp + 0.04 * dark;
     c('room', '#dcc3a6', amb); parts.room.lerp(NIGHT, dark); c('ceil', '#efe3d2', amb * 0.9); c('floor', '#6e4b35', amb * 0.6); c('desk', '#1a1413', amb);
     c('shelf', '#3a1f16', amb); c('glow', '#ffb866', 1.6 * s.lamp + amb); c('lamp', '#ffc27a', 14 * s.lamp);
+    c('door', s.dusk > 0.3 ? '#ffb27a' : '#cfe0f5', 0.05 + 1.8 * s.day + 0.6 * s.dusk);
+    for (let i = 0; i < 3; i++) c(`bulb${i}`, '#ffc689', 7 * s.lamp + amb);
     c('window', s.dusk > 0.3 ? '#ffb27a' : '#cfe0f5', 0.12 + 2.4 * s.day * (0.3 + 0.7 * s.curtain) + 0.8 * s.dusk); c('monitor', '#9fb4d8', 0.35);
   } };
 }

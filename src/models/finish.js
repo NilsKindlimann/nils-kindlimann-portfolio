@@ -30,6 +30,7 @@ const ALIAS = {
   oak: 'wood', walnut: 'wood', parquet: 'wood', linen: 'fabric', wool: 'carpet', velvet: 'carpet', rug: 'carpet', felt: 'carpet', cotton: 'fabric',
   gold: 'brass', bronze: 'brass', steel: 'metal', iron: 'metal', aluminium: 'metal', nickel: 'chrome', lacquer: 'enamel', paint: 'enamel', porcelain: 'ceramic',
   stone: 'marble', travertine: 'marble', leaf: 'plant', leaves: 'plant', wall: 'plaster', ceiling: 'plaster', vinyl: 'plastic', canvas: 'fabric',
+  bark: 'wood', sisal: 'fabric', soil: 'carpet',
 };
 
 // ---------- Blender-Materialien: [Name, Oberfläche, Optionen] (der erste Treffer gilt) ----------
@@ -61,13 +62,10 @@ export const RULES = [
   [/^(Barres|Poign|Serrure)/, 'chrome', { color: '#c4c6ca' }],
   [/^Pieds/, 'plastic', { color: '#1a1a1c' }],
   [/^USM Panels/, 'plastic', { color: '#b98d5c' }],
-  // Raum (models/room-decor.js): eine kleine Farbtextur pro Möbel
-  [/^decor-(carpet)/, 'carpet', {}],
-  [/^decor-(sofa|binder)/, 'leather', {}],
-  [/^decor-(door|cabinet|lamptable|drafting)/, 'wood', {}],
-  [/^decor-(books)/, 'paper', {}],
-  [/^decor-(flower)/, 'plant', {}],
-  [/^decor-(mat|penholder)/, 'plastic', {}],
+  // Requisiten auf Tisch und Regal (models/room-decor.js); Möbel heissen room-<Oberfläche>-<was>, siehe ALIAS
+  [/^decor-binder/, 'leather', {}],
+  [/^decor-books/, 'paper', {}],
+  [/^decor-mat/, 'plastic', {}],
 ];
 export const ruleFor = (name) => {
   const rule = RULES.find(([re]) => re.test(name));
@@ -110,8 +108,9 @@ function finish(m, { env, lite }) {
     if (m.isMeshPhysicalMaterial) m.clearcoat = m.sheen = m.anisotropy = 0;
   }
   // Wo eine Farbtextur schon Maserung zeigt, kommt nur die feine Struktur dazu
+  // Raum: das gebackene Licht enthält den Rückwurf der Wände schon, darum dort abends nur das halbe Umgebungslicht
   const seen = m.map && surface === 'wood' ? { bump: detail.bump * 0.5, rough: detail.rough * 0.5, tone: detail.tone * 0.35 } : null;
-  if (detail && detailOf) detailOf(m, { ...detail, ...seen, leather, ...(thin && { thin }) }, lite);
+  if (detail && detailOf) detailOf(m, { ...detail, ...seen, ...(own && { ambient: -1 }), leather, ...(thin && { thin }) }, lite);
 }
 
 let detailOf = null; // gesetzt von main.js (useDetail), damit diese Datei auch ohne three.js in Node läuft
