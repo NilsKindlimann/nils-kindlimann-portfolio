@@ -14,7 +14,7 @@ import { isMobileLayout } from './camera.js';
 import { loaderFull, loaderDone } from './loader.js';
 
 const FLIGHT = 3.3; // Sekunden
-const FADE = [0.15, 0.7]; // HTML-Bildschirmschoner blendet auf den gezeichneten über
+const FADE = [0.6, 1]; // so lange liegt das HTML darüber: sein Logo ist gestochen scharf, das auf der Textur nicht
 const BUILD = 0.65; // ab hier baut sich der Schreibtisch auf
 const BUILD_LEN = 2.1;
 const GIVE_UP = 12; // so viele Sekunden darf der Einstieg höchstens dauern, dann geht die Seite trotzdem auf
@@ -164,8 +164,9 @@ export function createIntro({ camera, rig, macbook, os, overview }) {
     svg.querySelector('.nk-mark').setAttribute('fill', unTone(SAVER.mark));
     svg.querySelector('.nk-word').setAttribute('fill', unTone(SAVER.word));
     const im = new Image();
+    const loaded = new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error('Logo')); });
     im.src = `data:image/svg+xml,${encodeURIComponent(svg.outerHTML)}`;
-    await im.decode();
+    await loaded;
     const logo = like(back);
     const lc = logo.getContext('2d');
     lc.setTransform(ctx.getTransform());
@@ -297,15 +298,19 @@ export function createIntro({ camera, rig, macbook, os, overview }) {
 
   let painted = false;
   function update(dt) {
-    if (state === 'hold') { rig.set(pose); return; } // sonst zieht es die Kamera schon zur Übersicht
-    if (state !== 'fly') return;
+    if (state !== 'hold' && state !== 'fly') return;
     try {
+      if (state === 'hold') {
+        rig.set(pose); // sonst zieht es die Kamera schon zur Übersicht
+        paint(-1); // jedes Bild: fake-os.js zeichnet zwischendurch von sich aus den Schreibtisch auf dieselbe Textur
+        return;
+      }
       t += dt;
       const html = 1 - smooth((t - FADE[0]) / (FADE[1] - FADE[0]));
       if (html > 0) stick();
       stage.style.opacity = html;
       matt(1 - smooth((t - BUILD) / 1));
-      if (t > BUILD && !painted) {
+      if (!painted) {
         paint(t - BUILD);
         painted = t - BUILD > BUILD_LEN;
       }
