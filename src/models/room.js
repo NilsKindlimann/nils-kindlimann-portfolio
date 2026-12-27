@@ -52,7 +52,11 @@ export function createRoom() {
   // Deckenleuchte: Scheibe, die mit den anderen Lampen mitleuchtet (room-light.js). Kein echtes Licht
   const lampDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 32), mat('#fff3df', { emissive: '#ffe2b0', emissiveIntensity: 0.12 }));
   lampDisc.position.set(0, CEIL - 0.03, 0.9);
-  g.add(lampDisc);
+  // Einziges echtes Zusatzlicht: hellt Tisch und Hope von vorn auf. Helligkeit folgt der Tischlampe (room-detail.js)
+  const fill = new THREE.PointLight('#ffe2b0', 1.8, 3.2, 2);
+  fill.name = 'room-fill';
+  fill.position.set(0, 1.45, 1.75);
+  g.add(lampDisc, fill);
 
   // Tür hinter dem Betrachter
   const door = new THREE.Group();

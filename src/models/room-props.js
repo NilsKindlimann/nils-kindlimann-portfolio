@@ -119,9 +119,9 @@ export function createRoomProps() {
     // Kissen und Decke auf dem Sofa (Sitz −0.38, Lehne bis −0.08)
     const S = [LEFT + 0.34, -0.38];
     const pillow = (z, w, color, ry, lean, x = 0) => kit.at(S[0] + x, S[1], z, Math.PI / 2 + ry).add('matte', cushion(w, w, 0.15).rotateX(-lean), color, [0, 0, 0], { shade: 0.7 });
-    const stripes = (p) => (Math.abs(((p.y * 26) % 1) - 0.5) > 0.36 ? '#b5512f' : '#e8dcc3');
+    const piping = (p) => (Math.max(Math.abs(p.x), Math.abs(p.y - 0.17)) > 0.155 ? '#b5512f' : '#e8dcc3'); // heller Bezug mit farbigem Rand
     pillow(0.02, 0.42, '#c98a2e', 0.12, 0.28);
-    pillow(0.34, 0.36, stripes, -0.2, 0.34, 0.09);
+    pillow(0.34, 0.36, piping, -0.2, 0.34, 0.09);
     pillow(1.44, 0.42, '#3f5b57', -0.12, 0.28);
     const plaid = (p) => {
       const a = Math.abs(((p.x * 11 + 20) % 1) - 0.5) < 0.17;
@@ -169,8 +169,8 @@ export function createRoomProps() {
   // ---------- Vorne links neben dem Fenster: Gitarre, Verstärker, zwei Drucke ----------
   make((kit) => {
     gallery(kit, 'front', [
-      ['robot', -2.03, 0.98, 0.44, {}],
-      ['monsters', -2.62, 0.84, 0.3, { color: OAK }],
+      ['robot', -2.2, 0.98, 0.44, {}],
+      ['monsters', -2.77, 0.84, 0.3, { color: OAK }],
     ]);
     // Akustikgitarre auf dem Ständer, leicht nach hinten gelehnt
     kit.at(-2.52, FLOOR + 0.12, -0.58, 0.18);
@@ -215,11 +215,11 @@ export function createRoomProps() {
   // ---------- Hinten: Garderobe, Tür, Sideboard mit Plattenspieler, Kameraregal ----------
   make((kit) => {
     gallery(kit, 'back', [
-      ['film', 0.12, 0.93, 0.46, {}],
-      ['catbus', 0.6, 0.93, 0.27, { color: OAK }],
-      ['club', -0.32, 0.93, 0.21, { color: OAK }],
-      ['cats', 1.0, 0.9, 0.24, {}],
-      ['zurich', 2.2, 1.28, 0.56, { color: '#8a6a45' }],
+      ['zurich', 0.13, 0.76, 0.42, {}],
+      ['catbus', 0.56, 0.79, 0.23, { color: OAK }],
+      ['club', -0.3, 0.8, 0.2, { color: OAK }],
+      ['cats', 0.96, 0.84, 0.25, {}],
+      ['film', 2.2, 1.28, 0.56, { color: '#8a6a45' }],
     ]);
     const Y = Math.PI; // Vorderseite zeigt ins Zimmer (−Z in der Welt)
     // Sideboard: Nussbaum, links und rechts Schiebetüren mit Lamellen, in der Mitte Platten
@@ -271,7 +271,7 @@ export function createRoomProps() {
     lens(kit, -0.13, s0, 0.0, 0.037, 0.12, '#d8d1c2');
     // Klappe
     kit.add('matte', box(0.19, 0.125, 0.008), '#1c1b1a', [-0.27, s0 + 0.0625, -0.03], { r: [-0.16, 0.12, 0] });
-    for (let i = 0; i < 6; i++) kit.add('matte', box(0.0165, 0.026, 0.0095), i % 2 ? '#1c1b1a' : '#e9e2d2', [-0.27 - 0.08 + i * 0.032, s0 + 0.14, -0.045], { r: [-0.16, 0.12, 0.09] });
+    for (let i = 0; i < 6; i++) kit.add('matte', box(0.033, 0.024, 0.0095), i % 2 ? '#1c1b1a' : '#e9e2d2', [-0.27 - 0.08 + i * 0.032, s0 + 0.134 - (i - 2.5) * 0.0025, -0.042], { r: [-0.16, 0.12, 0.08] });
     for (let i = 0; i < 3; i++) kit.add('matte', box(0.16, 0.002, 0.0092), '#b9b1a1', [-0.27, s0 + 0.03 + i * 0.03, -0.0295 - i * 0.005], { r: [-0.16, 0.12, 0] });
     // Filmspule
     const reel = [-0.455, s0 + 0.088, -0.035];
@@ -320,9 +320,9 @@ export function createRoomProps() {
       const w = w1 + (w0 - w1) * v ** 1.6;
       return [Math.sin(a) * (w / 2), (v - 1) * h, 0.012 + Math.cos(a) * d * (0.55 + 0.45 * (1 - v)) + Math.sin(u * folds) * 0.008 * (1.2 - v)];
     });
-    const denim = '#39506b';
+    const denim = '#4f5a66';
     kit.add('matte', cloth(0.16, 0.44, 0.68, 0.1, 21), (p) => new THREE.Color(denim).multiplyScalar(0.7 + 0.45 * Math.abs(Math.sin(p.x * 19))), [-0.17, 0.015, 0.02]);
-    for (const s of [-1, 1]) kit.add('matte', tube([[s * 0.09, -0.06, 0.06], [s * 0.17, -0.25, 0.085], [s * 0.185, -0.55, 0.09]], 0.044, 8, 8).scale(1, 1, 0.8), '#314761', [-0.17, 0.0, 0.02]);
+    for (const s of [-1, 1]) kit.add('matte', tube([[s * 0.09, -0.06, 0.06], [s * 0.17, -0.25, 0.085], [s * 0.185, -0.55, 0.09]], 0.044, 8, 8).scale(1, 1, 0.8), '#444e59', [-0.17, 0.0, 0.02]);
     kit.add('matte', tube([[-0.07, -0.03, 0.07], [0, -0.075, 0.115], [0.07, -0.03, 0.07]], 0.017, 8, 6), '#c9b48c', [-0.17, 0.015, 0.02]);
     kit.add('matte', cloth(0.26, 0.33, 0.4, 0.05, 9), '#e2d6bd', [0.19, -0.26, 0.02]);
     kit.add('matte', tube([[-0.09, -0.27, 0.05], [-0.05, -0.06, 0.05], [0.05, 0.0, 0.05], [0.09, -0.12, 0.05], [0.1, -0.27, 0.05]], 0.008, 14, 5), '#cfc09f', [0.17, 0.01, 0.02]);
@@ -410,7 +410,7 @@ export function createRoomProps() {
     const back = new THREE.CylinderGeometry(0.42, 0.08, 0.26, 4, 1, true).rotateY(Math.PI / 4).rotateX(Math.PI / 2).scale(0.82, 1.12, 1);
     kit.add('matte', back, '#1b1a19', [0, head[1], 0.13], { r: [0.1, 0, 0] });
     kit.add('matte', box(0.1, 0.12, 0.18), BLACK, [0, head[1], -0.06], { r: [0.1, 0, 0] });
-    kit.add('glow', sheet(8, 8, (u, v) => [(u - 0.5) * 0.48, (v - 0.5) * 0.66, 0.012 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI)]), (p) => new THREE.Color('#ffd7a6').multiplyScalar(1.02 - 1.7 * (p.x * p.x + p.y * p.y * 0.7)), [0, head[1] - 0.025, 0.252], { r: [0.1, 0, 0] });
+    kit.add('glow', sheet(8, 8, (u, v) => [(u - 0.5) * 0.48, (v - 0.5) * 0.66, 0.012 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI)]), (p) => new THREE.Color('#ffd7a6').multiplyScalar(1.02 - 1.7 * (p.x * p.x + p.y * p.y * 0.7)), [0, head[1] - 0.027, 0.272], { r: [0.1, 0, 0] });
     halos.push([2.7, 0.69, -0.2, 1.3, '#ffd0a0']);
     onFloor(2.92, -0.36, 0.2, 0.2, 0.35, 0.16);
   }, 'room-right');
@@ -441,10 +441,10 @@ export function createRoomProps() {
     const sisal = (p) => (Math.sin(p.y * 330) > 0 ? '#c9ab78' : '#a5865a');
     kit.add('matte', soft(0.46, 0.05, 0.4, 0.02), plush, [0, 0.025, 0], { shade: 0.7 });
     kit.add('matte', new THREE.CylinderGeometry(0.042, 0.042, 0.6, 12, 60), sisal, [0.06, 0.34, 0.05], { shade: 0.6 });
-    kit.add('matte', new THREE.CylinderGeometry(0.042, 0.042, 0.96, 12, 90), sisal, [0.12, 0.52, -0.11], { shade: 0.6 });
+    kit.add('matte', new THREE.CylinderGeometry(0.042, 0.042, 0.78, 12, 74), sisal, [0.12, 0.43, -0.11], { shade: 0.6 });
     kit.add('matte', soft(0.36, 0.045, 0.32, 0.02), plush, [-0.03, 0.645, 0.05]);
     // Körbchen oben
-    kit.add('matte', lathe([[0, 0], [0.15, 0], [0.19, 0.03], [0.2, 0.085], [0.18, 0.1], [0.165, 0.085], [0.15, 0.035], [0, 0.03]], 24), (p) => (p.y > 0.028 && Math.hypot(p.x, p.z) < 0.17 ? '#e6dac2' : plush), [0.12, 1.0, -0.11]);
+    kit.add('matte', lathe([[0, 0], [0.15, 0], [0.19, 0.03], [0.2, 0.085], [0.18, 0.1], [0.165, 0.085], [0.15, 0.035], [0, 0.03]], 24), (p) => (p.y > 0.028 && Math.hypot(p.x, p.z) < 0.17 ? '#e6dac2' : plush), [0.12, 0.81, -0.11]);
     kit.add('matte', rod([0.02, 0.62, 0.18], [0.02, 0.45, 0.19], 0.0015), CREAM, [0, 0, 0]);
     kit.add('matte', ball(0.026, 12), '#b5512f', [0.02, 0.43, 0.19]);
     onFloor(0.94, 0.02, 0.23, 0.2, 0.7, 0.1);
@@ -452,8 +452,8 @@ export function createRoomProps() {
 
   // ---------- Schallplatte: eigenes kleines Gitter, weil sie sich dreht ----------
   const disc = createKit(RECTS, ATLAS);
-  disc.add('gloss', cyl(0.142, 0.142, 0.003, 40), '#141211', [0, 0, 0]);
-  for (const R of [0.128, 0.105, 0.082]) disc.add('gloss', new THREE.RingGeometry(R, R + 0.0016, 40).rotateX(-Math.PI / 2), '#3a3532', [0, 0.0018, 0]);
+  disc.add('matte', cyl(0.142, 0.142, 0.003, 40), '#141211', [0, 0, 0]);
+  for (const R of [0.128, 0.105, 0.082]) disc.add('matte', new THREE.RingGeometry(R, R + 0.0016, 40).rotateX(-Math.PI / 2), '#3a3532', [0, 0.0018, 0]);
   disc.add('matte', cyl(0.047, 0.047, 0.0034, 24), (p) => (p.x > 0 ? '#c4603a' : '#e6b04e'), [0, 0, 0]);
   disc.add('gloss', cyl(0.004, 0.004, 0.014, 8), '#d8d1c2', [0, 0.006, 0]);
   const record = disc.build('room-record', texture, (mat) => roomLit(mat));

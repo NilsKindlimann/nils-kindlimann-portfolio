@@ -77,15 +77,15 @@ export const DESKTOP_TWEAKS = {
 // Der Blick ist nur 34° breit. Darum drei Reihen: hinten Lampe, MacBook und Monitor, in der Mitte Hope, Notizen
 // und Skizzenbuch, vorne iPhone und Visitenkarte. So ist beim Start alles ganz im Bild.
 export const MOBILE_BLENDER = {
-  lamp: { p: [-0.35, 0, -0.32], s: 1 },
-  macbook: { p: [-0.03, 0, -0.17], r: 0.14, s: 0.86 },
-  monitor: { p: [0.17, 0, -0.47], s: 0.78 },
+  lamp: { p: [-0.35, 0, -0.27], s: 1 },
+  macbook: { p: [-0.06, 0, -0.17], r: 0.14, s: 0.82 },
+  monitor: { p: [0.2, 0, -0.47], s: 0.78 },
   mug: { p: [0.36, 0, -0.2], r: 0.5, s: 1 },
   cat: { p: [-0.21, 0, 0.15], r: 0.35, s: 0.76 },
   notes: { p: [0.21, 0, -0.03], r: -0.1, s: 1.05 },
   sketchbook: { p: [0.215, 0, 0.19], r: -0.3, s: 0.7 },
-  phone: { p: [0, 0, 0.29], r: -0.2, s: 1 },
-  card: { p: [0.11, 0, 0.4], r: 0.12, s: 1.05 },
+  phone: { p: [0.03, 0, 0.27], r: -0.2, s: 1 },
+  card: { p: [-0.1, 0, 0.395], r: 0.12, s: 1.05 },
   keyboard: { p: [0.02, 0, -0.18], s: 0 },
   plant: { p: [-0.95, -0.75, -0.55], r: 0.3, s: 1 },
   // an der Wand wie am Desktop, nur weiter rechts. Die linke Kante (x = 0.79) bestimmt Hopes Versteck (hope-trail.js)

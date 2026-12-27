@@ -6,13 +6,13 @@ import * as THREE from 'three';
 
 // at = Ort, power = Helligkeit, reach = Reichweite (m), cone = Anteil, der wie bei einem Lampenschirm nur nach oben und unten fällt
 export const ROOM_LAMPS = [
-  { at: [-2.98, 0.86, -0.5], color: '#ffb063', power: 0.95, reach: 3.4, cone: 0.75 }, // Stehlampe neben dem Sofa
-  { at: [-2.98, 0.2, 2.2], color: '#ffa552', power: 0.55, reach: 2.7, cone: 0.7 }, // Lampe auf dem Beistelltisch
-  { at: [0.3, 0.2, 2.28], color: '#ffb468', power: 0.3, reach: 1.7, cone: 0 }, // Lichtleiste unter dem Kameraregal
-  { at: [0.9, 1.2, 2.2], color: '#ff9f4d', power: 0.42, reach: 3.0, cone: 0 }, // Lichterkette
-  { at: [1.98, 0.66, 2.36], color: '#ffac5e', power: 0.34, reach: 2.2, cone: 0.7 }, // Lämpchen auf dem grünen Schrank
-  { at: [2.72, 0.95, 0.55], color: '#ffc58a', power: 0.62, reach: 2.6, cone: 0.35 }, // Zeichenlampe
-  { at: [2.55, 0.7, -0.1], color: '#ffd9ae', power: 0.42, reach: 3.0, cone: 0 }, // Softbox
+  { at: [-2.98, 0.86, -0.5], color: '#ffb063', power: 1.5, reach: 3.4, cone: 0.75 }, // Stehlampe neben dem Sofa
+  { at: [-2.98, 0.2, 2.2], color: '#ffa552', power: 0.95, reach: 2.9, cone: 0.7 }, // Lampe auf dem Beistelltisch
+  { at: [0.3, 0.2, 2.28], color: '#ffb468', power: 0.36, reach: 1.7, cone: 0 }, // Lichtleiste unter dem Kameraregal
+  { at: [0.9, 1.2, 2.2], color: '#ff9f4d', power: 0.6, reach: 3.2, cone: 0 }, // Lichterkette
+  { at: [1.98, 0.66, 2.36], color: '#ffac5e', power: 0.5, reach: 2.2, cone: 0.7 }, // Lämpchen auf dem grünen Schrank
+  { at: [2.72, 1.5, 0.55], color: '#ffc58a', power: 0.95, reach: 2.6, cone: 0.35 }, // Zeichenlampe
+  { at: [2.55, 0.7, -0.1], color: '#ffd9ae', power: 0.8, reach: 3.2, cone: 0 }, // Softbox
 ];
 const N = ROOM_LAMPS.length;
 
@@ -44,7 +44,7 @@ export function roomLit(mat, { glow = 0 } = {}) {
         if (uRoomK > 0.003) {
           vec3 rn = normalize(vRoomN) * (gl_FrontFacing ? 1.0 : -1.0);
           // Grundhelle: was Wände und Decke zurückwerfen, damit keine Ecke schwarz bleibt
-          vec3 room = vec3(0.075, 0.05, 0.032) * (0.8 + 0.2 * rn.y);
+          vec3 room = vec3(0.12, 0.08, 0.05) * (0.8 + 0.2 * rn.y);
           for (int i = 0; i < ${N}; i++) {
             vec3 l = uRoomAt[i].xyz - vRoomP;
             float d = length(l);

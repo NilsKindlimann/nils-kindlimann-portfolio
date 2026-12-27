@@ -23,6 +23,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
   // ---------- Einrichtung und Raumlicht (ohne echte Lichtquellen) ----------
   const props = createRoomProps();
   scene.add(props.group);
+  const fill = scene.getObjectByName('room-fill');
   const lit = (o) => { if (o.isMesh && o.material.isMeshStandardMaterial) roomLit(o.material); };
   scene.getObjectByName('room').traverse(lit);
   decor.room.traverse(lit);
@@ -244,8 +245,10 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     uTime.value += calm.matches ? 0 : dt;
     // Lampe: Streulicht folgt der echten Helligkeit und Farbe (auch im Partymodus), federt weich nach
     uLamp.value += (lampLight.intensity - uLamp.value) * (1 - Math.exp(-dt * 9));
-    uBounce.value.copy(lampLight.color).multiplyScalar(uLamp.value * 0.075);
-    props.update(dt, Math.min(1, uLamp.value / 1.6), mobile);
+    uBounce.value.copy(lampLight.color).multiplyScalar(uLamp.value * (mobile ? 0.4 : 0.075)); // am Handy steht die Lampe weiter weg vom Regal
+    const level = Math.min(1, uLamp.value / 1.6);
+    props.update(dt, level, mobile);
+    fill.intensity = 1.8 * level;
     lampLight.getWorldPosition(uLampAt.value);
     halo.visible = dust.visible = uLamp.value > 0.02;
     dust.material.uniforms.uScale.value = innerHeight * Math.min(devicePixelRatio, 2);
