@@ -1,65 +1,101 @@
-// Licht im Raum ohne echte Lichtquellen: Stehlampe, Tischlampen, Softbox … sind nur Punkte in einem kleinen
-// Shader-Zusatz für Wand, Boden und Möbel. Ein echtes Licht würde jedes Material der Szene mitrechnen,
-// auch jede Fellschale der Katze; am Handy wäre das zu teuer.
-// Alle Lampen hängen an der Tischlampe: geht sie aus, wird der ganze Raum dunkel (die Quest braucht das).
+// Licht im Raum ohne echte Lichtquellen. Alles, was sich nicht bewegt, ist in Blender Cycles gebacken
+// (blender/room/bake.py), in drei getrennten Teilen:
+//   Lampen      warmes Licht aller Raumlampen samt Rückwurf von Wand und Boden → folgt der Tischlampe
+//   Tageslicht  was durch Fenster und Fenstertür hereinkommt                    → folgt der Tageszeit
+//   Verdeckung  wie viel Umgebung ein Punkt sieht (Ecken, Fugen, unter Möbeln)  → dämpft das Umgebungslicht, immer
+// Wände, Boden und Decke lesen sie aus einer kleinen Lichtkarte, Möbel aus Werten an ihren Eckpunkten.
+// Ein echtes Licht würde jedes Material der Szene mitrechnen, auch jede Fellschale der Katze; am Handy wäre das zu teuer.
 import * as THREE from 'three';
+import { LIGHTMAP } from './room-size.js';
 
-// at = Ort, power = Helligkeit, reach = Reichweite (m), cone = Anteil, der wie bei einem Lampenschirm nur nach oben und unten fällt
+// at = Ort, power = Watt in Blender, r = Grösse (weiche Schatten), aim = Ziel (nur Bilderleuchten), halo = Schein auf der Website
 export const ROOM_LAMPS = [
-  { at: [-2.98, 0.86, -0.5], color: '#ffb063', power: 1.5, reach: 3.4, cone: 0.75 }, // Stehlampe neben dem Sofa
-  { at: [-2.98, 0.2, 2.2], color: '#ffa552', power: 0.95, reach: 2.9, cone: 0.7 }, // Lampe auf dem Beistelltisch
-  { at: [0.3, 0.2, 2.28], color: '#ffb468', power: 0.36, reach: 1.7, cone: 0 }, // Lichtleiste unter dem Kameraregal
-  { at: [0.9, 1.2, 2.2], color: '#ff9f4d', power: 0.6, reach: 3.2, cone: 0 }, // Lichterkette
-  { at: [1.98, 0.66, 2.36], color: '#ffac5e', power: 0.5, reach: 2.2, cone: 0.7 }, // Lämpchen auf dem grünen Schrank
-  { at: [2.72, 1.5, 0.55], color: '#ffc58a', power: 0.95, reach: 2.6, cone: 0.35 }, // Zeichenlampe
-  { at: [2.55, 0.7, -0.1], color: '#ffd9ae', power: 0.8, reach: 3.2, cone: 0 }, // Softbox
+  { at: [-2.42, 0.87, -0.55], color: '#ffc084', power: 46, r: 0.05, halo: 1.0 }, // Stehlampe beim Sessel
+  { at: [-2.7, 1.12, 2.5], color: '#ffc992', power: 62, r: 0.13, halo: 0.95 }, // Kugelleuchte über dem Couchtisch
+  { at: [0.86, 0.35, 3.95], color: '#ffba78', power: 22, r: 0.045, halo: 0.75 }, // Tischlampe auf dem Sideboard
+  { at: [0.2, 1.55, 3.99], color: '#ffd0a0', power: 26, r: 0.03, aim: [0.2, 0.75, 4.2] }, // Bilderleuchte Sideboard
+  { at: [4.59, 1.68, 0.48], color: '#ffd0a0', power: 40, r: 0.03, aim: [4.8, 0.8, 0.48] }, // Bilderleuchten rechts
+  { at: [4.59, 1.68, 1.65], color: '#ffd0a0', power: 40, r: 0.03, aim: [4.8, 0.8, 1.65] },
+  { at: [4.59, 1.68, 2.82], color: '#ffd0a0', power: 40, r: 0.03, aim: [4.8, 0.8, 2.82] },
+  { at: [4.45, -0.58, 3.86], color: '#ffc68e', power: 70, r: 0.04, aim: [4.3, 2.7, 3.7] }, // Bodenleuchte hinter dem Baum
 ];
 const N = ROOM_LAMPS.length;
 
+const grey = new THREE.DataTexture(new Uint8Array([120, 100, 80, 255, 210, 90, 0, 255]), 2, 1); // bis die Karte da ist: gleichmässig
+grey.needsUpdate = true;
+
 export const ROOM_U = {
-  uRoomK: { value: 0 }, // 0 = alles aus … 1 = Abendlicht
-  uRoomAt: { value: ROOM_LAMPS.map((l) => new THREE.Vector4(...l.at, l.reach)) },
-  uRoomCol: { value: ROOM_LAMPS.map((l) => new THREE.Vector4(...new THREE.Color(l.color).multiplyScalar(l.power).toArray(), l.cone)) },
+  uRoomK: { value: 0 }, // Lampen: 0 = aus … 1 = Abendlicht
+  uRoomDay: { value: new THREE.Color(0) }, // Farbe und Stärke des Tageslichts
+  uRoomMap: { value: grey },
+  uRoomAt: { value: ROOM_LAMPS.map((l) => new THREE.Vector4(...l.at, l.power)) },
 };
 
-/** Material nimmt das Raumlicht an. glow: Eckpunktfarben leuchten zusätzlich selbst (Lampenschirme, Birnchen). */
-export function roomLit(mat, { glow = 0 } = {}) {
+/** Lichtkarte laden. Fehlt sie, bleibt das gleichmässige Ersatzlicht. */
+export function loadRoomLight() {
+  new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}wall/room-light.webp`, (t) => {
+    t.generateMipmaps = false;
+    t.minFilter = THREE.LinearFilter;
+    ROOM_U.uRoomMap.value = t;
+  });
+}
+
+/**
+ * Material nimmt das gebackene Raumlicht an. Nach allen anderen Materialzusätzen aufrufen (vorhandene bleiben erhalten).
+ *   from: 'map' = Lichtkarte (Attribut aLight = UV), 'vertex' = Eckpunktwerte (Attribut _light: Lampe Rot, Lampe Grün, Verdeckung, Tag)
+ *   glow: Eckpunktfarben leuchten zusätzlich selbst (Lampenschirme)
+ */
+export function roomLit(mat, { from = 'vertex', glow = 0 } = {}) {
   if (mat.userData.roomLit) return mat;
   mat.userData.roomLit = true;
-  const before = mat.onBeforeCompile; // vorhandene Zusätze (z. B. aus finish.js) bleiben erhalten
+  const before = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey();
+  const map = from === 'map';
+  const type = map ? 'vec2' : 'vec4';
+  const name = map ? 'aLight' : '_light';
   mat.onBeforeCompile = (sh, r) => {
     before.call(mat, sh, r);
     Object.assign(sh.uniforms, ROOM_U);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', 'varying vec3 vRoomP; varying vec3 vRoomN;\nvoid main() {')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        vRoomP = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vRoomN = mat3(modelMatrix) * objectNormal;`);
+      .replace('void main() {', `attribute ${type} ${name}; varying ${type} vRoomL; varying vec3 vRoomDir; uniform vec4 uRoomAt[${N}];\nvoid main() {`)
+      .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+        vRoomL = ${name};
+        // Woher das meiste Lampenlicht kommt: daran richten sich Relief (Normal-Map) und Glanz aus
+        vRoomDir = vec3(0.0);
+        vec3 roomP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        for (int i = 0; i < ${N}; i++) {
+          vec3 l = uRoomAt[i].xyz - roomP;
+          float d2 = dot(l, l);
+          vRoomDir += l / sqrt(d2 + 0.01) * uRoomAt[i].w / (0.3 + d2 * d2);
+        }
+        vRoomDir = mat3(viewMatrix) * vRoomDir;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', `varying vec3 vRoomP; varying vec3 vRoomN;
-        uniform float uRoomK; uniform vec4 uRoomAt[${N}]; uniform vec4 uRoomCol[${N}];
-        void main() {`)
-      .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
-        if (uRoomK > 0.003) {
-          vec3 rn = normalize(vRoomN) * (gl_FrontFacing ? 1.0 : -1.0);
-          // Grundhelle: was Wände und Decke zurückwerfen, damit keine Ecke schwarz bleibt
-          vec3 room = vec3(0.12, 0.08, 0.05) * (0.8 + 0.2 * rn.y);
-          for (int i = 0; i < ${N}; i++) {
-            vec3 l = uRoomAt[i].xyz - vRoomP;
-            float d = length(l);
-            float w = clamp(1.0 - d / uRoomAt[i].w, 0.0, 1.0);
-            float a = w * w / (0.35 + d * d);
-            l /= max(d, 1e-3);
-            a *= max(dot(rn, l) * 0.75 + 0.25, 0.0); // etwas herumgezogen: grosse, weiche Lichtquellen
-            a *= mix(1.0, 0.16 + smoothstep(0.35, 0.8, abs(l.y)), uRoomCol[i].w); // Lampenschirm: Kegel an der Wand
-            room += uRoomCol[i].rgb * a;
-          }
-          totalEmissiveRadiance += diffuseColor.rgb * room * uRoomK;
+      .replace('void main() {', `varying ${type} vRoomL; varying vec3 vRoomDir; uniform float uRoomK; uniform vec3 uRoomDay; uniform sampler2D uRoomMap;\nvoid main() {`)
+      // Lampenschirme: ohne Strom heller Stoff, die warme Eckpunktfarbe ist nur ihr Leuchten
+      .replace('#include <color_fragment>', glow ? '#include <color_fragment>\n  diffuseColor.rgb = mix(vec3(0.6, 0.54, 0.45), diffuseColor.rgb, uRoomK);' : '#include <color_fragment>')
+      .replace('#include <aomap_fragment>', /* glsl */ `#include <aomap_fragment>
+        {
+          ${map ? /* glsl */ `vec3 lamp = texture2D(uRoomMap, vec2(vRoomL.x * 0.5, vRoomL.y)).rgb;
+          vec2 occ = texture2D(uRoomMap, vec2(vRoomL.x * 0.5 + 0.5, vRoomL.y)).rg;` : /* glsl */ `vec3 lamp = vec3(clamp(vRoomL.xy, 0.0, 1.0), 0.0); // begrenzt: an geglätteten Kanten schiessen die Werte sonst übers Ziel (helle Punkte)
+          lamp.b = min(lamp.g, lamp.g * lamp.g / max(lamp.r, 0.02)); // warmes Licht: Blau folgt aus Rot und Grün
+          vec2 occ = clamp(vRoomL.zw, 0.0, 1.0);`}
+          lamp *= lamp * ${LIGHTMAP.lampMax.toFixed(2)} * uRoomK;
+          occ *= occ;
+          reflectedLight.indirectDiffuse *= occ.x;
+          reflectedLight.indirectSpecular *= occ.x;
+          reflectedLight.directDiffuse *= 0.35 + 0.65 * occ.x;
+          vec3 ld = normalize(vRoomDir + vec3(1e-4));
+          // Feine Normalen kippen das gebackene Licht zur Hauptlampe hin oder von ihr weg
+          float tilt = clamp(1.0 + 1.5 * (dot(normal, ld) - dot(nonPerturbedNormal, ld)), 0.3, 1.8);
+          totalEmissiveRadiance += diffuseColor.rgb * (lamp * tilt + uRoomDay * (occ.y * ${LIGHTMAP.dayMax.toFixed(2)}));
+          // Glanz der Hauptlampe auf Messing, Lack und Parkett
+          float gl = max(1.0 - roughnessFactor, 0.02);
+          float hl = pow(max(dot(normal, normalize(ld + normalize(vViewPosition))), 0.0), 4.0 + 220.0 * gl * gl * gl);
+          totalEmissiveRadiance += lamp * hl * gl * gl * mix(vec3(0.5), diffuseColor.rgb * 5.0, metalnessFactor);
           ${glow ? `totalEmissiveRadiance += vColor.rgb * uRoomK * ${glow.toFixed(2)};` : ''}
         }`);
   };
-  mat.customProgramCacheKey = () => `${key}|room${glow}`;
+  mat.customProgramCacheKey = () => `${key}|room-${from}-${glow}`;
   mat.needsUpdate = true;
   return mat;
 }
