@@ -63,3 +63,5 @@ npx @gltf-transform/cli optimize /tmp/decor-raw.glb public/models/room-decor.glb
 ```
 
 Dauert rund eine Minute. Das Skript vereinfacht jedes Modell stark und backt eine kleine Farbtextur; die .blend-Datei bleibt unverändert.
+
+Einzelne Modelle lassen sich nachreichen, ohne alles neu zu backen. Beispiel Bonsai: `blender/bonsai-prep.py` macht aus der BlenderKit-Datei eine leichte Version, `blender/add-prop.mjs` fügt sie in `room-decor.glb` ein. Aufrufe stehen am Anfang der beiden Dateien.

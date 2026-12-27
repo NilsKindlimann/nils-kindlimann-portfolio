@@ -30,7 +30,7 @@ import { createChat } from './chat.js';
 import { track, settle, loaderOff } from './loader.js';
 import { createIntro } from './intro.js';
 import { createLookMode } from './look-mode.js';
-import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER } from './layout.js';
+import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER, DESKTOP_TWEAKS } from './layout.js';
 import { createPageDrag } from './page-drag.js';
 import { SECTIONS, SKETCH_BOOKS, CV, LINKS } from './content.js';
 import { createGuestbook } from './models/notes.js';
@@ -140,7 +140,7 @@ debug(`Gerät: ${lite ? 'leicht (Touch)' : 'voll'} · max. Textur ${renderer.cap
 const [blender, decorFile] = query.has('alt') ? [null, null]
   : await Promise.all([
     loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 5.6e6 : 6.4e6) }).finally(() => settle('scene')),
-    loadRoomDecor({ lite, onStatus: debug, onProgress: track('decor', 0.8e6) }).finally(() => settle('decor')),
+    loadRoomDecor({ lite, onStatus: debug, onProgress: track('decor', 0.95e6) }).finally(() => settle('decor')),
   ]);
 const decor = blender ? decorFile : null; // Deko gehört zur Blender-Szene
 if (lite) sun.shadow.mapSize.set(1024, 1024);
@@ -148,7 +148,7 @@ const models = blender ? blender.models : await loadModels(['lamp']);
 if (blender) {
   // Desktop: alles steht dort, wo es in Blender steht
   const L = LAYOUTS.desktop;
-  for (const [id, l] of Object.entries(blender.layout)) if (id !== 'desk') L.items[id] = { ...l, s: 1 };
+  for (const [id, l] of Object.entries(blender.layout)) if (id !== 'desk') L.items[id] = { ...l, s: 1, ...DESKTOP_TWEAKS[id] };
   L.desk = { w: blender.deskSize.x, d: blender.deskSize.z };
   Object.assign(LAYOUTS.mobile.items, MOBILE_BLENDER);
   // Fenster am Handy: gleiche Höhe und Wand wie in Blender, nur weiter zur Mitte

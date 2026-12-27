@@ -60,21 +60,34 @@ export const LAYOUTS = {
     },
     // pov = Blick aus Augenhöhe am Tisch; Handy neigen dreht den Blick statt um den Tisch zu kreisen
     // tief am Tisch: man sieht knapp alles und schaut mit dem Handy hoch/runter
-    // nah am Tisch: Katze links und Skizzenbuch rechts liegen knapp ausserhalb, Umsehen bringt sie ins Bild
-    overview: { pos: [0, 0.38, 1.0], target: [0, 0.13, -0.4], fov: 64, pov: true },
+    // Abstand so, dass Hope links und die Tasse rechts noch ganz im Bild sind
+    overview: { pos: [0, 0.45, 1.16], target: [0, 0.12, -0.4], fov: 66, pov: true },
   },
 };
 
-// Hochformat mit den Blender-Modellen (echte Grössen, daher andere Skalierung als die gecodeten)
+// Querformat: kleine Korrekturen an den Plätzen aus Blender, ohne die Szene neu zu exportieren.
+// Nur was hier steht, wird überschrieben (p = [x, y, z], r = Drehung). Was an einem Objekt hängt (Matte, Bücher), wandert mit.
+export const DESKTOP_TWEAKS = {
+  mug: { p: [0.815, 0, -0.275], r: 0.5 }, // rechts hinter der Maus: weg von Hope, frei greifbar
+};
+
+// Hochformat mit den Blender-Modellen (echte Grössen, daher andere Skalierung als die gecodeten).
+// Der Blick ist nur 34° breit. Darum drei Reihen: hinten Lampe, MacBook und Monitor, in der Mitte Hope, Notizen
+// und Skizzenbuch, vorne iPhone und Visitenkarte. So ist beim Start alles ganz im Bild.
 export const MOBILE_BLENDER = {
-  monitor: { p: [0.06, 0, -0.42], s: 0.78 },
+  lamp: { p: [-0.35, 0, -0.27], s: 1 },
+  macbook: { p: [-0.06, 0, -0.17], r: 0.14, s: 0.82 },
+  monitor: { p: [0.2, 0, -0.47], s: 0.78 },
+  mug: { p: [0.36, 0, -0.2], r: 0.5, s: 1 },
+  cat: { p: [-0.21, 0, 0.15], r: 0.35, s: 0.76 },
+  notes: { p: [0.21, 0, -0.03], r: -0.1, s: 1.05 },
+  sketchbook: { p: [0.215, 0, 0.19], r: -0.3, s: 0.7 },
+  phone: { p: [0.025, 0, 0.335], r: -0.2, s: 1 },
+  card: { p: [-0.1, 0, 0.395], r: 0.12, s: 1.05 },
   keyboard: { p: [0.02, 0, -0.18], s: 0 },
   plant: { p: [-0.95, -0.75, -0.55], r: 0.3, s: 1 },
-  lamp: { p: [0.42, 0, -0.26], s: 1 },
-  macbook: { p: [-0.24, 0, -0.1], r: 0.35, s: 0.95 },
-  mug: { p: [0.44, 0, -0.04], s: 1 },
-  cat: { p: [-0.26, 0, 0.22], r: 0.6, s: 0.85 },
-  shelf: { p: [0.95, -0.75, -0.62], s: 1 },
+  // an der Wand wie am Desktop, nur weiter rechts. Die linke Kante (x = 0.79) bestimmt Hopes Versteck (hope-trail.js)
+  shelf: { p: [1.651, -0.639, -0.721], r: -Math.PI / 2, s: 1 },
 };
 
 export const layoutName = () => (window.innerWidth / window.innerHeight < 0.85 ? 'mobile' : 'desktop');
