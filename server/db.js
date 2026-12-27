@@ -48,6 +48,15 @@ export function createDb(url = process.env.DATABASE_URL) {
       );
       return Number(rows[0].value);
     },
+    // mehrere Zähler auf einmal: { key: value }
+    async counters(keys) {
+      const { rows } = await pool.query('SELECT key, value FROM counters WHERE key = ANY($1)', [keys]);
+      return Object.fromEntries(rows.map((r) => [r.key, Number(r.value)]));
+    },
+    async decrement(key) {
+      const { rows } = await pool.query('UPDATE counters SET value = GREATEST(value - 1, 0) WHERE key = $1 RETURNING value', [key]);
+      return Number(rows[0]?.value ?? 0);
+    },
     // Gästebuch-Notizen. strokes als JSON-Text übergeben, sonst macht pg daraus ein Postgres-Array.
     async addNote({ bg, strokes }) {
       const { rows } = await pool.query('INSERT INTO notes (bg, strokes) VALUES ($1, $2::jsonb) RETURNING id, status', [bg, JSON.stringify(strokes)]);

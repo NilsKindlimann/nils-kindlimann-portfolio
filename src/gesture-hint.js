@@ -17,6 +17,7 @@ export function createGestureHint() {
   let key = null;
   let finger = null; // { id, x, y } solange ein Finger aufliegt
   let pos = null; // geglättete Position; null = unsichtbar, beim nächsten Zeigen direkt hinspringen
+  let drop = 0; // unter dem Punkt steht der (am Finger unsichtbare) Text: um so viel tiefer, damit der Punkt am Finger mittig sitzt
   let last = performance.now();
   let lastSeen = 0;
 
@@ -63,14 +64,16 @@ export function createGestureHint() {
         return;
       }
       lastSeen = now;
-      if (!pos) pos = { x: target.x, y: target.y };
+      const under = finger ? (el.offsetHeight - dot.parentElement.offsetHeight) / 2 : 0;
+      if (!pos) { pos = { x: target.x, y: target.y }; drop = under; }
       // Finger: zügig, aber sichtbar nachziehend. Zurück zum Hinweis: gemächlich gleiten.
       const k = calm ? 1 : 1 - Math.exp(-dt * (finger ? 16 : 5.5));
       const dx = (target.x - pos.x) * k;
       const dy = (target.y - pos.y) * k;
       pos.x += dx;
       pos.y += dy;
-      el.style.transform = `translate(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px) translate(-50%, -50%)`;
+      drop += (under - drop) * k;
+      el.style.transform = `translate(${pos.x.toFixed(1)}px, ${(pos.y + drop).toFixed(1)}px) translate(-50%, -50%)`;
       if (finger && !calm) {
         // in Bewegungsrichtung strecken (Tropfenform), quer dazu etwas schmaler
         const v = Math.hypot(dx, dy) / Math.max(dt, 0.001); // px/s

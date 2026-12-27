@@ -51,6 +51,18 @@ export async function hopeFound() {
   return r.ok ? r.data.found : null;
 }
 
+// NK Reels: Likes aller Reels { id: Anzahl } (oder null)
+export async function getReelLikes() {
+  const r = await request('/reels/likes', { timeout: 4000 });
+  return r.ok ? r.data : null;
+}
+
+// Like setzen oder zurücknehmen, gibt die neue Anzahl zurück (oder null)
+export async function likeReel(id, on) {
+  const r = await request(`/reels/${id}/like`, { method: on ? 'POST' : 'DELETE', timeout: 4000 });
+  return r.ok ? r.data.likes : null;
+}
+
 // Gästebuch: freigegebene Notizen für die Notizwand (oder null)
 export async function loadNotes() {
   const r = await request('/notes', { timeout: 5000 });

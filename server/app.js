@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
 import { validateContact, validateNote, rateLimiter } from './validate.js';
 import { createCaptcha } from './captcha.js';
+import { REELS } from '../src/content.js';
 
 export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, log = console, mailer = null, captcha = createCaptcha(), contactMax = 5, notesMax = 4, notesPendingMax = 300 }) {
   const app = express();
@@ -16,6 +17,7 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
   const contactLimit = rateLimiter({ max: contactMax, windowMs: 10 * 60_000 });
   const petLimit = rateLimiter({ max: 20, windowMs: 60_000 });
   const foundLimit = rateLimiter({ max: 3, windowMs: 60 * 60_000 }); // Quest: höchstens 3 Funde pro Stunde und IP
+  const likeLimit = rateLimiter({ max: 40, windowMs: 10 * 60_000 });
   const captchaLimit = rateLimiter({ max: 30, windowMs: 10 * 60_000 });
   const notesLimit = rateLimiter({ max: notesMax, windowMs: 10 * 60_000 });
   const fail = (res, e) => {
@@ -102,6 +104,29 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
       fail(res, e);
     }
   });
+
+  // NK Reels: Likes zählen (nur bekannte IDs, kein Tracking). Wer schon geliked hat, merkt sich der Browser.
+  const reelKey = (id) => `reel_like:${id}`;
+  app.get('/api/reels/likes', async (req, res) => {
+    try {
+      const all = await db.counters(REELS.map((r) => reelKey(r.id)));
+      res.set('Cache-Control', 'no-store');
+      res.json(Object.fromEntries(REELS.map((r) => [r.id, all[reelKey(r.id)] ?? 0])));
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+  const changeLike = (change) => async (req, res) => {
+    if (!REELS.some((r) => r.id === req.params.id)) return res.status(404).json({ error: 'Nicht gefunden.' });
+    if (!likeLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Likes. Bitte später nochmal.' });
+    try {
+      res.json({ likes: await db[change](reelKey(req.params.id)) });
+    } catch (e) {
+      fail(res, e);
+    }
+  };
+  app.post('/api/reels/:id/like', changeLike('increment'));
+  app.delete('/api/reels/:id/like', changeLike('decrement'));
 
   // Nachrichten lesen: nur mit ADMIN_TOKEN
   app.get('/api/messages', requireAdmin, async (req, res) => {

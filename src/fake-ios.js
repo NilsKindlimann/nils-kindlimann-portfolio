@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { homography, cssMatrix, unproject, screenCorners } from './homography.js';
 import { PROFILE, REELS, SKETCH_BOOKS, SECTIONS, CV, SKILLS } from './content.js';
 import { createChat } from './chat.js';
-import { getCatCount } from './api.js';
+import { getCatCount, getReelLikes, likeReel } from './api.js';
 import { QUEST_TEXT } from './quest.js';
 import { createSpring, createPan, createScroller, clamp, rubber } from './ios-motion.js';
 import { createIsland, createControls, createViewer, createStopwatch, UI } from './ios-panels.js';
@@ -119,10 +119,14 @@ const APP_VIEWS = {
           ${r.src ? `<video class="reel-video" data-src="${BASE}${r.src}" muted loop playsinline preload="none" poster="${BASE}${r.poster}"></video>` : ''}
           <div class="reel-shade"></div>
           <div class="reel-side">
-            <button type="button" class="reel-btn" data-like aria-label="Gefällt mir" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.6 13.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 7.4 6.7z"/></svg></button>
-            ${r.src ? '<button type="button" class="reel-btn" data-sound aria-label="Ton an/aus"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke-width="1.8"/></svg></button>' : ''}
+            <button type="button" class="reel-btn" data-like aria-label="Gefällt mir" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.6 13.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 7.4 6.7z"/></svg><span data-likes></span></button>
+            ${r.src && !r.silent ? '<button type="button" class="reel-btn" data-sound aria-label="Ton an/aus"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke-width="1.8"/></svg></button>' : ''}
           </div>
-          <div class="reel-cap"><b>@nk_st_dios</b><p>${esc(r.title)}</p><small>${esc(r.tag)}</small></div>
+          <div class="reel-cap">
+            <div class="reel-feed" aria-hidden="true"></div>
+            <div class="reel-by"><img src="${BASE}${PROFILE.instagram.avatar}" alt=""><b>${esc(PROFILE.instagram.user)}</b></div>
+            <p><b>${esc(r.title)}</b> ${esc(r.text)}</p><small>${esc(r.tag)}</small></div>
+          ${i === 0 ? '<div class="reel-tip" hidden>Doppelt tippen für ♥</div>' : ''}
           <div class="reel-heart" aria-hidden="true"></div>
         </article>`).join('')}
     </div>
@@ -747,7 +751,10 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
 
   // ---------- Verdrahtung je App ----------
   let reelObs = null;
+  let reelTimers = [];
+  const clearReelTimers = () => { reelTimers.forEach(clearTimeout); reelTimers = []; };
   function stopReels() {
+    clearReelTimers();
     reelObs?.disconnect();
     reelObs = null;
     appEl.querySelectorAll('video').forEach((vd) => { vd.pause(); vd.removeAttribute('src'); vd.load(); });
@@ -793,11 +800,71 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       const box = el.querySelector('.ios-reels');
       const count = el.querySelector('.reel-count');
       let muted = true;
+      const reels = [...box.querySelectorAll('.reel')];
+      // Welche Reels dieser Browser geliked hat; die Anzahl kommt aus der Datenbank
+      const KEY = 'nk-reel-likes';
+      let liked = new Set();
+      try { liked = new Set(JSON.parse(localStorage.getItem(KEY)) ?? []); } catch { /* kein Speicher */ }
+      const counts = {};
+      const paint = (i) => {
+        const { id } = REELS[i];
+        const b = reels[i].querySelector('[data-like]');
+        b.classList.toggle('on', liked.has(id));
+        b.setAttribute('aria-pressed', String(liked.has(id)));
+        b.querySelector('[data-likes]').textContent = counts[id] ? counts[id].toLocaleString('de-CH') : '';
+      };
+      const tip = el.querySelector('.reel-tip');
+      tip.hidden = liked.size > 0;
+      reels.forEach((_, i) => paint(i));
+      const busy = new Set();
+      getReelLikes().then((all) => {
+        if (all) REELS.forEach(({ id }, i) => { if (!busy.has(id) && counts[id] == null) { counts[id] = all[id]; paint(i); } });
+      });
+      async function setLike(i, on) {
+        const { id } = REELS[i];
+        if (liked.has(id) === on || busy.has(id)) return;
+        busy.add(id);
+        const before = counts[id];
+        if (on) liked.add(id); else liked.delete(id);
+        if (before != null) counts[id] = Math.max(before + (on ? 1 : -1), 0);
+        tip.hidden = true;
+        haptic();
+        paint(i);
+        const n = await likeReel(id, on);
+        busy.delete(id);
+        if (n == null) { // nicht gespeichert: zurück auf den alten Stand, sonst stimmt der Zähler später nicht
+          if (on) liked.delete(id); else liked.add(id);
+          counts[id] = before;
+        } else counts[id] = n;
+        try { localStorage.setItem(KEY, JSON.stringify([...liked])); } catch { /* kein Speicher */ }
+        paint(i);
+      }
+      // Kommentare tauchen nacheinander auf, höchstens zwei gleichzeitig
+      let active = -1;
+      function playComments(i) {
+        if (i === active) return;
+        active = i;
+        clearReelTimers();
+        el.querySelectorAll('.reel-feed').forEach((f) => f.replaceChildren());
+        const feed = reels[i].querySelector('.reel-feed');
+        REELS[i].comments.forEach(([who, text], n) => reelTimers.push(setTimeout(() => {
+          const c = document.createElement('p');
+          c.innerHTML = `<b>${esc(who)}</b> ${esc(text)}`;
+          feed.append(c);
+          while (feed.children.length > 2) feed.firstChild.remove();
+        }, 1500 + n * 2800)));
+      }
+      function toggleSound() {
+        muted = !muted;
+        box.querySelectorAll('video').forEach((vd) => { vd.muted = muted; });
+        box.querySelectorAll('[data-sound]').forEach((b) => b.classList.toggle('on', !muted));
+      }
       reelObs = new IntersectionObserver((entries) => {
         for (const en of entries) {
           const vd = en.target.querySelector('video');
           if (en.isIntersecting && en.intersectionRatio > 0.6) {
             count.textContent = `${Number(en.target.dataset.i) + 1} / ${REELS.length}`;
+            playComments(Number(en.target.dataset.i));
             if (vd) {
               if (!vd.src) vd.src = vd.dataset.src; // erst laden, wenn sichtbar
               vd.muted = muted;
@@ -833,34 +900,24 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       box.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); go(Math.round((glide.moving ? glide.state.y : box.scrollTop) / H) + (e.key === 'ArrowDown' ? 1 : -1)); }
       });
-      const like = (reel) => {
-        const b = reel.querySelector('[data-like]');
-        if (b.classList.contains('on')) return;
-        b.classList.add('on');
-        b.setAttribute('aria-pressed', 'true');
-      };
+      let single = 0;
       box.addEventListener('click', (e) => {
         const reel = e.target.closest('.reel');
         if (!reel) return;
-        if (e.target.closest('[data-like]')) {
-          const b = e.target.closest('[data-like]');
-          if (b.classList.contains('on')) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } else like(reel);
-          return;
-        }
-        if (e.target.closest('[data-sound]')) {
-          muted = !muted;
-          box.querySelectorAll('video').forEach((vd) => { vd.muted = muted; });
-          box.querySelectorAll('[data-sound]').forEach((b) => b.classList.toggle('on', !muted));
-          return;
-        }
-        // Doppeltipp = Herz
+        const i = Number(reel.dataset.i);
+        if (e.target.closest('[data-like]')) return void setLike(i, !liked.has(REELS[i].id));
+        if (e.target.closest('[data-sound]')) return toggleSound();
+        // Doppeltipp = Herz (nimmt nie zurück), einfacher Tipp = Ton an/aus
         const now = performance.now();
-        if (now - (reel.lastTap ?? 0) < 320) {
-          like(reel);
+        if (now - (reel.lastTap ?? -1e4) < 320) {
+          clearTimeout(single);
+          setLike(i, true);
           const h = reel.querySelector('.reel-heart');
           h.classList.remove('pop');
           void h.offsetWidth;
           h.classList.add('pop');
+        } else if (!REELS[i].silent) {
+          single = setTimeout(() => { if (current === 'reels') toggleSound(); }, 330);
         }
         reel.lastTap = now;
       });
@@ -1267,26 +1324,47 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
 
   // ---------- Touch-Anzeige statt Mauszeiger (nur mit Maus) ----------
   // Ein runder «Finger» wie im iOS-Simulator; beim Drücken kleiner, beim Ziehen zieht er eine Spur.
+  // Position über `translate`, nicht `transform`: `scale` (Drücken, Spur) wirkt sonst auch auf die Verschiebung
+  // und der Punkt springt beim Halten vom Zeiger weg.
   const touch = $('.ios-touch');
   let down = false;
   let lastTrail = 0;
+  let mouseAt = null; // letzte Zeigerposition im Fenster; das Handy bewegt sich auch unter der ruhigen Maus
+  function placeTouch() {
+    const [x, y] = local(mouseAt);
+    touch.style.translate = `${x}px ${y}px`;
+    return touch.style.translate;
+  }
   if (fine) {
-    root.addEventListener('pointermove', (e) => {
-      const [x, y] = local(e);
-      touch.style.transform = `translate(${x}px, ${y}px)`;
+    const aim = (e) => {
+      if (e.pointerType === 'touch') return false; // Laptop mit Touchscreen: der Finger braucht keinen Zeiger
+      mouseAt = { clientX: e.clientX, clientY: e.clientY, offsetX: e.offsetX, offsetY: e.offsetY };
       touch.classList.add('show');
+      return true;
+    };
+    const lift = () => { down = false; touch.classList.remove('down'); };
+    root.addEventListener('pointermove', (e) => {
+      if (!aim(e)) return;
+      const at = placeTouch();
       if (down && performance.now() - lastTrail > 16) {
         lastTrail = performance.now();
         const t = document.createElement('i');
         t.className = 'ios-trail';
-        t.style.transform = `translate(${x}px, ${y}px)`;
+        t.style.translate = at;
         root.append(t);
         setTimeout(() => t.remove(), 380);
       }
     });
-    root.addEventListener('pointerdown', () => { down = true; touch.classList.add('down'); });
-    addEventListener('pointerup', () => { down = false; touch.classList.remove('down'); });
-    root.addEventListener('pointerleave', () => touch.classList.remove('show'));
+    root.addEventListener('pointerdown', (e) => {
+      if (!aim(e)) return;
+      placeTouch();
+      down = true;
+      touch.classList.add('down');
+    });
+    addEventListener('pointerup', lift);
+    addEventListener('pointercancel', lift);
+    addEventListener('blur', lift);
+    root.addEventListener('pointerleave', () => { mouseAt = null; touch.classList.remove('show'); });
   }
 
   // ---------- Listen: Schwung, Gummiband, Titel in der Leiste ----------
@@ -1319,6 +1397,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     camera.updateMatrixWorld();
     Hm = homography(W, H, screenCorners(screen, rect, camera, v));
     root.style.transform = cssMatrix(Hm);
+    if (mouseAt) placeTouch();
   }
 
   // gespeicherten Stand zeigen (?quest=… springt schon vor dem Aufbau, ohne Ereignis)

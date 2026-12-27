@@ -42,16 +42,23 @@ export const VIDEOS = [
   { title: 'Hermès', tag: 'Brand-Kampagne · Markenstudie', text: 'Ein Promovideo rund um die Birkin-Bag und die ikonischen Seidenscarfs – konzipiert als High-End-Markenstudie.', img: 'videos/hermes.webp', yt: '-LxYmhg8IkY', url: 'https://www.youtube.com/watch?v=-LxYmhg8IkY' },
 ];
 
-// NK Reels (App im Handy): senkrechte Videos zum Durchscrollen. src = MP4 in public/reels/ (9:16, H.264,
-// möglichst < 8 MB); ohne src zeigt die App das Vorschaubild. Videos laden erst, wenn der Reel sichtbar ist.
+// NK Reels (App im Handy): senkrechte Videos zum Durchscrollen wie auf Instagram. id = Schlüssel für den
+// Like-Zähler in der Datenbank (nicht mehr ändern). Videos in public/reels/ (1080×1920, H.264, < 8 MB) laden erst,
+// wenn der Reel sichtbar ist. comments: Es kommentieren nur Dinge vom Schreibtisch, keine erfundenen Personen.
 export const REELS = [
-  { title: 'Fashion Fish', tag: 'Kampagne · Animation', poster: 'videos/fashion-fish.webp', src: null },
-  { title: 'Amore Magazine', tag: 'Motion Graphics · Opener', poster: 'videos/amore-magazine.webp', src: null },
-  { title: '3D Logos', tag: '3D · Eigenprojekt', poster: 'videos/logo-variations.webp', src: null },
-  { title: 'Traumoffice', tag: '3D · Konzeptstudie', poster: 'videos/office-space.webp', src: null },
-  { title: 'Hermès', tag: 'Brand-Kampagne', poster: 'videos/hermes.webp', src: null },
-  { title: 'Nachts im Medienhaus', tag: 'Kurzfilm · NK Studios', poster: 'videos/yt-0lEJQ6AR5vk.jpg', src: null },
-];
+  { id: 'nachts-im-medienhaus', title: 'Nachts im Medienhaus', text: 'Eine Nacht. Ein Laptop. Und das Gefühl, nicht allein zu sein. 🌙', tag: 'Kurzfilm · Best of',
+    comments: [['lampe', 'Ich hätte einfach das Licht angemacht'], ['hope', 'Nachts wach sein ist mein Spezialgebiet'], ['kaffee', 'Um diese Zeit braucht es mich doppelt ☕']] },
+  { id: 'saint-michel', title: 'Saint Michel × New Orchard', text: 'Einmal durch die Halle, raus in die Wolken. ☁️', tag: '3D-Animation',
+    comments: [['hope', 'Auf dieser Wolke würde ich schlafen'], ['pflanze', 'Die Bäume sind auch sehr gut'], ['monitor', 'So viel Weiss, ich blende mich selbst']] },
+  { id: 'bts-clay', title: 'Behind the Stage', text: 'Erst grau, dann Laser: vom Clay-Modell zum fertigen Bild. 🔴', tag: '3D · Making-of',
+    comments: [['macbook', 'Mein Lüfter erinnert sich 🥵'], ['lampe', 'Laser. Warum habe ich keine Laser?'], ['hope', 'ROTER PUNKT. WO.']] },
+  { id: 'ottolinger', title: 'Ottolinger × House of Intuition', text: 'Basel Social Club, einmal quer durch die Nacht. 🔊', tag: 'Aftermovie',
+    comments: [['kaffee', 'Wir sehen uns am Morgen danach'], ['hope', 'Zu laut. Trotzdem geschaut.'], ['stift', 'Mein Kopf nickt mit']] },
+  { id: 'usm', title: 'USM', text: 'Ein Möbel nimmt sich auseinander und setzt sich neu zusammen. 🟥🟩⬜', tag: '3D-Animation',
+    comments: [['skizzenbuch', 'So ordentlich war es hier noch nie'], ['hope', 'Passt da eine Katze rein? Frage für mich'], ['pflanze', 'Endlich Kolleginnen im Bild 🌿']] },
+  { id: 'motion-graphic-ui', title: 'Logo Generator', text: 'Ein Logo rein, viele Stile raus. ✨', tag: 'Motion Graphics · ANK Studios', silent: true,
+    comments: [['visitenkarte', 'Ich nehme das in Chrom, bitte'], ['monitor', 'Dieser Zeiger ist grösser als meiner'], ['hope', 'Der Zeiger bewegt sich. Ich beobachte ihn.']] },
+].map((r) => ({ ...r, poster: `reels/${r.id}.jpg`, src: `reels/${r.id}.mp4` }));
 
 // Skills & Lebenslauf: Quelle für das macOS auf dem MacBook und das Info-Panel.
 // Nur belegte Angaben (LinkedIn, Agentur-Seiten). TODO Nils: Jahre und weitere Stationen ergänzen.

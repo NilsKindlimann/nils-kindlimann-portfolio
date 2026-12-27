@@ -23,6 +23,8 @@ Regel: Jedes sichtbare Element ist klickbar oder öffnet ein Menü. Jedes Fenste
 | Pfote | Quest «Wo ist Hope?»: aktueller Schritt als Zeile (0 Hope schläft auf ihrer Matte · 1 verschwunden, Mira hat geschrieben · 2 leuchtende Pfoten · 3 Anhänger mit Tracker-Nummer · 4 Hope im Regal, Beweisfoto · 5 gefunden) · «Wo ist?» öffnen · ab Stufe 1: Quest zurücksetzen (Meldung). Roter Punkt = Stufe 1–4 (Hope verschwunden), orange = geschafft |
 | Uhr | Datum und Abgabe IM5 mit Resttagen → öffnet Projektplan |
 
+**Ergänzt am 26.12.2026:** Suche (⌘K), Kontextmenüs, Menüs per Tastatur, Einstellungen (heller/dunkler Modus, Hintergrundbilder), Fenster in der Grösse ändern und an den Rand andocken, Terminal mit kleinem Dateisystem (`help`, `ls`, `cat`, `open`, `theme` …).
+
 Hover über die Leiste wechselt das offene Menü (wie am Mac).
 
 ## Schreibtisch und Dock

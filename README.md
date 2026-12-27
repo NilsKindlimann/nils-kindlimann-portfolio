@@ -14,23 +14,23 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 
 | Gegenstand | Inhalt | Interaktion |
 |---|---|---|
-| Monitor | Arbeiten: eigene Websites und Videos | Browser mit Tabs; echte Websites laufen live im Monitor, Videos aus der Datenbank |
-| MacBook | Skills & Lebenslauf | macOS im Stil des iPhones: Menüs, Finder, Lebenslauf, Software-Widget, `skills.js`, Terminal, Nachrichten; jedes Element führt irgendwohin ([Audit](docs/macos-audit.md)) |
-| iPhone | Kontakt & Socials | iOS in HTML: Sperrbildschirm, zwei Home-Seiten, Nachrichten (Kontakt-Chat mit Captcha), NK Reels, Kamera, Fotos mit den Skizzen |
+| Monitor | Arbeiten: eigene Websites und Videos | Browser mit Tabs; Add Motion läuft live im Monitor, ANK Studios als Bild (die Seite verbietet das Einbetten), Videos aus der Datenbank; Tab «Arcade» mit zwei eigenen Spielen (Snake, Easy Ease) |
+| MacBook | Skills & Lebenslauf | macOS im Stil des iPhones: Menüs, Finder, Lebenslauf, Software-Widget, `skills.js`, Terminal, Suche, Nachrichten, heller und dunkler Modus; jedes Element führt irgendwohin ([Audit](docs/macos-audit.md)) |
+| iPhone | Kontakt & Socials | iOS in HTML: Sperrbildschirm, zwei Home-Seiten, Nachrichten (Kontakt-Chat mit Captcha), NK Reels (sechs Videos, Doppeltipp = Like), Kamera, Fotos mit den Skizzen |
 | Skizzenbücher | Galerie: drei echte Skizzenbücher (Scans) | blättern per Wischen/Ziehen, jeder Scan ist eine Doppelseite |
-| Visitenkarte | Über mich | mit Schwung drehen |
+| Visitenkarte | Über mich (QR-Code zur Website) | mit Schwung drehen |
 | Fenster | Live-Wetter Zürich | Ausblick nach Jahreszeit, Wetter und Tageszeit; Vorhang ziehen |
 | Lampe | Licht | an/aus, Tag/Nacht nach Zürcher Uhrzeit |
 | Katze | Easter Egg | streicheln; Zähler über alle Besucher |
 | Notizblock | Gästebuch | Stift nehmen, auf den obersten Zettel zeichnen, ankleben |
-| Pinnwand | freigegebene Notizen | eigene Notizen hängen sofort, aber nur auf dem eigenen Gerät; öffentlich erst nach Freigabe |
+| Pinnwand | freigegebene Notizen | Zettel abnehmen, verschieben, gross lesen; eigene Notizen hängen sofort, aber nur auf dem eigenen Gerät; öffentlich erst nach Freigabe |
 
 **Quest «Wo ist Hope?»** ([`src/quest.js`](src/quest.js), Szene in [`src/hope-trail.js`](src/hope-trail.js)): Eine kleine Schnitzeljagd über mehrere Gegenstände.
 1. **Verschwunden:** Nach drei Gegenständen oder zwei Minuten verschwindet Hope, während man gerade etwas anderes anschaut. Zurück am Tisch ist ihre Matte leer, kurz danach brummt das iPhone: Mira, die auf Hope aufpasst, fragt, ob sie noch da ist.
 2. **Licht aus:** Hope hat in Katzenminze gewühlt. Bei ausgeschalteter Lampe leuchten ihre Pfotenabdrücke über den Tisch bis zu den Skizzenbüchern.
 3. **Skizzenbuch:** Im obersten Buch ist sie über eine Doppelseite gelaufen und hat ihren Halsband-Anhänger verloren, mit Tracker-Nummer.
 4. **«Wo ist?» im MacBook:** Die Nummer ortet sie beim Bücherregal (Raumplan), «Ton abspielen» lässt sie miauen; ein «Miau!» zeigt an, in welcher Richtung sie ist.
-5. **Beweisfoto:** Mit der Kamera-App des iPhones (Sucher schwenken) Hope fotografieren und Mira schicken. Hope springt zurück auf ihre Matte, und man erfährt, als wievielte Person man sie gefunden hat (Zähler im Backend).
+5. **Leckerli und Beweisfoto:** Im dunklen Regal glänzen zwei Augen. Ein Leckerli aus der Dose auf der Matte lockt Hope hervor. Mit der Kamera-App des iPhones (Sucher schwenken) Hope fotografieren und Mira schicken. Hope springt zurück auf ihre Matte, und man erfährt, als wievielte Person man sie gefunden hat (Zähler im Backend).
 
 Keine Sackgassen: Wer Hope früh entdeckt oder die Nummer kennt, darf abkürzen, und wer hängen bleibt, bekommt von Mira nach 1, 2 und 3 Minuten deutlichere Tipps. Fortschritt nur in `localStorage`, im Mac-Menü (Pfote) zurücksetzbar.
 
@@ -40,7 +40,9 @@ Keine Sackgassen: Wer Hope früh entdeckt oder die Nummer kennt, darf abkürzen,
 | | |
 |---|---|
 | ![Monitor mit Websites](docs/img/screens/monitor.jpg) | ![MacBook mit Lebenslauf](docs/img/screens/macbook.jpg) |
-| Monitor: echte Website im Browser-Tab | MacBook: «Wo ist?» ortet Hope beim Regal |
+| Monitor: Video-Projekte im Browser-Tab | MacBook: Lebenslauf und Software-Widget |
+| ![Arcade](docs/img/screens/arcade.jpg) | ![NK Reels](docs/img/screens/reels.jpg) |
+| Monitor: Arcade mit Snake und Easy Ease | iPhone: NK Reels mit echten Likes |
 | ![iPhone mit Apps](docs/img/screens/handy-kontakt.jpg) | ![Handy-Layout](docs/img/screens/mobile.jpg) |
 | iPhone: Mira fragt nach Hope | Handy-Layout mit Wischen/Bewegung |
 | ![Gästebuch](docs/img/screens/gaestebuch.jpg) | ![Leuchtende Pfoten](docs/img/screens/pfoten.jpg) |
@@ -55,7 +57,7 @@ Keine Sackgassen: Wer Hope früh entdeckt oder die Nummer kennt, darf abkürzen,
 - **Backend:** Node.js 22 (Express 5) + PostgreSQL 17: REST-API, Kontakt mit Captcha, Rate-Limit und Mails (nodemailer), Streichel-Zähler
 - **API:** Open-Meteo (Live-Wetter Zürich, ohne Key)
 - **Betrieb:** Docker, GitHub Actions (Test + Image), Coolify auf eigenem Hetzner-Server, Domain nkstudios.ch
-- **Tests:** `node --test` (48 Tests: API, Validierung, Captcha, Mailer, Quest, Gästebuch)
+- **Tests:** `node --test` (77 Tests: API, Validierung, Captcha, Mailer, Quest, Gästebuch, Spiele, Terminal, Skizzenbuch)
 
 ## Setup
 ```bash
@@ -74,11 +76,12 @@ Nützliche URL-Parameter: `?debug` (Bildrate, Zeichenaufrufe, Texturen), `?zeit=
 ## Aufbau
 ```
 src/            Frontend: Szene, Kamera, Objekte, Inhalte, Chat, macOS/iOS-Oberflächen
+src/games/      Arcade: Snake und Easy Ease (Logik getrennt vom Zeichnen, darum testbar)
 src/models/     Laden der Blender-Szene, Deko, Katze, Skizzenbücher, Effekte
 server/         Express-App, Datenbank, Captcha, Validierung, Mails
 blender/        Skripte für Szene, Web-Export, Handy-Version, Deko (Blender-Dateien nicht im Git, zu gross)
 scripts/sketches/  Skizzenbücher zuschneiden: Papier und Falz erkennen, drehen, Kontrast, Web-Export
-public/         Modelle (.glb), Fensterbilder, Skizzen, Vorschaubilder, admin.html (Freigabe Gästebuch)
+public/         Modelle (.glb), Reels, Visitenkarte, Fensterbilder, Skizzen, Vorschaubilder, admin.html (Freigabe Gästebuch)
 test/           Tests
 docs/           Projektplan, Devlog, Deployment, Bilder
 ```
@@ -92,6 +95,7 @@ docs/           Projektplan, Devlog, Deployment, Bilder
 | `POST /api/contact` | Nachricht aus dem Kontakt-Chat (Tabelle `messages`): Validierung, Captcha, Honeypot, max. 5 pro 10 min und IP, Mail an mich + Bestätigung |
 | `GET /api/cat`, `POST /api/cat/pet` | Wie oft die Katze gestreichelt wurde, über alle Besucher (Tabelle `counters`) |
 | `POST /api/hope/found` | Quest gelöst: zählt mit und meldet, als wievielte Person man Hope gefunden hat (Tabelle `counters`) |
+| `GET /api/reels/likes`, `POST`/`DELETE /api/reels/:id/like` | Likes der NK Reels, über alle Besucher (Tabelle `counters`), max. 40 pro 10 Min. und IP |
 | `GET /api/messages` | Nachrichten lesen, nur mit `ADMIN_TOKEN` |
 | `POST /api/notes` | Gästebuch: gezeichnete Notiz einreichen (Tabelle `notes`, Status `pending`), max. 4 pro 10 Min. pro IP |
 | `GET /api/notes` | Freigegebene Notizen für die Pinnwand (neueste 40) |

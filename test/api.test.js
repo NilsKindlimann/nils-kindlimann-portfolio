@@ -11,6 +11,8 @@ const db = {
   addMessage: async (m) => { check(); store.messages.push(m); return { id: store.messages.length }; },
   messages: async () => [...store.messages],
   counter: async (k) => store.counters[k] ?? 0,
+  counters: async (ks) => { check(); return Object.fromEntries(ks.filter((k) => k in store.counters).map((k) => [k, store.counters[k]])); },
+  decrement: async (k) => (store.counters[k] = Math.max((store.counters[k] ?? 0) - 1, 0)),
   increment: async (k) => (store.counters[k] = (store.counters[k] ?? 0) + 1),
 };
 const quiet = { error() {} };
@@ -141,4 +143,20 @@ test('statische Dateien: fehlende Datei = 404, Seite = index.html', async () => 
     s.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('reels: Like zählt, lässt sich zurücknehmen und fällt nie unter 0', async () => {
+  const like = (method, id = 'usm') => fetch(`${base}/api/reels/${id}/like`, { method });
+  assert.equal((await (await fetch(`${base}/api/reels/likes`)).json()).usm, 0);
+  assert.deepEqual(await (await like('POST')).json(), { likes: 1 });
+  assert.equal((await (await fetch(`${base}/api/reels/likes`)).json()).usm, 1);
+  assert.deepEqual(await (await like('DELETE')).json(), { likes: 0 });
+  assert.deepEqual(await (await like('DELETE')).json(), { likes: 0 });
+  assert.equal((await like('POST', 'gibt-es-nicht')).status, 404);
+});
+
+test('reels: zu viele Likes werden gebremst', async () => {
+  let last;
+  for (let i = 0; i < 41; i++) last = await fetch(`${base}/api/reels/usm/like`, { method: 'POST' });
+  assert.equal(last.status, 429);
 });
