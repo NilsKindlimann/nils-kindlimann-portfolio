@@ -2,6 +2,7 @@
 // Die Blender-Modelle sind pro Gegenstand EIN Mesh. Jeder Eckpunkt bekommt darum eine Teil-Nummer,
 // und der Vertex-Shader verschiebt ihn. Verschiebungen werden in Metern im Objekt-Raum angegeben.
 import * as THREE from 'three';
+import { patchShader } from './shader-patch.js';
 
 /** Eckpunkte des Meshes im Koordinatensystem von «root» (Meter) */
 export function pointsIn(mesh, root) {
@@ -46,7 +47,7 @@ export function islands(mesh, pts) {
 export function patchParts(mesh, { part, inv, uniforms, head = '', move = '', glow = '', key }) {
   mesh.geometry.setAttribute('aPart', new THREE.BufferAttribute(part, 2));
   const m = mesh.material = mesh.material.clone();
-  m.onBeforeCompile = (sh) => {
+  return patchShader(m, key, (sh) => { // hängt sich an, was finish.js schon eingebaut hat, bleibt erhalten
     Object.assign(sh.uniforms, uniforms, { uPartInv: { value: inv } });
     sh.vertexShader = sh.vertexShader
       .replace('void main() {', `attribute vec2 aPart; uniform mat3 uPartInv; varying vec2 vPart; ${head}\nvoid main() {`)
@@ -56,7 +57,5 @@ export function patchParts(mesh, { part, inv, uniforms, head = '', move = '', gl
         .replace('void main() {', `varying vec2 vPart; ${head}\nvoid main() {`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${glow}`);
     }
-  };
-  m.customProgramCacheKey = () => key;
-  return m;
+  });
 }

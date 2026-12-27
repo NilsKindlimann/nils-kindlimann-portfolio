@@ -8,7 +8,6 @@ import { createHopeScenes } from './hope-scenes.js';
 import { createCables } from './models/cables.js';
 import { loadVideos, petCat, hopeFound } from './api.js';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
@@ -40,7 +39,13 @@ import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 import { createRoomDetail } from './models/room-detail.js';
 import { gradeOutput } from './grade.js';
 import { createPop } from './fx-pop.js';
-import { applyFinish } from './models/finish.js';
+import { applyFinish, useDetail } from './models/finish.js';
+import { addDetail, bakeDetail } from './models/surface-detail.js';
+import { createQuality } from './quality.js';
+import { createEnvironment } from './environment.js';
+import { softenShadows } from './shadow-care.js';
+import { createLook } from './look.js';
+import { DepthFx } from './post-fx.js';
 
 const $ = (s) => document.querySelector(s);
 installCursors(); // eigener Mauszeiger über der ganzen Seite (nur mit Maus), schon während des Ladens
@@ -105,9 +110,6 @@ renderer.toneMappingExposure = 1.0; // eher dunkel: Stimmung kommt von Fenster u
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#c9a98a');
 scene.fog = new THREE.FogExp2('#c9a98a', 0.08); // Luft im Raum: hinten wird es diesig
-// Umgebung nur für Spiegelungen (Metall, Glas der Geräte), nicht als Grundlicht
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.2;
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
 const rig = createRig(camera);
@@ -145,6 +147,16 @@ const [blender, decorFile] = query.has('alt') ? [null, null]
   ]);
 const decor = blender ? decorFile : null; // Deko gehört zur Blender-Szene
 if (lite) sun.shadow.mapSize.set(1024, 1024);
+// Bildqualität: Stufen und einzelne Effekte (src/quality.js)
+const quality = createQuality({ lite });
+if (quality.on('soft')) softenShadows(); // vor dem ersten Kompilieren
+// Umgebung nur für Spiegelungen (Metall, Leder, Glas der Geräte), nicht als Grundlicht: das eigene Zimmer
+const env = createEnvironment({ renderer, lite });
+env.start();
+scene.environment = env.texture;
+scene.environmentIntensity = 0.2;
+bakeDetail(renderer, { lite });
+useDetail(addDetail);
 const models = blender ? blender.models : await loadModels(['lamp']);
 if (blender) {
   // Desktop: alles steht dort, wo es in Blender steht
@@ -165,7 +177,7 @@ if (decor) {
   decor.attach(objects, blender.layout);
 }
 const roomDetail = createRoomDetail({ scene, objects, desk, lampLight, decor, shelfHome: blender?.layout.shelf, lite });
-if (!query.has('nofinish')) applyFinish(scene); // ein Materialstil für Blender-Modelle und Gecodetes
+if (!query.has('nofinish')) applyFinish(scene, { env: env.texture, lite }); // ein Materialstil für Blender-Modelle und Gecodetes
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
@@ -174,10 +186,14 @@ if (!canHover) createTilt((x, y) => rig.setParallax(x, y));
 let composer = null;
 let outline = null;
 let grade = null;
+let depthFx = null;
 if (canHover) {
   const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
+  rt.depthTexture = new THREE.DepthTexture(1, 1);
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
+  const win = objects.window.userData.opening;
+  if (win && !query.has('nopost')) composer.addPass(depthFx = new DepthFx(camera, { opening: new THREE.Vector4() }));
   outline = new OutlinePass(new THREE.Vector2(1, 1), scene, camera);
   outline.edgeStrength = 2.2;
   outline.edgeThickness = 1;
@@ -186,8 +202,14 @@ if (canHover) {
   outline.hiddenEdgeColor.set('#5a4630');
   composer.addPass(outline);
   const output = new OutputPass();
-  grade = gradeOutput(output);
+  grade = gradeOutput(output, { camera, fx: depthFx });
   composer.addPass(output);
+}
+// Nicht in die Spiegelungen: Hope (sie bewegt sich) und Effekte wie Staub, Dampf, Lichtschächte
+function sceneFx() {
+  const list = [objects.cat];
+  scene.traverse((o) => { if (o.userData.fx && (o.isMesh || o.isPoints) && o.material?.transparent) list.push(o); });
+  return list;
 }
 // Umriss nur um sichtbare Meshes (ohne die unsichtbare Trefferbox)
 function outlineMeshes(obj) {
@@ -1233,8 +1255,9 @@ const moonBeam = (() => {
     }
     dgeo.attributes.position.needsUpdate = true;
   };
-  return { grp, mat, dmat, tick };
+  return { grp, mat, dmat, tick, shaft };
 })();
+const look = createLook({ scene, renderer, quality, env, sun, lampLight, objects, beam: moonBeam, depthFx, grade, lite });
 
 const C = (h) => new THREE.Color(h);
 const PAL = {
@@ -1263,7 +1286,6 @@ function updateLighting() {
   hemi.intensity = 0.1 + d * 0.55 * (1 - grey * 0.25) * (0.6 + 0.4 * curtain) + 0.12 * lamp.k;
   sun.color.copy(tone(PAL.winNight, PAL.sunDusk, PAL.sunDay, d, k));
   sun.intensity = (d * 1.6 * (1 - grey * 0.7) + k * 1.4) * curtain;
-  scene.environmentIntensity = 0.08 + d * 0.25;
   windowLight.color.copy(d > 0.6 && grey > 0.5 ? PAL.winGrey : tone(PAL.winNight, PAL.winDusk, PAL.winDay, d, k));
   windowLight.intensity = (0.15 + d * 1.5 + k * 0.8) * (1 - grey * 0.45) * curtain;
   // Nachts ist die Lampe die Hauptlichtquelle
@@ -1297,6 +1319,7 @@ function updateLighting() {
   moonBeam.dmat.opacity = Math.min(0.8, (sunRay + moonRay) * 5);
   windowLight.intensity += dark * 0.55 * (0.15 + 0.85 * open) * (1 - grey * 0.4);
   scene.fog.color.copy(scene.background);
+  look.light({ day: d * (1 - grey * 0.4), dusk: k, lamp: lamp.k, curtain: open });
 }
 
 // ---------- Wetter-Karte (statt Panel; das Fenster ist kein Tour-Punkt) ----------
@@ -1634,7 +1657,7 @@ renderer.setAnimationLoop(() => {
   pop.hold('zzz', hope.state === 'home' && objects.cat.userData.mood?.() === 'sleep', { at: catHead, up: 0.07 });
   pop.hold('badge', (!films.active || films.id === 1) && running(quest.stage) && !vanish.pending && focused !== objects.phone && fakeIos.questUnread(), { at: objects.phone, offset: PHONE_CORNER });
   pop.update(dt);
-  grade?.update(dt, !!focused || opening.close);
+  look.update(dt, { focused: !!focused, flying: rig.busy || films.active, opening: opening.close, busy: rig.busy || films.active || opening.active });
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
 });
@@ -1664,7 +1687,8 @@ opening.run();
 // Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden
 quest.restore();
 
-window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, films, hopeInShot, snapCamera, opening, pop };
+window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, films, hopeInShot, snapCamera, opening, pop, quality, env, depthFx };
+opening.done.then(() => env.useScene(scene, sceneFx()));
 // ?cut=1…5: Zwischenszene ansehen (sobald Ladebildschirm und Startfahrt vorbei sind)
 const cut = Number(query.get('cut'));
 if (cut) films.preview(cut);
