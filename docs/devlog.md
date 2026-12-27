@@ -2,6 +2,17 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 27.12.2026 – Letzte Runde: Einstieg, Raum, Materialstil, Zwischenszenen
+Vier Teile entstanden parallel in eigenen Branches und wurden danach zusammengeführt und gemeinsam geprüft.
+- **Einstieg (`src/intro.js`):** Ladebild mit dem echten NK-Logo, das zum Bildschirmschoner des MacBooks wird. HTML-Ladebild und 3D-Bildschirm liegen genau übereinander, darum sieht man den Wechsel nicht. Danach fährt die Kamera an den Tisch. Der frühere Handy-Einstieg von oben fällt weg.
+- **Raum (`room*.js`):** Hinter dem Betrachter war es fast schwarz und die Wände leer. Jetzt sind alle vier Seiten eingerichtet. Sieben Lampen sind im Shader nur vorgetäuscht, kein zusätzliches echtes Licht, damit es am Handy flüssig bleibt. Alle Bilder an den Wänden liegen in einer einzigen Datei.
+- **Tisch:** Ladekabel des MacBooks entfernt, Tasse weg von Hope, Handy-Layout neu geordnet, damit Hope ganz im Bild ist.
+- **Materialstil (`finish.js`):** Entscheid von Nils: die genauen Formen aus Blender behalten, aber einfache Materialien für alles. `blender/strip-maps.mjs` wirft unbenutzte Bilder aus den Dateien: Desktop 11,1 → 6,4 MB, Handy 6,8 → 5,6 MB.
+- **Comic-Effekte (`fx-pop.js`):** Wörter und Zeichen in 2D über der 3D-Szene, zum Beispiel «KLICK» an der Lampe, Z beim Schlafen und eine rote 1 am iPhone.
+- **Quest:** fünf Zwischenszenen (`docs/quest-roadmap.md`). Der Endzustand wird genau einmal gesetzt, egal ob man zuschaut oder überspringt. Hopes Sprünge laufen neu über die Knochen: ducken, abstossen, strecken, vorne landen, dann hinten.
+- **Geprüft:** 92 Tests; alle Gegenstände, die ganze Quest und der Kontakt-Chat in Headless Chrome am Desktop und im Handy-Layout. Offen: echtes iPhone und Safari.
+- KI-Einsatz: Umsetzung mit Claude Code (mehrere Agenten) nach Notizen von Nils.
+
 ## 27.12.2026 – Kontakt-Chat: Snake und Add Captcha statt Rechenaufgabe
 - **Idee (Nils):** Der Spam-Schutz soll Spass machen: kurz Snake spielen, dann das Häkchen des eigenen Add Captcha, danach geht die Nachricht von selbst raus.
 - **Umsetzung:** Die Spielregeln kommen aus der Arcade, das Feld ist kleiner und langsamer. Es startet mit der ersten Eingabe, ein Crash kostet nichts. Steuerung mit Wischen, Tippen oder Pfeiltasten, in allen drei Chats (iPhone, MacBook, Seite ohne 3D).
