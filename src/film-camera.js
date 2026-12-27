@@ -18,8 +18,8 @@ export function toView([x, y, z, yaw, pitch, fov]) {
   return { pos: [x, y, z], target: [x + Math.sin(yaw) * c, y + Math.sin(pitch), z + Math.cos(yaw) * c], fov };
 }
 // Quintische Kurven: k0 bringt einen Abstand von 1 auf 0, k1 eine Anfangsgeschwindigkeit von 1 auf 0 (Anfang und Ende ruckfrei)
-const k0 = (s) => 1 - s * s * s * (10 - 15 * s + 6 * s * s);
-const k1 = (s) => s - s * s * s * (6 - 8 * s + 3 * s * s);
+export const k0 = (s) => 1 - s * s * s * (10 - 15 * s + 6 * s * s);
+export const k1 = (s) => s - s * s * s * (6 - 8 * s + 3 * s * s);
 const bump = (s) => 16 * s * s * (1 - s) * (1 - s);
 
 /** Wie viele Punkte der Strecke liegen in einem Kasten? (Anfang und Ende zählen nicht: dort steht die Kamera gewollt) */

@@ -419,6 +419,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     if (behind) { x = -x; y = -y; }
     const k = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.82, 1);
     if (off) { x /= k; y /= k; }
+    if (behind && !isMobile()) { x = x < 0 ? -0.88 : 0.88; y = Math.max(-0.4, Math.min(0.4, y)); } // hinter dem Drehstuhl: immer an den Rand, nie mitten ins Bild
     bubble.textContent = off ? (x > 0 ? `${bubbleText} →` : `← ${bubbleText}`) : bubbleText;
     const half = bubble.offsetWidth / 2 + 8; // nie über den Bildrand
     const px = Math.max(half, Math.min(innerWidth - half, ((x + 1) / 2) * innerWidth));

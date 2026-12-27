@@ -29,9 +29,9 @@ export const tempoOf = (query) => { const n = Number(query.get('tempo')); return
 /**
  * Darf jetzt eine Szene anfangen? Nur in der Übersicht des Tisches und nur, wenn nichts anderes läuft.
  * Jedes Feld ist wahr, wenn es stört: focus (Nahansicht), dialog, flight (Kamera fährt), film, held (etwas in der Hand),
- * drag, finger (auf dem Bild), ask (Frage nach dem Bewegungssensor), intro, hidden (Tab)
+ * drag, turn (der Drehstuhl dreht noch), finger (auf dem Bild), ask (Frage nach dem Bewegungssensor), intro, hidden (Tab)
  */
-export const BLOCKERS = ['focus', 'dialog', 'flight', 'film', 'held', 'drag', 'finger', 'ask', 'intro', 'hidden'];
+export const BLOCKERS = ['focus', 'dialog', 'flight', 'film', 'held', 'drag', 'turn', 'finger', 'ask', 'intro', 'hidden'];
 export const deskFree = (s) => BLOCKERS.every((k) => !s[k]);
 
 /** Ruhe am Tisch: erst wahr, wenn deskFree eine Weile am Stück gilt */

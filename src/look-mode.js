@@ -147,6 +147,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     get needsPermission() { return needsPermission && !granted; },
     setMode,
     request,
+    sync: emit, // nach einem Layoutwechsel: der Drehstuhl benutzt denselben Weg zur Kamera
     // Blick wieder nach vorn; Gyro nimmt die aktuelle Haltung als neue Mitte
     reset() { glide = null; yaw = 0; pitch = 0; gyroBase = null; vel = { x: 0, y: 0 }; emit(); },
     /**

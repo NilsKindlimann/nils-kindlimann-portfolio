@@ -33,7 +33,8 @@ Die Quest läuft nach einem Fahrplan. Wer selbst handelt, ist schneller. Wer nur
 ## Regeln für alle Szenen
 
 - **Keine Schnitte.** Die Kamera fliegt aus genau der Ansicht los, die der Besucher gerade hat, durch die Szene und zurück auf die Übersicht, die im Hintergrund weiterlebt (Maus, Wischen, Gyro). Ort, Richtung, Tempo und Bildwinkel springen nie (`src/film-camera.js`, geprüft in `test/film-camera.test.js`). Hat sich das Handy um mehr als 180° gedreht, nimmt sie den kurzen Weg.
-- **Nur am Tisch.** Eine Szene beginnt, wenn nichts geöffnet ist, keine Kamerafahrt, kein Dialog und keine Geste läuft, der Tab sichtbar ist und 1.5 Sekunden Ruhe war. Bis dahin wartet sie. Es wartet immer nur die neuste. Ist noch etwas offen, erscheint dort die Belohnung und nach 5 Sekunden ein leiser Hinweis, zum Tisch zurückzukehren.
+- **Nur am Tisch.** Eine Szene beginnt, wenn nichts geöffnet ist, keine Kamerafahrt, kein Dialog und keine Geste läuft, der Drehstuhl am Desktop stillsteht, der Tab sichtbar ist und 1.5 Sekunden Ruhe war. Bis dahin wartet sie. Es wartet immer nur die neuste. Ist noch etwas offen, erscheint dort die Belohnung und nach 5 Sekunden ein leiser Hinweis, zum Tisch zurückzukehren.
+- **Aus jeder Blickrichtung.** Wer sich am Desktop mit dem Drehstuhl oder am Handy mit dem 360°-Blick abgewandt hat, wird von dort abgeholt und nach der Szene genau dorthin zurückgebracht.
 - Höchstens 9 Sekunden samt An- und Rückflug, mit schmalen Kinobalken. Klick, Tippen, Escape, Enter oder «Überspringen» beendet sie: Der Endzustand gilt sofort, die Kamera gleitet in 0.6 Sekunden zurück.
 - Übersprungen oder fertig: Der Endzustand ist gleich, denn nur `finish()` verändert etwas, und das läuft genau einmal. Die Quest hängt nie an einer Szene.
 - Jede Szene läuft einmal, nicht beim Neuladen und nicht mit `?quest=0…5`. Öffnet der Besucher das iPhone, bevor Szene 1 oder 4 begonnen hat, fällt sie weg: Die Nachricht ist dann schon da, und Hope sitzt bereit fürs Foto.

@@ -24,6 +24,7 @@ import { loadBlenderScene } from './models/blender-scene.js';
 import { loadRoomDecor } from './models/room-decor.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
+import { createChair, findSeat } from './chair.js';
 import { createCardMotion } from './card-motion.js';
 import { createLamp } from './lamp.js';
 import { createDeskLife } from './desk-life.js';
@@ -205,7 +206,7 @@ for (const obj of interactive) {
   b.type = 'button';
   b.textContent = SECTIONS[id].label;
   b.dataset.id = id;
-  b.addEventListener('click', () => activate(obj));
+  b.addEventListener('click', () => { chair.home(); activate(obj); }); // auch Lampe, Fenster und Hope: man soll sehen, was passiert
   // in der Nahansicht nicht hervorheben (sonst leuchtet z. B. der MacBook-Bildschirm unter dem HTML wieder auf)
   b.addEventListener('mouseenter', () => { if (!focused) { setHover(obj); label.classList.remove('show'); } }); // der Name steht schon auf dem Knopf
   b.addEventListener('mouseleave', () => { if (!focused) setHover(null); });
@@ -365,7 +366,11 @@ function monitorCursor(e, clickable) {
   return null;
 }
 
-canvas.addEventListener('pointermove', (e) => {
+let lastMove = null; // letzte Mausposition: steht der Drehstuhl wieder, liegt dort vielleicht etwas anderes
+canvas.addEventListener('pointermove', onMove);
+function onMove(e) {
+  lastMove = e;
+  if (chair.dragging) return; // die Hand dreht den Stuhl
   if (pageDrag.busy && ghint.key) ghint.hide(); // kein Hinweis über der gehaltenen Seite
   if (guestbook.drawing || pageDrag.busy) return; // beim Zeichnen und Blättern bleibt die Kamera ruhig
   // Touch im Skizzenbuch: der Finger blättert, das Buch bleibt in der Bildmitte
@@ -375,6 +380,7 @@ canvas.addEventListener('pointermove', (e) => {
     monitorCursor(e, (uv) => objects.monitor.userData.hover(uv.x, uv.y));
     return;
   }
+  if (!focused && !isMobileLayout() && chair.moving) return; // unter der Maus zieht der Raum vorbei
   if (e.pointerType !== 'mouse' || focused || drag) { monitorCursor(e); return; }
   const clue = hope.hover(e.clientX, e.clientY); // Spuren der Quest (Stift, Dose, Anhänger …)
   const over = deskLife.over(e.clientX, e.clientY); // Tasse, Maus, Tastatur, Pflanze liegen davor
@@ -388,12 +394,13 @@ canvas.addEventListener('pointermove', (e) => {
   if (!hit && (lookAway += Math.hypot(e.movementX, e.movementY)) > 140) rig.setLook(null);
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
   monitorCursor(e);
-});
+}
 // Finger weg: Blick wieder gerade, sonst bliebe das Objekt in der Nahansicht neben der Mitte (Neigen übernimmt weiter)
 for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => {
   if (e.pointerType !== 'mouse' && isMobileLayout()) rig.setParallax(0, 0);
 });
 canvas.addEventListener('pointerleave', () => {
+  lastMove = null;
   setHover(null);
   label.classList.remove('show'); // Name einer Quest-Spur
   screenCursor.hide();
@@ -792,6 +799,7 @@ const films = createHopeScenes({
     flight: rig.busy,
     held: hope.holding,
     drag: !!drag || lookMode.dragging,
+    turn: !isMobileLayout() && chair.moving,
     finger: touch.down,
     ask: motionPending,
     intro: opening.active || (!$('#loader')?.hidden && getComputedStyle($('#loader')).opacity > 0.01),
@@ -1067,7 +1075,9 @@ async function activate(obj) {
   bar.hidden = false;
   if (id === 'card') spin.open();
   if (ghint.key) ghint.hide();
-  await rig.fly(closeup(obj));
+  const flight = rig.fly(closeup(obj));
+  chair.reset(); // die Fahrt dreht vom jetzigen Blick auf dem kurzen Weg zurück, danach sitzt man wieder vor dem Tisch
+  await flight;
   showHint(obj);
   if (id === 'sketchbook' && focused === obj) checkClue();
 }
@@ -1092,12 +1102,14 @@ async function back() {
 }
 
 $('#panel-back').addEventListener('click', () => toggleInfo(false));
-$('#home-btn').addEventListener('click', back);
+$('#home-btn').addEventListener('click', () => (focused ? back() : chair.home()));
 addEventListener('keydown', (e) => {
   // Beim Tippen im Kontaktformular keine Tastenkürzel (Escape schliesst dort nur den Dialog)
   if ($('#contact').open || e.target.closest?.('input, textarea')) return;
   if (e.key === 'Escape' && hope.holding) return hope.putBack();
-  if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
+  if (e.key === 'Escape' && !card.hidden) return toggleWeatherCard(false), back();
+  if (party < 12 && chair.key(e)) return; // party: das «a» am Ende des Konami-Codes dreht nicht
+  if (e.key === 'Escape') back();
   if (pageDrag.busy) { if (e.key.startsWith('Page')) e.preventDefault(); return; } // Seite ist gerade in der Hand
   if (focused === objects.sketchbook && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); flipPage(e.key === 'PageDown' ? 1 : -1); }
   if (e.key === 'ArrowRight') step(1);
@@ -1589,6 +1601,18 @@ lookToggle.addEventListener('click', (e) => {
   if (b) lookMode.setMode(b.dataset.mode);
 });
 
+// ---------- Desktop: Drehstuhl (src/chair.js) ----------
+const chair = createChair({
+  canvas, rig,
+  calm: () => calmMotion.matches,
+  usable: () => !isMobileLayout() && !focused && !drag && !rig.busy && !films.active && !opening.active && !hope.holding && !motionPending && !$('#contact').open,
+  empty: (x, y) => hope.hover(x, y) === null && !deskLife.over(x, y) && !pickAt(x, y) && !curtainHit(x, y),
+  onTurn() { setHover(null); lookAt(null); label.classList.remove('show'); screenCursor.hide(); canvas.style.cursor = ''; },
+  onRest() { if (lastMove?.pointerType === 'mouse' && !focused && !films.active) onMove(lastMove); },
+  onDragged() { swiped = true; setTimeout(() => { swiped = false; }, 0); },
+  hint: { show: () => ghint.show('chair', 'swipe', `${touchWord}, um dich umzudrehen`, atScreen(0.5, 0.3)), hide: () => { if (ghint.key === 'chair') ghint.hide(); } },
+});
+
 // ---------- Resize & Loop ----------
 // Beim Wechsel über den Breakpoint (Fenster schmal ziehen, Tablet drehen) stellt sich der Tisch um.
 let currentLayout = null;
@@ -1601,11 +1625,12 @@ function resize() {
   const name = layoutName();
   document.body.classList.toggle('layout-mobile', name === 'mobile');
   if (name !== currentLayout) {
-    if (currentLayout) films.cut();
+    if (currentLayout) { films.cut(); chair.reset(); lookMode.sync(); }
     currentLayout = name;
     layouter.apply(name);
     if (decor) decor.desktopOnly.visible = name === 'desktop';
     scene.updateMatrixWorld(true);
+    if (name === 'desktop') rig.setSeat(findSeat(scene).pos);
     hope.relayout(); // Versteck im Regal und Pfoten passen sich dem neuen Tisch an
     // Ausblick auf den Blickpunkt dieser Ansicht ausrichten (von dort sieht das Foto unverzerrt aus)
     objects.window.userData.setEye?.(objects.window.worldToLocal(overview().pos));
@@ -1643,6 +1668,7 @@ renderer.setAnimationLoop(() => {
     updateLighting();
     if (curtainAnim.t >= 1) curtainAnim = null;
   }
+  if (!isMobileLayout()) chair.update(dt);
   rig.update(dt, !focused, isMobileLayout() && focused !== objects.notes); // Zeichnen: kein Schwanken
   films.tick(dt); // legt die Szene über die Übersicht, die im Hintergrund weiterläuft
   guestbook.update(dt);
@@ -1701,7 +1727,7 @@ opening.run();
 // Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden
 quest.restore();
 
-window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, films, hopeInShot, snapCamera, opening, pop };
+window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, films, hopeInShot, snapCamera, opening, pop, chair, rig };
 // ?cut=1…5: Zwischenszene ansehen (sobald Ladebildschirm und Startfahrt vorbei sind)
 const cut = Number(query.get('cut'));
 if (cut) films.preview(cut);
