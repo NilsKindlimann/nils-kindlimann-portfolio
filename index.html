@@ -25,14 +25,13 @@
       .loader-breath { position: absolute; inset: 0; background: radial-gradient(circle farthest-side, rgba(224, 160, 74, .1), transparent 55%); animation: loader-breath 3.6s ease-in-out infinite alternate; transition: opacity .4s; }
       .loader-logo { position: absolute; left: 39.5%; top: 50%; width: 21%; translate: 0 -50%; }
       .loader-logo svg { display: block; width: 100%; overflow: visible; }
-      .nk-line { fill: none; stroke: #e0a04a; stroke-width: .36; opacity: .5; }
+      .nk-line { fill: none; stroke: #dfd6c9; stroke-width: .36; opacity: .5; }
       .nk-line polygon { stroke-width: 4; } /* die Balken sind im SVG auf 9 % verkleinert */
       .nk-line :is(polygon, path) { stroke-dasharray: 1.01; animation: loader-draw 1.5s cubic-bezier(.6, 0, .2, 1) backwards; }
-      .nk-line .nk-word { stroke: #dfd6c9; }
       /* Füllung folgt dem echten Fortschritt (--p von 0 bis 1), Kante schräg wie die Balken im Logo */
       .loader-fill { position: absolute; inset: 0; transition: clip-path .5s cubic-bezier(.3, .6, .3, 1);
         clip-path: polygon(-100% 0, calc(var(--p, 0) * 185% - 85%) 0, calc(var(--p, 0) * 185%) 100%, -100% 100%); }
-      .loader-fill .nk-mark { fill: #e0a04a; }
+      .loader-fill .nk-mark { fill: #dfd6c9; }
       .loader-fill .nk-word { fill: #dfd6c9; }
       .loader-info { position: absolute; left: 0; right: 0; bottom: max(1.6rem, env(safe-area-inset-bottom)); padding: 0 1.5rem; text-align: center; font-size: .95rem; transition: opacity .35s; }
       .loader-info p { margin: 0; }

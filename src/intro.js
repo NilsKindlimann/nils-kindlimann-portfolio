@@ -18,7 +18,7 @@ const FADE = [0.6, 1]; // so lange liegt das HTML darüber: sein Logo ist gestoc
 const BUILD = 0.65; // ab hier baut sich der Schreibtisch auf
 const BUILD_LEN = 2.1;
 const GIVE_UP = 12; // so viele Sekunden darf der Einstieg höchstens dauern, dann geht die Seite trotzdem auf
-const SAVER = { mid: '#2e231b', edge: '#1b1714', edgeAt: 0.72, mark: '#e0a04a', word: '#dfd6c9' }; // wie in index.html
+const SAVER = { mid: '#2e231b', edge: '#1b1714', edgeAt: 0.72, mark: '#dfd6c9', word: '#dfd6c9' }; // wie in index.html
 
 const ARC = new THREE.Vector3(0.16, 0.16, 0);
 
