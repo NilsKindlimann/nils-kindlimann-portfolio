@@ -527,7 +527,7 @@ const fakeIos = createFakeIos(camera, objects.phone, {
 });
 // Bild der Szene aus der Übersicht (Sucher und Foto der Kamera-App): kleines eigenes Renderziel,
 // damit es nur einen Bruchteil eines normalen Bildes kostet
-const snapRT = new THREE.WebGLRenderTarget(390, 520, { samples: 2 });
+const snapRT = new THREE.WebGLRenderTarget(390, 520, { samples: 4 });
 const snapPx = new Uint8Array(390 * 520 * 4);
 const snapCanvas = document.createElement('canvas');
 snapCanvas.width = 390;
@@ -624,8 +624,9 @@ const pop = createPop({ camera, quiet: () => !!focused });
 const catHead = objects.cat.getObjectByName('ORG-spine006') ?? objects.cat;
 const PHONE_CORNER = new THREE.Vector3(0.036, 0.012, -0.078);
 function popPurr() {
-  pop('purr', { at: catHead, up: 0.1 });
-  setTimeout(() => pop('heart', { at: catHead, up: 0.15 }), 450);
+  const p = catHead.getWorldPosition(new THREE.Vector3()); // fest an diesem Ort: springt Hope weg, wandert das Herz nicht mit
+  pop('purr', { at: p, up: 0.1 });
+  setTimeout(() => pop('heart', { at: p, up: 0.15 }), 450);
 }
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.showOff = petLocal; // putzt sich oder gähnt, ohne Zähler (hope-trail.js)
@@ -995,7 +996,7 @@ async function activate(obj) {
   // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
-  if (focused === obj) return id === 'card' ? (spin.flip(), pop('flip', { at: obj, up: 0.1, text: 'WUSCH', near: true })) : undefined; // Antippen oder Enter wendet die Karte
+  if (focused === obj) return id === 'card' ? spin.flip() && pop('flip', { at: obj, up: 0.1, text: 'WUSCH', near: true }) : undefined; // Antippen oder Enter wendet die Karte
   stopPulse();
   pageDrag.drop();
   focused = obj;

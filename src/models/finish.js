@@ -84,13 +84,12 @@ function finish(m) {
   if (m.isMeshPhysicalMaterial) m.clearcoat = m.sheen = m.anisotropy = 0;
 }
 
-/** Alle Materialien unter root angleichen. Mehrmals aufrufen schadet nicht. */
+/** Alle Materialien unter root angleichen. Mehrmals aufrufen schadet nicht: Fertiges ist markiert, Klone (Hover) auch. */
 export function applyFinish(root) {
-  const seen = new Set();
   const walk = (o) => {
     if (KEEP.has(o.name)) return;
     if (o.isMesh && o.name !== 'screen' && !o.userData.hitProxy) {
-      for (const m of [o.material].flat()) if (m.isMeshStandardMaterial && !seen.has(m)) { seen.add(m); finish(m); }
+      for (const m of [o.material].flat()) if (m.isMeshStandardMaterial && !m.userData.finished) { m.userData.finished = true; finish(m); }
     }
     o.children.forEach(walk);
   };
