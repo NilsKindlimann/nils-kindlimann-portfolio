@@ -28,15 +28,15 @@ export function vantage(target, { yaw = 0, dist, height }, boxes) {
 /**
  * hope: hope-trail.js · portrait(): Hochformat · camera(ansicht): Kamera setzen · begin()/end(id): Bedienung ruhen lassen / zurück zum Tisch
  * focus(): offene Nahansicht oder '' · leave(): zurück zum Tisch · busy(): Kamera fliegt noch oder etwas ist in der Hand
- * notice(): Miras Nachricht auf dem iPhone · buzz(): Handy brummt · light(an) · pop(art, { at }): Comic-Zeichen (fx-pop.js, freiwillig)
+ * notice(): Miras Nachricht auf dem iPhone · light(an) · tell(text): kurzer Hinweis oben · pop(art, { at }): Comic-Zeichen (fx-pop.js, freiwillig)
  */
-export function createHopeScenes({ hope, quest, objects, portrait, reduced, camera, begin, end, focus, leave, busy, notice, buzz, light, pop = () => {} }) {
+export function createHopeScenes({ hope, quest, objects, portrait, reduced, camera, begin, end, focus, leave, busy, notice, light, tell, pop = () => {} }) {
   const box = createLetterbox({ onSkip: () => film.skip() });
   const film = createDirector({
     view: camera,
     reduced,
     onStart: (s) => { begin(); box.open(s.caption); },
-    onEnd: (s, why, view) => { box.close(); end(view); },
+    onEnd: (s, why, view) => { box.close(); end(view); if (s.next) tell(s.next); },
   });
   const fov = (wide, tall) => (portrait() ? tall : wide);
   const at = (o) => arr(o.getWorldPosition(hope.pose.p.clone()));
@@ -45,10 +45,11 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
 
   // ---------- 1 «Weg!» ----------
   const gone = () => {
-    const say = once(notice);
+    const say = once(() => { notice(); pop('badge', { at: objects.phone }); });
     return {
       id: 1,
       caption: 'Wo ist Hope?',
+      next: '📱 Mira hat dir geschrieben. Schau aufs iPhone.',
       * run(s) {
         const { boxes } = hope.obstacles();
         const mat = arr(hope.places().mat);
@@ -72,6 +73,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
   const trail = () => ({
     id: 2,
     caption: 'Pfoten. Sie leuchten!',
+    next: '🐾 Die Spur endet bei den Skizzenbüchern. Blätter mal rein.',
     * run(s) {
       const path = hope.paws.prints.filter((p) => p.trail === 0).map((p) => p.p);
       if (path.length < 4) return;
@@ -101,7 +103,8 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
   // ---------- 3 «Zwei Augen» ----------
   const eyes = () => ({
     id: 3,
-    caption: 'Da glänzt etwas …',
+    caption: 'Da ist doch jemand …',
+    next: '👀 Da sitzt sie! Die rote Leckerli-Dose steht auf ihrer Matte.',
     * run(s) {
       const { den } = hope.places();
       if (!den || !hope.shy) return;
@@ -113,6 +116,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
       s.shot({ pos: far, target: add(d, portrait() ? [-0.2, 0, -0.1] : [-0.5, -0.15, 0]), fov: fov(44, 58) }, { pos: near, target: d, fov: fov(30, 40) }, 4.2);
       yield s.reduced ? 0.6 : 2.3;
       hope.den.show(true);
+      s.each(() => hope.look(near)); // am Handy ist sie selbst zu sehen und schaut her
       meow(true);
       yield 1.1;
       hope.den.perk(1.4);
@@ -127,6 +131,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
     return {
       id: 4,
       caption: 'Ein Leckerli wirkt immer',
+      next: '📸 Da ist sie! Mach mit der Kamera im iPhone ein Foto für Mira.',
       * run(s) {
         const { spot, den, treat } = hope.places();
         if (!spot) return;
@@ -162,7 +167,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
 
   // ---------- 5 «Heimkehr» ----------
   const home = () => {
-    const arrive = once(() => hope.arrive());
+    const arrive = once(() => { hope.arrive(); pop('heart', { at: objects.cat }); });
     return {
       id: 5,
       caption: 'Ab nach Hause',
@@ -172,14 +177,14 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
         const { spot, mat } = hope.places();
         const m = add(arr(mat), [0, 0.1, 0]);
         const tall = portrait();
-        const pos = vantage(m, { yaw: 0.6, dist: tall ? 0.6 : 0.58, height: 0.2 }, boxes);
-        const last = { pos, target: m, fov: fov(34, 46) };
+        const pos = vantage(m, { yaw: 0.6, dist: tall ? 0.86 : 0.8, height: 0.27 }, boxes);
+        const last = { pos, target: add(m, [0, 0.015, 0]), fov: fov(34, 46) };
         if (s.reduced || !spot) { hope.goHome(); hope.rest(); arrive(); s.shot(last); yield 2.4; return; }
         const p = arr(spot);
         const first = tall ? { pos: add(p, [-0.5, 0.3, 0.75]), target: add(p, [0, 0.1, 0]), fov: 56 } : { pos: [mix(p[0], m[0], 0.35), p[1] + 0.22, 0.85], target: add(p, [0, 0.1, 0]), fov: 38 };
         let landed = false;
-        hope.leapHome({ onLand: (i, isLast) => { if (isLast) light(true); }, done: () => { hope.goHome(); hope.rest(); arrive(); landed = true; } });
-        const aim = lag(first.target, 7);
+        hope.leapHome({ onLand: () => pop('puff', { at: hope.pose.p.clone() }), done: () => { hope.goHome(); hope.rest(); arrive(); landed = true; } });
+        const aim = lag(first.target, 11);
         const ride = lag([0], 3);
         const span = Math.hypot(p[0] - m[0], p[2] - m[2]);
         s.follow((t, dt) => {
@@ -187,7 +192,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
           const h = arr(hope.center());
           const [k] = ride([1 - clamp(Math.hypot(h[0] - m[0], h[2] - m[2]) / span)], dt);
           const v = mixView(first, last, smooth(k));
-          return { ...v, pos: add(v.pos, [0, Math.sin(Math.PI * smooth(k)) * 0.12, 0]), target: aim(landed ? m : h, dt) };
+          return { ...v, pos: add(v.pos, [0, Math.sin(Math.PI * smooth(k)) * 0.14, Math.sin(Math.PI * smooth(k)) * 0.24]), target: aim(landed ? m : h, dt) };
         });
         yield () => landed;
         yield 1.25;
@@ -236,6 +241,7 @@ export function createHopeScenes({ hope, quest, objects, portrait, reduced, came
 
   return {
     get active() { return film.active; },
+    get id() { return film.id; }, // laufende Szene oder null
     /** Szene 1 oder 5 ist vorgemerkt: der Tisch zeigt noch den alten Stand */
     get pending() { return next?.n ?? 0; },
     drop() { next = null; },

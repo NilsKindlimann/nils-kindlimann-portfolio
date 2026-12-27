@@ -185,7 +185,6 @@ function turnPhase(from, to, low) {
         const j = Math.min(n, Math.floor(t / S));
         let was = 0;
         for (let q = 0; q < j; q++) if (q % 2 === PAIR[i]) was = q + 1;
-        if (j === n && n % 2 !== PAIR[i]) was = n - 1;
         const moves = j % 2 === PAIR[i];
         const a0 = standAt(was)[i];
         if (!moves) return { p: a0, tip: 0, down: true };

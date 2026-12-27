@@ -614,7 +614,7 @@ function toast(text) {
   toastEl.textContent = text;
   toastEl.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toastEl.hidden = true), 2600);
+  toastTimer = setTimeout(() => (toastEl.hidden = true), Math.max(2600, text.length * 65)); // längere Texte bleiben länger
 }
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.showOff = petLocal; // putzt sich oder gähnt, ohne Zähler (hope-trail.js)
@@ -749,12 +749,15 @@ const films = createHopeScenes({
   busy: () => rig.busy || hope.holding || motionPending || drag || $('#contact').open || !$('#loader')?.hidden && getComputedStyle($('#loader')).opacity > 0.01,
   notice: () => (vanish.pending ? questNotice() : buzzPhone()),
   light: (on) => setLamp(on),
+  tell: (t) => toast(t),
 });
 quest.on((m) => {
   if (m.type === 'lured') {
     questNag.t = 0;
+    if (m.reason === 'treat') objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.react.lured });
     return;
   }
+  if (m.type === 'find') return objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.react[m.id] });
   if (m.type === 'hint') {
     questNag.t = 0;
     buzzPhone();
@@ -766,7 +769,7 @@ quest.on((m) => {
   questNag.t = 0;
   questNag.n = 0;
   // Zustand: gilt immer, auch beim Laden ('restore') und Zurücksetzen
-  if (running(stage) && hope.state === 'home') hope.hide();
+  if (running(stage) && (hope.state === 'home' || reason === 'debug')) hope.hide(); // Testsprung zurück: wieder scheu
   const live = reason !== 'restore' && reason !== 'debug' && reason !== 'reset';
   // Schluss: Hope springt in der Szene «Heimkehr» zurück, sobald der Besucher wieder am Tisch ist
   if (!running(stage) && hope.state !== 'home' && !(stage === DONE && live)) hope.goHome();
@@ -783,7 +786,6 @@ quest.on((m) => {
     return;
   }
   if (focused !== objects.phone) { // im Handy zeigt iOS selbst ein Banner
-    if (stage === 2) toast('🐾 Leuchtende Pfotenabdrücke! Wohin führen sie?');
     if (stage === 3) toast('🏷️ Hopes Anhänger! Mit Tracker-Nummer …');
     if (stage === 4 && reason === 'locate') toast('📍 «Wo ist?» hat Hope geortet: beim Bücherregal');
   }

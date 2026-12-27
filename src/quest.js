@@ -23,6 +23,7 @@
 //                    · 'spot' · 'treat' · 'photo' {hope, eyes} · 'find' {id} · 'pet' · 'app' {id} · 'mac' {id}
 // Nachrichten (on):  'stage' {stage, prev, reason} – alle Stufenwechsel, auch beim Laden ('restore')
 //                    'hint'  {stage, n} – n-ter Tipp (0, 1, 2) für die aktuelle Stufe, Text: hintText(stage, n)
+//                    'find'  {id}       – neue Spur gefunden, Miras Antwort: QUEST_TEXT.react[id]
 //                    'lured' {reason}   – Hope traut sich aus dem Dunkeln ('treat' | 'patience')
 
 export const QUEST_CODE = 'HOPE-2511'; // Tracker-Nummer auf dem Halsband-Anhänger
@@ -44,15 +45,22 @@ export const QUEST_TEXT = {
     [],
     [
       'Hey, hier ist Mira 👋 Ich passe auf Hope auf, solange Nils weg ist.',
-      'Bist du gerade an seinem Schreibtisch? Liegt sie noch auf ihrer Schneidematte?',
-      'Wenn nicht: keine Panik. Sie hat vorhin in der Katzenminze gewühlt, die leuchtet im Dunkeln.',
-      'Mach mal das Licht aus 💡',
+      'Bist du gerade an seinem Schreibtisch? Auf ihrer Matte liegt sie nicht, oder?',
+      'Keine Panik. Sie hat vorhin in der Katzenminze gewühlt, und die leuchtet im Dunkeln.',
+      'Mach mal die Lampe aus 💡',
     ],
-    ['Siehst du die Pfoten? 🐾', 'Wohin führen sie? Sie schläft gern auf Papier …'],
-    ['Ihr Anhänger! Da ist ein Tracker drin.', 'Auf Nils’ MacBook gibt es die App «Wo ist?». Gib dort die Nummer vom Anhänger ein.'],
-    ['Beim Bücherregal?! Typisch 😂', 'Siehst du ihre Augen? Für ein Leckerli kommt sie raus, die Dose steht auf ihrer Matte.', 'Dann bitte ein Foto, sonst glaub ich es nicht. Die Kamera lässt sich schwenken.'],
-    ['DA IST SIE 🧡🧡🧡', 'Danke dir! Sie springt gerade zurück auf ihre Matte.', 'Nils freut sich bestimmt über eine Notiz an der Pinnwand.'],
+    ['Siehst du die Pfoten? 🐾', 'Sie führen zu den Skizzenbüchern, oder? Hope schläft gern auf Papier. Blätter mal im obersten!'],
+    ['Ihr Anhänger! Da ist ein Tracker drin 🎉', 'Öffne auf Nils’ MacBook «Wo ist?» und gib die Nummer vom Anhänger ein.'],
+    ['Beim Bücherregal?! Typisch 😂', 'Siehst du ihre Augen? Für ein Leckerli kommt sie raus. Die rote Dose steht auf ihrer Matte.', 'Und dann bitte ein Foto, sonst glaub ich es nicht 📸'],
+    ['DA IST SIE 🧡🧡🧡', 'Danke dir! Leg das Handy kurz weg und schau: Jetzt will sie nach Hause.', 'Nils freut sich bestimmt über eine Notiz an der Pinnwand.'],
   ],
+  // Mira reagiert auf das, was der Besucher findet oder tut (Nachricht 'find' bzw. 'lured')
+  react: {
+    pen: 'Hat sie wieder die Stifte umgeworfen? Das macht sie nur, wenn sie es eilig hat 🙄',
+    hair: 'Haare auf der Tastatur? Dann ist sie dort durchgelaufen. Wie immer, wenn Nils arbeitet 😄',
+    tin: 'Die Dose! Dieses Rascheln hört sie durch drei Wände.',
+    lured: 'Sie kommt raus? Schnell, ein Foto! Kamera nach rechts, zum Regal 📸',
+  },
   // Tipps, wenn es nicht weitergeht (Index = Stufe, dann immer deutlicher)
   hints: [
     [],
@@ -190,6 +198,8 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
         if (s.finds.includes(data.id)) return 'known';
         s.finds.push(data.id);
         save();
+        // die Dose in Stufe 4 lockt Hope gleich hervor: dann antwortet Mira nur darauf
+        if (QUEST_TEXT.react[data.id] && !(data.id === 'tin' && s.stage === 4)) tell({ type: 'find', id: data.id });
         return 'new';
       }
       if (type === 'pet') { lastPet = clock(); return null; }

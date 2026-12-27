@@ -1275,6 +1275,8 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       if (text && ev.stage === builtStage) deliver([them(text)]);
       return;
     }
+    const reply = ev.type === 'lured' ? ev.reason === 'treat' && QUEST_TEXT.react.lured : ev.type === 'find' && QUEST_TEXT.react[ev.id];
+    if (reply) deliver([them(reply)]); // Mira reagiert auf Fundstücke
     if (ev.type !== 'stage') return;
     const { stage, prev, reason } = ev;
     if (reason === 'restore' && stage === builtStage) return;

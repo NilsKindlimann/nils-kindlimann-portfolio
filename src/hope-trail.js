@@ -8,7 +8,7 @@ import { createPaws } from './hope-paws.js';
 import { createDen } from './hope-den.js';
 import { createClues } from './hope-clues.js';
 import { createRig } from './hope-rig.js';
-import { buildMoves, place, planRoute, smooth, yawTo } from './hope-moves.js';
+import { buildMoves, place, planRoute, smooth } from './hope-moves.js';
 import { meow, purr, rattle, thump, tink } from './hope-sound.js';
 import { CAT_U } from './models/scene-fx.js';
 import { DONE } from './quest.js';
@@ -161,7 +161,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     if (!move) return;
     const { plan } = move;
     const was = move.t;
-    move.t = Math.min(plan.T, was + dt);
+    move.t = Math.min(plan.T, was + dt * move.rate);
     const s = move.now = plan.sample(move.t);
     // Die Gruppe folgt dem Rumpf; darin stellt das Skelett Beine und Rücken
     pose.p.set(...place(s.m, s.yaw, s.k, [0, -0.13, -0.012]));
@@ -174,12 +174,13 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     if (move?.plan === plan && move.t >= plan.T) { cat.userData.setLeap?.(0); move = null; done?.(); }
   }
   /** Weg gehen/springen. Startet, wo pose gerade steht. Ergebnis: Dauer in Sekunden */
-  function travel(steps, { stand = false, onMark, done } = {}) {
+  function travel(steps, { stand = false, within = Infinity, onMark, done } = {}) {
     cat.userData.wake?.();
     const plan = buildMoves({ p: pose.p.toArray(), yaw: pose.yaw, k: pose.k * cat.scale.x }, steps, { stand });
-    move = { plan, t: 0, now: plan.sample(0), onMark, done };
+    const rate = Math.max(1, plan.T / within);
+    move = { plan, rate, t: 0, now: plan.sample(0), onMark, done };
     step(0);
-    return plan.T;
+    return plan.T / rate;
   }
   function stopMove() {
     move = null;
@@ -277,6 +278,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const way = wayHome();
     const last = way.filter((x) => x.type === 'hop').length - 1;
     return travel(way, {
+      within: 4.7, // nach dem Umräumen kann der Weg länger sein, die Szene nicht
       onMark: (m) => {
         if (m.type === 'leave' && m.i === 0) board.visible = false;
         if (m.type !== 'land') return;
@@ -565,6 +567,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const eyes = mouse && !away ? pointer : null;
     paws.tick(away ? 0 : dt, { pointer: eyes, aspect: camera.aspect });
     step(dt);
+    peek();
     if (move?.dawn) shade(smooth(move.t / move.dawn));
     den.tick(dt, { pointer: eyes, dark: isDark() || quest.stage === 4, lit: isMobile() && !isDark(), eye: away ? eye() : camera.position });
     if (away) {
@@ -587,6 +590,20 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       if (bubbleT <= 0) bubble.hidden = true;
       else if (!bubble.hidden) placeBubble();
     }
+  }
+
+  // Handy, Lampe an: sie lauert hinter der Tischkante. Dort steht die echte Katze, nur Kopf und Ohren schauen hervor
+  function peek() {
+    if (!shy || !isMobile() || state !== 'hidden') return;
+    const up = isDark() ? 0 : den.up;
+    body.visible = up > 0.03;
+    if (!body.visible) return;
+    const d = den.group.position;
+    const e = eye();
+    pose.p.set(d.x, d.y - 0.155 - (1 - up) * 0.16, d.z);
+    pose.yaw = Math.atan2(e.x - d.x, e.z - d.z);
+    pose.k = SPOT_SCALE;
+    applyPose();
   }
 
   /** Mittelpunkt von Hope in Weltkoordinaten (für «Ist sie auf dem Foto?») */
