@@ -47,7 +47,7 @@ import { createQuality } from './quality.js';
 import { createEnvironment } from './environment.js';
 import { softenShadows } from './shadow-care.js';
 import { createLook } from './look.js';
-import { warmUp } from './warm-up.js';
+import { compileScene, drawInSteps, warmUp } from './warm-up.js';
 import { DepthFx } from './post-fx.js';
 
 const $ = (s) => document.querySelector(s);
@@ -1672,6 +1672,12 @@ resize();
 
 const timer = new THREE.Timer();
 let elapsed = 0;
+// Beim allerersten Besuch dauert das Übersetzen der Shader Sekunden. Gleichzeitig und im Hintergrund statt im ersten Bild:
+// der Ladebildschirm lebt weiter, und Zettel, Wetter und Videos laufen nicht in ihre Zeitgrenze.
+let drawable = false;
+const firstLook = compileScene({ renderer, scene, camera, target: composer?.readBuffer })
+  .then(() => drawInSteps({ scene, draw: () => (composer ? composer.render(0) : renderer.render(scene, camera)) }))
+  .then(() => { drawable = true; });
 renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   elapsed += dt;
@@ -1725,6 +1731,7 @@ renderer.setAnimationLoop(() => {
   pop.hold('badge', (!films.active || films.id === 1) && running(quest.stage) && !vanish.pending && focused !== objects.phone && fakeIos.questUnread(), { at: objects.phone, offset: PHONE_CORNER });
   pop.update(dt);
   look.update(dt, { focused: !!focused, flying: (rig.busy || films.active) && !chair.moving, opening: opening.close, intro: opening.active, busy: rig.busy || films.active || opening.active || warming });
+  if (!drawable) return; // Shader werden noch übersetzt, der Ladebildschirm liegt darüber
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
 });
@@ -1748,7 +1755,7 @@ function debugStats() {
 
 // ---------- Loader ----------
 // Die Szene steht: vom Bildschirmschoner auf dem MacBook hinaus zum Schreibtisch (src/intro.js)
-opening.run();
+firstLook.then(() => opening.run());
 
 // Test-Hook für Entwicklung
 // Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden
