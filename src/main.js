@@ -45,6 +45,7 @@ import { createQuality } from './quality.js';
 import { createEnvironment } from './environment.js';
 import { softenShadows } from './shadow-care.js';
 import { createLook } from './look.js';
+import { warmUp } from './warm-up.js';
 import { DepthFx } from './post-fx.js';
 
 const $ = (s) => document.querySelector(s);
@@ -1689,7 +1690,7 @@ opening.run();
 quest.restore();
 
 window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, films, hopeInShot, snapCamera, opening, pop, quality, env, depthFx };
-opening.done.then(() => env.useScene(scene, sceneFx()));
+opening.done.then(() => warmUp({ renderer, scene, camera, target: composer?.readBuffer })).then(() => env.useScene(scene, sceneFx()));
 // ?cut=1…5: Zwischenszene ansehen (sobald Ladebildschirm und Startfahrt vorbei sind)
 const cut = Number(query.get('cut'));
 if (cut) films.preview(cut);

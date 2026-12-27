@@ -1,0 +1,28 @@
+// Was beim Start unsichtbar oder ausserhalb des Bildes ist (Möbel hinter dem Stuhl, Pfoten, Augen, Hinweise, Anhänger, Dose …), bekäme Shader und Texturen erst beim ersten
+// Auftritt: genau dann stockt das Bild. Darum nach der Startfahrt im Hintergrund vorbereiten, pro Bild ein Stück.
+import { Color } from 'three';
+
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+
+/** target = Ziel, in das die Szene sonst gezeichnet wird (Desktop: Puffer des composer). Davon hängt der Shader ab. */
+export async function warmUp({ renderer, scene, camera, target = null }) {
+  const roots = [];
+  const find = (o) => { if (!o.visible) roots.push(o); else o.children.forEach(find); };
+  find(scene);
+  roots.push(...scene.children); // Sichtbares ausserhalb des Bildes (hinter dem Stuhl) wurde auch noch nie gezeichnet
+  const textures = new Set();
+  // Pfoten bekommen ihre Farbe je Abdruck erst beim ersten Zeigen und bräuchten dann einen anderen Shader
+  scene.traverse((o) => { if (o.name === 'hope-paws' && !o.instanceColor) o.setColorAt(0, new Color(0)); });
+  for (const root of roots) {
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    const ready = renderer.compileAsync(root, camera, scene).catch(() => {});
+    renderer.setRenderTarget(was);
+    root.traverse((o) => {
+      for (const m of [o.material].flat()) for (const k in m) if (m[k]?.isTexture && !m[k].isRenderTargetTexture && !m[k].isVideoTexture && m[k].image && m[k].version) textures.add(m[k]);
+    });
+    await ready;
+    await frame();
+  }
+  for (const t of textures) { renderer.initTexture(t); await frame(); }
+}
