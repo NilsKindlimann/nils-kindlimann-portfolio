@@ -411,7 +411,7 @@ export function createRoomProps() {
     kit.add('matte', back, '#1b1a19', [0, head[1], 0.13], { r: [0.1, 0, 0] });
     kit.add('matte', box(0.1, 0.12, 0.18), BLACK, [0, head[1], -0.06], { r: [0.1, 0, 0] });
     kit.add('glow', sheet(8, 8, (u, v) => [(u - 0.5) * 0.48, (v - 0.5) * 0.66, 0.012 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI)]), (p) => new THREE.Color('#ffd7a6').multiplyScalar(1.02 - 1.7 * (p.x * p.x + p.y * p.y * 0.7)), [0, head[1] - 0.027, 0.272], { r: [0.1, 0, 0] });
-    halos.push([2.7, 0.69, -0.2, 1.3, '#ffd0a0']);
+    halos.push([2.5, 0.68, -0.06, 1.2, '#ffd0a0']); // vor der Fläche, sonst schneidet sie den Schein ab
     onFloor(2.92, -0.36, 0.2, 0.2, 0.35, 0.16);
   }, 'room-right');
 
