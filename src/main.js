@@ -38,6 +38,8 @@ import './notes.css';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 import { createRoomDetail } from './models/room-detail.js';
 import { gradeOutput } from './grade.js';
+import { createPop } from './fx-pop.js';
+import { applyFinish } from './models/finish.js';
 
 const $ = (s) => document.querySelector(s);
 installCursors(); // eigener Mauszeiger über der ganzen Seite (nur mit Maus), schon während des Ladens
@@ -137,7 +139,7 @@ const lite = query.has('lite') || (!query.has('full') && (matchMedia('(pointer: 
 debug(`Gerät: ${lite ? 'leicht (Touch)' : 'voll'} · max. Textur ${renderer.capabilities.maxTextureSize}px · DPR ${devicePixelRatio}`);
 const [blender, decorFile] = query.has('alt') ? [null, null]
   : await Promise.all([
-    loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 6.8e6 : 11.1e6) }).finally(() => settle('scene')),
+    loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 5.6e6 : 6.4e6) }).finally(() => settle('scene')),
     loadRoomDecor({ lite, onStatus: debug, onProgress: track('decor', 0.8e6) }).finally(() => settle('decor')),
   ]);
 const decor = blender ? decorFile : null; // Deko gehört zur Blender-Szene
@@ -162,6 +164,7 @@ if (decor) {
   decor.attach(objects, blender.layout);
 }
 const roomDetail = createRoomDetail({ scene, objects, desk, lampLight, decor, shelfHome: blender?.layout.shelf, lite });
+if (!query.has('nofinish')) applyFinish(scene); // ein Materialstil für Blender-Modelle und Gecodetes
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
@@ -443,6 +446,7 @@ function turnPage(turn) {
   const now = sb.userData.pageInfo();
   updateSub();
   if (now.key === before.key) return;
+  pop('flip', { at: new THREE.Vector3(now.book === before.book && now.step < before.step ? -0.55 : 0.55, isMobileLayout() ? -0.36 : -0.6, 0.9).unproject(camera), near: true }); // an der Ecke, die umgeblättert wird
   checkClue(now);
   if (ghint.key === 'sketch-next') ghint.hide();
   // Die Kamera bleibt auf der Doppelseite stehen; nur das Buch blättert (oder wechselt)
@@ -526,7 +530,7 @@ const fakeIos = createFakeIos(camera, objects.phone, {
 });
 // Bild der Szene aus der Übersicht (Sucher und Foto der Kamera-App): kleines eigenes Renderziel,
 // damit es nur einen Bruchteil eines normalen Bildes kostet
-const snapRT = new THREE.WebGLRenderTarget(390, 520, { samples: 2 });
+const snapRT = new THREE.WebGLRenderTarget(390, 520, { samples: 4 });
 const snapPx = new Uint8Array(390 * 520 * 4);
 const snapCanvas = document.createElement('canvas');
 snapCanvas.width = 390;
@@ -618,6 +622,15 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (toastEl.hidden = true), 2600);
 }
+// Comic-Effekte in 2D über der Szene (src/fx-pop.js)
+const pop = createPop({ camera, quiet: () => !!focused || opening.active });
+const catHead = objects.cat.getObjectByName('ORG-spine006') ?? objects.cat;
+const PHONE_CORNER = new THREE.Vector3(0.036, 0.012, -0.078);
+function popPurr() {
+  const p = catHead.getWorldPosition(new THREE.Vector3()); // fest an diesem Ort: springt Hope weg, wandert das Herz nicht mit
+  pop('purr', { at: p, up: 0.1 });
+  setTimeout(() => pop('heart', { at: p, up: 0.15 }), 450);
+}
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.showOff = petLocal; // putzt sich oder gähnt, ohne Zähler (hope-trail.js)
 objects.cat.userData.pet = () => {
@@ -637,6 +650,7 @@ objects.cat.userData.pet = () => {
     return true;
   }
   if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
+  popPurr();
   quest.emit('pet');
   const { name, breed } = SECTIONS.cat;
   petCat().then((n) => toast(n ? `🐾 ${name} (${breed}) · schon ${n.toLocaleString('de-CH')}× gestreichelt` : `🐾 ${name} · ${breed}`));
@@ -654,6 +668,7 @@ const guestbook = createGuestbook({
   onBack: () => back(),
   onWall: () => activate(objects.notewall),
   onWrite: () => activate(objects.notes),
+  onStuck: (p) => pop('puff', { at: p, text: 'PAPP!', near: true }),
 });
 canvas.addEventListener('pointerdown', (e) => {
   if (!focused || rig.busy || !guestbook.down(e)) return;
@@ -729,6 +744,7 @@ const questNag = { t: 0, n: 0 };
 const vanish = { pending: false, t: 0 };
 function buzzPhone() {
   objects.phone.userData.buzz?.();
+  pop('buzz', { at: objects.phone, offset: new THREE.Vector3(-0.1, 0, 0.05) });
   if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([70, 60, 70]); // vor der ersten Eingabe verboten
 }
 function questNotice() {
@@ -817,6 +833,7 @@ function runFinale(jump = true) {
 }
 function hopeIsHome() {
   petLocal(); // zählt nicht als Streicheln
+  popPurr();
   hopeFound().then((n) => setTimeout(() => toast(n ? `🧡 Hope ist gefunden! Du bist die ${n.toLocaleString('de-CH')}. Person, die sie gefunden hat.` : '🧡 Hope ist gefunden. Danke!'), 900));
   setTimeout(() => { if (!hovered) lookAt(null); }, 5000);
 }
@@ -983,7 +1000,7 @@ async function activate(obj) {
   // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
-  if (focused === obj) return id === 'card' ? spin.flip() : undefined; // Antippen oder Enter wendet die Karte
+  if (focused === obj) return id === 'card' ? spin.flip() && pop('flip', { at: obj, up: 0.1, text: 'WUSCH', near: true }) : undefined; // Antippen oder Enter wendet die Karte
   stopPulse();
   pageDrag.drop();
   focused = obj;
@@ -1053,6 +1070,7 @@ const lamp = createLamp({ object: objects.lamp, light: lampLight, isOn: () => la
 function toggleLamp(press = true) {
   if (press) lamp.press();
   setLamp(!lampOn);
+  if (press) pop('click', { at: objects.lamp, up: 0.24, text: lampOn ? 'KLICK' : 'KLACK' });
   if (!vanish.pending) quest.emit('lamp', { on: lampOn }); // nur der Besucher zählt, nicht die Automatik bei Tag
 }
 function setLamp(on) {
@@ -1081,7 +1099,7 @@ let weather = fallbackWeather();
 const screenLights = [
   ['monitor', '#bfd0ff', 1.1, 2.6, [0, 0.5, 0.3]],
   ['macbook', '#9fd8ff', 0.35, 1.1, [0, 0.14, 0.04]],
-  ['phone', '#ff9ab8', 0.12, 0.6, [0, 0.06, 0]],
+  ['phone', '#ffb3a6', 0.07, 0.6, [0, 0.06, 0]],
 ].map(([id, color, power, dist, p]) => {
   const l = new THREE.PointLight(color, 0, dist, 1.6);
   l.position.set(...p);
@@ -1360,6 +1378,11 @@ const deskLife = createDeskLife({
   canvas, camera, objects, interactive, desk, lite,
   isFree: () => !focused && !rig.busy && !drag && !hope.holding,
   catHome: () => hope.state === 'home',
+  onTap: (obj, p) => {
+    if (obj === objects.mug) pop('puff', { at: obj, up: 0.15, text: 'SCHLÜRF' });
+    else if (obj === objects.plant) pop('puff', { at: p, text: 'RASCHEL' });
+    else pop('click', { at: p, up: 0.03, text: obj === objects.keyboard ? 'TIPP' : 'KLICK' });
+  },
 });
 
 // ---------- Handy: ein Gegenstand leuchtet, damit klar ist, was man antippen kann ----------
@@ -1602,6 +1625,9 @@ renderer.setAnimationLoop(() => {
   nudge(dt);
   ghint.update();
   roomDetail.update(dt);
+  pop.hold('zzz', hope.state === 'home' && objects.cat.userData.mood?.() === 'sleep', { at: catHead, up: 0.07 });
+  pop.hold('badge', running(quest.stage) && !vanish.pending && focused !== objects.phone && fakeIos.questUnread(), { at: objects.phone, offset: PHONE_CORNER });
+  pop.update(dt);
   grade?.update(dt, !!focused || opening.close);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
@@ -1632,5 +1658,5 @@ opening.run();
 // Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden
 quest.restore();
 
-window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, hopeInShot, snapCamera, opening };
+window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, hopeInShot, snapCamera, opening, pop };
 if (import.meta.env.DEV) import('./dev-export.js').then((m) => m.installSceneExport(window.__portfolio));

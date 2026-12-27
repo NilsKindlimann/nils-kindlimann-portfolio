@@ -356,18 +356,41 @@ function furPatch(mat, { layer, len, density, key, eye }) {
             vec2 c = fract(cell) - 0.5 - (vec2(furHash(id + 1.3), furHash(id + 2.1)) - 0.5) * 0.5;
             float r = length(c) * 2.0;
             float clump = 0.75 + 0.5 * furNoise(vMapUv * uDensity * 0.12);
-            bool guard = !(sqrt(h) * clump < uLayer * 0.95 || r > 1.3 - uLayer * 0.6);
             // Unterwolle: feineres, dichtes Raster, reicht nur etwa bis zur halben Höhe
             vec2 cell2 = (vMapUv + lean * 0.4) * uDensity * 2.3 + 31.7;
             vec2 id2 = floor(cell2);
             float h2 = furHash(id2);
             vec2 c2 = fract(cell2) - 0.5 - (vec2(furHash(id2 + 5.1), furHash(id2 + 7.9)) - 0.5) * 0.4;
+            #ifndef FUR_SOFT
+            // Handy: harte Haare, billig und auch im kleinen Foto sauber
+            bool guard = !(sqrt(h) * clump < uLayer * 0.95 || r > 1.3 - uLayer * 0.6);
             bool wool = uLayer < 0.45 + 0.35 * h2 && length(c2) * 2.0 < 1.3 - uLayer * 0.8;
             if (!guard && !wool) discard;
-            // unten dunkler (Eigenschatten), Spitzen heller, jedes Haar leicht anders; Unterwolle heller und matter
             furShade = guard
               ? mix(0.42, 1.1, uLayer) * (0.8 + 0.4 * furHash(id + 3.7))
               : mix(0.5, 0.95, uLayer * 1.6) * (0.92 + 0.16 * h2);
+            #else
+            // Weiches Fell statt Körner: Deckung je Haar mit weichem Rand (alphaToCoverage). Sind die Haare kleiner als
+            // ein Bildpunkt, zählt ihre mittlere Deckung, sonst flimmert der Umriss wie Staub.
+            float px = max(length(dFdx(vMapUv)), length(dFdy(vMapUv))) * uDensity; // Haarzellen je Bildpunkt
+            float R = 1.3 - uLayer * 0.6;
+            float e = clamp(px, 0.1, 0.8);
+            float hair = smoothstep(-0.08, 0.08, sqrt(h) * clump - uLayer * 0.95) * (1.0 - smoothstep(R - e, R + e, r));
+            float far = smoothstep(0.45, 1.3, px);
+            float meanG = clamp(1.0 - uLayer * uLayer * 0.9 / (clump * clump), 0.0, 1.0) * min(1.0, 0.785 * R * R);
+            float guard = mix(hair, meanG, far);
+            float R2 = 1.3 - uLayer * 0.8;
+            float e2 = clamp(px * 2.3, 0.1, 0.8);
+            float fluff = smoothstep(-0.05, 0.05, 0.45 + 0.35 * h2 - uLayer) * (1.0 - smoothstep(R2 - e2, R2 + e2, length(c2) * 2.0));
+            float far2 = smoothstep(0.25, 0.8, px * 2.3);
+            float wool = mix(fluff, (1.0 - smoothstep(0.45, 0.8, uLayer)) * min(1.0, 0.785 * R2 * R2), far2);
+            float cover = 1.0 - (1.0 - guard) * (1.0 - wool);
+            if (cover < 0.15 || diffuseColor.a < 0.5) discard;
+            // unten dunkler (Eigenschatten), Spitzen heller, jedes Haar nur wenig anders; Unterwolle heller und matter
+            furShade = mix(mix(0.6, 0.95, min(1.0, uLayer * 1.6)) * (0.92 + 0.16 * mix(h2, 0.5, far2 * 0.75)),
+              mix(0.55, 1.06, uLayer) * (0.84 + 0.32 * mix(furHash(id + 3.7), 0.5, far * 0.75)), guard / (guard + wool + 0.001));
+            diffuseColor.a = smoothstep(0.08, 0.65, cover);
+            #endif
           }
           // Die feine Gesichtszeichnung braucht jeden Bildpunkt; am Körper reicht die Farbe aus den Eckpunkten
           if (!skin) diffuseColor.rgb *= vBind.z > 0.6 ? furColor(vBind, vBindN) : vFurCol;
@@ -398,6 +421,7 @@ function plain(mat) {
   mat.metalness = 0;
   mat.metalnessMap = null;
   mat.roughnessMap = null;
+  mat.normalMap = null;
   mat.emissive.set(0x000000);
   mat.emissiveMap = null;
 }
@@ -455,7 +479,7 @@ function eyeFrame(skinned) {
   return { c, a, b, size: new THREE.Vector2(ha, hb) };
 }
 
-export function addFur(skinned, { shells = 36, length = 0.044, density = 230 } = {}) {
+export function addFur(skinned, { shells = 36, length = 0.044, density = 230, soft = true } = {}) {
   const geo = skinned.geometry;
   geo.computeBoundingBox();
   const size = geo.boundingBox.getSize(new THREE.Vector3());
@@ -466,6 +490,11 @@ export function addFur(skinned, { shells = 36, length = 0.044, density = 230 } =
     const mat = THREE.Material.prototype.clone.call(skinned.material);
     mat.name = `fur-${i}`;
     plain(mat);
+    if (soft) {
+      mat.defines = { ...mat.defines, FUR_SOFT: '' };
+      mat.alphaTest = 0; // der Shader entscheidet selbst
+      mat.alphaToCoverage = true; // weiche Haarränder über die Kantenglättung, ohne Sortieren
+    }
     furPatch(mat, { layer: i / shells, len, density, key: 'cat-fur', eye }); // ein Programm für alle Schalen: die Schicht ist ein Uniform
     const shell = new THREE.SkinnedMesh(geo, mat);
     shell.bind(skinned.skeleton, skinned.bindMatrix);
