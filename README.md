@@ -110,6 +110,37 @@ Skizze → Greybox mit Grundformen in three.js → Concept Art (Licht, Stimmung)
 
 ![Skizze der Szene](docs/img/skizze-desk.jpg)
 
+## Gestaltung
+**Leitidee:** Die Seite soll sich wie mein Schreibtisch am Abend anfühlen: warm, ruhig, persönlich. Die Gegenstände sind die Navigation, die Oberfläche hält sich zurück.
+
+| Concept A: warmer Abend | Concept C: Nachtstudio |
+|---|---|
+| ![Concept A](docs/img/concept/concept-a-warm-abend.jpg) | ![Concept C](docs/img/concept/concept-c-nacht.jpg) |
+
+- **Erst die Richtung, dann die Modelle:** Ein erster Look direkt im Code fühlte sich nicht nach mir an und wurde verworfen. Danach entstanden drei Concept-Bilder derselben Szene (mit ChatGPT): warmer Abend, skandinavisches Tageslicht, Nachtstudio. Entscheid: A als Hauptlook, C als Nachtversion.
+- **Farben:** Beige Wände, dunkles Holz und Leinen als ruhige Basis, dazu Terrakotta, Creme und Salbei bei Büchern und Deko. Die Oberfläche übernimmt das: Creme (`#f4efe6`) auf dunklem Braun (`#1b1714`), warmes Gelb (`#e0a04a`) als Akzent.
+- **Licht als Erzähler:** Die Lampe setzt den warmen Mittelpunkt, das Fenster folgt Tageszeit und Wetter in Zürich. Ist die Lampe aus, tragen Mondlicht und Bildschirme die Szene. In der Quest wird das Licht selbst zum Werkzeug, weil Hopes Pfoten nur im Dunkeln leuchten.
+- **Kamera:** Blick aus der Sitzposition statt von oben, damit man am Tisch sitzt und nicht auf ein Modell schaut. Am Handy steht man näher, weil die Gegenstände sonst zu klein zum Antippen sind.
+- **Schrift:** Systemschrift für die Oberfläche: schnell, gut lesbar, und iPhone und MacBook wirken dadurch vertraut. Nur die Projekte und Skizzen dürfen laut sein.
+- **Interaktion:** Ein Gegenstand reagiert zuerst (Umriss, Licht, Bewegung), dann fährt die Kamera heran. Der Weg zurück ist immer gleich: Knopf, Esc oder Browser-Zurück. iPhone und MacBook folgen bekannten Mustern von Apple, damit niemand etwas lernen muss.
+- **Zugänglichkeit:** weniger Bewegung bei `prefers-reduced-motion`, Bedienung per Tastatur, alle Inhalte auch ohne 3D (`?liste`).
+
+| Abend, Lampe an | Nacht, Lampe aus |
+|---|---|
+| ![Abend](docs/img/stand-palette-abend.jpg) | ![Nacht](docs/img/stand-palette-nacht.jpg) |
+
+Die beiden unteren Bilder sind ein Zwischenstand vom 12.12.2026, noch mit einfachen Formen. Den heutigen Stand zeigen die [Screenshots](#screenshots).
+
+## Nutzertests
+Während der Entwicklung haben Freunde, Mitstudierende und auch Eltern die Seite ausprobiert (informelle Tests, kein Coaching). Aus ihren Rückmeldungen kamen wichtige Entscheide:
+
+| Rückmeldung | Was ich geändert habe |
+|---|---|
+| Bedienung am Handy: das wichtigste Thema der Tests | Zwei Arten, sich umzuschauen: Handy bewegen oder wischen. Man wählt beim Start und kann jederzeit umschalten |
+| Es dürfte mehr sein als nur ein Portfolio | Hope verschwindet, und die Suche nach ihr führt über mehrere Gegenstände (Quest «Wo ist Hope?») |
+| Reels auf dem Handy gewünscht | App «NK Reels» mit sechs eigenen Videos, Doppeltipp und echten Likes |
+| Alles, was man sieht, soll auch anklickbar sein | Jedes Element in iPhone und MacBook führt irgendwohin; Attrappen wurden entfernt ([Audit](docs/macos-audit.md)) |
+
 ## Learnings
 - **Performance ist am Handy die eigentliche Design-Aufgabe.** Die Blender-Szene hatte entpackt ≈ 700 MB Texturen; iOS Safari brach das Laden still ab. Lösung: eigene Handy-Szene (`desk-scene-mobile.glb`), einfarbige Texturen als Materialfarbe, kleinere Selbstverschattung, Grafikspeicher ≈ 146 → 89 MB. Messen (`?debug`) statt schätzen.
 - **Zeichenreihenfolge schlägt Polygonzahl.** Das Katzenfell kostete Bildrate nicht wegen der Eckpunkte, sondern weil jede Schicht voll beleuchtet wurde. Aussen zuerst zeichnen → verdeckte Pixel fallen durch den Tiefentest.
@@ -130,7 +161,7 @@ Skizze → Greybox mit Grundformen in three.js → Concept Art (Licht, Stimmung)
 
 ## Eigenleistung und KI-Einsatz
 - **Eigen:** Konzept, Skizze, Objekt-Mapping, Art Direction, Auswahl und Anordnung der Modelle in Blender, alle Inhalte (Websites, Videos, Skizzen, Texte, Fotos der eigenen Katze als Vorlage), Tests am Gerät, Entscheide.
-- **KI:** Code, Shader und Blender-Skripte entstanden mit Claude Code (Blender über MCP) nach meinen Vorgaben und Rückmeldungen; jeder Schritt ist im Devlog und in den PRs nachvollziehbar. Die Fensterbilder und die Hintergrundbilder des MacBooks (Blick über die Zürcher Altstadt in Jahreszeit × Wetter × Tag/Nacht) sind mit Gemini aus einem Grundbild abgeleitet.
+- **KI:** Code, Shader und Blender-Skripte entstanden mit Claude Code (Blender über MCP) nach meinen Vorgaben und Rückmeldungen; jeder Schritt ist im Devlog und in den PRs nachvollziehbar. Die Concept-Bilder entstanden mit ChatGPT. Die Fensterbilder und die Hintergrundbilder des MacBooks (Blick über die Zürcher Altstadt in Jahreszeit × Wetter × Tag/Nacht) sind mit Gemini aus einem Grundbild abgeleitet.
 - **Nicht eigen:** die 3D-Modelle (siehe unten), three.js und die npm-Pakete.
 
 ## Ressourcen

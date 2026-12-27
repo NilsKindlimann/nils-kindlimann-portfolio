@@ -2,6 +2,10 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 27.12.2026 – README: Gestaltung und Nutzertests
+- Gestaltung (Leitidee, Farben, Licht, Kamera, Schrift) und Rückmeldungen aus den Nutzertests im README zusammengefasst. Getestet haben Freunde, Mitstudierende und Eltern; daraus kamen die zwei Umschau-Arten am Handy, die Quest, die Reels und die Regel «alles Sichtbare ist anklickbar».
+- Kontakt-Mails über SMTP eingerichtet, neue Version live.
+
 ## 27.12.2026 – Letzter Ausbau vor der Abgabe
 Mehrere Teile entstanden parallel, je in einem eigenen Branch, und wurden danach zusammengeführt und gemeinsam geprüft.
 - **iPhone:** Gesten folgen dem Finger, Apps zoomen aus ihrem Symbol, Dynamic Island und Kontrollzentrum. Alle Lichtschalter zeigen den Zustand der echten Lampe.
