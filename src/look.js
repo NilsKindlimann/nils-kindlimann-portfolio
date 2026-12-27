@@ -9,7 +9,8 @@ const FILL_DARK = new THREE.Color('#93a3cc');
 const FILL_DAY = new THREE.Color('#f4f3f2');
 
 export function createLook({ scene, renderer, quality, env, sun, lampLight, objects, beam, depthFx, grade, lite }) {
-  const care = createShadowCare({ scene, lights: [sun, lampLight].filter((l) => l.castShadow), cat: objects.cat?.children[0] });
+  const cat = objects.cat?.children[0];
+  const care = createShadowCare({ scene, lights: [sun, lampLight].filter((l) => l.castShadow), cat });
   const win = objects.window.userData.opening;
   const v = new THREE.Vector3();
   let day = { day: 0, dusk: 0, lamp: 0, curtain: 1 };
@@ -76,6 +77,7 @@ export function createLook({ scene, renderer, quality, env, sun, lampLight, obje
       f.uBeamOn.value = Math.max(g.uBeamHaze.value.r, g.uBeamHaze.value.b);
       f.uLampAt.value.copy(THROUGH.uLampAtW.value);
       f.uToSun.value.copy(THROUGH.uSunTo.value);
+      cat?.getWorldPosition(f.uCat.value);
       if (win) {
         const o = objects.window;
         o.localToWorld(v.set(win.cx, win.y0, win.z));

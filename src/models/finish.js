@@ -12,7 +12,7 @@ export const SURFACE = {
   leather: [0.46, 0, 1, { layer: 'leather', bump: 0.45, rough: 0.45, tone: 0.9 }],
   metal: [0.38, 0.6, 1, { layer: 'brushed', bump: 0.06, rough: 0.25, tone: 0.2 }],
   anodised: [0.42, 0.6, 1, { layer: 'speckle', bump: 0.03, rough: 0.08, tone: 0.05 }], // MacBook, Monitor, iPhone
-  chrome: [0.16, 0.95, 1, { layer: 'brushed', bump: 0.03, rough: 0.12, tone: 0 }],
+  chrome: [0.16, 0.95, 1, { layer: 'speckle', bump: 0, rough: 0.12, tone: 0 }],
   brass: [0.27, 0.95, 1, { layer: 'brushed', bump: 0.05, rough: 0.25, tone: 0.2 }],
   enamel: [0.34, 0, 1, { layer: 'speckle', bump: 0.03, rough: 0.2, tone: 0.1 }],
   plastic: [0.5, 0, 1, { layer: 'speckle', bump: 0.1, rough: 0.2, tone: 0 }],

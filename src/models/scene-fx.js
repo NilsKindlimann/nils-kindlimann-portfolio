@@ -1,5 +1,6 @@
 // Kleine Effekte für die Blender-Szene: Dampf über der Tasse, Fell für die Katze,
 // Ausblick mit Tiefe hinter dem Fenster.
+import { THROUGH } from './surface-detail.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -286,6 +287,7 @@ function furPatch(mat, { layer, len, density, key, eye }) {
     sh.uniforms.uFurTime = CAT_U.uFurTime;
     sh.uniforms.uFurPet = CAT_U.uFurPet;
     dimmable(sh);
+    Object.assign(sh.uniforms, THROUGH);
     sh.vertexShader = sh.vertexShader
       .replace('void main() {', /* glsl */ `uniform float uLayer, uLen, uFurTime, uFurPet;
         uniform vec3 uFurLag[3];
@@ -326,7 +328,18 @@ function furPatch(mat, { layer, len, density, key, eye }) {
           gl_Position = projectionMatrix * mvPosition;
         }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', /* glsl */ `uniform float uLayer, uDensity;
+      // Ohren sind dünn: Licht von hinten scheint rötlich durch
+      .replace('outgoingLight *= uCatDim;', /* glsl */ `{
+          float ear = smoothstep(0.4, 0.46, vBind.y) * smoothstep(0.62, 0.7, vBind.z);
+          if (ear > 0.0) {
+            vec3 l = (viewMatrix * vec4(uLampAtW, 1.0)).xyz + vViewPosition; float d2 = dot(l, l) + 0.02;
+            vec3 s = (viewMatrix * vec4(uSunTo, 0.0)).xyz;
+            vec3 back = uLampColW * max(0.0, dot(-normal, l) / sqrt(d2)) / d2 + uSunCol * max(0.0, dot(-normal, s));
+            outgoingLight += diffuseColor.rgb * vec3(1.0, 0.42, 0.28) * back * ear * 0.4;
+          }
+        }
+        outgoingLight *= uCatDim;`)
+      .replace('void main() {', /* glsl */ `uniform vec3 uSunTo, uSunCol, uLampAtW, uLampColW; uniform float uLayer, uDensity;
         varying vec3 vBind; varying vec3 vBindN; varying vec3 vFurCol; varying float vFurL;
         float furEye;
         vec3 furEyeColor;
@@ -367,8 +380,8 @@ function furPatch(mat, { layer, len, density, key, eye }) {
             bool wool = uLayer < 0.45 + 0.35 * h2 && length(c2) * 2.0 < 1.3 - uLayer * 0.8;
             if (!guard && !wool) discard;
             furShade = guard
-              ? mix(0.42, 1.1, uLayer) * (0.8 + 0.4 * furHash(id + 3.7))
-              : mix(0.5, 0.95, uLayer * 1.6) * (0.92 + 0.16 * h2);
+              ? mix(0.58, 1.06, uLayer) * (0.87 + 0.26 * furHash(id + 3.7))
+              : mix(0.62, 0.95, uLayer * 1.6) * (0.94 + 0.12 * h2);
             #else
             // Weiches Fell statt Körner: Deckung je Haar mit weichem Rand (alphaToCoverage). Sind die Haare kleiner als
             // ein Bildpunkt, zählt ihre mittlere Deckung, sonst flimmert der Umriss wie Staub.

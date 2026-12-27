@@ -27,7 +27,7 @@ export function gradeOutput(pass, { camera, fx } = {}) {
           vec4 w = uCamW * vec4((vUv * 2.0 - 1.0) * uTan * mid.a, -mid.a, 1.0);
           vec4 q = uWas * w;
           vec2 v = (vUv - (q.xy / q.w * 0.5 + 0.5)) * uBlur;
-          v *= min(1.0, 0.03 / max(length(v), 1e-5));
+          v *= min(1.0, 0.011 / max(length(v), 1e-5));
           float j = ign(gl_FragCoord.xy) - 0.5;
           for (int i = 1; i < 8; i++) c += texture2D(tDiffuse, vUv - v * ((float(i) + j) / 8.0 - 0.5));
           c /= 8.0;
@@ -60,6 +60,7 @@ export function gradeOutput(pass, { camera, fx } = {}) {
         gl_FragColor.rgb = c;
       }
     }`;
+  if (fx) fx.depthOut = u.tZ; // Tiefe dieses Bildes: die beiden Puffer wechseln sich ab
   const vp = new THREE.Matrix4();
   let calm = 0;
   return {
@@ -69,7 +70,6 @@ export function gradeOutput(pass, { camera, fx } = {}) {
       u.uAmount.value += ((focused ? 0.15 : 1) - u.uAmount.value) * (1 - Math.exp(-dt * 4));
       u.uTime.value += dt;
       if (!fx) return;
-      u.tZ.value = fx.depth;
       u.uZ.value.set(camera.projectionMatrix.elements[10], camera.projectionMatrix.elements[14]);
       u.uFxPx.value.set(1 / fx.target.width, 1 / fx.target.height);
       camera.updateMatrixWorld();
@@ -77,8 +77,8 @@ export function gradeOutput(pass, { camera, fx } = {}) {
       u.uCamW.value.copy(camera.matrixWorld);
       vp.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
       calm += (blur - calm) * (1 - Math.exp(-dt * 10));
-      // Verschluss 1/50 s, unabhängig von der Bildrate
-      u.uBlur.value = calm > 0.02 && dt > 0 ? calm * Math.min(2, 0.012 / dt) : 0;
+      // Verschluss 1/140 s, unabhängig von der Bildrate
+      u.uBlur.value = calm > 0.02 && dt > 0 ? calm * Math.min(1, 0.007 / dt) : 0;
       if (this.was) u.uWas.value.copy(this.was); else this.was = new THREE.Matrix4();
       this.was.copy(vp);
       if (!this.old) { this.old = true; u.uWas.value.copy(vp); }

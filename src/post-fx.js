@@ -10,7 +10,7 @@ const FRAG = /* glsl */ `
   uniform mat4 uProj, uInvProj, uCamWorld;
   uniform vec2 uRes; // Pixel des halben Bildes
   uniform float uAo, uLampOn, uBeamOn;
-  uniform vec3 uLampAt, uToSun;
+  uniform vec3 uLampAt, uToSun, uCat;
   uniform vec4 uWin; // Mitte x, halbe Breite, Unterkante, Beginn des Bogens
   uniform float uWinZ, uOpen;
   vec3 at(vec2 uv) { vec4 p = uInvProj * vec4(vec3(uv, textureLod(tDepth, uv, 0.0).r) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
@@ -32,6 +32,9 @@ const FRAG = /* glsl */ `
         sum += w * w * w * max(0.0, (dot(v, n) - 0.006 + p.z * 0.003) / (vv + 1e-4));
       }
       ao = clamp(1.0 - sum * 2.2 / (pow(R, 6.0) * 10.0) * R, 0.3, 1.0);
+      // Hopes Fell: jedes Haar gäbe einen Fleck, sie bekommt nur wenig. Der Boden unter ihr behält den Schatten.
+      vec3 c = (uCamWorld * vec4(p, 1.0)).xyz - uCat;
+      ao = mix(ao, 1.0, 0.85 * smoothstep(0.006, 0.02, c.y) * smoothstep(0.42, 0.34, length(c - vec3(0.0, 0.14, 0.0))));
     }
     float lamp = 0.0, beam = 0.0;
     vec3 eye = uCamWorld[3].xyz, dir = mat3(uCamWorld) * normalize(p);
@@ -74,7 +77,7 @@ export class DepthFx extends Pass {
     this.material = new THREE.ShaderMaterial({
       uniforms: {
         tDepth: { value: null }, uProj: { value: camera.projectionMatrix }, uInvProj: { value: camera.projectionMatrixInverse }, uCamWorld: { value: camera.matrixWorld },
-        uRes: { value: new THREE.Vector2() }, uAo: { value: 1 }, uLampOn: { value: 1 }, uBeamOn: { value: 1 }, uLampAt: { value: new THREE.Vector3() }, uToSun: { value: new THREE.Vector3(0, 0, -1) },
+        uRes: { value: new THREE.Vector2() }, uAo: { value: 1 }, uLampOn: { value: 1 }, uBeamOn: { value: 1 }, uLampAt: { value: new THREE.Vector3() }, uCat: { value: new THREE.Vector3(0, -9, 0) }, uToSun: { value: new THREE.Vector3(0, 0, -1) },
         uWin: { value: opening }, uWinZ: { value: -0.9 }, uOpen: { value: 1 },
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -87,7 +90,8 @@ export class DepthFx extends Pass {
     this.material.uniforms.uRes.value.set(this.target.width, this.target.height);
   }
   render(renderer, write, read) {
-    this.material.uniforms.tDepth.value = this.depth = read.depthTexture;
+    this.material.uniforms.tDepth.value = read.depthTexture;
+    if (this.depthOut) this.depthOut.value = read.depthTexture;
     renderer.setRenderTarget(this.target);
     this.quad.render(renderer);
   }

@@ -191,6 +191,7 @@ if (canHover) {
   const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
   rt.depthTexture = new THREE.DepthTexture(1, 1);
   composer = new EffectComposer(renderer, rt);
+  composer.renderTarget2.depthTexture = new THREE.DepthTexture(1, 1); // geklont teilten sich beide dasselbe Bild und eines behielt nach Resize die alte Grösse
   composer.addPass(new RenderPass(scene, camera));
   const win = objects.window.userData.opening;
   if (win && !query.has('nopost')) composer.addPass(depthFx = new DepthFx(camera, { opening: new THREE.Vector4() }));
