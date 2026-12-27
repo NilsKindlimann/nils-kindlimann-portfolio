@@ -37,7 +37,6 @@ def activate(o, also=()):
     bpy.context.view_layer.objects.active = o
 
 
-LIFT = {'Mansion Door': 1.9, 'Leather Chesterfield Treble Sofa': 1.7, 'Green Wood Accent Cabinet': 1.5, 'Drafting Table': 1.5, 'Old Lamp Table': 1.3}
 
 # Drahtgitter und ähnlich feine Teile lassen sich nicht vereinfachen: hier wird jedes Teil zu seiner Hülle
 HULL = {'Pencil and pen holder'}
@@ -215,7 +214,7 @@ def prep(cname):
     c = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
     a = np.array(ao.pixels[:], dtype=np.float32).reshape(-1, 4)
     # Dunkles Holz und Leder wirken im schwachen Raumlicht fast schwarz: Farbe anheben (kostet zur Laufzeit nichts)
-    c[:, :3] = np.clip(c[:, :3] * LIFT.get(cname, 1.0) * (0.6 + 0.4 * a[:, :3]), 0, 1)
+    c[:, :3] = np.clip(c[:, :3] * (0.6 + 0.4 * a[:, :3]), 0, 1)
     img.pixels.foreach_set(c.ravel()); img.update(); img.pack()
     D.images.remove(ao)
     tex.image = img
