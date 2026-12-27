@@ -22,7 +22,7 @@ export function createRoomProps({ room, view }) {
     if (!o.isMesh) return;
     const m = o.material;
     if (m.name === 'room-paper-prints') m.map = prints;
-    roomLit(m, { glow: m.name.startsWith('room-opal') ? 1 : 0 });
+    roomLit(m, { from: o.geometry.attributes.aLight ? 'map' : 'vertex', glow: m.name.startsWith('room-opal') ? 1 : 0 });
   });
 
   // ---------- Aussicht hinter der Fenstertür: dasselbe Bild wie im Fenster (Wetter, Tageszeit), anderer Ausschnitt ----------
@@ -74,7 +74,7 @@ export function createRoomProps({ room, view }) {
     group: g,
     contacts: [
       [new THREE.Matrix4().setPosition(0.94, FLOOR + 0.006, 0.02), 0.23, 0.2, 0.1, 0.7], // Kratzbaum: nicht im gebackenen Licht
-      [new THREE.Matrix4().setPosition(0.18, FLOOR + 0.702, BACK - 0.26), 0.21, 0.165, 0.03, 0.5], // Plattenspieler
+      [new THREE.Matrix4().setPosition(0.08, FLOOR + 0.702, BACK - 0.26), 0.21, 0.165, 0.03, 0.5], // Plattenspieler
     ],
     /** level: 0 = Lampen aus … 1 = Abend; mobile: Handy-Layout (nur dort steht Hopes Kratzbaum) */
     update(dt, level, mobile) {

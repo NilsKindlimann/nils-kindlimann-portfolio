@@ -1,5 +1,5 @@
-# Leichte Web-Version der Bonsai-Kiefer (BlenderKit, blender/scene/assets/models/bonsai-pine_…) für room-decor.glb.
-# Aufruf: Blender -b --factory-startup --python blender/bonsai-prep.py -- <bonsai-pine.blend> <out.glb>
+# Leichte Web-Version der Bonsai-Kiefer (BlenderKit, blender/scene/assets/models/bonsai-pine_…) für blender/room/build.mjs.
+# Aufruf: Blender -b --factory-startup --python blender/room/bonsai.py -- <bonsai-pine.blend> <out.glb>
 # Liest die .blend nur. Stamm, Schale und Erde werden vereinfacht; aus 330 000 Nadelflächen werden
 # 2300 kleine Dreiecke an zufälligen Stellen der Nadelpolster. Farben an den Eckpunkten, keine Textur.
 import bpy, sys, random

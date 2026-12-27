@@ -53,7 +53,7 @@ Das legt in `blender/out/` ab:
 
 Dann sag Claude Bescheid. Die Szene gilt fürs Desktop-Layout; das Handy-Layout leite ich daraus ab.
 
-## Deko im Raum (Möbel, Teppich, Kleinteile)
+## Kleinteile auf dem Tisch (Bücher, Matte, Ordner)
 
 Neue Deko-Modelle einfach in die Szene legen, eine Sammlung pro Gegenstand. Die Drahtbox «Raum-Hülle (Code)» zeigt die Wände, den Boden (−0.75) und die Decke der Website. Damit ein Modell ins Web kommt, braucht es einen Eintrag in `PROPS` in `blender/decor-prep.py` (Name, Dreiecke, Texturgrösse) und in `src/models/room-decor.js`. Dann:
 
@@ -64,4 +64,19 @@ npx @gltf-transform/cli optimize /tmp/decor-raw.glb public/models/room-decor.glb
 
 Dauert rund eine Minute. Das Skript vereinfacht jedes Modell stark und backt eine kleine Farbtextur; die .blend-Datei bleibt unverändert.
 
-Einzelne Modelle lassen sich nachreichen, ohne alles neu zu backen. Beispiel Bonsai: `blender/bonsai-prep.py` macht aus der BlenderKit-Datei eine leichte Version, `blender/add-prop.mjs` fügt sie in `room-decor.glb` ein. Aufrufe stehen am Anfang der beiden Dateien.
+Danach fehlt in der Datei der Raum: den nächsten Abschnitt ausführen, er setzt ihn wieder ein.
+
+## Raum und gebackenes Licht
+
+Der Raum rund um den Tisch wird in Node gebaut und in Blender gebacken. Masse stehen in `src/models/room-size.js`, Lampen in `src/models/room-light.js`, Möbel in `blender/room/furniture.mjs`. Nach einer Änderung an einer dieser Dateien (`$M` = `blender/scene/assets/models`, `$W` = irgendein leerer Ordner):
+
+```bash
+B=/Applications/Blender.app/Contents/MacOS/Blender
+$B -b --factory-startup --python blender/room/parts.py -- $M/classic-interior*/*.blend $W/tuer.json   # Zimmertür (nur beim ersten Mal)
+$B -b --factory-startup --python blender/room/bonsai.py -- $M/bonsai-pine*/*.blend $W/bonsai.glb       # Bonsai (nur beim ersten Mal)
+node blender/room/build.mjs $W/tuer.json $W/bonsai.glb $W                                              # Gitter bauen
+$B -b --factory-startup --python blender/room/bake.py -- $W 1024 1024                                  # Licht backen (Cycles, einige Minuten)
+node blender/room/pack.mjs $W $PWD                                                                     # → room-decor.glb, room-light.webp
+```
+
+`pack.mjs` braucht `@gltf-transform/{core,extensions,functions}`, `meshoptimizer` und `sharp` (keine Abhängigkeiten der Website). Gebacken werden drei getrennte Teile: Lampenlicht, Tageslicht und Verdeckung. Darum lässt sich die Lampe ausschalten und die Tageszeit ändern, ohne neu zu backen. Jede Oberfläche ist ein Material namens `room-<oberfläche>-<was>` mit UV in Metern.

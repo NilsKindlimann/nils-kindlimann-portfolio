@@ -3,7 +3,7 @@
 export const ATLAS = { w: 1280, h: 896 };
 export const PRINTS = {
   audrey: ['sketches/b3-24.jpg', [0, 0, 318, 445]],
-  bauhaus: ['sketches/b2-08.jpg', [320, 0, 318, 445]],
+  prowl: ['sketches/b2-04.jpg', [320, 0, 318, 445]],
   stairs: ['sketches/b2-10.jpg', [640, 0, 318, 445]],
   face: ['sketches/b1-37.jpg', [960, 0, 318, 445]],
   astronaut: ['sketches/b1-40.jpg', [0, 448, 318, 445]],

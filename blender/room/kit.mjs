@@ -28,7 +28,7 @@ export function tube(pts, r, seg = 12, sides = 6) {
   return metric(new THREE.TubeGeometry(c, seg, r, sides, false), c.getLength(), Math.PI * 2 * r);
 }
 /** Stab zwischen zwei Punkten */
-export function rod(a, b, r0, r1 = r0, seg = 10) {
+export function rod(a, b, r0, r1 = r0, seg = 8) {
   const A = new THREE.Vector3(...a);
   const d = new THREE.Vector3(...b).sub(A);
   const g = cyl(r1, r0, d.length(), seg);
@@ -187,9 +187,9 @@ export function createKit(rects, atlas) {
       const ph = kit.print(name, w, [x, y, z + 0.0125]);
       const W = w + 2 * mount;
       const H = ph + 2 * mount;
-      kit.add('paper-mounts', new THREE.PlaneGeometry(W, H), '#efe9dc', [x, y, z + 0.014 - 0.004]);
-      kit.add('paper-mounts', moulding(w + 0.012, ph + 0.012, [[0, 0.0035], [0.004, 0.0015]]), '#fbf6ea', [x, y, z + 0.0115], { edge: 0 }); // Schrägschnitt
-      kit.add('walnut-furniture', moulding(W + 2 * bar, H + 2 * bar, [[0, 0], [0, 0.031], [0.003, 0.034], [bar, 0.034], [bar, 0.008]]), wood, [x, y, z], { edge: 0 });
+      kit.add('paper-mounts', moulding(W, H, [[0, 0], [0.018, 0], [mount, 0]], 0.3), '#efe9dc', [x, y, z + 0.0115], { edge: 0 }); // als Rahmen: unter dem Bild wären die Eckpunkte schwarz
+      kit.add('paper-mounts', moulding(w + 0.012, ph + 0.012, [[0, 0.0035], [0.006, 0.0012]]), '#fbf6ea', [x, y, z + 0.0118], { edge: 0 }); // Schrägschnitt
+      kit.add('walnut-furniture', moulding(W + 2 * bar, H + 2 * bar, [[0, 0], [0, 0.031], [0.003, 0.034], [bar, 0.034], [bar, 0.008]], 0.8), wood, [x, y, z], { edge: 0 });
       return { w: W + 2 * bar, h: H + 2 * bar };
     },
     /** → [{ name, geometry }], ein Gitter pro Oberfläche */

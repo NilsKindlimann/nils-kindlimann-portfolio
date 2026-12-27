@@ -6,7 +6,7 @@ import { ROOM } from '../../src/models/room-size.js';
 import { createKit, box, soft, cyl, pipe, ball, lathe, tube, rod, sheet, cushion, moulding, strip } from './kit.mjs';
 import { ATLAS, RECTS } from './prints.mjs';
 
-const { W, FRONT, BACK, FLOOR: F, CEIL, DOOR } = ROOM;
+const { W, FRONT, BACK, FLOOR: F, CEIL, DOOR, RUG } = ROOM;
 const LEFT = [-W, 0, Math.PI / 2];
 const RIGHT = [W, 0, -Math.PI / 2];
 const REAR = [0, BACK, Math.PI];
@@ -14,13 +14,13 @@ const FACE = [0, FRONT, 0];
 
 const PLASTER = '#dcc9af';
 const PAINT = '#e6d9c4'; // Leisten, Türen: gebrochenes Weiss
-const WALNUT = '#6a452c';
-const DARK = '#452b1b';
+const WALNUT = '#664934';
+const DARK = '#432d20';
 const BRASS = '#b08a4a';
 const LINEN = '#cdc0ab';
 const CURTAIN = '#d8ccb7';
 const STONE = '#cbbb9f';
-const COGNAC = '#8b4f2b';
+const COGNAC = '#7f5033';
 const IRON = '#1c1b1a';
 
 // fester Zufall: jeder Bau ergibt dieselbe Datei
@@ -58,7 +58,7 @@ export function furnish() {
   panel(LEFT, 2.85, 4.02);
   for (const [a, b] of [[-0.74, -0.19], [-0.02, 0.98], [1.15, 2.15], [2.32, 3.32], [3.49, 4.02]]) panel(RIGHT, a, b);
   for (const [a, b] of [[-4.62, -4.18], [-4.0, -1.5], [-1.32, 1.68], [3.42, 4.62]]) panel(REAR, a, b);
-  for (const [a, b] of [[-4.62, -3.83], [-3.65, -2.05], [2.78, 4.62]]) panel(FACE, a, b);
+  for (const [a, b] of [[-4.62, -4.18], [-4.0, -2.34], [2.78, 4.62]]) panel(FACE, a, b);
 
   // ---------- Links: Fenstertür mit Balkon ----------
   {
@@ -118,7 +118,7 @@ export function furnish() {
 
   // ---------- Sessel, Stehlampe, Zeichnung (links neben dem Fenster) ----------
   {
-    kit.at(-2.9, F, -0.08, 0.72);
+    kit.at(-3.2, F, -0.06, 0.72);
     // Schale: Rücken und Armlehnen aus einem Bogen, innen und aussen gepolstert
     const arc = 2.25;
     const shell = (rad, h0, dh, top) => sheet(24, 5, (u, v) => {
@@ -144,17 +144,17 @@ export function furnish() {
       kit.add('walnut-furniture', rod([x * 0.27, 0, z * 0.25], [x * 0.24, 0.18, z * 0.21], 0.011, 0.018), DARK, [0, 0, 0]);
       kit.add('brass-fittings', cyl(0.0125, 0.0115, 0.028, 10), BRASS, [x * 0.2675, 0.014, z * 0.247]);
     }
-    kit.at(-2.93, F + 0.44, -0.16, 0.95).add('linen-upholstery', cushion(0.4, 0.4, 0.13).rotateX(-0.3), '#b9ab92', [0, 0, 0], { edge: 0 });
+    kit.at(-3.23, F + 0.44, -0.14, 0.95).add('linen-upholstery', cushion(0.4, 0.4, 0.13).rotateX(-0.3), '#b9ab92', [0, 0, 0], { edge: 0 });
     // Stehlampe
-    kit.at(-2.1, F, -0.55);
+    kit.at(-2.42, F, -0.55);
     kit.add('brass-fittings', lathe([[0, 0], [0.135, 0], [0.138, 0.008], [0.13, 0.016], [0.02, 0.024], [0.0095, 0.05], [0.0095, 1.5], [0, 1.5]], 26), BRASS, [0, 0, 0], { edge: 0.4 });
     lampshade(kit, 1.6, 0.2, 0.17, 0.27);
     // Beistelltisch aus Stein mit einer Schale
-    kit.at(-3.72, F, 0.28);
-    kit.add('stone-tables', lathe([[0, 0.5], [0.19, 0.5], [0.196, 0.494], [0.196, 0.472], [0.19, 0.466], [0.075, 0.46], [0.06, 0.42], [0.055, 0.1], [0.075, 0.03], [0.13, 0.012], [0.13, 0], [0, 0]].reverse(), 30), STONE, [0, 0, 0], { edge: 0.25 });
+    kit.at(-4.02, F, 0.3);
+    kit.add('stone-tables', lathe([[0, 0.5], [0.19, 0.5], [0.196, 0.494], [0.196, 0.472], [0.19, 0.466], [0.075, 0.46], [0.06, 0.42], [0.055, 0.1], [0.075, 0.03], [0.13, 0.012], [0.13, 0], [0, 0]].reverse(), 26), STONE, [0, 0, 0], { edge: 0 });
     books(kit, [0.03, 0.501, 0.02], 0.4, [['#7a6a55', 0.2, 0.024], ['#d8ccb6', 0.175, 0.02]]);
     on(FACE);
-    kit.frame('audrey', 0.62, [-2.85, 0.98, 0.001], { mount: 0.12 });
+    kit.frame('audrey', 0.62, [-3.17, 0.98, 0.001], { mount: 0.12 });
   }
 
   // ---------- Hinten links: Sofa, Teppich, Couchtisch, Kugelleuchte ----------
@@ -166,7 +166,7 @@ export function furnish() {
     for (const x of [-1, 1]) for (const z of [-1, 1]) kit.add('walnut-furniture', box(0.05, 0.11, 0.05), DARK, [x * (w / 2 - 0.16), 0.055, z * 0.33]);
     kit.add(U, soft(w - 0.02, 0.15, 0.9, 0.03, 1), LINEN, [0, 0.23, 0], { edge: 0.34 });
     for (const s of [-1, 1]) {
-      kit.add(U, soft(0.17, 0.42, 0.92, 0.055, 3), LINEN, [s * (w / 2 - 0.085), 0.36, 0], { edge: 0.3 });
+      kit.add(U, soft(0.17, 0.42, 0.92, 0.055, 2), LINEN, [s * (w / 2 - 0.085), 0.36, 0], { edge: 0.34 });
       // Sitz- und Rückenkissen
       const cw = (w - 0.36) / 2;
       kit.add(U, soft(cw - 0.008, 0.16, 0.7, 0.055, 3), LINEN, [s * (cw / 2 + 0.002), 0.375, 0.1], { edge: 0.27 });
@@ -174,27 +174,17 @@ export function furnish() {
     }
     kit.add(U, soft(w - 0.3, 0.52, 0.16, 0.05, 2), LINEN, [0, 0.45, -0.37], { edge: 0.34 });
     kit.add(U, cushion(0.46, 0.46, 0.15).rotateX(-0.3), '#a99a82', [-0.76, 0.45, 0.0], { r: [0, 0.25, 0], edge: 0 });
-    kit.add(U, cushion(0.42, 0.42, 0.14).rotateX(-0.34), '#8a5433', [-0.5, 0.45, 0.07], { r: [0, 0.12, 0], edge: 0 });
+    kit.add(U, cushion(0.42, 0.42, 0.14).rotateX(-0.34), '#7c5a42', [-0.5, 0.45, 0.07], { r: [0, 0.12, 0], edge: 0 });
     kit.add(U, cushion(0.46, 0.46, 0.15).rotateX(-0.3), '#a99a82', [0.8, 0.45, 0.0], { r: [0, -0.25, 0], edge: 0 });
     on(REAR);
-    kit.frame('bauhaus', 0.62, [2.75 - 0.56, 1.02, 0.001], { mount: 0.12 });
+    kit.frame('prowl', 0.62, [2.75 - 0.56, 1.02, 0.001], { mount: 0.12 });
     kit.frame('stairs', 0.62, [2.75 + 0.56, 1.02, 0.001], { mount: 0.12 });
-    // Teppich: Wolle mit schmalem Rand, liegt unter Sofa und Tisch
-    kit.at(-2.72, F, 2.62);
-    const [tw, td] = [3.1, 2.1];
-    kit.add('wool-rug', new THREE.PlaneGeometry(tw, td, 26, 18).rotateX(-Math.PI / 2), '#b5a68e', [0, 0.012, 0], { edge: 0 });
-    for (const o of [0.1, 0.135]) for (const s of [-1, 1]) {
-      kit.add('wool-rug', new THREE.PlaneGeometry(tw - 2 * o, 0.012, 12, 1).rotateX(-Math.PI / 2), '#6f5b45', [0, 0.0135, s * (td / 2 - o)], { edge: 0 });
-      kit.add('wool-rug', new THREE.PlaneGeometry(0.012, td - 2 * o, 1, 9).rotateX(-Math.PI / 2), '#6f5b45', [s * (tw / 2 - o), 0.0135, 0], { edge: 0 });
-    }
-    for (const s of [-1, 1]) {
-      kit.add('wool-rug', box(tw, 0.012, 0.006), '#9b8c75', [0, 0.006, s * td / 2], { edge: 0.4 });
-      kit.add('wool-rug', box(0.006, 0.012, td), '#9b8c75', [s * tw / 2, 0.006, 0], { edge: 0.4 });
-    }
+    // Teppich: nur die Kante; die Fläche selbst liegt in room-shell.js, damit sie die feine Lichtkarte bekommt
+    kit.at(RUG.x, F, RUG.z).add('wool-rug', moulding(RUG.w + 0.008, RUG.d + 0.008, [[0, 0], [0.004, RUG.h]], 0.4).rotateX(-Math.PI / 2), '#9b8c75', [0, 0, 0], { edge: 0 });
     // Couchtisch: Travertinplatte auf drei Säulen, Bücher und Schale
     kit.at(-2.66, F + 0.012, 2.4);
-    kit.add('stone-tables', lathe([[0, 0.3], [0.45, 0.3], [0.462, 0.308], [0.465, 0.325], [0.462, 0.342], [0.45, 0.35], [0.3, 0.35], [0.15, 0.35], [0, 0.35]], 44), STONE, [0, 0, 0], { edge: 0.18 });
-    for (let i = 0; i < 3; i++) { const a = 0.4 + (i * Math.PI * 2) / 3; kit.add('stone-tables', pipe(0.09, 0.09, 0.3, 20, 3), STONE, [Math.cos(a) * 0.24, 0.15, Math.sin(a) * 0.24], { edge: 0 }); }
+    kit.add('stone-tables', lathe([[0, 0.3], [0.45, 0.3], [0.462, 0.308], [0.465, 0.325], [0.462, 0.342], [0.45, 0.35], [0.3, 0.35], [0.15, 0.35], [0, 0.35]], 36), STONE, [0, 0, 0], { edge: 0 });
+    for (let i = 0; i < 3; i++) { const a = 0.4 + (i * Math.PI * 2) / 3; kit.add('stone-tables', pipe(0.09, 0.09, 0.3, 16, 3), STONE, [Math.cos(a) * 0.24, 0.15, Math.sin(a) * 0.24], { edge: 0 }); }
     books(kit, [-0.12, 0.351, 0.1], -0.3, [['#3b3d3a', 0.3, 0.028], ['#cfc2aa', 0.27, 0.022], ['#8a5433', 0.22, 0.018]]);
     kit.add('ceramic-vessels', lathe([[0, 0.004], [0.05, 0.004], [0.055, 0.0], [0.06, 0.006], [0.12, 0.05], [0.135, 0.075], [0.13, 0.077], [0.112, 0.053], [0.05, 0.016], [0, 0.014]], 30), '#e4dbc9', [0.17, 0.351, -0.12], { edge: 0 });
     // Kugelleuchte aus Opalglas an der Messingstange
@@ -214,9 +204,9 @@ export function furnish() {
     const N = 'walnut-furniture';
     kit.add(N, box(len, 0.028, 0.44), WALNUT, [0, top - 0.014, 0], { edge: 0.2 });
     kit.add(N, box(len, 0.028, 0.44), WALNUT, [0, 0.194, 0], { edge: 0.2 });
-    for (const s of [-1, 1]) kit.add(N, box(0.028, 0.478, 0.44), WALNUT, [s * (len / 2 - 0.014), 0.447, 0], { grain: 'y', edge: 0.2 });
+    for (const s of [-1, 1]) kit.add(N, box(0.028, 0.478, 0.44), WALNUT, [s * (len / 2 - 0.014), 0.447, 0], { grain: 'y', edge: 0.3 });
     kit.add(N, box(len - 0.05, 0.478, 0.012), DARK, [0, 0.447, -0.2]);
-    for (const s of [-1, 1]) kit.add(N, box(0.022, 0.478, 0.42), WALNUT, [s * 0.36, 0.447, 0], { grain: 'y', edge: 0.2 });
+    for (const s of [-1, 1]) kit.add(N, box(0.022, 0.478, 0.42), WALNUT, [s * 0.36, 0.447, 0], { grain: 'y', edge: 0.3 });
     // vier Türen mit durchlaufender Maserung, feine Fugen, Messingknöpfe
     const dw = (len / 2 - 0.36 - 0.028) / 2;
     for (const s of [-1, 1]) for (const k of [0, 1]) {
@@ -237,7 +227,7 @@ export function furnish() {
       x += t + 0.0012;
     }
     // Plattenspieler (die Platte selbst dreht sich: room-props.js)
-    kit.at(X - 0.02, F + top, BACK - 0.26, Math.PI);
+    kit.at(X - 0.12, F + top, BACK - 0.26, Math.PI);
     kit.add(N, soft(0.44, 0.052, 0.35, 0.007, 1), WALNUT, [0, 0.04, 0], { edge: 0.2 });
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) kit.add('brass-fittings', cyl(0.018, 0.02, 0.016, 14), BRASS, [x * 0.17, 0.008, z * 0.13]);
     kit.add('steel-turntable', cyl(0.15, 0.15, 0.012, 44), '#b9b4aa', [-0.045, 0.072, 0]);
@@ -248,7 +238,7 @@ export function furnish() {
     kit.add('steel-turntable', box(0.016, 0.012, 0.026), '#2a2826', [0.07, 0.085, 0.094], { r: [0, -0.8, 0] });
     kit.add('steel-turntable', cyl(0.011, 0.011, 0.012, 14), '#c9c4b8', [0.175, 0.07, 0.13]);
     // Tischlampe: Keramikfuss, Leinenschirm
-    kit.at(1.1, F + top, BACK - 0.24);
+    kit.at(0.86, F + top, BACK - 0.25);
     kit.add('ceramic-vessels', lathe([[0, 0], [0.06, 0], [0.064, 0.008], [0.09, 0.06], [0.096, 0.11], [0.08, 0.17], [0.035, 0.215], [0.02, 0.235], [0, 0.235]], 30), '#d8cdb8', [0, 0, 0], { edge: 0 });
     kit.add('brass-fittings', cyl(0.008, 0.008, 0.08, 10), BRASS, [0, 0.265, 0]);
     lampshade(kit, 0.4, 0.16, 0.115, 0.2);
@@ -270,7 +260,7 @@ export function furnish() {
     kit.add('leather-chair', soft(1.5, 0.085, 0.42, 0.03, 2), COGNAC, [0, 0.415, 0], { edge: 0.25 });
     kit.add(N, box(1.46, 0.035, 0.38), WALNUT, [0, 0.355, 0], { edge: 0.2 });
     for (const s of [-1, 1]) {
-      for (const z of [-0.15, 0.15]) kit.add(N, rod([s * 0.66, 0, z * 1.12], [s * 0.62, 0.34, z], 0.012, 0.019, 12), WALNUT, [0, 0, 0], { edge: 0.18 });
+      for (const z of [-0.15, 0.15]) kit.add(N, rod([s * 0.66, 0, z * 1.12], [s * 0.62, 0.34, z], 0.012, 0.019, 10), WALNUT, [0, 0, 0], { edge: 0 });
       kit.add(N, rod([s * 0.645, 0.13, -0.16], [s * 0.645, 0.13, 0.16], 0.008), WALNUT, [0, 0, 0]);
     }
     books(kit, [0.5, 0.458, 0.0], 0.25, [['#d8ccb6', 0.28, 0.024], ['#5d5145', 0.24, 0.02]]);
@@ -284,7 +274,7 @@ export function furnish() {
     for (let i = 0; i < 3; i++) {
       const a = Math.PI / 3 + (i * Math.PI * 2) / 3;
       const [sx, sz] = [Math.sin(a), Math.cos(a)];
-      for (const e of [-1, 1]) kit.add(N, rod([sx * 0.3 + sz * e * 0.004, 0.03, sz * 0.3 - sx * e * 0.004], [sx * 0.045 + sz * e * 0.028, H, sz * 0.045 - sx * e * 0.028], 0.0085, 0.0105, 8), WALNUT, [0, 0, 0], { edge: 0.25 });
+      for (const e of [-1, 1]) kit.add(N, rod([sx * 0.3 + sz * e * 0.004, 0.03, sz * 0.3 - sx * e * 0.004], [sx * 0.045 + sz * e * 0.028, H, sz * 0.045 - sx * e * 0.028], 0.0085, 0.0105, 6), WALNUT, [0, 0, 0], { edge: 0.5 });
       kit.add('brass-fittings', rod([sx * 0.305, 0, sz * 0.305], [sx * 0.294, 0.05, sz * 0.294], 0.006, 0.012, 10), BRASS, [0, 0, 0]);
       kit.add('brass-fittings', box(0.05, 0.018, 0.02), BRASS, [sx * 0.17, 0.57, sz * 0.17], { r: [0, a, 0] });
     }
@@ -306,6 +296,11 @@ export function furnish() {
   // ---------- Ecke hinten rechts: Baum im Steintopf ----------
   tree(kit, 4.12, 3.5, r);
 
+  // Bodenleuchte dahinter: wirft Blattschatten an Wand und Decke
+  kit.at(4.45, F, 3.86);
+  kit.add('brass-fittings', lathe([[0, 0], [0.055, 0], [0.055, 0.11], [0.05, 0.11], [0.047, 0.09]], 20), BRASS, [0, 0, 0]);
+  kit.add('opal-lights', new THREE.CircleGeometry(0.048, 18).rotateX(-Math.PI / 2), '#ffdcae', [0, 0.098, 0], { edge: 0 });
+
   // ---------- Hopes Kratzbaum (eigene Gruppe, nur am Handy). Lage und Ablagehöhen braucht hope-trail.js ----------
   const cat = createKit(RECTS, ATLAS);
   {
@@ -321,7 +316,7 @@ export function furnish() {
     cat.add(N, soft(0.36, 0.024, 0.32, 0.01, 1), WALNUT, [-0.03, 0.634, 0.05], { edge: 0.14 });
     cat.add('linen-upholstery', soft(0.33, 0.026, 0.29, 0.012, 2), LINEN, [-0.03, 0.6545, 0.05], { edge: 0.12 });
     // oben eine gedrechselte Schale mit Leinenkissen
-    cat.add(N, lathe([[0, 0], [0.13, 0], [0.175, 0.02], [0.198, 0.06], [0.2, 0.09], [0.194, 0.096], [0.186, 0.09], [0.18, 0.055], [0.15, 0.03], [0, 0.028]], 36), WALNUT, [0.12, 0.81, -0.11], { edge: 0 });
+    cat.add(N, lathe([[0, 0], [0.13, 0], [0.175, 0.02], [0.198, 0.06], [0.2, 0.09], [0.194, 0.096], [0.186, 0.09], [0.18, 0.055], [0.15, 0.03], [0, 0.028]], 30), WALNUT, [0.12, 0.81, -0.11], { edge: 0 });
     cat.add('linen-upholstery', lathe([[0, 0.055], [0.1, 0.053], [0.15, 0.045], [0.172, 0.03], [0.15, 0.028]].reverse(), 26), LINEN, [0.12, 0.812, -0.11], { edge: 0 });
   }
 
@@ -336,7 +331,7 @@ export function furnish() {
     groups: [
       { name: 'room-static', parts: kit.build() },
       { name: 'room-cattree', parts: cat.build() },
-      { name: 'room-record', parts: disc.build(), at: [0.2 - 0.02 + 0.045, F + 0.7 + 0.08, BACK - 0.26] },
+      { name: 'room-record', parts: disc.build(), at: [0.2 - 0.12 + 0.045, F + 0.7 + 0.08, BACK - 0.26] },
     ],
   };
 }
@@ -344,13 +339,13 @@ export function furnish() {
 // Schirm aus Leinen: leuchtet in der Mitte am hellsten; Ring oben und unten aus Messing
 function lampshade(kit, y, r0, r1, h) {
   kit.add('opal-shades', pipe(r1, r0, h, 30, 5), (p) => new THREE.Color('#ffba6e').multiplyScalar(0.36 + 0.42 * (1 - Math.abs(p.y / h) * 1.15)), [0, y, 0], { edge: 0 });
-  for (const [r, s] of [[r0, -1], [r1, 1]]) kit.add('brass-fittings', new THREE.TorusGeometry(r, 0.0028, 4, 30).rotateX(Math.PI / 2), BRASS, [0, y + (s * h) / 2, 0], { edge: 0 });
+  for (const [r, s] of [[r0, -1], [r1, 1]]) kit.add('brass-fittings', new THREE.TorusGeometry(r, 0.0028, 3, 30).rotateX(Math.PI / 2), BRASS, [0, y + (s * h) / 2, 0], { edge: 0 });
 }
 // Bilderleuchte: Messingröhre an zwei Bügeln über dem Rahmen
 function pictureLight(kit, x, y) {
   kit.add('brass-fittings', cyl(0.017, 0.017, 0.34, 14).rotateZ(Math.PI / 2), BRASS, [x, y, 0.2]);
   kit.add('opal-lights', box(0.31, 0.004, 0.018), '#ffdcae', [x, y - 0.0165, 0.197], { edge: 0 });
-  kit.add('brass-fittings', tube([[x, y - 0.07, 0], [x, y - 0.07, 0.03], [x, y + 0.04, 0.1], [x, y + 0.012, 0.2]], 0.006, 14, 8), BRASS, [0, 0, 0]);
+  kit.add('brass-fittings', tube([[x, y - 0.07, 0], [x, y - 0.07, 0.03], [x, y + 0.04, 0.1], [x, y + 0.012, 0.2]], 0.006, 10, 6), BRASS, [0, 0, 0]);
   kit.add('brass-fittings', cyl(0.028, 0.03, 0.01, 18).rotateX(Math.PI / 2), BRASS, [x, y - 0.07, 0.005]);
 }
 // Rückenkissen: flacher Quader mit gewölbter Vorderseite. Steht auf der Unterkante
@@ -377,7 +372,7 @@ function books(kit, [x, y, z], ry, list) {
 // Geigenfeige: drei schlanke Stämme, grosse gewellte Blätter
 function tree(kit, x, z, r) {
   kit.at(x, F, z);
-  kit.add('stone-tables', lathe([[0, 0], [0.17, 0], [0.18, 0.01], [0.215, 0.36], [0.22, 0.4], [0.2, 0.4], [0.19, 0.35], [0, 0.35]], 34), '#b9ab93', [0, 0, 0], { edge: 0.2 });
+  kit.add('stone-tables', lathe([[0, 0], [0.17, 0], [0.18, 0.01], [0.215, 0.36], [0.22, 0.4], [0.2, 0.4], [0.19, 0.35], [0, 0.35]], 28), '#b9ab93', [0, 0, 0], { edge: 0 });
   kit.add('soil-pot', new THREE.CircleGeometry(0.192, 24).rotateX(-Math.PI / 2), '#2b2018', [0, 0.352, 0], { edge: 0 });
   const leaf = (len, w, droop) => sheet(4, 5, (u, v) => {
     const a = u * 2 - 1;

@@ -7,7 +7,7 @@ import { wallMaterial, floorMaterial, WALL_TILE, FLOOR_TILE } from './models/sur
 
 export function buildScene(scene, models = {}, { lite = false } = {}) {
   // Flächen in Raumgrösse (models/room-shell.js); Seitenwände, Rückwand und Decke: models/room.js
-  const floor = new THREE.Mesh(shellGeometry('floor', FLOOR_TILE, Math.PI / 4), floorMaterial('#6e4b35', lite)); // dunkles warmes Holz, Fischgrät
+  const floor = new THREE.Mesh(shellGeometry('floor', FLOOR_TILE, Math.PI / 4), floorMaterial('#7c6450', lite)); // Eiche, Fischgrät
   floor.name = 'floor';
   floor.receiveShadow = true;
 

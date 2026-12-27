@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DETAIL } from './surfaces.js';
+import { shellGeometry } from './room-shell.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const base = import.meta.env.BASE_URL;
@@ -46,6 +47,10 @@ export async function loadRoomDecor({ lite = false, onStatus = () => {}, onProgr
   const room = new THREE.Group();
   room.name = 'room-decor';
   for (const n of ROOM_PARTS) { const o = take(n); if (o) room.add(o); }
+  const rug = new THREE.Mesh(shellGeometry('rug'), new THREE.MeshStandardMaterial({ name: 'room-wool-rug-top', vertexColors: true, roughness: 0.95 }));
+  rug.name = 'room-rug';
+  rug.raycast = () => {};
+  room.add(rug);
   const desktopOnly = new THREE.Group();
   desktopOnly.name = 'desk-decor';
   for (const n of DESKTOP_ONLY) { const o = take(n); if (o) { desktopOnly.add(o); o.traverse((x) => { if (x.isMesh) x.receiveShadow = true; }); } }

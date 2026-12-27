@@ -1,5 +1,5 @@
 // Schritt 1 von 3: baut die Einrichtung (furniture.mjs) und die Raumflächen und schreibt sie als Rohdaten für bake.py.
-// Aufruf: node blender/room/build.mjs <tür.json aus parts.py> <bonsai.glb aus bonsai-prep.py> <Arbeitsordner>
+// Aufruf: node blender/room/build.mjs <tür.json aus parts.py> <bonsai.glb aus bonsai.py> <Arbeitsordner>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { ROOM, LIGHTMAP } from '../../src/models/room-size.js';
@@ -69,7 +69,7 @@ const chunks = [];
 let offset = 0;
 const put = (a) => { const at = offset; chunks.push(Buffer.from(a.buffer, a.byteOffset, a.byteLength)); offset += a.byteLength; return [at, a.length]; };
 const meshes = [];
-const shell = ['floor', 'ceiling', 'front', 'back', 'left', 'right'].map((f) => ({ name: f, geometry: shellGeometry(f) }));
+const shell = ['floor', 'ceiling', 'front', 'back', 'left', 'right', 'rug'].map((f) => ({ name: f, geometry: shellGeometry(f) }));
 let tris = 0;
 for (const { name: group, parts, at } of [{ name: 'shell', parts: shell }, ...groups]) for (const { name, geometry: g } of parts) {
   const m = { group, name, at: at ?? null };

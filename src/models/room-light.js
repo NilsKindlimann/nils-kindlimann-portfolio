@@ -10,13 +10,14 @@ import { LIGHTMAP } from './room-size.js';
 
 // at = Ort, power = Watt in Blender, r = Grösse (weiche Schatten), aim = Ziel (nur Bilderleuchten), halo = Schein auf der Website
 export const ROOM_LAMPS = [
-  { at: [-2.1, 0.87, -0.55], color: '#ffb068', power: 34, r: 0.05, halo: 1.0 }, // Stehlampe beim Sessel
-  { at: [-2.7, 1.12, 2.5], color: '#ffbd7c', power: 36, r: 0.13, halo: 0.95 }, // Kugelleuchte über dem Couchtisch
-  { at: [1.1, 0.35, 3.96], color: '#ffa95e', power: 15, r: 0.045, halo: 0.75 }, // Tischlampe auf dem Sideboard
-  { at: [0.2, 1.55, 3.99], color: '#ffc58c', power: 16, r: 0.03, aim: [0.2, 0.75, 4.2] }, // Bilderleuchte Sideboard
-  { at: [4.59, 1.68, 0.48], color: '#ffc58c', power: 16, r: 0.03, aim: [4.8, 0.8, 0.48] }, // Bilderleuchten rechts
-  { at: [4.59, 1.68, 1.65], color: '#ffc58c', power: 16, r: 0.03, aim: [4.8, 0.8, 1.65] },
-  { at: [4.59, 1.68, 2.82], color: '#ffc58c', power: 16, r: 0.03, aim: [4.8, 0.8, 2.82] },
+  { at: [-2.42, 0.87, -0.55], color: '#ffc084', power: 46, r: 0.05, halo: 1.0 }, // Stehlampe beim Sessel
+  { at: [-2.7, 1.12, 2.5], color: '#ffc992', power: 62, r: 0.13, halo: 0.95 }, // Kugelleuchte über dem Couchtisch
+  { at: [0.86, 0.35, 3.95], color: '#ffba78', power: 22, r: 0.045, halo: 0.75 }, // Tischlampe auf dem Sideboard
+  { at: [0.2, 1.55, 3.99], color: '#ffd0a0', power: 26, r: 0.03, aim: [0.2, 0.75, 4.2] }, // Bilderleuchte Sideboard
+  { at: [4.59, 1.68, 0.48], color: '#ffd0a0', power: 40, r: 0.03, aim: [4.8, 0.8, 0.48] }, // Bilderleuchten rechts
+  { at: [4.59, 1.68, 1.65], color: '#ffd0a0', power: 40, r: 0.03, aim: [4.8, 0.8, 1.65] },
+  { at: [4.59, 1.68, 2.82], color: '#ffd0a0', power: 40, r: 0.03, aim: [4.8, 0.8, 2.82] },
+  { at: [4.45, -0.58, 3.86], color: '#ffc68e', power: 70, r: 0.04, aim: [4.3, 2.7, 3.7] }, // Bodenleuchte hinter dem Baum
 ];
 const N = ROOM_LAMPS.length;
 

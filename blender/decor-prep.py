@@ -14,15 +14,7 @@ ONLY = argv[1:]
 
 # Sammlung → (Name im Web, Dreiecke, Texturgrösse, Rauheit, kleinste Teilgrösse fürs Gitter in m)
 PROPS = {
-    'Mansion Door': ('decor-door', 2500, 512, 0.6, 0.05),
-    'Leather Chesterfield Treble Sofa': ('decor-sofa', 6000, 512, 0.55, 0.06),
-    'Green Wood Accent Cabinet': ('decor-cabinet', 3500, 512, 0.6, 0.0),
-    'Orchidee': ('decor-flower', 1500, 256, 0.6, 0.0),
-    'Old Lamp Table': ('decor-lamptable', 1800, 256, 0.45, 0.0),
-    'Drafting Table': ('decor-drafting', 2500, 256, 0.6, 0.0),
-    'Persian Carpet': ('decor-carpet', 60, 1024, 0.95, 0.0),
     'Binder Notebook': ('decor-binder', 700, 256, 0.6, 0.0),
-    'Pencil and pen holder': ('decor-penholder', 2500, 256, 0.5, 0.0),
     'Individual Book Collection 1': ('decor-books', 700, 256, 0.85, 0.0),
     'Cutting Mat': ('decor-mat', 8, 512, 0.5, 0.0),
 }
