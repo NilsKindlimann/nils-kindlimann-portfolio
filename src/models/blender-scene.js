@@ -32,16 +32,9 @@ const NODES = {
   desk: ['1920s Wooden Office Desk'],
 };
 
-// Materialien, die das Backen nicht richtig trifft (Werte aus der Vorschau abgestimmt)
+// Rauheit, Metall und Farben aller Materialien: finish.js. Hier nur, was die Darstellung selbst betrifft.
 const FIX = {
-  'cat fur ': (m) => { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.side = THREE.DoubleSide; },
   'cat body': (m) => { m.transparent = false; m.depthWrite = true; m.alphaTest = 0.5; }, // Schnurrhaare sind Karten mit Alpha
-  'Bookcase wood': (m) => { m.roughnessMap = null; m.roughness = 0.72; m.metalness = 0; }, // Rauheits-Map ist fast spiegelnd
-  'Snake Plant | Potted Indoor Plant_baked': (m) => { m.metalnessMap = null; m.metalness = 0; m.roughnessMap = null; m.roughness = 0.7; },
-  needle: (m) => { m.color?.set('#4c6a3a'); m.roughness = 0.9; },
-  'Barres métal.001_baked': (m) => { m.color.set('#c9ccd1'); m.metalness = 1; m.roughness = 0.28; },
-  'Poignée_baked': (m) => { m.color.set('#c9ccd1'); m.metalness = 1; m.roughness = 0.3; },
-  'Serrure_baked': (m) => { m.color.set('#b0b3b8'); m.metalness = 1; m.roughness = 0.35; },
 };
 
 // GLTFLoader ersetzt Leerzeichen und Punkte in Namen
@@ -341,7 +334,7 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {}, onPr
     o.castShadow = o.receiveShadow = true;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
-      (FIX[m.name] ?? (m.name.startsWith('needle') ? FIX.needle : null))?.(m);
+      FIX[m.name]?.(m);
       if (m.map) m.map.anisotropy = lite ? 1 : 4;
       // Echtes Glas (Transmission) lässt three.js die ganze Szene ein zweites Mal zeichnen: halbe Bildrate
       // für zwei Handy-Scheiben und Kameralinsen. Ein dünner, spiegelnder Film sieht fast gleich aus.

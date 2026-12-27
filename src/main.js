@@ -38,6 +38,7 @@ import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 import { createRoomDetail } from './models/room-detail.js';
 import { gradeOutput } from './grade.js';
 import { createPop } from './fx-pop.js';
+import { applyFinish } from './models/finish.js';
 
 const $ = (s) => document.querySelector(s);
 installCursors(); // eigener Mauszeiger über der ganzen Seite (nur mit Maus), schon während des Ladens
@@ -137,7 +138,7 @@ const lite = query.has('lite') || (!query.has('full') && (matchMedia('(pointer: 
 debug(`Gerät: ${lite ? 'leicht (Touch)' : 'voll'} · max. Textur ${renderer.capabilities.maxTextureSize}px · DPR ${devicePixelRatio}`);
 const [blender, decorFile] = query.has('alt') ? [null, null]
   : await Promise.all([
-    loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 6.8e6 : 11.1e6) }).finally(() => settle('scene')),
+    loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 5.6e6 : 6.4e6) }).finally(() => settle('scene')),
     loadRoomDecor({ lite, onStatus: debug, onProgress: track('decor', 0.8e6) }).finally(() => settle('decor')),
   ]);
 const decor = blender ? decorFile : null; // Deko gehört zur Blender-Szene
@@ -162,6 +163,7 @@ if (decor) {
   decor.attach(objects, blender.layout);
 }
 const roomDetail = createRoomDetail({ scene, objects, desk, lampLight, decor, shelfHome: blender?.layout.shelf, lite });
+if (!query.has('nofinish')) applyFinish(scene); // ein Materialstil für Blender-Modelle und Gecodetes
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
@@ -1092,7 +1094,7 @@ let weather = fallbackWeather();
 const screenLights = [
   ['monitor', '#bfd0ff', 1.1, 2.6, [0, 0.5, 0.3]],
   ['macbook', '#9fd8ff', 0.35, 1.1, [0, 0.14, 0.04]],
-  ['phone', '#ff9ab8', 0.12, 0.6, [0, 0.06, 0]],
+  ['phone', '#ffb3a6', 0.07, 0.6, [0, 0.06, 0]],
 ].map(([id, color, power, dist, p]) => {
   const l = new THREE.PointLight(color, 0, dist, 1.6);
   l.position.set(...p);
