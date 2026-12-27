@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { LAYOUTS, layoutName } from './layout.js';
 import { focusInfo } from './objects.js';
+import { toVec, toView, nearTurn } from './film-camera.js';
+import { seatWeight, seatFov, wrap, SWIVEL } from './swivel.js';
 
 export const isMobileLayout = () => layoutName() === 'mobile';
 
@@ -58,6 +60,7 @@ export function closeup(obj) {
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export function createRig(camera) {
+  let cam = camera; // während einer Zwischenszene ein Stellvertreter: die Übersicht lebt weiter, das Bild gehört dem Film
   const target = new THREE.Vector3();
   let anim = null;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -65,12 +68,14 @@ export function createRig(camera) {
   function set(view) {
     anim?.resolve();
     anim = null;
-    camera.position.copy(view.pos);
+    cam.position.copy(view.pos);
     target.copy(view.target);
-    camera.fov = view.fov;
-    camera.updateProjectionMatrix();
-    camera.lookAt(target);
+    cam.fov = view.fov;
+    cam.updateProjectionMatrix();
+    cam.lookAt(target);
     rest = view;
+    front.pos.copy(cam.position);
+    front.target.copy(target);
   }
 
   // delay: Sekunden warten, bevor die Bewegung beginnt (Kamera bleibt so lange stehen) · curve: Verlauf 0…1
@@ -83,9 +88,19 @@ export function createRig(camera) {
     return new Promise((resolve) => {
       anim = {
         t: -delay / duration, duration, resolve, curve,
-        fromPos: camera.position.clone(), fromTarget: target.clone(), fromFov: camera.fov,
-        view,
+        fromPos: cam.position.clone(), fromTarget: target.clone(), fromFov: cam.fov,
+        view, turn: null,
       };
+      // Stark abgewandter Blick (Handy, 360°): Winkel drehen, auf dem kurzen Weg. Sonst zöge der Blickpunkt durch die Kamera
+      const [a, b] = [{ pos: cam.position.toArray(), target: target.toArray(), fov: 0 }, { pos: view.pos.toArray(), target: view.target.toArray(), fov: 0 }].map(toVec);
+      a[3] = nearTurn(a[3], b[3]);
+      const far = Math.abs(a[3] - b[3]);
+      if (far > 1) anim.turn = { a, b };
+      if (far > 1 && !isMobileLayout()) { // aus dem Drehstuhl: mehr Zeit und ein ruhigerer Verlauf, sonst reisst es den Raum herum
+        anim.duration = Math.max(duration, 0.8 + 0.4 * far);
+        anim.t = -delay / anim.duration;
+        anim.curve = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
+      }
     });
   }
 
@@ -103,10 +118,30 @@ export function createRig(camera) {
   const shift = new THREE.Vector3();
   const shiftGoal = new THREE.Vector3();
   function setLook(point) { look = point ? point.clone() : null; }
-  // Freier Blick am Handy: yaw/pitch (rad) relativ zur Übersichts-Richtung, yaw ohne Grenze (360°)
+  // Freier Blick (Handy: look-mode.js, Desktop: Drehstuhl in chair.js): yaw/pitch (rad) relativ zur Übersichts-Richtung, yaw ohne Grenze (360°)
   let free = null;
   const freeCur = { yaw: 0, pitch: 0 };
-  function setFree(yaw, pitch) { free = yaw == null ? null : { yaw, pitch }; }
+  function setFree(yaw, pitch, snap = false) { free = yaw == null ? null : { yaw, pitch }; if (snap && free) Object.assign(freeCur, free); }
+
+  // Drehstuhl (Desktop): Die Tischansicht samt Maus-Orbit und Hover lebt in front weiter. Abgewandt gleitet die Kamera
+  // von dort an den Augenpunkt im Stuhl. Bei Gier 0 und Nick 0 ist das Bild exakt die Tischansicht.
+  const front = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+  let seat = null; // Augenpunkt, null = am Ort der Übersicht drehen
+  const SEAT_SWAY = THREE.MathUtils.degToRad(1.5); // Maus: im Stuhl nur ein Hauch
+  function swivel(sway) {
+    const { yaw, pitch } = freeCur;
+    const w = seatWeight(yaw);
+    const fov = rest ? rest.fov + (seatFov(cam.aspect) - rest.fov) * w : cam.fov;
+    if (Math.abs(fov - cam.fov) > 1e-9) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    cam.position.copy(front.pos);
+    target.copy(front.target);
+    if (!yaw && !pitch) return;
+    if (seat) cam.position.lerp(seat, w);
+    orb.setFromVector3(target.sub(cam.position));
+    orb.theta += yaw - sway.x * SEAT_SWAY * w;
+    orb.phi = THREE.MathUtils.clamp(orb.phi + (SWIVEL.phi - orb.phi) * w + pitch - sway.y * SEAT_SWAY * w, 0.35, 2.6);
+    target.setFromSpherical(orb).add(cam.position);
+  }
 
   let rest = null; // Ansicht, auf der die Kamera zuletzt gelandet ist
   const SWAY_YAW = THREE.MathUtils.degToRad(2.5); // Nahansicht am Handy: nur ein Hauch Bewegung
@@ -116,23 +151,34 @@ export function createRig(camera) {
     if (anim) {
       anim.t = Math.min(1, anim.t + dt / anim.duration);
       const k = anim.curve(Math.max(0, anim.t));
-      camera.position.lerpVectors(anim.fromPos, anim.view.pos, k);
-      if (anim.view.arc) camera.position.addScaledVector(anim.view.arc, 4 * k * (1 - k)); // Bogen statt gerader Linie
-      target.lerpVectors(anim.fromTarget, anim.view.target, k);
-      camera.fov = anim.fromFov + (anim.view.fov - anim.fromFov) * k;
-      camera.updateProjectionMatrix();
+      cam.position.lerpVectors(anim.fromPos, anim.view.pos, k);
+      if (anim.view.arc) cam.position.addScaledVector(anim.view.arc, 4 * k * (1 - k)); // Bogen statt gerader Linie
+      if (anim.turn && k < 1) {
+        const { a, b } = anim.turn;
+        target.fromArray(toView([...cam.position.toArray(), a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k, 0]).target);
+      } else target.lerpVectors(anim.fromTarget, anim.view.target, k);
+      cam.fov = anim.fromFov + (anim.view.fov - anim.fromFov) * k;
+      cam.updateProjectionMatrix();
+      front.pos.copy(cam.position);
+      front.target.copy(target);
       if (anim.t >= 1) { rest = anim.view; const r = anim.resolve; anim = null; r(); }
     } else if (!idle && sway && rest && !reduced.matches) {
       // Nahansicht am Handy: Blick schwankt leicht mit der Neigung, Text bleibt lesbar
       const fwd = rest.target.clone().sub(rest.pos);
       const d = fwd.length();
-      const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, cam.up).normalize();
       const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
       const goal = rest.target.clone()
         .addScaledVector(right, parallax.x * d * Math.tan(SWAY_YAW))
         .addScaledVector(up, -parallax.y * d * Math.tan(SWAY_PITCH));
       target.lerp(goal, 1 - Math.exp(-dt * 3));
-    } else if (idle && !reduced.matches) {
+    } else if (idle && reduced.matches) {
+      if (free && !overview().pov) { // Bewegung reduzieren: Tischansicht steht, nur der Stuhl dreht (ohne Nachlauf)
+        freeCur.yaw = free.yaw;
+        freeCur.pitch = free.pitch;
+        swivel({ x: 0, y: 0 });
+      }
+    } else if (idle) {
       // Übersicht: Kamera kreist mit der Maus um den Tisch (Orbit statt nur Verschieben)
       const base = overview();
       if (base.pov && free) {
@@ -145,9 +191,9 @@ export function createRig(camera) {
         orb.theta += freeCur.yaw;
         orb.phi = THREE.MathUtils.clamp(orb.phi + freeCur.pitch, 0.35, 2.6);
         orb.radius = 1;
-        camera.position.lerp(base.pos, 1 - Math.exp(-dt * 2.2));
-        target.copy(camera.position).add(new THREE.Vector3().setFromSpherical(orb));
-        camera.lookAt(target);
+        cam.position.lerp(base.pos, 1 - Math.exp(-dt * 2.2));
+        target.copy(cam.position).add(new THREE.Vector3().setFromSpherical(orb));
+        cam.lookAt(target);
         return;
       }
       if (base.pov) {
@@ -157,27 +203,54 @@ export function createRig(camera) {
         orb.theta -= parallax.x * POV_YAW;
         orb.phi = THREE.MathUtils.clamp(orb.phi + parallax.y * POV_PITCH, 0.9, 2.1);
         const lean = new THREE.Vector3(parallax.x * 0.04, 0, 0);
-        camera.position.lerp(base.pos.clone().add(lean), 1 - Math.exp(-dt * 2.2));
+        cam.position.lerp(base.pos.clone().add(lean), 1 - Math.exp(-dt * 2.2));
         const goalTarget = new THREE.Vector3().setFromSpherical(orb).add(base.pos);
         target.lerp(goalTarget, 1 - Math.exp(-dt * 3));
-        camera.lookAt(target);
+        cam.lookAt(target);
         return;
       }
+      if (free) { // kürzester Weg: der Stuhl zählt nur von -180° bis 180°
+        const k = 1 - Math.exp(-dt * 14);
+        const d = [wrap(free.yaw - freeCur.yaw), free.pitch - freeCur.pitch];
+        const near = Math.abs(d[0]) + Math.abs(d[1]) < 1e-5;
+        freeCur.yaw = near ? free.yaw : wrap(freeCur.yaw + d[0] * k);
+        freeCur.pitch = near ? free.pitch : freeCur.pitch + d[1] * k;
+      }
+      const facing = 1 - seatWeight(freeCur.yaw);
       orb.setFromVector3(base.pos.clone().sub(base.target));
       orb.theta += parallax.x * ORBIT_YAW;
       orb.phi = THREE.MathUtils.clamp(orb.phi - parallax.y * ORBIT_PITCH, 0.35, 1.45);
       // Bei Hover: Kamera gleitet seitlich zum Objekt (Kamera und Blickpunkt gleich weit), statt sich
       // zu drehen. Nur ein Hauch Schwenk, damit es lebendig wirkt. Weich über einen eigenen Dämpfer.
       shiftGoal.set(0, 0, 0);
-      if (look) shiftGoal.subVectors(look, base.target).setY(0).multiplyScalar(TRUCK);
+      if (look) shiftGoal.subVectors(look, base.target).setY(0).multiplyScalar(TRUCK * facing); // abgewandt gleitet nichts
       shift.lerp(shiftGoal, 1 - Math.exp(-dt * 1.6));
       const goal = new THREE.Vector3().setFromSpherical(orb).add(base.target).add(shift);
-      camera.position.lerp(goal, 1 - Math.exp(-dt * 2.2));
+      front.pos.lerp(goal, 1 - Math.exp(-dt * 2.2));
       const goalTarget = base.target.clone().addScaledVector(shift, 1 + TURN);
-      target.lerp(goalTarget, 1 - Math.exp(-dt * 2.2));
+      front.target.lerp(goalTarget, 1 - Math.exp(-dt * 2.2));
+      swivel(parallax);
     }
-    camera.lookAt(target);
+    cam.lookAt(target);
   }
 
-  return { set, fly, update, setParallax, setLook, setFree, get busy() { return !!anim; } };
+  return {
+    set, fly, update, setParallax, setLook, setFree,
+    get busy() { return !!anim; },
+    /** so weit (rad) hinkt der Blick dem Drehstuhl noch nach */
+    get lag() { return anim || !free ? 0 : Math.abs(wrap(free.yaw - freeCur.yaw)) + Math.abs(free.pitch - freeCur.pitch); },
+    setSeat(p) { seat = p ? p.clone() : null; },
+    /** Ansicht des Besuchers (auch während eines Films) */
+    view: () => ({ pos: cam.position.toArray(), target: target.toArray(), fov: cam.fov }),
+    /** true: ab jetzt bewegt sich nur noch der Stellvertreter · false: die Kamera liegt wieder genau auf der Übersicht */
+    lend(on) {
+      if (on === (cam !== camera)) return;
+      const to = on ? camera.clone(false) : camera;
+      to.position.copy(cam.position);
+      to.quaternion.copy(cam.quaternion);
+      to.fov = cam.fov;
+      to.updateProjectionMatrix();
+      cam = to;
+    },
+  };
 }

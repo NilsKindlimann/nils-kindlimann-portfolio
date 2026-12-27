@@ -1,0 +1,28 @@
+/* Drehstuhl am Desktop (chair.js): schmale Knöpfe am Rand, Rückweg zum Tisch, Greifhand über leerem Raum */
+body.can-turn #scene { cursor: var(--cur-grab, grab); }
+body.chair-drag, body.chair-drag #scene { cursor: var(--cur-grab, grabbing) !important; user-select: none; -webkit-user-select: none; }
+html { overscroll-behavior-x: none; } /* seitliches Wischen dreht den Stuhl, statt im Verlauf zu blättern */
+
+.chair-ui { transition: opacity .35s ease, visibility .35s; }
+.chair-ui button {
+  position: fixed; z-index: 10; border: 1px solid rgba(244, 239, 230, .16); border-radius: 999px; color: #f4efe6; font: inherit;
+  background: rgba(20, 16, 14, .62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); cursor: var(--cur-hand, pointer);
+}
+.chair-ui button:hover { background: rgba(58, 49, 42, .82); }
+.chair-ui button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chair-edge { top: 50%; width: 2rem; height: 4.6rem; margin-top: -2.3rem; padding: 0; font-size: 1.5rem; line-height: 1; opacity: .7; transition: opacity .2s; }
+.chair-edge:is(:hover, :focus-visible) { opacity: 1; }
+.chair-edge.left { left: max(.6rem, env(safe-area-inset-left)); }
+.chair-edge.right { right: max(.6rem, env(safe-area-inset-right)); }
+.chair-ui .chair-home { left: 50%; bottom: 5rem; transform: translateX(-50%); padding: .55rem 1.05rem; font-size: .88rem; font-weight: 600; white-space: nowrap; animation: chair-in .3s ease-out; }
+.chair-ui .chair-home[hidden] { display: none; }
+@keyframes chair-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+
+#hint { transition: opacity .3s ease; }
+.chair-turned:not(.is-focused) #hint { opacity: 0; } /* «… auf dem Tisch» passt nicht, solange man wegschaut */
+
+/* nur in der Übersicht am Desktop; unsichtbar heisst auch: nicht mit Tab erreichbar */
+.layout-mobile .chair-ui { display: none; }
+body:is(.is-focused, .in-film, .intro) .chair-ui { opacity: 0; visibility: hidden; }
+@media (pointer: coarse) { .chair-edge { width: 2.75rem; } }
+@media (prefers-reduced-motion: reduce) { .chair-ui .chair-home { animation: none; } }

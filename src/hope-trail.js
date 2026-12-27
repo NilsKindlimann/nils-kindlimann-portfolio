@@ -197,9 +197,10 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   }
 
   /** Alles, was gerade auf dem Tisch steht, als Kästen: so findet Hope auch nach dem Umräumen einen freien Weg */
-  function obstacles() {
+  function obstacles(room = false) { // room: für die Kamera auch Regal und Kratzbaum neben dem Tisch
     const { w: dw, d: dd } = scene.getObjectByName('desk')?.userData.size ?? { w: 2.1, d: 1.1 };
     const over = new THREE.Box3(V(-dw / 2, 0.002, -dd / 2), V(dw / 2, 0.75, dd / 2));
+    if (room) over.expandByScalar(0.9);
     const skip = new Set([cat, scene.getObjectByName('desk'), scene.getObjectByName('room')]);
     const boxes = [];
     scene.updateMatrixWorld(true);
@@ -214,6 +215,8 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       }
       o.children.forEach(visit);
     }(scene));
+    const tree = room && scene.getObjectByName('room-cattree');
+    if (tree?.visible) { box.setFromObject(tree); boxes.push({ min: box.min.toArray(), max: box.max.toArray(), name: tree.name }); }
     return { boxes, area: { min: [-dw / 2 + 0.11, -dd / 2 + 0.11], max: [dw / 2 - 0.11, dd / 2 - 0.11] } };
   }
   /** Sprünge vom jetzigen Platz bis zur Matte */
@@ -228,6 +231,26 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       ?? planRoute({ from: at, to, boxes: boxes.filter((b) => b.max[1] > 0.12), area, leave }) // alles vollgestellt: über Flaches hinweg
       ?? [{ type: 'hop', to, apex: 0.3 }];
     return [...hops, { type: 'turn', yaw: end.yaw }];
+  }
+
+  // ---------- Weg! ----------
+  /** Der Besucher schaut zu: Hope springt mit einem Satz vom Tisch, erst unten versteckt sie sich. Ergebnis: Dauer */
+  function slipAway() {
+    if (state !== 'home') return 0;
+    Object.assign(pose, homePose());
+    state = 'jumping';
+    setHidden(true);
+    spotProxy.raycast = noRay;
+    const { w: dw } = scene.getObjectByName('desk')?.userData.size ?? { w: 2.1 };
+    const side = pose.p.x < 0 ? -1 : 1; // über die nähere Kante
+    const to = { p: [side * (dw / 2 + 0.24), -0.72, pose.p.z + 0.1] };
+    return travel([{ type: 'hop', to, apex: 0.1 }], { done: slipped });
+  }
+  /** Endzustand dazu. Mehrmals aufrufen schadet nicht */
+  function slipped() {
+    if (state !== 'jumping' || !quest.hidden) return;
+    hide();
+    syncClues('vanish');
   }
 
   // ---------- Hervorkommen (nach dem Leckerli) ----------
@@ -396,6 +419,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     if (behind) { x = -x; y = -y; }
     const k = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.82, 1);
     if (off) { x /= k; y /= k; }
+    if (behind && !isMobile()) { x = x < 0 ? -0.88 : 0.88; y = Math.max(-0.4, Math.min(0.4, y)); } // hinter dem Drehstuhl: immer an den Rand, nie mitten ins Bild
     bubble.textContent = off ? (x > 0 ? `${bubbleText} →` : `← ${bubbleText}`) : bubbleText;
     const half = bubble.offsetWidth / 2 + 8; // nie über den Bildrand
     const px = Math.max(half, Math.min(innerWidth - half, ((x + 1) / 2) * innerWidth));
@@ -462,8 +486,8 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       quest.emit('find', { id: 'tin' });
       rattle();
       const r = quest.emit('treat');
-      if (r === 'ok') return; // weiter in onQuest ('lured')
       clues.shake();
+      if (r === 'ok') { den.perk(1.8); return; } // wie sie hervorkommt, zeigt die Szene
       if (shy) { den.perk(2.2); setTimeout(() => { if (shy) meow(true); }, 700); }
       toast(quest.lured ? '🐟 Sie hat schon eines bekommen.' : '🐟 Leckerli! Hat da gerade jemand die Ohren gespitzt?');
     } else {
@@ -525,7 +549,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const still = reason === 'restore' || reason === 'debug';
     paws.setTrail(st >= 3 ? 1 : 0);
     if (!on) paws.clear();
-    if (on || state !== 'jumping') { // beim Rücksprung verschwinden Dose und Haare erst unter Hope
+    if (state !== 'jumping') { // solange Hope noch da ist, bleiben Dose und Haare unter ihr verborgen (beim Weg- und beim Rücksprung)
       clues.show(clues.tin, on, true);
       clues.show(clues.matHair, on, true);
     }
@@ -629,9 +653,12 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
 
   return {
     get state() { return state; },
+    get dark() { return isDark(); },
     /** nur die Augen sind zu sehen */
     get shy() { return state === 'hidden' && shy; },
     hide,
+    slipAway,
+    slipped,
     comeOut,
     /** Blick der Katze lenken (Weltpunkt als Array) und einschlafen lassen */
     look(p) { cat.userData.lookAt?.(lookP.set(...p)); },

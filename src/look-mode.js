@@ -142,9 +142,12 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     get mode() { return mode; },
     /** Blick wird gerade geführt (oder gleitet zurück) */
     get gliding() { return !!glide; },
+    /** der Finger zieht gerade */
+    get dragging() { return !!drag; },
     get needsPermission() { return needsPermission && !granted; },
     setMode,
     request,
+    sync: emit, // nach einem Layoutwechsel: der Drehstuhl benutzt denselben Weg zur Kamera
     // Blick wieder nach vorn; Gyro nimmt die aktuelle Haltung als neue Mitte
     reset() { glide = null; yaw = 0; pitch = 0; gyroBase = null; vel = { x: 0, y: 0 }; emit(); },
     /**

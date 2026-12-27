@@ -2,25 +2,19 @@
 import * as THREE from 'three';
 import { createObject, createDesk, INTERACTIVE_IDS, DECO_IDS } from './objects.js';
 import { createRoom } from './models/room.js';
-import { wallMaterial, floorMaterial, metricUV, skirting, DETAIL, WALL_TILE, FLOOR_TILE } from './models/surfaces.js';
+import { shellGeometry } from './models/room-shell.js';
+import { wallMaterial, floorMaterial, WALL_TILE, FLOOR_TILE } from './models/surfaces.js';
 
 export function buildScene(scene, models = {}, { lite = false } = {}) {
-  const floor = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(20, 20), 20, 20, FLOOR_TILE, Math.PI / 4), floorMaterial('#6e4b35', lite)); // Boden: dunkles warmes Holz, Fischgrät
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.75;
+  // Flächen in Raumgrösse (models/room-shell.js); Seitenwände, Rückwand und Decke: models/room.js
+  const floor = new THREE.Mesh(shellGeometry('floor', FLOOR_TILE, Math.PI / 4), floorMaterial('#7c6450', lite)); // Eiche, Fischgrät
+  floor.name = 'floor';
+  floor.material.name ||= 'room-oak-floor';
   floor.receiveShadow = true;
 
-  const wall = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(20, 8), 20, 8, WALL_TILE), wallMaterial('#dcc3a6')); // Wand: warmes Beige (Concept A)
-  wall.position.set(0, 2, -0.9);
+  const wall = new THREE.Mesh(shellGeometry('front', WALL_TILE), wallMaterial('#dcc3a6')); // Fensterwand: warmes Beige (Concept A)
+  wall.name = 'wall';
   wall.receiveShadow = true;
-
-  if (DETAIL) { // Sockelleiste an der Fensterwand
-    const skirt = skirting(6.8, new THREE.MeshStandardMaterial({ color: '#c4a888', roughness: 0.6 }));
-    skirt.position.set(0, -0.75, -0.9);
-    skirt.receiveShadow = true;
-    skirt.raycast = () => {};
-    scene.add(skirt);
-  }
 
   const desk = createDesk(models.desk);
   scene.add(floor, wall, desk, createRoom()); // Raum rundherum für den 360°-Blick am Handy
