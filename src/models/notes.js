@@ -200,7 +200,7 @@ const loadLocal = () => {
  * @param {() => void} o.onWall   Kamera zur Notizwand
  * @param {() => void} o.onWrite  Kamera zum Zettelstapel
  */
-export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onBack, onWall, onWrite }) {
+export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onBack, onWall, onWrite, onStuck }) {
   let local = loadLocal();
   let approved = [];
   let draft = { bg: 0, strokes: [] };
@@ -397,6 +397,7 @@ export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onB
       flight = null;
       refreshWall();
       wall.userData.land();
+      onStuck?.(f.to.p);
       refreshUi();
       f.sent.then((r) => {
         if (r.ok && r.data?.id != null) toast('Klebt! Nils schaut sie sich an – auf deinem Gerät hängt sie schon.');
