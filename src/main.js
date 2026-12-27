@@ -1096,6 +1096,7 @@ function setLamp(on) {
 const windowLight = new THREE.DirectionalLight('#cfe3ff', 0);
 windowLight.position.set(-0.5, 1.2, -0.7);
 windowLight.target.position.set(0.1, 0, 0.3);
+windowLight.name = 'window-light'; // room-detail.js liest Farbe und Stärke für das gebackene Tageslicht
 scene.add(windowLight, windowLight.target);
 let weather = fallbackWeather();
 

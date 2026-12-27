@@ -1,62 +1,30 @@
-// Hülle des Raums, damit man am Handy 360° schauen kann: Wände, Decke, Sockelleisten und einfache Platzhalter,
-// falls die Deko aus Blender nicht lädt. Die Einrichtung steht in room-decor.js (Blender) und room-props.js (gecodet).
+// Hülle des Raums, damit man am Handy 360° schauen kann: Wände, Decke und einfache Platzhalter,
+// falls die Einrichtung (room-decor.js) nicht lädt. Boden und Fensterwand: scene.js.
 import * as THREE from 'three';
 import { plant } from './desk-items.js';
-import { wallMaterial, metricUV, skirting, DETAIL, WALL_TILE } from './surfaces.js';
+import { ROOM } from './room-size.js';
+import { shellGeometry } from './room-shell.js';
+import { wallMaterial, WALL_TILE } from './surfaces.js';
 
-const WALL = '#dcc3a6';
-const W = 3.4; // halbe Raumbreite (Seitenwände bei ±W, ausserhalb der Desktop-Ansicht samt Orbit)
-const BACK = 2.6; // Wand hinter dem Betrachter
-const FLOOR = -0.75;
-const CEIL = 2.1;
+const { BACK, FLOOR } = ROOM;
 
 export function createRoom() {
   const g = new THREE.Group();
   g.name = 'room';
   const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
-  const wallMat = wallMaterial(WALL);
-  const depth = BACK + 0.9;
-  const h = CEIL - FLOOR;
-
-  const side = (x) => {
-    const m = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(depth, h), depth, h, WALL_TILE), wallMat);
-    m.position.set(x, FLOOR + h / 2, (BACK - 0.9) / 2);
-    m.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
+  const wallMat = wallMaterial('#dcc3a6');
+  wallMat.name ||= 'room-plaster-wall';
+  for (const face of ['left', 'right', 'back', 'ceiling']) {
+    const m = new THREE.Mesh(shellGeometry(face, WALL_TILE), face === 'ceiling' ? mat('#efe3d2', { name: 'room-plaster-ceiling' }) : wallMat);
+    m.name = `room-${face}`;
     m.receiveShadow = true;
-    return m;
-  };
-  const rear = new THREE.Mesh(metricUV(new THREE.PlaneGeometry(W * 2, h), W * 2, h, WALL_TILE), wallMat);
-  rear.position.set(0, FLOOR + h / 2, BACK);
-  rear.rotation.y = Math.PI;
-  rear.receiveShadow = true;
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, depth), mat('#efe3d2'));
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set(0, CEIL, (BACK - 0.9) / 2);
-  // Sockelleisten
-  const skirtMat = mat('#c4a888', { roughness: DETAIL ? 0.6 : 0.9 });
-  const skirt = (w, x, z, ry) => {
-    if (DETAIL) {
-      const m = skirting(w, skirtMat);
-      m.position.set(x, FLOOR, z);
-      m.rotation.y = ry === 0 ? Math.PI : x < 0 ? Math.PI / 2 : -Math.PI / 2; // Vorderseite zum Raum
-      return m;
-    }
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.015), skirtMat);
-    m.position.set(x, FLOOR + 0.04, z);
-    m.rotation.y = ry;
-    return m;
-  };
-  g.add(side(-W), side(W), rear, ceiling,
-    skirt(depth, -W + 0.008, (BACK - 0.9) / 2, Math.PI / 2), skirt(depth, W - 0.008, (BACK - 0.9) / 2, Math.PI / 2), skirt(W * 2, 0, BACK - 0.008, 0));
-
-  // Deckenleuchte: Scheibe, die mit den anderen Lampen mitleuchtet (room-light.js). Kein echtes Licht
-  const lampDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 32), mat('#fff3df', { emissive: '#ffe2b0', emissiveIntensity: 0.12 }));
-  lampDisc.position.set(0, CEIL - 0.03, 0.9);
+    g.add(m);
+  }
   // Einziges echtes Zusatzlicht: hellt Tisch und Hope von vorn auf. Helligkeit folgt der Tischlampe (room-detail.js)
   const fill = new THREE.PointLight('#ffe2b0', 1.8, 3.2, 2);
   fill.name = 'room-fill';
   fill.position.set(0, 1.45, 1.75);
-  g.add(lampDisc, fill);
+  g.add(fill);
 
   // Tür hinter dem Betrachter
   const door = new THREE.Group();
@@ -74,9 +42,6 @@ export function createRoom() {
   door.add(panel, fl, fr, ft, handle);
   door.position.set(-1.2, FLOOR, BACK - 0.03);
   g.add(door);
-
-  // Die zwei leeren «bald»-Bilderrahmen sind der Notizwand gewichen (models/notes.js, an der Fensterwand:
-  // diese Wand hier liegt hinter dem Betrachter und ist in der Übersicht nie zu sehen).
 
   // Niedriges Sideboard mit Pflanze
   const board = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.36), mat('#8a6446', { roughness: 0.7 }));

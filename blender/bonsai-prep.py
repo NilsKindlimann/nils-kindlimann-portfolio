@@ -1,14 +1,14 @@
 # Leichte Web-Version der Bonsai-Kiefer (BlenderKit, blender/scene/assets/models/bonsai-pine_…) für room-decor.glb.
 # Aufruf: Blender -b --factory-startup --python blender/bonsai-prep.py -- <bonsai-pine.blend> <out.glb>
 # Liest die .blend nur. Stamm, Schale und Erde werden vereinfacht; aus 330 000 Nadelflächen werden
-# 4200 kleine Dreiecke an zufälligen Stellen der Nadelpolster. Farben an den Eckpunkten, keine Textur.
+# 2300 kleine Dreiecke an zufälligen Stellen der Nadelpolster. Farben an den Eckpunkten, keine Textur.
 import bpy, sys, random
 import numpy as np
 from mathutils import Vector
 
 SRC, OUT = sys.argv[sys.argv.index('--') + 1:][:2]
-LEAVES, LEAF = 4200, 0.0145  # Anzahl und Kantenlänge (m)
-TARGET = {'Bark': 1700, 'Pot': 500, 'Soil': 160}
+LEAVES, LEAF = 2300, 0.019  # Anzahl und Kantenlänge (m)
+TARGET = {'Bark': 1300, 'Pot': 500, 'Soil': 160}
 COLOR = {'Bark': (0.16, 0.085, 0.045), 'Pot': (0.20, 0.075, 0.04), 'Soil': (0.055, 0.075, 0.025)}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
