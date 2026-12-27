@@ -38,3 +38,39 @@
   outline-offset: 2px;
 }
 .hope-keys button:not(:focus-visible) { opacity: 0; pointer-events: none; }
+
+/* Zwischenszenen (src/cutscene.js): schmale Kinobalken, Untertitel, Überspringen */
+.film { position: fixed; inset: 0; z-index: 60; touch-action: none; cursor: default; pointer-events: none; }
+.film.on { pointer-events: auto; }
+.film-bar { position: absolute; left: 0; right: 0; height: clamp(44px, 8.5vh, 84px); background: #0b0908; transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.film-bar.top { top: 0; transform: translateY(-101%); }
+.film-bar.bottom {
+  bottom: 0;
+  height: calc(clamp(44px, 8.5vh, 84px) + env(safe-area-inset-bottom, 0px));
+  padding: 0 max(1.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom, 0px) max(1.25rem, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  transform: translateY(101%);
+}
+.film.on .film-bar { transform: none; }
+.film-text { margin: 0; color: #f4efe6; font: 500 0.95rem/1.3 system-ui, sans-serif; }
+.film-skip {
+  flex: none;
+  min-height: 34px;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid rgb(244 239 230 / 0.35);
+  border-radius: 999px;
+  background: none;
+  color: #f4efe6;
+  font: 500 0.85rem/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.film-skip:hover { background: rgb(244 239 230 / 0.12); }
+.film-skip:focus-visible { outline: 2px solid var(--accent, #ffb866); outline-offset: 2px; }
+/* Bedienung blendet weg, solange die Szene läuft */
+body.in-film :is(header, #objnav, #hint, #label, #toast, #focusbar, #look-toggle, #light-btn, #weather-btn, .ghint) { opacity: 0 !important; pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .film-bar { transition: none; }
+}

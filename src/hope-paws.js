@@ -79,6 +79,7 @@ export function createPaws({ scene, camera, reduced }) {
   let trail = 0;
   let walkT = 0;
   let gold = 0;
+  let led = false; // die Zwischenszene bestimmt, welcher Abdruck angeht
   const gaze = new THREE.Vector2(9, 9);
   /** Schaut man mit der Maus (NDC) auf einen Abdruck? ohne Maus zählt die Bildmitte */
   function tick(dt, { pointer, aspect }) {
@@ -87,14 +88,14 @@ export function createPaws({ scene, camera, reduced }) {
     if (!mesh.visible) return;
     if (pointer) gaze.copy(pointer); else gaze.set(0, -0.3);
     const R = pointer ? 0.2 : 0.42; // Blickradius in halben Bildhöhen
-    if (want) {
+    if (want && !led) {
       // Schrittmacher: ohne Zutun geht alle 0.7 s der nächste Abdruck an, die ersten drei sofort
       walkT += dt;
       const next = prints.find((x) => x.trail === trail && !x.lit);
       if (next && (reduced() || walkT > (next.i < 4 ? 0.22 : 0.7))) { step(next); walkT = 0; }
     }
     prints.forEach((x, k) => {
-      if (want && !x.lit && x.trail === trail) {
+      if (want && !led && !x.lit && x.trail === trail) {
         v.copy(x.p).project(camera);
         if (v.z < 1 && Math.hypot((v.x - gaze.x) * aspect, v.y - gaze.y) < R) step(x);
       }
@@ -121,12 +122,17 @@ export function createPaws({ scene, camera, reduced }) {
     build,
     tick,
     show(on) { want = on ? 1 : 0; if (on) walkT = 0; },
+    /** Szene «Die Spur»: 0 = alles dunkel, dazwischen leuchtet der Anfang der Spur, 1 = ganz (danach gilt wieder die Automatik) */
+    lightTo(k) {
+      led = k < 1;
+      for (const x of prints) if (x.trail === 0) { if (k <= 0) { x.lit = false; x.glow = 0; } else if (!x.lit && x.i / x.n <= k) step(x); }
+    },
     /** 0 = zu den Skizzenbüchern, 1 = weiter zum Regal */
     setTrail(n) {
       trail = n;
       for (const x of prints) if (x.trail < n) x.lit = true;
     },
-    clear() { for (const x of prints) { x.lit = false; x.glow = 0; } gold = 0; },
+    clear() { for (const x of prints) { x.lit = false; x.glow = 0; } gold = 0; led = false; },
     /** stiller Hinweis: die letzten Abdrücke vor dem Ziel leuchten nacheinander auf */
     beckon() {
       const own = prints.filter((x) => x.trail === trail);
