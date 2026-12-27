@@ -14,16 +14,17 @@ export function compileScene({ renderer, scene, camera, target = null, max = 25 
 }
 
 /** Das erste Zeichnen kostet die Grafikkarte noch einmal Zeit je Material: hinter dem Ladebildschirm portionsweise erledigen */
-export async function drawInSteps({ scene, draw, size = 4 }) {
+export async function drawInSteps({ scene, draw, size = 6 }) {
   const groups = new Map(); // Material → Objekte
   scene.traverse((o) => { if (o.material) { const m = [o.material].flat()[0]; groups.set(m, [...(groups.get(m) ?? []), o]); } });
   const all = [...groups.values()];
   const masks = new Map(all.flat().map((o) => [o, o.layers.mask]));
+  let t = performance.now();
   for (let i = 0; i < all.length; i += size) {
     const now = new Set(all.slice(i, i + size).flat());
     for (const o of masks.keys()) if (!now.has(o)) o.layers.mask = 0;
     try { draw(); } finally { masks.forEach((mask, o) => { o.layers.mask = mask; }); }
-    await frame();
+    if (performance.now() - t > 40) { await frame(); t = performance.now(); } // schon Bekanntes geht in einem Zug
   }
 }
 
