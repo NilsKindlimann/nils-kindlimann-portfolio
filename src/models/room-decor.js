@@ -1,7 +1,7 @@
-// Deko aus Blender (public/models/room-decor.glb, erzeugt mit blender/decor-prep.py).
-// Sehr leicht: pro Gegenstand ein Gitter und eine kleine Farbtextur, zusammen ≈ 20 000 Dreiecke.
-// Möbel im Raum stehen fest in Weltkoordinaten (für Desktop und Handy gleich). Kleinteile auf dem Tisch
-// hängen an einem Objekt, das mit dem Layout wandert, oder sind nur im Desktop-Layout zu sehen.
+// Einrichtung und Kleinteile (public/models/room-decor.glb).
+// Der Raum selbst kommt aus blender/room/ (gebaut, in Cycles gebacken, ein Gitter pro Oberfläche) und steht fest in
+// Weltkoordinaten, für Desktop und Handy gleich. Kleinteile auf dem Tisch (blender/decor-prep.py) hängen an einem
+// Objekt, das mit dem Layout wandert, oder sind nur im Desktop-Layout zu sehen.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DETAIL } from './surfaces.js';
@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const base = import.meta.env.BASE_URL;
 
-const ROOM = ['decor-door', 'decor-sofa', 'decor-cabinet', 'decor-flower', 'decor-lamptable', 'decor-drafting', 'decor-carpet'];
+const ROOM_PARTS = ['room-static', 'room-door', 'room-bonsai', 'room-cattree', 'room-record'];
 const FOLLOW = { 'decor-books': 'shelf', 'decor-mat': 'cat' }; // wandert mit diesem Objekt
 // am Handy ist der Tisch schmaler. Den Stiftehalter bringt jetzt das Gästebuch mit (models/notes.js), auch am Handy.
 const DESKTOP_ONLY = ['decor-binder'];
@@ -45,9 +45,7 @@ export async function loadRoomDecor({ lite = false, onStatus = () => {}, onProgr
   };
   const room = new THREE.Group();
   room.name = 'room-decor';
-  for (const n of ROOM) { const o = take(n); if (o) room.add(o); }
-  const carpet = room.getObjectByName('decor-carpet');
-  carpet?.traverse((x) => { if (x.isMesh) x.receiveShadow = true; });
+  for (const n of ROOM_PARTS) { const o = take(n); if (o) room.add(o); }
   const desktopOnly = new THREE.Group();
   desktopOnly.name = 'desk-decor';
   for (const n of DESKTOP_ONLY) { const o = take(n); if (o) { desktopOnly.add(o); o.traverse((x) => { if (x.isMesh) x.receiveShadow = true; }); } }

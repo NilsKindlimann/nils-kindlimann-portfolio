@@ -55,6 +55,10 @@ In Coolify beim Service **portfolio** unter *Environment Variables* setzen, dana
 
 Test: im Kontakt-Chat eine Nachricht mit eigener Adresse schicken. Es kommen zwei Mails (Benachrichtigung und Bestätigung). Ohne SMTP landet die Nachricht trotzdem in der Datenbank.
 
+## Add Captcha im Kontakt-Chat
+
+`CAP_ENDPOINT` (Adresse des Site Keys auf captcha.add-use.ch) und `CAP_SECRET` (sein Geheimnis, nur in Coolify). Fehlt eins davon, gilt die Rechenaufgabe. Kontrolle: `https://nkstudios.ch/api/captcha` zeigt `"type":"cap"`. Beim Site Key muss `nkstudios.ch` als Herkunft erlaubt sein.
+
 ## Nachrichten lesen
 
 ```bash

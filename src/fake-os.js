@@ -1192,7 +1192,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   findInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findForm.requestSubmit(); } });
   function ping() {
     onPing?.();
-    findStatus.textContent = hopeHome() ? 'Hope miaut auf ihrer Matte … 🐾' : 'Hope miaut im Regal …';
+    findStatus.textContent = hopeHome() ? 'Hope miaut auf ihrer Matte … 🐾' : 'Hope miaut beim Regal …';
   }
 
   // Quest: Pfote in der Menüleiste zeigt den Stand (Punkt, solange Hope verschwunden ist)
@@ -1201,7 +1201,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     'Hope ist verschwunden! Mira hat dir geschrieben.',
     'Leuchtende Pfoten … wohin führen sie?',
     'Ein Anhänger mit Tracker-Nummer.',
-    'Hope sitzt im Regal. Beweisfoto an Mira?',
+    'Hope sitzt beim Regal. Beweisfoto an Mira?',
     'Hope ist gefunden 🧡',
   ];
   const paw = $('.fos-paw');
@@ -1278,5 +1278,20 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     H = homography(W, SH, screenCorners(screen, rect, camera, v));
     root.style.transform = cssMatrix(H);
   }
-  return { update, open };
+  // Für den Einstieg (src/intro.js): Schreibtisch ohne bestimmte Teile auf ein Canvas zeichnen, Plätze der Teile
+  // lesen (Anteile der Arbeitsfläche), und der normale Stand auf den Bildschirm
+  const forIntro = {
+    screen, rect, pad: { x: INSET_X, y: INSET_Y }, paint,
+    draw: (canvas, without) => paintMac(root, canvas, W, SH, forIntro.pad, () => {}, without),
+    places(sel) {
+      const keep = root.style.transform;
+      root.style.transform = 'none';
+      const list = [...root.querySelectorAll(sel)].map((el) => [el.getBoundingClientRect(), parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0])
+        .filter(([r]) => r.width).map(([r, rad]) => ({ x: r.left / W, y: r.top / SH, w: r.width / W, h: r.height / SH, r: rad / W }));
+      root.style.transform = keep;
+      return list;
+    },
+    get radius() { return (parseFloat(getComputedStyle(root).borderTopLeftRadius) || 0) / W; },
+  };
+  return { update, open, forIntro };
 }

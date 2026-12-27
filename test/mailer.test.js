@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMailer } from '../server/mailer.js';
 
-test('ohne SMTP-Variablen kein Mailer', () => {
+test('ohne SMTP-Variablen oder ohne Passwort kein Mailer', () => {
   assert.equal(createMailer({}), null);
+  assert.equal(createMailer({ SMTP_HOST: 'h', SMTP_USER: 'u', CONTACT_TO: 't' }), null);
 });
 
 test('Benachrichtigung an CONTACT_TO, Bestätigung an die Person', async () => {

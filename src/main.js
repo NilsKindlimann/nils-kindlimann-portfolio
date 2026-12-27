@@ -3,11 +3,12 @@ import { createLiveSite } from './live-site.js';
 import { createFakeOs } from './fake-os.js';
 import { createFakeIos } from './fake-ios.js';
 import { createQuest, QUEST_TEXT, DONE, STAGES } from './quest.js';
+import { STORY, tempoOf } from './story-clock.js';
 import { createHopeTrail } from './hope-trail.js';
+import { createHopeScenes } from './hope-scenes.js';
 import { createCables } from './models/cables.js';
 import { loadVideos, petCat, hopeFound } from './api.js';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
@@ -20,16 +21,18 @@ import { installCursors } from './cursor-art.js';
 import { loadModels } from './models/gltf.js';
 import { loadBlenderScene } from './models/blender-scene.js';
 import { loadRoomDecor } from './models/room-decor.js';
-import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
+import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
+import { createChair, findSeat } from './chair.js';
 import { createCardMotion } from './card-motion.js';
 import { createLamp } from './lamp.js';
 import { createDeskLife } from './desk-life.js';
 import { createGestureHint } from './gesture-hint.js';
 import { createChat } from './chat.js';
-import { track, settle, loaderDone, loaderOff } from './loader.js';
+import { track, settle, loaderOff } from './loader.js';
+import { createIntro } from './intro.js';
 import { createLookMode } from './look-mode.js';
-import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER } from './layout.js';
+import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER, DESKTOP_TWEAKS } from './layout.js';
 import { createPageDrag } from './page-drag.js';
 import { SECTIONS, SKETCH_BOOKS, CV, LINKS } from './content.js';
 import { createGuestbook } from './models/notes.js';
@@ -37,6 +40,15 @@ import './notes.css';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 import { createRoomDetail } from './models/room-detail.js';
 import { gradeOutput } from './grade.js';
+import { createPop } from './fx-pop.js';
+import { applyFinish, useDetail } from './models/finish.js';
+import { addDetail, bakeDetail } from './models/surface-detail.js';
+import { createQuality } from './quality.js';
+import { createEnvironment } from './environment.js';
+import { softenShadows } from './shadow-care.js';
+import { createLook } from './look.js';
+import { compileScene, drawInSteps, warmUp } from './warm-up.js';
+import { DepthFx } from './post-fx.js';
 
 const $ = (s) => document.querySelector(s);
 installCursors(); // eigener Mauszeiger über der ganzen Seite (nur mit Maus), schon während des Ladens
@@ -101,9 +113,6 @@ renderer.toneMappingExposure = 1.0; // eher dunkel: Stimmung kommt von Fenster u
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#c9a98a');
 scene.fog = new THREE.FogExp2('#c9a98a', 0.08); // Luft im Raum: hinten wird es diesig
-// Umgebung nur für Spiegelungen (Metall, Glas der Geräte), nicht als Grundlicht
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.2;
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
 const rig = createRig(camera);
@@ -136,16 +145,26 @@ const lite = query.has('lite') || (!query.has('full') && (matchMedia('(pointer: 
 debug(`Gerät: ${lite ? 'leicht (Touch)' : 'voll'} · max. Textur ${renderer.capabilities.maxTextureSize}px · DPR ${devicePixelRatio}`);
 const [blender, decorFile] = query.has('alt') ? [null, null]
   : await Promise.all([
-    loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 6.8e6 : 11.1e6) }).finally(() => settle('scene')),
-    loadRoomDecor({ lite, onStatus: debug, onProgress: track('decor', 0.8e6) }).finally(() => settle('decor')),
+    loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 5.6e6 : 6.4e6) }).finally(() => settle('scene')),
+    loadRoomDecor({ lite, onStatus: debug, onProgress: track('decor', 0.95e6) }).finally(() => settle('decor')),
   ]);
 const decor = blender ? decorFile : null; // Deko gehört zur Blender-Szene
 if (lite) sun.shadow.mapSize.set(1024, 1024);
+// Bildqualität: Stufen und einzelne Effekte (src/quality.js)
+const quality = createQuality({ lite });
+if (quality.on('soft')) softenShadows(); // vor dem ersten Kompilieren
+// Umgebung nur für Spiegelungen (Metall, Leder, Glas der Geräte), nicht als Grundlicht: das eigene Zimmer
+const env = createEnvironment({ renderer, lite });
+env.start();
+scene.environment = env.texture;
+scene.environmentIntensity = 0.2;
+bakeDetail(renderer, { lite });
+useDetail(addDetail);
 const models = blender ? blender.models : await loadModels(['lamp']);
 if (blender) {
   // Desktop: alles steht dort, wo es in Blender steht
   const L = LAYOUTS.desktop;
-  for (const [id, l] of Object.entries(blender.layout)) if (id !== 'desk') L.items[id] = { ...l, s: 1 };
+  for (const [id, l] of Object.entries(blender.layout)) if (id !== 'desk') L.items[id] = { ...l, s: 1, ...DESKTOP_TWEAKS[id] };
   L.desk = { w: blender.deskSize.x, d: blender.deskSize.z };
   Object.assign(LAYOUTS.mobile.items, MOBILE_BLENDER);
   // Fenster am Handy: gleiche Höhe und Wand wie in Blender, nur weiter zur Mitte
@@ -161,6 +180,7 @@ if (decor) {
   decor.attach(objects, blender.layout);
 }
 const roomDetail = createRoomDetail({ scene, objects, desk, lampLight, decor, shelfHome: blender?.layout.shelf, lite });
+if (!query.has('nofinish')) applyFinish(scene, { env: env.texture, lite }); // ein Materialstil für Blender-Modelle und Gecodetes
 
 // ---------- Hover-Umriss (nur Geräte mit Maus; Touch rendert direkt und spart Leistung) ----------
 const canHover = matchMedia('(hover: hover)').matches;
@@ -169,10 +189,15 @@ if (!canHover) createTilt((x, y) => rig.setParallax(x, y));
 let composer = null;
 let outline = null;
 let grade = null;
+let depthFx = null;
 if (canHover) {
   const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
+  rt.depthTexture = new THREE.DepthTexture(1, 1);
   composer = new EffectComposer(renderer, rt);
+  composer.renderTarget2.depthTexture = new THREE.DepthTexture(1, 1); // geklont teilten sich beide dasselbe Bild und eines behielt nach Resize die alte Grösse
   composer.addPass(new RenderPass(scene, camera));
+  const win = objects.window.userData.opening;
+  if (win && !query.has('nopost')) composer.addPass(depthFx = new DepthFx(camera, { opening: new THREE.Vector4() }));
   outline = new OutlinePass(new THREE.Vector2(1, 1), scene, camera);
   outline.edgeStrength = 2.2;
   outline.edgeThickness = 1;
@@ -181,8 +206,14 @@ if (canHover) {
   outline.hiddenEdgeColor.set('#5a4630');
   composer.addPass(outline);
   const output = new OutputPass();
-  grade = gradeOutput(output);
+  grade = gradeOutput(output, { camera, fx: depthFx });
   composer.addPass(output);
+}
+// Nicht in die Spiegelungen: Hope (sie bewegt sich) und Effekte wie Staub, Dampf, Lichtschächte
+function sceneFx() {
+  const list = [objects.cat];
+  scene.traverse((o) => { if (o.userData.fx && (o.isMesh || o.isPoints) && o.material?.transparent) list.push(o); });
+  return list;
 }
 // Umriss nur um sichtbare Meshes (ohne die unsichtbare Trefferbox)
 function outlineMeshes(obj) {
@@ -199,7 +230,7 @@ for (const obj of interactive) {
   b.type = 'button';
   b.textContent = SECTIONS[id].label;
   b.dataset.id = id;
-  b.addEventListener('click', () => activate(obj));
+  b.addEventListener('click', () => { chair.home(); activate(obj); }); // auch Lampe, Fenster und Hope: man soll sehen, was passiert
   // in der Nahansicht nicht hervorheben (sonst leuchtet z. B. der MacBook-Bildschirm unter dem HTML wieder auf)
   b.addEventListener('mouseenter', () => { if (!focused) { setHover(obj); label.classList.remove('show'); } }); // der Name steht schon auf dem Knopf
   b.addEventListener('mouseleave', () => { if (!focused) setHover(null); });
@@ -359,7 +390,11 @@ function monitorCursor(e, clickable) {
   return null;
 }
 
-canvas.addEventListener('pointermove', (e) => {
+let lastMove = null; // letzte Mausposition: steht der Drehstuhl wieder, liegt dort vielleicht etwas anderes
+canvas.addEventListener('pointermove', onMove);
+function onMove(e) {
+  lastMove = e;
+  if (chair.dragging) return; // die Hand dreht den Stuhl
   if (pageDrag.busy && ghint.key) ghint.hide(); // kein Hinweis über der gehaltenen Seite
   if (guestbook.drawing || pageDrag.busy) return; // beim Zeichnen und Blättern bleibt die Kamera ruhig
   // Touch im Skizzenbuch: der Finger blättert, das Buch bleibt in der Bildmitte
@@ -369,6 +404,7 @@ canvas.addEventListener('pointermove', (e) => {
     monitorCursor(e, (uv) => objects.monitor.userData.hover(uv.x, uv.y));
     return;
   }
+  if (!focused && !isMobileLayout() && chair.moving) return; // unter der Maus zieht der Raum vorbei
   if (e.pointerType !== 'mouse' || focused || drag) { monitorCursor(e); return; }
   const clue = hope.hover(e.clientX, e.clientY); // Spuren der Quest (Stift, Dose, Anhänger …)
   const over = deskLife.over(e.clientX, e.clientY); // Tasse, Maus, Tastatur, Pflanze liegen davor
@@ -382,12 +418,13 @@ canvas.addEventListener('pointermove', (e) => {
   if (!hit && (lookAway += Math.hypot(e.movementX, e.movementY)) > 140) rig.setLook(null);
   label.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
   monitorCursor(e);
-});
+}
 // Finger weg: Blick wieder gerade, sonst bliebe das Objekt in der Nahansicht neben der Mitte (Neigen übernimmt weiter)
 for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => {
   if (e.pointerType !== 'mouse' && isMobileLayout()) rig.setParallax(0, 0);
 });
 canvas.addEventListener('pointerleave', () => {
+  lastMove = null;
   setHover(null);
   label.classList.remove('show'); // Name einer Quest-Spur
   screenCursor.hide();
@@ -442,6 +479,7 @@ function turnPage(turn) {
   const now = sb.userData.pageInfo();
   updateSub();
   if (now.key === before.key) return;
+  pop('flip', { at: new THREE.Vector3(now.book === before.book && now.step < before.step ? -0.55 : 0.55, isMobileLayout() ? -0.36 : -0.6, 0.9).unproject(camera), near: true }); // an der Ecke, die umgeblättert wird
   checkClue(now);
   if (ghint.key === 'sketch-next') ghint.hide();
   // Die Kamera bleibt auf der Doppelseite stehen; nur das Buch blättert (oder wechselt)
@@ -507,6 +545,8 @@ const fakeOs = createFakeOs(camera, objects.macbook, {
   onPing: () => hope.ping(), // «Ton abspielen» in «Wo ist?»
   onBack: () => back(),
 });
+// Einstieg: das Ladebild wird zum Bildschirmschoner des MacBooks, die Kamera fliegt hinaus (src/intro.js)
+const opening = createIntro({ camera, rig, macbook: objects.macbook, os: fakeOs.forIntro, overview });
 // iOS auf dem iPhone (echtes HTML in der Nahansicht): Apps bleiben im Handy, Kontakt = Nachrichten-App
 const fakeIos = createFakeIos(camera, objects.phone, {
   onPet: async () => {
@@ -523,7 +563,7 @@ const fakeIos = createFakeIos(camera, objects.phone, {
 });
 // Bild der Szene aus der Übersicht (Sucher und Foto der Kamera-App): kleines eigenes Renderziel,
 // damit es nur einen Bruchteil eines normalen Bildes kostet
-const snapRT = new THREE.WebGLRenderTarget(390, 520, { samples: 2 });
+const snapRT = new THREE.WebGLRenderTarget(390, 520, { samples: 4 });
 const snapPx = new Uint8Array(390 * 520 * 4);
 const snapCanvas = document.createElement('canvas');
 snapCanvas.width = 390;
@@ -613,7 +653,16 @@ function toast(text) {
   toastEl.textContent = text;
   toastEl.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toastEl.hidden = true), 2600);
+  toastTimer = setTimeout(() => (toastEl.hidden = true), Math.max(2600, text.length * 65)); // längere Texte bleiben länger
+}
+// Comic-Effekte in 2D über der Szene (src/fx-pop.js)
+const pop = createPop({ camera, quiet: () => !!focused || opening.active });
+const catHead = objects.cat.getObjectByName('ORG-spine006') ?? objects.cat;
+const PHONE_CORNER = new THREE.Vector3(0.036, 0.012, -0.078);
+function popPurr() {
+  const p = catHead.getWorldPosition(new THREE.Vector3()); // fest an diesem Ort: springt Hope weg, wandert das Herz nicht mit
+  pop('purr', { at: p, up: 0.1 });
+  setTimeout(() => pop('heart', { at: p, up: 0.15 }), 450);
 }
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.showOff = petLocal; // putzt sich oder gähnt, ohne Zähler (hope-trail.js)
@@ -634,6 +683,7 @@ objects.cat.userData.pet = () => {
     return true;
   }
   if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
+  popPurr();
   quest.emit('pet');
   const { name, breed } = SECTIONS.cat;
   petCat().then((n) => toast(n ? `🐾 ${name} (${breed}) · schon ${n.toLocaleString('de-CH')}× gestreichelt` : `🐾 ${name} · ${breed}`));
@@ -651,6 +701,7 @@ const guestbook = createGuestbook({
   onBack: () => back(),
   onWall: () => activate(objects.notewall),
   onWrite: () => activate(objects.notes),
+  onStuck: (p) => pop('puff', { at: p, text: 'PAPP!', near: true }),
 });
 canvas.addEventListener('pointerdown', (e) => {
   if (!focused || rig.busy || !guestbook.down(e)) return;
@@ -718,48 +769,93 @@ let lastInput = -Infinity;
 for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
   addEventListener(t, () => { lastInput = performance.now(); }, { capture: true, passive: true });
 }
-const visitorActive = () => document.visibilityState === 'visible' && performance.now() - lastInput < 20000;
+// Auch wer nur zuschaut, erlebt die Geschichte zu Ende (STORY.away); im verborgenen Tab steht die Uhr
+const visitorActive = () => document.visibilityState === 'visible' && performance.now() - lastInput < STORY.away * 1000;
+lastInput = performance.now();
+const tempo = tempoOf(query);
+// Wann hat der Besucher zuletzt etwas angefasst? Solange er dran ist, nimmt ihm die Geschichte nichts ab
+const touch = { down: false, at: -Infinity };
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touch.down = t === 'pointerdown'; touch.at = performance.now(); }, { capture: true, passive: true });
+for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => { touch.down = false; }, { capture: true, passive: true });
 const QUEST_NOTICE = { title: QUEST_TEXT.sender, text: QUEST_TEXT.notice };
-// Erinnerung: solange Miras Nachricht ungelesen ist, alle 45 s aktive Zeit ein leises Brummen, höchstens 3×
-const questNag = { t: 0, n: 0 };
 // Hope verschwindet, die Nachricht kommt erst kurz nach der Rückkehr zur Übersicht (erst die leere Matte sehen)
 const vanish = { pending: false, t: 0 };
 function buzzPhone() {
   objects.phone.userData.buzz?.();
+  pop('buzz', { at: objects.phone, offset: new THREE.Vector3(-0.1, 0, 0.05) });
   if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([70, 60, 70]); // vor der ersten Eingabe verboten
 }
 function questNotice() {
   vanish.pending = false;
-  // schon dunkel (tagsüber ist die Lampe aus): die Pfoten leuchten bereits, nach Miras Nachricht weiter
-  if (!lampOn) setTimeout(() => { if (!lampOn) quest.emit('lamp', { on: false }); }, 6000);
   objects.phone.userData.setNotice?.(QUEST_NOTICE);
   buzzPhone();
   if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${QUEST_TEXT.notice}`);
 }
 const running = (st) => st >= 1 && st < DONE;
+// «Bewegung reduzieren»: das jetzige Bild bleibt als Foto stehen und blendet aus, darunter steht schon die neue Ansicht
+let still = null;
+function holdStill() {
+  still ??= document.body.appendChild(Object.assign(document.createElement('canvas'), { className: 'film-still' }));
+  if (composer) composer.render(0); else renderer.render(scene, camera);
+  still.width = canvas.width;
+  still.height = canvas.height;
+  still.getContext('2d').drawImage(canvas, 0, 0);
+  still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-in-out' });
+}
+// Zwischenszenen (src/hope-scenes.js): solange eine läuft, gehört ihr die Kamera
+const films = createHopeScenes({
+  hope, quest, objects,
+  portrait: () => isMobileLayout(),
+  reduced: () => calmMotion.matches,
+  live: rig.view,
+  camera(v) {
+    camera.position.fromArray(v.pos);
+    camera.fov = v.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(...v.target);
+  },
+  begin() { rig.lend(true); setHover(null); lookAt(null); label.classList.remove('show'); toggleWeatherCard(false); toggleInfo(false); if (ghint.key) ghint.hide(); hope.putBack(); lookMode.glideTo(null); },
+  end: () => rig.lend(false),
+  fade: holdStill,
+  state: () => ({
+    focus: focused?.userData.id ?? '',
+    dialog: $('#contact').open,
+    flight: rig.busy,
+    held: hope.holding,
+    drag: !!drag || lookMode.dragging,
+    turn: !isMobileLayout() && chair.moving,
+    finger: touch.down,
+    ask: motionPending,
+    intro: opening.active || (!$('#loader')?.hidden && getComputedStyle($('#loader')).opacity > 0.01),
+    hidden: document.visibilityState !== 'visible',
+  }),
+  notice: () => (vanish.pending ? questNotice() : buzzPhone()),
+  light: (on) => setLamp(on),
+  tell: (t) => toast(t),
+  pop,
+});
 quest.on((m) => {
   if (m.type === 'lured') {
-    questNag.t = 0;
-    if (m.reason === 'treat') setTimeout(() => { if (quest.lured && !focused) toast('📸 Da ist sie! Jetzt ein Foto für Mira.'); }, 3600);
+    if (m.reason === 'treat') objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.react.lured });
     return;
   }
+  if (m.type === 'find') return objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.react[m.id] });
   if (m.type === 'hint') {
-    questNag.t = 0;
     buzzPhone();
     if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${quest.hintText(m.stage, m.n)}`);
     return;
   }
   const { stage, prev, reason } = m;
   if (!(stage === 1 && prev === 0)) vanish.pending = false;
-  if (stage !== DONE) finale.pending = false;
-  questNag.t = 0;
-  questNag.n = 0;
   // Zustand: gilt immer, auch beim Laden ('restore') und Zurücksetzen
-  if (running(stage) && hope.state === 'home') hope.hide();
+  if (stage === 1 && reason === 'vanish' && !focused && !calmMotion.matches) hope.slipAway(); // vor den Augen des Besuchers (Szene 1)
+  else if (running(stage) && (hope.state === 'home' || reason === 'debug')) hope.hide(); // Testsprung zurück: wieder scheu
+  if (reason === 'help' && stage === 2) { lamp.press(); setLamp(false); pop('click', { at: objects.lamp, up: 0.24, text: 'KLACK' }); } // Mira schaltet die Lampe über die App aus
+  if (reason === 'help' && stage === DONE) pop('click', { at: objects.phone, up: 0.1 }); // Selbstauslöser
+  solved = reason === 'photo';
   const live = reason !== 'restore' && reason !== 'debug' && reason !== 'reset';
-  // Schluss: erst zurück am Tisch springt Hope heim (sonst passiert alles hinter dem iPhone)
-  if (stage === DONE && live && focused) finale.pending = true;
-  else if (!running(stage) && hope.state !== 'home') hope.goHome(stage === DONE && live);
+  // Schluss: Hope springt in der Szene «Heimkehr» zurück, sobald der Besucher wieder am Tisch ist
+  if (!running(stage) && hope.state !== 'home' && !(stage === DONE && live)) hope.goHome();
   hope.showPaws(running(stage) && !lampOn);
   if (!running(stage)) objects.phone.userData.setNotice?.(null);
   if (reason === 'restore' || reason === 'reset') {
@@ -773,19 +869,17 @@ quest.on((m) => {
     return;
   }
   if (focused !== objects.phone) { // im Handy zeigt iOS selbst ein Banner
-    if (stage === 2) toast('🐾 Leuchtende Pfotenabdrücke! Wohin führen sie?');
-    if (stage === 3) toast('🏷️ Hopes Anhänger! Mit Tracker-Nummer …');
-    if (stage === 4 && reason === 'locate') toast('📍 «Wo ist?» hat Hope geortet: beim Bücherregal');
+    if (stage === 3) toast(reason === 'help' ? '🏷️ Aus dem Buch rutscht Hopes Anhänger! Mit Tracker-Nummer …' : '🏷️ Hopes Anhänger! Mit Tracker-Nummer …');
+    if (stage === 4 && (reason === 'locate' || reason === 'help')) toast('📍 «Wo ist?» hat Hope geortet: beim Bücherregal');
   }
   if (running(stage) && stage > 1) { objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.lines[stage][0] }); buzzPhone(); }
-  if (stage === DONE && !finale.pending) runFinale(false);
 });
 // Handy: der Blick gleitet mit dem Geschehen mit und danach zurück (null). Wischen beendet das sofort.
 // Bei «Bewegung reduzieren» steht die Kamera in der Übersicht fest: dann ein Schnitt statt der Fahrt.
 let gazeCut = false;
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function questGaze(p, begin) {
-  if (!isMobileLayout()) return;
+  if (!isMobileLayout() || films.active) return;
   if (calmMotion.matches) {
     if (focused || (p && !begin && !gazeCut)) { gazeCut = false; return; }
     const view = overview();
@@ -804,41 +898,41 @@ function questGaze(p, begin) {
   const b = new THREE.Spherical().setFromVector3(o.target.clone().sub(o.pos));
   lookMode.glideTo({ yaw: a.theta - b.theta, pitch: (a.phi - b.phi) * 0.5 }, begin); // Höhe nur halb: der Tisch bleibt im Bild
 }
-// Schluss der Quest: Hope springt zurück, das Licht wird warm, sie schnurrt; danach der Zähler «die wievielte Person»
-const finale = { pending: false };
-function runFinale(jump = true) {
-  finale.pending = false;
-  setLamp(true);
-  if (!isMobileLayout()) rig.setLook(objects.cat.position); // Blick gleitet zur Matte
-  if (jump && hope.state === 'hidden') hope.goHome(true);
-}
+// Hope ist wieder auf ihrer Matte: der Zähler «die wievielte Person», aber nur, wenn der Besucher sie gefunden hat
+let solved = false;
 function hopeIsHome() {
-  petLocal(); // zählt nicht als Streicheln
+  popPurr();
+  if (!solved) { setTimeout(() => toast('🧡 Hope ist wieder da.'), 900); return; }
   hopeFound().then((n) => setTimeout(() => toast(n ? `🧡 Hope ist gefunden! Du bist die ${n.toLocaleString('de-CH')}. Person, die sie gefunden hat.` : '🧡 Hope ist gefunden. Danke!'), 900));
-  setTimeout(() => { if (!hovered) lookAt(null); }, 5000);
 }
 function updateQuest(dt) {
+  if (films.active || opening.active) return;
   // Hope verschwindet, sobald die Quest bereit ist und weder ihre Matte noch das Versteck im Bild ist
   // (also während man etwas anderes anschaut). Nicht in der Handy-Nahansicht: dort käme die Nachricht ohne Grund.
-  if (quest.ready && focused && focused !== objects.phone && !rig.busy && hope.state === 'home' && hope.canVanish()) {
+  // Ist ihre Zeit um und der Besucher sitzt am Tisch, springt sie vor seinen Augen davon.
+  const calm = films.calm && !films.pending;
+  if (quest.ready && hope.state === 'home' && (focused ? focused !== objects.phone && !rig.busy && hope.canVanish() : quest.due && calm && hope.places().den)) {
     quest.emit('vanish');
   }
-  if (vanish.pending) {
+  if (vanish.pending) { // die Uhr läuft erst, wenn Mira geschrieben hat
     vanish.t += dt;
     if (vanish.t > 25 && !rig.busy) questNotice(); // Besucher kehrt nicht zur Übersicht zurück
+    return;
   }
+  if (films.pending) return; // eine fällige Szene hält die Uhr an
+  // schon dunkel (tagsüber ist die Lampe aus): kurz nach Miras Nachricht geht es am Tisch von selbst weiter
+  if (quest.stage === 1 && !lampOn && calm && quest.inStage > STORY.dark) quest.emit('lamp', { on: false });
   if (!visitorActive()) return;
-  quest.emit('tick', { dt });
-  // erinnern nur, solange eine Nachricht ungelesen ist
-  if (!running(quest.stage) || vanish.pending || focused === objects.phone || !fakeIos.questUnread()) { questNag.t = 0; return; }
-  questNag.t += dt;
-  if (questNag.t >= 45 && questNag.n < 3) {
-    questNag.t = 0;
-    questNag.n++;
-    buzzPhone();
-    toast(`📱 ${QUEST_TEXT.sender}: Bist du noch da?`);
-  }
+  const doing = Math.max(touch.at, closed.id === TOOL[quest.stage] ? closed.at : -Infinity);
+  quest.emit('tick', { dt, tempo, free: calm && performance.now() - doing > STORY.busy * 1000 });
+  // Zeit um, aber der Besucher schaut etwas an: ein leiser Hinweis, sonst nichts
+  if (!focused || !quest.late) lateT = 0;
+  else if (lateT < 6 && (lateT += dt) >= 6) toast('🐾 Am Tisch geht die Geschichte weiter, wann du magst.');
 }
+// Womit der Besucher in einer Stufe beschäftigt ist: eben noch offen heisst, er ist gerade dabei
+const TOOL = { 1: 'phone', 2: 'sketchbook', 3: 'macbook', 4: 'phone' };
+const closed = { id: '', at: -Infinity };
+let lateT = 0;
 
 // ---------- Mobile: Wisch-Tour ----------
 // Reihenfolge der Tour. Die Lampe ist kein Inhalt, sie hat oben einen eigenen Button.
@@ -959,6 +1053,7 @@ function histLeave() {
   }, 600);
 }
 addEventListener('popstate', (e) => {
+  films.skip();
   if (skipPop) {
     skipPop--;
     clearTimeout(popGuard);
@@ -975,11 +1070,12 @@ addEventListener('popstate', (e) => {
 // ---------- Fokus / Panel ----------
 async function activate(obj) {
   const id = obj.userData.id;
+  opening.skip();
   if (id === 'lamp') return toggleLamp();
   // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
-  if (focused === obj) return id === 'card' ? spin.flip() : undefined; // Antippen oder Enter wendet die Karte
+  if (focused === obj) return id === 'card' ? spin.flip() && pop('flip', { at: obj, up: 0.1, text: 'WUSCH', near: true }) : undefined; // Antippen oder Enter wendet die Karte
   stopPulse();
   pageDrag.drop();
   focused = obj;
@@ -1003,7 +1099,9 @@ async function activate(obj) {
   bar.hidden = false;
   if (id === 'card') spin.open();
   if (ghint.key) ghint.hide();
-  await rig.fly(closeup(obj));
+  const flight = rig.fly(closeup(obj));
+  chair.reset(); // die Fahrt dreht vom jetzigen Blick auf dem kurzen Weg zurück, danach sitzt man wieder vor dem Tisch
+  await flight;
   showHint(obj);
   if (id === 'sketchbook' && focused === obj) checkClue();
 }
@@ -1011,6 +1109,7 @@ async function activate(obj) {
 async function back() {
   if (!focused) return;
   pageDrag.drop();
+  Object.assign(closed, { id: focused.userData.id, at: performance.now() });
   focused = null;
   histLeave();
   guestbook.setFocus(null);
@@ -1024,18 +1123,17 @@ async function back() {
   hint.textContent = 'Klick auf einen Gegenstand auf dem Tisch';
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
   await rig.fly(overview(), 0.9);
-  // Quest: zurück am Tisch, die Matte ist leer … kurz wirken lassen, dann schreibt Mira
-  if (vanish.pending && !focused) setTimeout(() => { if (vanish.pending) questNotice(); }, 1400);
-  if (finale.pending && !focused) setTimeout(() => { if (finale.pending && !focused) runFinale(); }, 500);
 }
 
 $('#panel-back').addEventListener('click', () => toggleInfo(false));
-$('#home-btn').addEventListener('click', back);
+$('#home-btn').addEventListener('click', () => (focused ? back() : chair.home()));
 addEventListener('keydown', (e) => {
   // Beim Tippen im Kontaktformular keine Tastenkürzel (Escape schliesst dort nur den Dialog)
   if ($('#contact').open || e.target.closest?.('input, textarea')) return;
   if (e.key === 'Escape' && hope.holding) return hope.putBack();
-  if (e.key === 'Escape') { toggleWeatherCard(false); back(); }
+  if (e.key === 'Escape' && !card.hidden) return toggleWeatherCard(false), back();
+  if (party < 12 && chair.key(e)) return; // party: das «a» am Ende des Konami-Codes dreht nicht
+  if (e.key === 'Escape') back();
   if (pageDrag.busy) { if (e.key.startsWith('Page')) e.preventDefault(); return; } // Seite ist gerade in der Hand
   if (focused === objects.sketchbook && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); flipPage(e.key === 'PageDown' ? 1 : -1); }
   if (e.key === 'ArrowRight') step(1);
@@ -1049,6 +1147,7 @@ const lamp = createLamp({ object: objects.lamp, light: lampLight, isOn: () => la
 function toggleLamp(press = true) {
   if (press) lamp.press();
   setLamp(!lampOn);
+  if (press) pop('click', { at: objects.lamp, up: 0.24, text: lampOn ? 'KLICK' : 'KLACK' });
   if (!vanish.pending) quest.emit('lamp', { on: lampOn }); // nur der Besucher zählt, nicht die Automatik bei Tag
 }
 function setLamp(on) {
@@ -1070,6 +1169,7 @@ function setLamp(on) {
 const windowLight = new THREE.DirectionalLight('#cfe3ff', 0);
 windowLight.position.set(-0.5, 1.2, -0.7);
 windowLight.target.position.set(0.1, 0, 0.3);
+windowLight.name = 'window-light'; // room-detail.js liest Farbe und Stärke für das gebackene Tageslicht
 scene.add(windowLight, windowLight.target);
 let weather = fallbackWeather();
 
@@ -1077,7 +1177,7 @@ let weather = fallbackWeather();
 const screenLights = [
   ['monitor', '#bfd0ff', 1.1, 2.6, [0, 0.5, 0.3]],
   ['macbook', '#9fd8ff', 0.35, 1.1, [0, 0.14, 0.04]],
-  ['phone', '#ff9ab8', 0.12, 0.6, [0, 0.06, 0]],
+  ['phone', '#ffb3a6', 0.07, 0.6, [0, 0.06, 0]],
 ].map(([id, color, power, dist, p]) => {
   const l = new THREE.PointLight(color, 0, dist, 1.6);
   l.position.set(...p);
@@ -1207,8 +1307,10 @@ const moonBeam = (() => {
     }
     dgeo.attributes.position.needsUpdate = true;
   };
-  return { grp, mat, dmat, tick };
+  return { grp, mat, dmat, tick, shaft };
 })();
+let warming = true;
+const look = createLook({ scene, renderer, quality, env, sun, lampLight, objects, beam: moonBeam, depthFx, grade, lite });
 
 const C = (h) => new THREE.Color(h);
 const PAL = {
@@ -1237,7 +1339,6 @@ function updateLighting() {
   hemi.intensity = 0.1 + d * 0.55 * (1 - grey * 0.25) * (0.6 + 0.4 * curtain) + 0.12 * lamp.k;
   sun.color.copy(tone(PAL.winNight, PAL.sunDusk, PAL.sunDay, d, k));
   sun.intensity = (d * 1.6 * (1 - grey * 0.7) + k * 1.4) * curtain;
-  scene.environmentIntensity = 0.08 + d * 0.25;
   windowLight.color.copy(d > 0.6 && grey > 0.5 ? PAL.winGrey : tone(PAL.winNight, PAL.winDusk, PAL.winDay, d, k));
   windowLight.intensity = (0.15 + d * 1.5 + k * 0.8) * (1 - grey * 0.45) * curtain;
   // Nachts ist die Lampe die Hauptlichtquelle
@@ -1271,6 +1372,7 @@ function updateLighting() {
   moonBeam.dmat.opacity = Math.min(0.8, (sunRay + moonRay) * 5);
   windowLight.intensity += dark * 0.55 * (0.15 + 0.85 * open) * (1 - grey * 0.4);
   scene.fog.color.copy(scene.background);
+  look.light({ day: d * (1 - grey * 0.4), dusk: k, lamp: lamp.k, curtain: open });
 }
 
 // ---------- Wetter-Karte (statt Panel; das Fenster ist kein Tour-Punkt) ----------
@@ -1356,6 +1458,11 @@ const deskLife = createDeskLife({
   canvas, camera, objects, interactive, desk, lite,
   isFree: () => !focused && !rig.busy && !drag && !hope.holding,
   catHome: () => hope.state === 'home',
+  onTap: (obj, p) => {
+    if (obj === objects.mug) pop('puff', { at: obj, up: 0.15, text: 'SCHLÜRF' });
+    else if (obj === objects.plant) pop('puff', { at: p, text: 'RASCHEL' });
+    else pop('click', { at: p, up: 0.03, text: obj === objects.keyboard ? 'TIPP' : 'KLICK' });
+  },
 });
 
 // ---------- Handy: ein Gegenstand leuchtet, damit klar ist, was man antippen kann ----------
@@ -1387,7 +1494,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  const show = !glowDone && !focused && !hope.holding && !lookMode.gliding && !gazeCut && isMobileLayout() && !rig.busy && !motionPending;
+  const show = !glowDone && !focused && !films.moving && !hope.holding && !lookMode.gliding && !gazeCut && !opening.active && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
   if (!lookHintDone) {
@@ -1476,7 +1583,7 @@ let lookHintT = 0;
 const lookToggle = $('#look-toggle');
 const lookMode = createLookMode({
   canvas,
-  active: () => isMobileLayout() && !focused && !rig.busy,
+  active: () => isMobileLayout() && !focused && !rig.busy, // auch während einer Szene: der Blick folgt dem Handy, zu sehen ist es danach
   onLook: (yaw, pitch) => rig.setFree(yaw, pitch),
   onMode: (m) => {
     lookToggle.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
@@ -1505,8 +1612,10 @@ if (!canHover && lookMode.needsPermission) {
   if (saved === 'drag') lookMode.setMode('drag');
   else {
     motionPending = true;
-    motionAsk.hidden = false;
-    motionAsk.querySelector('.motion-yes').focus({ preventScroll: true });
+    opening.done.then(() => { // erst nach dem Einstieg, nicht mitten im Kameraflug
+      motionAsk.hidden = false;
+      motionAsk.querySelector('.motion-yes').focus({ preventScroll: true });
+    });
   }
 }
 motionAsk.querySelector('.motion-yes').addEventListener('click', async () => {
@@ -1517,6 +1626,18 @@ motionAsk.querySelector('.motion-no').addEventListener('click', () => closeMotio
 lookToggle.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-mode]');
   if (b) lookMode.setMode(b.dataset.mode);
+});
+
+// ---------- Desktop: Drehstuhl (src/chair.js) ----------
+const chair = createChair({
+  canvas, rig,
+  calm: () => calmMotion.matches,
+  usable: () => !isMobileLayout() && !focused && !drag && !rig.busy && !films.active && !opening.active && !hope.holding && !motionPending && !$('#contact').open,
+  empty: (x, y) => hope.hover(x, y) === null && !deskLife.over(x, y) && !pickAt(x, y) && !curtainHit(x, y),
+  onTurn() { setHover(null); lookAt(null); label.classList.remove('show'); screenCursor.hide(); canvas.style.cursor = ''; },
+  onRest() { if (lastMove?.pointerType === 'mouse' && !focused && !films.active) onMove(lastMove); },
+  onDragged() { swiped = true; setTimeout(() => { swiped = false; }, 0); },
+  hint: { show: () => ghint.show('chair', 'swipe', `${touchWord}, um dich umzudrehen`, atScreen(0.5, 0.3)), hide: () => { if (ghint.key === 'chair') ghint.hide(); } },
 });
 
 // ---------- Resize & Loop ----------
@@ -1531,30 +1652,32 @@ function resize() {
   const name = layoutName();
   document.body.classList.toggle('layout-mobile', name === 'mobile');
   if (name !== currentLayout) {
+    if (currentLayout) { films.cut(); chair.reset(); lookMode.sync(); }
     currentLayout = name;
     layouter.apply(name);
     if (decor) decor.desktopOnly.visible = name === 'desktop';
     scene.updateMatrixWorld(true);
+    if (name === 'desktop') rig.setSeat(findSeat(scene).pos);
     hope.relayout(); // Versteck im Regal und Pfoten passen sich dem neuen Tisch an
     // Ausblick auf den Blickpunkt dieser Ansicht ausrichten (von dort sieht das Foto unverzerrt aus)
     objects.window.userData.setEye?.(objects.window.worldToLocal(overview().pos));
     if (focused) {
       rig.set(closeup(focused));
       setSheet(name === 'mobile' ? 'peek' : 'full');
-    } else if (name === 'mobile' && !currentIntroDone && intro()) {
-      // Handy-Start: von oben, dann gleitet die Kamera auf Augenhöhe (wartet, bis der Ladebalken weg ist)
-      rig.set(intro());
-      rig.fly(overview(), 2.4, 1.2);
     } else rig.set(overview());
-    currentIntroDone = true;
   } else if (focused === objects.notewall) rig.set(closeup(focused)); // Brett bleibt über den Knöpfen
 }
-let currentIntroDone = false;
 addEventListener('resize', resize);
 resize();
 
 const timer = new THREE.Timer();
 let elapsed = 0;
+// Beim allerersten Besuch dauert das Übersetzen der Shader Sekunden. Gleichzeitig und im Hintergrund statt im ersten Bild:
+// der Ladebildschirm lebt weiter, und Zettel, Wetter und Videos laufen nicht in ihre Zeitgrenze.
+let drawable = false;
+const firstLook = compileScene({ renderer, scene, camera, target: composer?.readBuffer })
+  .then(() => drawInSteps({ scene, draw: () => (composer ? composer.render(0) : renderer.render(scene, camera)) }))
+  .then(() => { drawable = true; });
 renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   elapsed += dt;
@@ -1578,7 +1701,9 @@ renderer.setAnimationLoop(() => {
     updateLighting();
     if (curtainAnim.t >= 1) curtainAnim = null;
   }
+  if (!isMobileLayout()) chair.update(dt);
   rig.update(dt, !focused, isMobileLayout() && focused !== objects.notes); // Zeichnen: kein Schwanken
+  films.tick(dt); // legt die Szene über die Übersicht, die im Hintergrund weiterläuft
   guestbook.update(dt);
   updatePulse(dt);
   // Kamera bewegt sich (Orbit, Hover-Gleiten): gezeichneten Zeiger unter der echten Maus halten
@@ -1590,6 +1715,7 @@ renderer.setAnimationLoop(() => {
     if (hit && !rig.busy && !arcade.hideCursor) screenCursor.show(hit.uv, cursorKind);
     else { screenCursor.hide(); canvas.style.cursor = arcade.hideCursor ? 'none' : focused ? '' : hovered ? HAND : ''; }
   }
+  opening.update(dt);
   fakeOs.update(dt, focused === objects.macbook);
   fakeIos.update(dt, focused === objects.phone);
   cables.update(dt);
@@ -1601,7 +1727,11 @@ renderer.setAnimationLoop(() => {
   nudge(dt);
   ghint.update();
   roomDetail.update(dt);
-  grade?.update(dt, !!focused);
+  pop.hold('zzz', hope.state === 'home' && objects.cat.userData.mood?.() === 'sleep', { at: catHead, up: 0.07 });
+  pop.hold('badge', (!films.active || films.id === 1) && running(quest.stage) && !vanish.pending && focused !== objects.phone && fakeIos.questUnread(), { at: objects.phone, offset: PHONE_CORNER });
+  pop.update(dt);
+  look.update(dt, { focused: !!focused, flying: (rig.busy || films.active) && !chair.moving, opening: opening.close, intro: opening.active, busy: rig.busy || films.active || opening.active || warming });
+  if (!drawable) return; // Shader werden noch übersetzt, der Ladebildschirm liegt darüber
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
 });
@@ -1624,12 +1754,19 @@ function debugStats() {
 }
 
 // ---------- Loader ----------
-// Erst wenn die Szene steht und ein Bild gezeichnet ist, geht der Vorhang auf
-requestAnimationFrame(() => requestAnimationFrame(loaderDone));
+// Die Szene steht: vom Bildschirmschoner auf dem MacBook hinaus zum Schreibtisch (src/intro.js)
+firstLook.then(() => opening.run());
 
 // Test-Hook für Entwicklung
 // Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden
 quest.restore();
 
-window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, hopeInShot, snapCamera };
+window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, films, hopeInShot, snapCamera, opening, pop, chair, rig, quality, env, depthFx };
+// Bilder während des Vorbereitens zählen nicht für die Qualitätsstufe. __portfolio.warm(objekt) bereitet später Erzeugtes vor.
+const warm = (root) => warmUp({ renderer, scene, camera, root, lite, target: composer?.readBuffer });
+window.__portfolio.warm = warm;
+opening.done.then(() => warm()).then(() => { warming = false; env.useScene(scene, sceneFx()); });
+// ?cut=1…5: Zwischenszene ansehen (sobald Ladebildschirm und Startfahrt vorbei sind)
+const cut = Number(query.get('cut'));
+if (cut) films.preview(cut);
 if (import.meta.env.DEV) import('./dev-export.js').then((m) => m.installSceneExport(window.__portfolio));

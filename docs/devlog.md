@@ -2,6 +2,41 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 27.12.2026 – Zweite Runde: edler Raum, realistisches Bild, Drehstuhl, Quest nach Zeitplan
+Rückmeldung von Nils auf die erste Runde: Raum grösser und edler, Gitarre und Kleinkram weg, realistischer bei guter Leistung, Zwischenszenen ohne Schnitte.
+- **Raum:** halbe Breite 3,4 → 4,8 m, Rückwand 2,6 → 4,2 m, Decke 2,1 → 2,7 m. Täfelung, Parkett, Fenstertür mit Balkon, Sofa, Sessel, Sideboard mit Plattenspieler. Lampenlicht, Tageslicht und Verschattung sind in Blender getrennt gebacken, darum folgen sie weiterhin Schalter und Uhrzeit. Wer Möbel verschiebt, muss neu backen (`blender/README.md`).
+- **Bild:** Der Entscheid «keine Normal- und Rauheitstexturen» aus der ersten Runde ist zurückgenommen, aber mit wenigen gemeinsamen Kacheltexturen. Dazu Spiegelungen aus dem eigenen Raum, Umgebungsverdeckung, weichere Schatten, Licht im Dunst, durchscheinende Vorhänge, Blätter und Ohren, Farbstimmung, Vignette und Bewegungsunschärfe nur bei Fahrten. Drei Qualitätsstufen in `quality.js`.
+- **Drehstuhl:** Am Desktop kann man sich jetzt auch rundherum umschauen (`chair.js`, `swivel.js`).
+- **Quest:** Zeitplan in `story-clock.js`, durchgehende Kamera in `film-camera.js`. Szenen warten, bis der Tisch frei ist.
+- **Geprüft:** 120 Tests, Build, alle Richtungen am Desktop und im Handy-Layout in Headless Chrome ohne Fehler, Desktop mit 60 Bildern pro Sekunde. Offen: echtes iPhone, Safari, Firefox, echtes Trackpad.
+- **Später:** Nils will die Quest nochmals neu schreiben.
+- KI-Einsatz: Umsetzung mit Claude Code (mehrere Agenten) nach Notizen von Nils.
+
+## 27.12.2026 – Letzte Runde: Einstieg, Raum, Materialstil, Zwischenszenen
+Vier Teile entstanden parallel in eigenen Branches und wurden danach zusammengeführt und gemeinsam geprüft.
+- **Einstieg (`src/intro.js`):** Ladebild mit dem echten NK-Logo, das zum Bildschirmschoner des MacBooks wird. HTML-Ladebild und 3D-Bildschirm liegen genau übereinander, darum sieht man den Wechsel nicht. Danach fährt die Kamera an den Tisch. Der frühere Handy-Einstieg von oben fällt weg.
+- **Raum (`room*.js`):** Hinter dem Betrachter war es fast schwarz und die Wände leer. Jetzt sind alle vier Seiten eingerichtet. Sieben Lampen sind im Shader nur vorgetäuscht, kein zusätzliches echtes Licht, damit es am Handy flüssig bleibt. Alle Bilder an den Wänden liegen in einer einzigen Datei.
+- **Tisch:** Ladekabel des MacBooks entfernt, Tasse weg von Hope, Handy-Layout neu geordnet, damit Hope ganz im Bild ist.
+- **Materialstil (`finish.js`):** Entscheid von Nils: die genauen Formen aus Blender behalten, aber einfache Materialien für alles. `blender/strip-maps.mjs` wirft unbenutzte Bilder aus den Dateien: Desktop 11,1 → 6,4 MB, Handy 6,8 → 5,6 MB.
+- **Comic-Effekte (`fx-pop.js`):** Wörter und Zeichen in 2D über der 3D-Szene, zum Beispiel «KLICK» an der Lampe, Z beim Schlafen und eine rote 1 am iPhone.
+- **Quest:** fünf Zwischenszenen (`docs/quest-roadmap.md`). Der Endzustand wird genau einmal gesetzt, egal ob man zuschaut oder überspringt. Hopes Sprünge laufen neu über die Knochen: ducken, abstossen, strecken, vorne landen, dann hinten.
+- **Geprüft:** 92 Tests; alle Gegenstände, die ganze Quest und der Kontakt-Chat in Headless Chrome am Desktop und im Handy-Layout. Offen: echtes iPhone und Safari.
+- KI-Einsatz: Umsetzung mit Claude Code (mehrere Agenten) nach Notizen von Nils.
+
+## 27.12.2026 – Kontakt-Chat: Snake und Add Captcha statt Rechenaufgabe
+- **Idee (Nils):** Der Spam-Schutz soll Spass machen: kurz Snake spielen, dann das Häkchen des eigenen Add Captcha, danach geht die Nachricht von selbst raus.
+- **Umsetzung:** Die Spielregeln kommen aus der Arcade, das Feld ist kleiner und langsamer. Es startet mit der ersten Eingabe, ein Crash kostet nichts. Steuerung mit Wischen, Tippen oder Pfeiltasten, in allen drei Chats (iPhone, MacBook, Seite ohne 3D).
+- **Gestaltung:** Die rote Schlange aus der Arcade passte nicht in den Chat. Jetzt ist es Hope in ASCII (`^.^###~`), die Fische (`<><`) fängt, in den Farben des Zimmers: dunkles Braun, Creme, Lampengelb.
+- **Entscheid:** Ein Spiel statt drei, weil man sonst drei Regeln lernen müsste, nur um eine Nachricht zu schicken. «Überspringen» bleibt immer da, damit niemand ausgeschlossen wird.
+- **Sicherheit:** Das Spiel läuft im Browser und lässt sich fälschen. Darum zählt nur das Token von Add Captcha, das der Server prüft.
+- **Fehler beim Testen:** Die Antwort des Servers für Add Captcha wurde im Browser verworfen, weil nur Rechenaufgaben erwartet waren. Behoben.
+- **Geprüft:** 80 Tests; ganzer Ablauf in Headless Chrome auf allen drei Oberflächen gegen einen lokalen Cap-Server. Offen: echtes iPhone.
+- KI-Einsatz: Umsetzung mit Claude Code.
+
+## 27.12.2026 – README: Gestaltung und Nutzertests
+- Gestaltung (Leitidee, Farben, Licht, Kamera, Schrift) und Rückmeldungen aus den Nutzertests im README zusammengefasst. Getestet haben Freunde, Mitstudierende und Eltern; daraus kamen die zwei Umschau-Arten am Handy, die Quest, die Reels und die Regel «alles Sichtbare ist anklickbar».
+- Kontakt-Mails über SMTP eingerichtet, neue Version live.
+
 ## 27.12.2026 – Letzter Ausbau vor der Abgabe
 Mehrere Teile entstanden parallel, je in einem eigenen Branch, und wurden danach zusammengeführt und gemeinsam geprüft.
 - **iPhone:** Gesten folgen dem Finger, Apps zoomen aus ihrem Symbol, Dynamic Island und Kontrollzentrum. Alle Lichtschalter zeigen den Zustand der echten Lampe.

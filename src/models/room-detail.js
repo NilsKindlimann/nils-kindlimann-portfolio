@@ -5,17 +5,42 @@ import * as THREE from 'three';
 import { DETAIL } from './surfaces.js';
 import { createContacts } from './contact-shadows.js';
 import { createShelfDecor } from './shelf-decor.js';
+import { createRoomProps } from './room-props.js';
+import { ROOM_U, loadRoomLight, roomLit } from './room-light.js';
+import { layoutName } from '../layout.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const FLOOR = -0.75;
+const DAY = 0.8; // Stärke des gebackenen Tageslichts im Verhältnis zum Fensterlicht (main.js)
 
 export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelfHome, lite = false }) {
-  if (!DETAIL || !decor) return { update() {} };
+  if (!DETAIL) return { update() {} };
+
+  // ---------- Gebackenes Licht für Wände, Boden und Decke, auch wenn die Einrichtung nicht geladen ist ----------
+  const fill = scene.getObjectByName('room-fill');
+  const daylight = scene.getObjectByName('window-light');
+  const shell = (o) => { if (o.isMesh && o.geometry.attributes.aLight) roomLit(o.material, { from: 'map' }); };
+  scene.getObjectByName('room').traverse(shell);
+  scene.children.forEach(shell); // Boden, Fensterwand
+  loadRoomLight();
+  /** level: Helligkeit der Lampen, 0 bis 1 */
+  const light = (level) => {
+    ROOM_U.uRoomK.value = level;
+    fill.intensity = 1.8 * level;
+    if (daylight) ROOM_U.uRoomDay.value.copy(daylight.color).multiplyScalar(daylight.intensity * DAY);
+  };
+  if (!decor) return { update() { light(Math.min(1, lampLight.intensity / 1.6)); } };
 
   // ---------- Regal ----------
   const shelfDecor = createShelfDecor();
   shelfDecor.applyMatrix4(new THREE.Matrix4().makeRotationY(shelfHome.r ?? 0).setPosition(...shelfHome.p).invert());
   objects.shelf.add(shelfDecor);
+
+  // ---------- Einrichtung ----------
+  let view = null; // Aussicht des Fensters (Canvas mit Wetter und Tageszeit, window.js)
+  objects.window.traverse((o) => { if (o.isMesh && o.material.map?.isCanvasTexture && o.material.toneMapped === false) view ??= o.material.map; });
+  const props = createRoomProps({ room: decor.room, view });
+  scene.add(props.group);
 
   // ---------- Warmes Streulicht: was die Lampe an Wand und Decke wirft, hellt das dunkle Regal etwas auf ----------
   // Nur ein Zusatz im Shader dieser wenigen Materialien. Ein echtes Licht würde jede Fellschale der Katze mitrechnen.
@@ -41,7 +66,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
   objects.shelf.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) bounce(o.material, 1); });
 
   // ---------- Kontaktschatten ----------
-  const contacts = createContacts(64);
+  const contacts = createContacts(96);
   scene.add(contacts.mesh);
   const box = new THREE.Box3();
   const v = new THREE.Vector3();
@@ -136,17 +161,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     if (usm) { wall(usm.min.x, usm.max.x, FLOOR + 0.2, -0.14, 0.12, 0.38); floor(usm, 0.16, 0.6, 0.04); }
     const dk = box.setFromObject(desk).clone();
     floor(dk, 0.4, 0.62, 0.12);
-    for (const n of ['decor-sofa', 'decor-cabinet', 'decor-lamptable', 'decor-drafting']) {
-      const o = decor.room.getObjectByName(n);
-      if (o) floor(box.setFromObject(o), 0.16, 0.6, 0.03);
-    }
-    // Raumecken: dort sammelt sich Schatten
-    const strip = (m, len, soft, op) => contacts.set(i++, m, len / 2, 0.001, soft, op);
-    strip(M.identity().setPosition(0, FLOOR + 0.005, -0.88), 6.8, 0.4, 0.45);
-    strip(M.copy(onWall).setPosition(0, FLOOR, -0.8984), 6.8, 0.4, 0.35);
-    strip(M.copy(onWall).setPosition(0, 2.1, -0.8984), 6.8, 0.5, 0.3);
-    strip(M.identity().setPosition(0, FLOOR + 0.005, 2.58), 6.8, 0.35, 0.4);
-    for (const x of [-3.39, 3.39]) strip(M.makeRotationY(Math.PI / 2).setPosition(x, FLOOR + 0.005, 0.85), 3.5, 0.35, 0.4);
+    for (const c of props.contacts) contacts.set(i++, ...c);
   }
 
   // ---------- Lampe: weicher Schein und Staub im Licht ----------
@@ -224,6 +239,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
 
   // ---------- pro Bild ----------
   let key = '';
+  let mobile = false;
   let catY = null;
   let catOp = 0;
   const cp = new THREE.Vector3();
@@ -231,7 +247,10 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     uTime.value += calm.matches ? 0 : dt;
     // Lampe: Streulicht folgt der echten Helligkeit und Farbe (auch im Partymodus), federt weich nach
     uLamp.value += (lampLight.intensity - uLamp.value) * (1 - Math.exp(-dt * 9));
-    uBounce.value.copy(lampLight.color).multiplyScalar(uLamp.value * 0.075);
+    uBounce.value.copy(lampLight.color).multiplyScalar(uLamp.value * (mobile ? 0.4 : 0.075)); // am Handy steht die Lampe weiter weg vom Regal
+    const level = Math.min(1, uLamp.value / 1.6);
+    props.update(dt, level, mobile);
+    light(level);
     lampLight.getWorldPosition(uLampAt.value);
     halo.visible = dust.visible = uLamp.value > 0.02;
     dust.material.uniforms.uScale.value = innerHeight * Math.min(devicePixelRatio, 2);
@@ -239,7 +258,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     // Layout gewechselt oder etwas verschoben? Dann alle Flecken neu setzen (nur Positionen vergleichen)
     let k = `${desk.children[0].scale.x.toFixed(3)}`;
     for (const o of Object.values(objects)) k += `,${o.position.x.toFixed(3)},${o.position.z.toFixed(3)},${o.scale.x.toFixed(2)}`;
-    if (k !== key) { key = k; placeDesk(); placeRoom(); }
+    if (k !== key) { key = k; mobile = layoutName() === 'mobile'; placeDesk(); placeRoom(); }
 
     // hebt sich etwas (Handy, Karte), wird sein Schatten heller
     for (const it of items) if (it.ref && !it.off) {

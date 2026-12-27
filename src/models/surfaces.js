@@ -56,27 +56,8 @@ let wall = null;
 export function wallMaterial(color) {
   if (!DETAIL) return new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
   if (wall) return wall;
-  const S = 256;
-  const h = new Float32Array(S * S);
-  const r = rng(11);
-  // kachelndes Rauschen in drei Grössen
-  for (const [n, a] of [[6, 0.5], [48, 0.45], [110, 0.5]]) {
-    const g = Float32Array.from({ length: n * n }, () => r());
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const u = (x / S) * n;
-      const v = (y / S) * n;
-      const x0 = Math.floor(u);
-      const y0 = Math.floor(v);
-      let fx = u - x0;
-      let fy = v - y0;
-      fx = fx * fx * (3 - 2 * fx);
-      fy = fy * fy * (3 - 2 * fy);
-      const x1 = (x0 + 1) % n;
-      const y1 = (y0 + 1) % n;
-      h[y * S + x] += a * ((g[y0 * n + x0] * (1 - fx) + g[y0 * n + x1] * fx) * (1 - fy) + (g[y1 * n + x0] * (1 - fx) + g[y1 * n + x1] * fx) * fy);
-    }
-  }
-  wall = new THREE.MeshStandardMaterial({ color, roughness: 0.92, normalMap: texture(normalsOf(h, S, 1.1)), normalScale: new THREE.Vector2(0.15, 0.15), dithering: true });
+  wall = new THREE.MeshStandardMaterial({ color, roughness: 0.92, dithering: true });
+  wall.name = 'room-plaster-wall'; // Struktur: finish.js, surface-detail.js
   return wall;
 }
 
@@ -141,7 +122,7 @@ export function floorMaterial(color, lite) {
     stave(((j + col * 2 * N) % M) * w, ((j - 2 * N + 1 + M) % M) * w, N * w, true);
   }
   const map = texture(c, true);
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.62 });
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.46 }); // geölt: Fenster und Lampen spiegeln sich lang gezogen
   if (!lite) {
     const px = hx.getImageData(0, 0, S, S).data;
     const h = new Float32Array(S * S);

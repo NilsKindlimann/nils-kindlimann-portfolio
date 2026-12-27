@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { STORY } from '../src/story-clock.js';
 import { createQuest, QUEST_CODE, QUEST_TEXT, DONE, FINDS } from '../src/quest.js';
 
 // Speicher wie localStorage, aber nur im Test (nie das echte localStorage von Node anfassen)
@@ -32,9 +33,9 @@ test('nach drei Objekten ist die Quest bereit, Hope verschwindet erst mit «vani
   assert.deepEqual(l.map((m) => [m.stage, m.prev, m.reason]), [[1, 0, 'vanish']]);
 });
 
-test('120 s aktive Zeit machen die Quest auch bereit', () => {
+test('50 s aktive Zeit machen die Quest auch bereit', () => {
   const q = createQuest(null);
-  for (let i = 0; i < 119; i++) q.emit('tick', { dt: 1 });
+  for (let i = 0; i < 49; i++) q.emit('tick', { dt: 1 });
   assert.equal(q.ready, false);
   q.emit('tick', { dt: 1 });
   assert.equal(q.ready, true);
@@ -94,17 +95,19 @@ test('vor dem Verschwinden: Nummer und Foto antworten «early», nichts passiert
   assert.equal(q.stage, 0);
 });
 
-test('Tipps kommen nach 60/120/180 s aktiver Zeit in einer Stufe, dann nicht mehr', () => {
+test('Tipps kommen im Zeitfenster der Stufe; ohne freien Moment nimmt die Geschichte nichts ab', () => {
   const q = createQuest(null);
   explore(q);
   q.emit('vanish');
   const l = log(q);
   for (let i = 0; i < 250; i++) q.emit('tick', { dt: 1 });
-  assert.deepEqual(l.filter((m) => m.type === 'hint').map((m) => [m.stage, m.n]), [[1, 0], [1, 1], [1, 2]]);
+  assert.deepEqual(l.map((m) => [m.type, m.stage, m.n]), [['hint', 1, 0], ['hint', 1, 1]]);
+  assert.equal(q.late, true);
   q.emit('lamp', { on: false });
-  for (let i = 0; i < 60; i++) q.emit('tick', { dt: 1 });
+  assert.equal(q.late, false);
+  for (let i = 0; i < STORY.stages[2].hints[0]; i++) q.emit('tick', { dt: 1 });
   assert.deepEqual(l.filter((m) => m.type === 'hint').at(-1), { type: 'hint', stage: 2, n: 0 }, 'neue Stufe, Zähler von vorn');
-  for (const [st, list] of QUEST_TEXT.hints.entries()) if (st >= 1 && st < DONE) assert.equal(list.length, 3, `3 Tipps für Stufe ${st}`);
+  for (const [st, list] of QUEST_TEXT.hints.entries()) if (st >= 1 && st < DONE) assert.equal(list.length, 3, `zwei Tipps und eine Ankündigung für Stufe ${st}`);
   for (let st = 1; st <= DONE; st++) assert.ok(QUEST_TEXT.lines[st].length > 0, `Text für Stufe ${st}`);
 });
 
@@ -114,16 +117,16 @@ test('Stand übersteht ein Neuladen, auch die Tipps', () => {
   explore(q);
   q.emit('vanish');
   q.emit('lamp', { on: false });
-  for (let i = 0; i < 61; i++) q.emit('tick', { dt: 1 });
+  for (let i = 0; i < 25; i++) q.emit('tick', { dt: 1 });
   const q2 = createQuest(store);
   assert.equal(q2.stage, 2);
   const l = log(q2);
   q2.restore();
   assert.deepEqual(l, [{ type: 'stage', stage: 2, prev: 2, reason: 'restore' }]);
-  for (let i = 0; i < 58; i++) q2.emit('tick', { dt: 1 });
+  for (let i = 0; i < 12; i++) q2.emit('tick', { dt: 1 });
   assert.equal(l.filter((m) => m.type === 'hint').length, 0, 'der erste Tipp kommt nicht nochmal');
-  for (let i = 0; i < 3; i++) q2.emit('tick', { dt: 1 });
-  assert.deepEqual(l.filter((m) => m.type === 'hint'), [{ type: 'hint', stage: 2, n: 1 }], 'zweiter Tipp bei 120 s');
+  for (let i = 0; i < 8; i++) q2.emit('tick', { dt: 1 });
+  assert.deepEqual(l.filter((m) => m.type === 'hint'), [{ type: 'hint', stage: 2, n: 1 }], 'die Uhr läuft dort weiter, wo sie war');
 });
 
 test('kaputter oder alter Speicher wirft nicht', () => {
@@ -210,21 +213,6 @@ test('Augen früh fotografiert: Abkürzung auf Stufe 4, aber nicht ins Ziel', ()
   assert.equal(q.stage, 4);
 });
 
-test('keine Sackgasse: ohne Leckerli kommt Hope mit dem dritten Tipp von selbst, dann neue Tipps', () => {
-  const q = createQuest(null);
-  explore(q);
-  q.emit('vanish');
-  q.emit('spot');
-  const l = log(q);
-  for (let i = 0; i < 180; i++) q.emit('tick', { dt: 1 });
-  assert.deepEqual(l.map((m) => m.type), ['hint', 'hint', 'hint', 'lured']);
-  assert.equal(l.at(-1).reason, 'patience');
-  assert.equal(q.inStage, 0);
-  for (let i = 0; i < 60; i++) q.emit('tick', { dt: 1 });
-  assert.deepEqual(l.at(-1), { type: 'hint', stage: 4, n: 0 });
-  assert.equal(QUEST_TEXT.photoHints.length, 3);
-});
-
 test('Spuren und Leckerli überstehen ein Neuladen, reset räumt auf', () => {
   const store = fakeStorage();
   const q = createQuest(store);
@@ -256,4 +244,22 @@ test('Stand aus der ersten Fassung (ohne finds/lured) läuft in jeder Stufe weit
   const q = createQuest(fakeStorage({ 'nk-quest-v2': JSON.stringify({ stage: 2, finds: 'x', lured: true }) }));
   assert.equal(q.lured, false, 'hervorgekommen gibt es nur in Stufe 4');
   assert.equal(q.emit('find', { id: 'hair' }), 'new');
+});
+
+test('Mira reagiert auf neue Funde, einmal pro Fund; die Dose in Stufe 4 meldet nur «lured»', () => {
+  const q = createQuest(null, () => 0);
+  const got = [];
+  q.on((m) => got.push(m.type === 'find' ? `find:${m.id}` : m.type));
+  q.jump(1);
+  got.length = 0;
+  assert.equal(q.emit('find', { id: 'pen' }), 'new');
+  assert.equal(q.emit('find', { id: 'pen' }), 'known');
+  assert.equal(q.emit('find', { id: 'tag' }), 'new'); // darauf antwortet Mira erst mit der Stufe
+  assert.deepEqual(got, ['find:pen']);
+  q.jump(4);
+  got.length = 0;
+  q.emit('find', { id: 'tin' });
+  q.emit('treat');
+  assert.deepEqual(got, ['lured']);
+  for (const id of Object.keys(QUEST_TEXT.react)) assert.ok(QUEST_TEXT.react[id].length > 10);
 });

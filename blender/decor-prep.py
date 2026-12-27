@@ -14,15 +14,7 @@ ONLY = argv[1:]
 
 # Sammlung → (Name im Web, Dreiecke, Texturgrösse, Rauheit, kleinste Teilgrösse fürs Gitter in m)
 PROPS = {
-    'Mansion Door': ('decor-door', 2500, 512, 0.6, 0.05),
-    'Leather Chesterfield Treble Sofa': ('decor-sofa', 6000, 512, 0.55, 0.06),
-    'Green Wood Accent Cabinet': ('decor-cabinet', 3500, 512, 0.6, 0.0),
-    'Orchidee': ('decor-flower', 1500, 256, 0.6, 0.0),
-    'Old Lamp Table': ('decor-lamptable', 1800, 256, 0.45, 0.0),
-    'Drafting Table': ('decor-drafting', 2500, 256, 0.6, 0.0),
-    'Persian Carpet': ('decor-carpet', 60, 1024, 0.95, 0.0),
     'Binder Notebook': ('decor-binder', 700, 256, 0.6, 0.0),
-    'Pencil and pen holder': ('decor-penholder', 2500, 256, 0.5, 0.0),
     'Individual Book Collection 1': ('decor-books', 700, 256, 0.85, 0.0),
     'Cutting Mat': ('decor-mat', 8, 512, 0.5, 0.0),
 }
@@ -45,7 +37,6 @@ def activate(o, also=()):
     bpy.context.view_layer.objects.active = o
 
 
-LIFT = {'Mansion Door': 1.9, 'Leather Chesterfield Treble Sofa': 1.7, 'Green Wood Accent Cabinet': 1.5, 'Drafting Table': 1.5, 'Old Lamp Table': 1.3}
 
 # Drahtgitter und ähnlich feine Teile lassen sich nicht vereinfachen: hier wird jedes Teil zu seiner Hülle
 HULL = {'Pencil and pen holder'}
@@ -223,7 +214,7 @@ def prep(cname):
     c = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
     a = np.array(ao.pixels[:], dtype=np.float32).reshape(-1, 4)
     # Dunkles Holz und Leder wirken im schwachen Raumlicht fast schwarz: Farbe anheben (kostet zur Laufzeit nichts)
-    c[:, :3] = np.clip(c[:, :3] * LIFT.get(cname, 1.0) * (0.6 + 0.4 * a[:, :3]), 0, 1)
+    c[:, :3] = np.clip(c[:, :3] * (0.6 + 0.4 * a[:, :3]), 0, 1)
     img.pixels.foreach_set(c.ravel()); img.update(); img.pack()
     D.images.remove(ao)
     tex.image = img

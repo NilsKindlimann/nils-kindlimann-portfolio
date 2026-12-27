@@ -32,16 +32,9 @@ const NODES = {
   desk: ['1920s Wooden Office Desk'],
 };
 
-// Materialien, die das Backen nicht richtig trifft (Werte aus der Vorschau abgestimmt)
+// Rauheit, Metall und Farben aller Materialien: finish.js. Hier nur, was die Darstellung selbst betrifft.
 const FIX = {
-  'cat fur ': (m) => { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.side = THREE.DoubleSide; },
   'cat body': (m) => { m.transparent = false; m.depthWrite = true; m.alphaTest = 0.5; }, // Schnurrhaare sind Karten mit Alpha
-  'Bookcase wood': (m) => { m.roughnessMap = null; m.roughness = 0.72; m.metalness = 0; }, // Rauheits-Map ist fast spiegelnd
-  'Snake Plant | Potted Indoor Plant_baked': (m) => { m.metalnessMap = null; m.metalness = 0; m.roughnessMap = null; m.roughness = 0.7; },
-  needle: (m) => { m.color?.set('#4c6a3a'); m.roughness = 0.9; },
-  'Barres métal.001_baked': (m) => { m.color.set('#c9ccd1'); m.metalness = 1; m.roughness = 0.28; },
-  'Poignée_baked': (m) => { m.color.set('#c9ccd1'); m.metalness = 1; m.roughness = 0.3; },
-  'Serrure_baked': (m) => { m.color.set('#b0b3b8'); m.metalness = 1; m.roughness = 0.35; },
 };
 
 // GLTFLoader ersetzt Leerzeichen und Punkte in Namen
@@ -242,27 +235,7 @@ function catHooks(model, clips) {
     if (once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     return a;
   };
-  // Sprunghaltung (hope-trail.js): es gibt keine Sprung-Animation, darum werden nach der Animation einzelne Knochen
-  // um die Querachse gedreht: Vorderbeine nach vorn, Hinterbeine nach hinten gestreckt, Kopf schaut geradeaus
-  const LEAP = [['ORG-spine004', -0.18], ['ORG-spine006', -0.35], ['DEF-upper_armL', -1.15], ['DEF-upper_armR', -1.0], ['DEF-thighL', 1.35], ['DEF-thighR', 1.2]]
-    .map(([name, a]) => ({ b: model.getObjectByName(name), a, q: new THREE.Quaternion() })).filter((x) => x.b);
   let leap = 0;
-  let posed = false;
-  const side = new THREE.Vector3();
-  const pq = new THREE.Quaternion();
-  const turn = new THREE.Quaternion();
-  function unpose() { if (posed) for (const x of LEAP) x.b.quaternion.copy(x.q); posed = false; }
-  function poseLeap() {
-    if (leap < 0.01) return;
-    side.set(1, 0, 0).applyQuaternion(model.getWorldQuaternion(pq));
-    for (const x of LEAP) {
-      x.q.copy(x.b.quaternion);
-      x.b.parent.getWorldQuaternion(pq);
-      turn.setFromAxisAngle(side, x.a * leap).multiply(pq);
-      x.b.quaternion.premultiply(turn).premultiply(pq.invert());
-    }
-    posed = true;
-  }
   const seated = act(/Idle seated/i) ?? act(/seated/i);
   const sleeping = act(/sleeping/i);
   const tricks = [act(/licking/i, true), act(/yawning/i, true)].filter(Boolean);
@@ -295,9 +268,7 @@ function catHooks(model, clips) {
       return true;
     },
     tick(dt) {
-      unpose();
       mixer.update(dt);
-      poseLeap();
       timer += dt;
       lock = Math.max(0, lock - dt);
       // ohne Zutun: nach einer Weile einschlafen, später wieder aufsetzen
@@ -306,7 +277,9 @@ function catHooks(model, clips) {
     },
     /** aufwachen (vor einem Sprung, hope-trail.js) */
     wake() { if (current === sleeping) go(seated, 0.35); timer = 0; },
-    /** 0 = sitzt, 1 = gestreckt im Sprung */
+    /** einrollen und schlafen (nach der Heimkehr, hope-scenes.js) */
+    doze() { go(sleeping, 1.4); timer = 0; lock = 0; },
+    /** 1 = fliegt gerade (das Fell schwingt dann weniger), Haltung: hope-rig.js */
     setLeap(k) { leap = k; },
     leap: () => leap,
     // Stimmung für die Schnurrhaare: schläft, sitzt ruhig, oder gerade aktiv (putzt sich, gähnt)
@@ -341,7 +314,7 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {}, onPr
     o.castShadow = o.receiveShadow = true;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
-      (FIX[m.name] ?? (m.name.startsWith('needle') ? FIX.needle : null))?.(m);
+      FIX[m.name]?.(m);
       if (m.map) m.map.anisotropy = lite ? 1 : 4;
       // Echtes Glas (Transmission) lässt three.js die ganze Szene ein zweites Mal zeichnen: halbe Bildrate
       // für zwei Handy-Scheiben und Kameralinsen. Ein dünner, spiegelnder Film sieht fast gleich aus.
@@ -371,7 +344,7 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {}, onPr
       // ?fur=0…36 zum Testen der Leistung (0 = ohne Fell)
       const q = new URLSearchParams(location.search);
       const shells = q.has('fur') ? Math.max(0, Math.min(36, +q.get('fur') || 0)) : lite ? 14 : 36;
-      if (shells > 0) addFur(b, { shells });
+      if (shells > 0) addFur(b, { shells, soft: !lite });
       addWhiskers(b);
       // Fell und Schnurrhaare schwingen der Bewegung nach; beim Streicheln läuft eine Welle über den Rücken
       const dyn = makeCatDynamics(b);

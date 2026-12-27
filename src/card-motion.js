@@ -97,11 +97,12 @@ export function createCardMotion({ canvas, camera, object, isFocused, isHovered,
     },
     /** Karte wenden (Antippen, Leertaste/Enter) */
     flip() {
-      if (state.intro < 1) return;
+      if (state.intro < 1) return false;
       state.side = -facing();
       state.free = calmMotion.matches ? 0 : 0.2;
       camera.matrixWorld.extractBasis(right, up, back);
       w.copy(up).multiplyScalar(9.5);
+      return true;
     },
     update(dt) {
       if (!card) return;

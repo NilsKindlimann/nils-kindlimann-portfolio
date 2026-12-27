@@ -73,6 +73,9 @@ function cover(ctx, im, x, y, w, h, py = 0.5) {
   ctx.drawImage(im, x + (w - im.naturalWidth * f) / 2, y + (h - im.naturalHeight * f) * py, im.naturalWidth * f, im.naturalHeight * f);
 }
 
+// Erfüllt, sobald alle bisher verlangten Bilder da sind (oder gescheitert)
+export const picturesReady = () => Promise.all([...cache.values()].map((im) => im.decode().catch(() => {})));
+
 const range = document.createRange();
 function text(ctx, node, cs) {
   const s = node.data;
@@ -140,7 +143,9 @@ function box(ctx, el, r, cs, again) {
   return path;
 }
 
+let skip = ''; // Teile, die paintMac weglassen soll
 function walk(ctx, el, again) {
+  if (skip && el.matches(skip)) return;
   const cs = getComputedStyle(el);
   const alpha = Number(cs.opacity);
   if (cs.display === 'none' || alpha === 0) return;
@@ -174,7 +179,8 @@ function walk(ctx, el, again) {
 
 // root = das macOS in seiner festen Grösse (w × h), canvas = Bildtextur, pad = Anteil Rand (schwarzes Glas).
 // again wird gerufen, sobald ein Bild nachgeladen ist: dann einfach nochmals zeichnen.
-export function paintMac(root, canvas, w, h, pad, again) {
+// without = Selektor für Teile, die fehlen sollen (der Einstieg baut den Schreibtisch in Schichten auf, src/intro.js).
+export function paintMac(root, canvas, w, h, pad, again, without = '') {
   const ctx = canvas.getContext('2d');
   const keep = root.style.transform;
   root.style.transform = 'none'; // Masse ohne Perspektive lesen, im selben Schritt zurück (kein Bild dazwischen)
@@ -189,10 +195,12 @@ export function paintMac(root, canvas, w, h, pad, again) {
   ctx.beginPath();
   ctx.roundRect(0, 0, w, h, parseFloat(getComputedStyle(root).borderTopLeftRadius) || 0);
   ctx.clip();
+  skip = without;
   try {
     const z = (el) => Number(getComputedStyle(el).zIndex) || 0;
     [...root.children].map((el) => [z(el), el]).sort((a, b) => a[0] - b[0]).forEach(([, el]) => walk(ctx, el, again));
   } finally {
+    skip = '';
     ctx.restore();
     root.style.transform = keep;
   }

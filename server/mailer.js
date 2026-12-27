@@ -9,6 +9,7 @@ export function createMailer(env = process.env, { transport } = {}) {
   const port = Number(env.SMTP_PORT ?? 465);
   const from = env.CONTACT_FROM || SMTP_USER;
   if (!transport && (!SMTP_HOST || !CONTACT_TO || !from)) return null;
+  if (!transport && SMTP_USER && !SMTP_PASS) return null; // Login ohne Passwort: noch nicht eingerichtet, nicht versuchen
   const tx = transport ?? nodemailer.createTransport({
     host: SMTP_HOST, port, secure: port === 465, auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined, // ohne Login nur für lokale Test-Postfächer (Mailpit)
     connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000,
