@@ -1278,5 +1278,20 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     H = homography(W, SH, screenCorners(screen, rect, camera, v));
     root.style.transform = cssMatrix(H);
   }
-  return { update, open };
+  // Für den Einstieg (src/intro.js): Schreibtisch ohne bestimmte Teile auf ein Canvas zeichnen, Plätze der Teile
+  // lesen (Anteile der Arbeitsfläche), und der normale Stand auf den Bildschirm
+  const forIntro = {
+    screen, rect, pad: { x: INSET_X, y: INSET_Y }, paint,
+    draw: (canvas, without) => paintMac(root, canvas, W, SH, forIntro.pad, () => {}, without),
+    places(sel) {
+      const keep = root.style.transform;
+      root.style.transform = 'none';
+      const list = [...root.querySelectorAll(sel)].map((el) => [el.getBoundingClientRect(), parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0])
+        .filter(([r]) => r.width).map(([r, rad]) => ({ x: r.left / W, y: r.top / SH, w: r.width / W, h: r.height / SH, r: rad / W }));
+      root.style.transform = keep;
+      return list;
+    },
+    get radius() { return (parseFloat(getComputedStyle(root).borderTopLeftRadius) || 0) / W; },
+  };
+  return { update, open, forIntro };
 }

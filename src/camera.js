@@ -6,11 +6,6 @@ import { focusInfo } from './objects.js';
 
 export const isMobileLayout = () => layoutName() === 'mobile';
 
-export function intro() {
-  const o = LAYOUTS[layoutName()].intro;
-  return o ? { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.fov } : null;
-}
-
 export function overview() {
   const o = LAYOUTS[layoutName()].overview;
   return { pos: new THREE.Vector3(...o.pos), target: new THREE.Vector3(...o.target), fov: o.lens ? lensFov(o.lens) : o.fov, pov: !!o.pov };
@@ -78,8 +73,8 @@ export function createRig(camera) {
     rest = view;
   }
 
-  // delay: Sekunden warten, bevor die Bewegung beginnt (Kamera bleibt so lange stehen)
-  function fly(view, duration = 1.1, delay = 0) {
+  // delay: Sekunden warten, bevor die Bewegung beginnt (Kamera bleibt so lange stehen) · curve: Verlauf 0…1
+  function fly(view, duration = 1.1, delay = 0, curve = ease) {
     shift.set(0, 0, 0); // Hover-Versatz verwerfen, Flüge starten und enden ohne Gleiten
     freeCur.yaw = 0; // freier Blick startet nach dem Flug weich aus der Grundrichtung
     freeCur.pitch = 0;
@@ -87,7 +82,7 @@ export function createRig(camera) {
     anim?.resolve();
     return new Promise((resolve) => {
       anim = {
-        t: -delay / duration, duration, resolve,
+        t: -delay / duration, duration, resolve, curve,
         fromPos: camera.position.clone(), fromTarget: target.clone(), fromFov: camera.fov,
         view,
       };
@@ -120,8 +115,9 @@ export function createRig(camera) {
   function update(dt, idle, sway = false) {
     if (anim) {
       anim.t = Math.min(1, anim.t + dt / anim.duration);
-      const k = ease(Math.max(0, anim.t));
+      const k = anim.curve(Math.max(0, anim.t));
       camera.position.lerpVectors(anim.fromPos, anim.view.pos, k);
+      if (anim.view.arc) camera.position.addScaledVector(anim.view.arc, 4 * k * (1 - k)); // Bogen statt gerader Linie
       target.lerpVectors(anim.fromTarget, anim.view.target, k);
       camera.fov = anim.fromFov + (anim.view.fov - anim.fromFov) * k;
       camera.updateProjectionMatrix();

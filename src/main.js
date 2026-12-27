@@ -20,14 +20,15 @@ import { installCursors } from './cursor-art.js';
 import { loadModels } from './models/gltf.js';
 import { loadBlenderScene } from './models/blender-scene.js';
 import { loadRoomDecor } from './models/room-decor.js';
-import { createRig, overview, closeup, intro, isMobileLayout } from './camera.js';
+import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
 import { createCardMotion } from './card-motion.js';
 import { createLamp } from './lamp.js';
 import { createDeskLife } from './desk-life.js';
 import { createGestureHint } from './gesture-hint.js';
 import { createChat } from './chat.js';
-import { track, settle, loaderDone, loaderOff } from './loader.js';
+import { track, settle, loaderOff } from './loader.js';
+import { createIntro } from './intro.js';
 import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER } from './layout.js';
 import { createPageDrag } from './page-drag.js';
@@ -507,6 +508,8 @@ const fakeOs = createFakeOs(camera, objects.macbook, {
   onPing: () => hope.ping(), // «Ton abspielen» in «Wo ist?»
   onBack: () => back(),
 });
+// Einstieg: das Ladebild wird zum Bildschirmschoner des MacBooks, die Kamera fliegt hinaus (src/intro.js)
+const opening = createIntro({ camera, rig, macbook: objects.macbook, os: fakeOs.forIntro, overview });
 // iOS auf dem iPhone (echtes HTML in der Nahansicht): Apps bleiben im Handy, Kontakt = Nachrichten-App
 const fakeIos = createFakeIos(camera, objects.phone, {
   onPet: async () => {
@@ -975,6 +978,7 @@ addEventListener('popstate', (e) => {
 // ---------- Fokus / Panel ----------
 async function activate(obj) {
   const id = obj.userData.id;
+  opening.skip();
   if (id === 'lamp') return toggleLamp();
   // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
@@ -1387,7 +1391,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  const show = !glowDone && !focused && !hope.holding && !lookMode.gliding && !gazeCut && isMobileLayout() && !rig.busy && !motionPending;
+  const show = !glowDone && !focused && !hope.holding && !lookMode.gliding && !gazeCut && !opening.active && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
   if (!lookHintDone) {
@@ -1505,8 +1509,10 @@ if (!canHover && lookMode.needsPermission) {
   if (saved === 'drag') lookMode.setMode('drag');
   else {
     motionPending = true;
-    motionAsk.hidden = false;
-    motionAsk.querySelector('.motion-yes').focus({ preventScroll: true });
+    opening.done.then(() => { // erst nach dem Einstieg, nicht mitten im Kameraflug
+      motionAsk.hidden = false;
+      motionAsk.querySelector('.motion-yes').focus({ preventScroll: true });
+    });
   }
 }
 motionAsk.querySelector('.motion-yes').addEventListener('click', async () => {
@@ -1541,15 +1547,9 @@ function resize() {
     if (focused) {
       rig.set(closeup(focused));
       setSheet(name === 'mobile' ? 'peek' : 'full');
-    } else if (name === 'mobile' && !currentIntroDone && intro()) {
-      // Handy-Start: von oben, dann gleitet die Kamera auf Augenhöhe (wartet, bis der Ladebalken weg ist)
-      rig.set(intro());
-      rig.fly(overview(), 2.4, 1.2);
     } else rig.set(overview());
-    currentIntroDone = true;
   } else if (focused === objects.notewall) rig.set(closeup(focused)); // Brett bleibt über den Knöpfen
 }
-let currentIntroDone = false;
 addEventListener('resize', resize);
 resize();
 
@@ -1590,6 +1590,7 @@ renderer.setAnimationLoop(() => {
     if (hit && !rig.busy && !arcade.hideCursor) screenCursor.show(hit.uv, cursorKind);
     else { screenCursor.hide(); canvas.style.cursor = arcade.hideCursor ? 'none' : focused ? '' : hovered ? HAND : ''; }
   }
+  opening.update(dt);
   fakeOs.update(dt, focused === objects.macbook);
   fakeIos.update(dt, focused === objects.phone);
   cables.update(dt);
@@ -1601,7 +1602,7 @@ renderer.setAnimationLoop(() => {
   nudge(dt);
   ghint.update();
   roomDetail.update(dt);
-  grade?.update(dt, !!focused);
+  grade?.update(dt, !!focused || opening.close);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   debugStats();
 });
@@ -1624,12 +1625,12 @@ function debugStats() {
 }
 
 // ---------- Loader ----------
-// Erst wenn die Szene steht und ein Bild gezeichnet ist, geht der Vorhang auf
-requestAnimationFrame(() => requestAnimationFrame(loaderDone));
+// Die Szene steht: vom Bildschirmschoner auf dem MacBook hinaus zum Schreibtisch (src/intro.js)
+opening.run();
 
 // Test-Hook für Entwicklung
 // Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden
 quest.restore();
 
-window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, hopeInShot, snapCamera };
+window.__portfolio = { scene, camera, hope, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, quest, hopeInShot, snapCamera, opening };
 if (import.meta.env.DEV) import('./dev-export.js').then((m) => m.installSceneExport(window.__portfolio));
