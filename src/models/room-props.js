@@ -3,7 +3,7 @@
 // Gebaut wird die Einrichtung in blender/room/furniture.mjs. Alle Bilder sind Nils' eigene (scripts/room-prints.mjs).
 import * as THREE from 'three';
 import { ROOM } from './room-size.js';
-import { ROOM_LAMPS, ROOM_U, loadRoomLight, roomLit } from './room-light.js';
+import { ROOM_LAMPS, ROOM_U, roomLit } from './room-light.js';
 
 const { W, FLOOR, BACK, DOOR } = ROOM;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -12,7 +12,6 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export function createRoomProps({ room, view }) {
   const g = new THREE.Group();
   g.name = 'room-props';
-  loadRoomLight();
 
   // ---------- Materialien der Einrichtung ----------
   const prints = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}wall/room-prints.webp`);
@@ -57,7 +56,8 @@ export function createRoomProps({ room, view }) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `attribute vec4 aAt; attribute vec3 aCol; varying vec3 vC; varying vec2 vP;
       void main() { vC = aCol; vP = position.xy * 2.0; vec4 mv = modelViewMatrix * vec4(aAt.xyz, 1.0);
-        mv.xy += position.xy * aAt.w; mv.z += 0.03; gl_Position = projectionMatrix * mv; }`,
+        mv.xyz *= 1.0 - 0.2 / length(mv.xyz); // vor den Schirm, sonst schneidet er die Fläche
+        mv.xy += position.xy * aAt.w; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */ `uniform float uRoomK; varying vec3 vC; varying vec2 vP;
       void main() { float d = length(vP); float a = max(0.0, exp(-d * d * 5.0) - 0.0067);
         gl_FragColor = vec4(vC * a * uRoomK * 0.16, 1.0); }`,
@@ -78,7 +78,6 @@ export function createRoomProps({ room, view }) {
     ],
     /** level: 0 = Lampen aus … 1 = Abend; mobile: Handy-Layout (nur dort steht Hopes Kratzbaum) */
     update(dt, level, mobile) {
-      ROOM_U.uRoomK.value = level;
       glowDots.visible = level > 0.02;
       if (tree) tree.visible = mobile;
       if (record && !calm.matches) record.rotation.y -= dt * 3.49; // 33⅓ Umdrehungen pro Minute

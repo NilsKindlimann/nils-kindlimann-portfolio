@@ -1,6 +1,6 @@
 # Leichte Web-Version der Bonsai-Kiefer (BlenderKit, blender/scene/assets/models/bonsai-pine_…) für blender/room/build.mjs.
 # Aufruf: Blender -b --factory-startup --python blender/room/bonsai.py -- <bonsai-pine.blend> <out.glb>
-# Liest die .blend nur. Stamm, Schale und Erde werden vereinfacht; aus 330 000 Nadelflächen werden
+# Liest die .blend nur. Äste, Schale und Erde werden vereinfacht; aus 330 000 Nadelflächen werden
 # 2300 kleine Dreiecke an zufälligen Stellen der Nadelpolster. Farben an den Eckpunkten, keine Textur.
 import bpy, sys, random
 import numpy as np
@@ -24,6 +24,36 @@ def paint(me, color):
     for a in list(me.color_attributes): me.color_attributes.remove(a)
     attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
     for l in me.loops: attr.data[l.index].color = (*color(me.vertices[l.vertex_index].co, l.index), 1)
+
+
+def trunk(o):
+    """Stamm als Rohr: die Rinde ist eine offene Hülle aus losen Stücken, beim Vereinfachen verschwindet sie.
+    Die Mitte wird scheibenweise von unten nach oben verfolgt, der Radius nimmt nach oben ab."""
+    pts = np.array([o.matrix_world @ v.co for v in o.data.vertices])
+    path, mid = [], None
+    for z in np.arange(0.14, 0.92, 0.04):
+        s = pts[abs(pts[:, 2] - z) < 0.02]
+        if mid is not None: s = s[np.hypot(*(s[:, :2] - mid).T) < 0.06]
+        if len(s) < 8: break
+        now = s[:, :2].mean(0)
+        mid = now if mid is None else mid * 0.4 + now * 0.6
+        path.append((*mid, z))
+    path.insert(0, (*path[0][:2], 0.1))
+    verts, faces, N = [], [], 9
+    for i, (x, y, z) in enumerate(path):
+        r = 0.05 * (1 - i / len(path)) ** 0.8 + 0.006 + (0.02 if i == 0 else 0)
+        for k in range(N):
+            a = 2 * np.pi * k / N
+            q = r * (1 + 0.16 * np.sin(a * 3 + i * 0.7))  # leicht knorrig
+            verts.append((x + np.cos(a) * q, y + np.sin(a) * q, z))
+        if i: faces += [((i - 1) * N + k, (i - 1) * N + (k + 1) % N, i * N + (k + 1) % N, i * N + k) for k in range(N)]
+    me = bpy.data.meshes.new('trunk')
+    me.from_pydata(verts, [], faces)
+    paint(me, lambda p, i: [c * (0.8 + 0.4 * abs(np.sin(p.z * 90 + p.x * 40))) for c in COLOR['Bark']])
+    for p in me.polygons: p.use_smooth = True
+    t = bpy.data.objects.new('trunk', me)
+    scene.collection.objects.link(t)
+    return t
 
 
 for o in dst.objects:
@@ -54,6 +84,7 @@ for o in dst.objects:
         bpy.data.objects.remove(o)
         continue
     bpy.context.view_layer.objects.active = o
+    if kind == 'Bark': parts.append(trunk(o))
     n = sum(len(p.vertices) - 2 for p in o.data.polygons)
     m = o.modifiers.new('dec', 'DECIMATE')
     m.ratio = min(1, TARGET[kind] / n)

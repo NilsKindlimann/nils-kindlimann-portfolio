@@ -6,7 +6,7 @@ import { ROOM } from './room-size.js';
 import { shellGeometry } from './room-shell.js';
 import { wallMaterial, WALL_TILE } from './surfaces.js';
 
-const { BACK, FLOOR } = ROOM;
+const { W, BACK, FLOOR, DOOR } = ROOM;
 
 export function createRoom() {
   const g = new THREE.Group();
@@ -43,6 +43,11 @@ export function createRoom() {
   door.position.set(-1.2, FLOOR, BACK - 0.03);
   g.add(door);
 
+  // geschlossene Läden vor der Öffnung der Fenstertür
+  const shutters = new THREE.Mesh(new THREE.BoxGeometry(0.04, DOOR.h, DOOR.w), frameMat);
+  shutters.position.set(-W - 0.02, FLOOR + DOOR.h / 2, DOOR.z);
+  g.add(shutters);
+
   // Niedriges Sideboard mit Pflanze
   const board = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.36), mat('#8a6446', { roughness: 0.7 }));
   board.position.set(0.8, FLOOR + 0.25, BACK - 0.2);
@@ -52,15 +57,13 @@ export function createRoom() {
   pot.scale.setScalar(1.3);
   g.add(board, pot);
 
-  // Teppich unter Tisch und Stuhl
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6), mat('#a65f43', { roughness: 1 }));
-  rug.rotation.x = -Math.PI / 2;
-  rug.position.set(0, FLOOR + 0.004, 0.55);
-  rug.receiveShadow = true;
+  // Teppich vor dem Sofa
+  const rug = new THREE.Mesh(shellGeometry('rug'), mat('#ffffff', { name: 'room-wool-rug-top', vertexColors: true, roughness: 0.95 }));
+  rug.name = 'room-rug';
   g.add(rug);
 
   g.traverse((m) => { if (m.isMesh) m.raycast = () => {}; }); // Deko: fängt keine Klicks
   // Platzhalter, die verschwinden, sobald die Deko aus Blender geladen ist (models/room-decor.js)
-  g.userData.placeholders = [door, board, pot, rug];
+  g.userData.placeholders = [door, shutters, board, pot];
   return g;
 }

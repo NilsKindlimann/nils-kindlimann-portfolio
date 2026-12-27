@@ -53,7 +53,7 @@ const enc = (v, max = 1) => Math.round(255 * Math.sqrt(Math.min(1, Math.max(0, v
     px.set([enc(a[i]), enc(d[i], LIGHTMAP.dayMax), 0], L + T * 3);
   }
   const top = (v) => v.reduce((m, x) => Math.max(m, x), 0).toFixed(2);
-  const f = await sharp(px, { raw: { width: T * 2, height: T, channels: 3 } }).webp({ quality: 92, smartSubsample: true }).toFile(`${root}/public/wall/room-light.webp`);
+  const f = await sharp(px, { raw: { width: T * 2, height: T, channels: 3 } }).webp({ nearLossless: true, quality: 60 }).toFile(`${root}/public/wall/room-light.webp`);
   console.log('Lichtkarte', f.size, 'Bytes, Lampe max', top(r), 'Tag max', top(d));
 }
 

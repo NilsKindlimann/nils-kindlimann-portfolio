@@ -9,6 +9,7 @@ export function buildScene(scene, models = {}, { lite = false } = {}) {
   // Flächen in Raumgrösse (models/room-shell.js); Seitenwände, Rückwand und Decke: models/room.js
   const floor = new THREE.Mesh(shellGeometry('floor', FLOOR_TILE, Math.PI / 4), floorMaterial('#7c6450', lite)); // Eiche, Fischgrät
   floor.name = 'floor';
+  floor.material.name ||= 'room-oak-floor';
   floor.receiveShadow = true;
 
   const wall = new THREE.Mesh(shellGeometry('front', WALL_TILE), wallMaterial('#dcc3a6')); // Fensterwand: warmes Beige (Concept A)

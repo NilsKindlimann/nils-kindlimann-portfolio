@@ -121,14 +121,15 @@ export function furnish() {
     kit.at(-3.2, F, -0.06, 0.72);
     // Schale: Rücken und Armlehnen aus einem Bogen, innen und aussen gepolstert
     const arc = 2.25;
-    const shell = (rad, h0, dh, top) => sheet(24, 5, (u, v) => {
-      const a = (u - 0.5) * 2 * arc;
+    const shell = (r, h0, dh, top) => sheet(24, 5, (u, v) => {
+      const rad = Math.abs(r);
+      const a = (u - 0.5) * 2 * arc * Math.sign(r); // Vorzeichen: Leder schaut nach innen (+) oder aussen (−)
       const k = Math.cos(Math.min(Math.PI, Math.abs(a) * 1.25)) * 0.5 + 0.5; // hinten hoch, vorn niedrig
       const y = h0 + v * (dh + top * k ** 1.3);
       const lean = v * 0.05 * k;
       return [Math.sin(a) * (rad + 0.02 * v), y, -Math.cos(a) * (rad * 0.95 + lean)];
     }, 1.6, 0.5);
-    kit.add('leather-chair', shell(0.4, 0.17, 0.36, 0.23), COGNAC, [0, 0, 0], { edge: 0 });
+    kit.add('leather-chair', shell(-0.4, 0.17, 0.36, 0.23), COGNAC, [0, 0, 0], { edge: 0 });
     kit.add('leather-chair', shell(0.325, 0.3, 0.235, 0.225), COGNAC, [0, 0, 0], { edge: 0 });
     // runder Wulst als oberer Abschluss, vorn herumgezogen
     const rim = Array.from({ length: 27 }, (_, i) => {
@@ -374,7 +375,7 @@ function tree(kit, x, z, r) {
   kit.at(x, F, z);
   kit.add('stone-tables', lathe([[0, 0], [0.17, 0], [0.18, 0.01], [0.215, 0.36], [0.22, 0.4], [0.2, 0.4], [0.19, 0.35], [0, 0.35]], 28), '#b9ab93', [0, 0, 0], { edge: 0 });
   kit.add('soil-pot', new THREE.CircleGeometry(0.192, 24).rotateX(-Math.PI / 2), '#2b2018', [0, 0.352, 0], { edge: 0 });
-  const leaf = (len, w, droop) => sheet(4, 5, (u, v) => {
+  const leaf = (len, w, droop) => sheet(2, 9, (u, v) => {
     const a = u * 2 - 1;
     const out = Math.sin(Math.PI * Math.min(1, v * 0.95 + 0.05) ** 1.25) * w * 0.5;
     return [a * out, Math.abs(a) * out * 0.3 - droop * v * v * len + 0.012 * Math.sin(v * 9 + a * 2), v * len];

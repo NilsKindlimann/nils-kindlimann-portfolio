@@ -71,11 +71,14 @@ export function roomLit(mat, { from = 'vertex', glow = 0 } = {}) {
         vRoomDir = mat3(viewMatrix) * vRoomDir;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', `varying ${type} vRoomL; varying vec3 vRoomDir; uniform float uRoomK; uniform vec3 uRoomDay; uniform sampler2D uRoomMap;\nvoid main() {`)
+      // Lampenschirme: ohne Strom heller Stoff, die warme Eckpunktfarbe ist nur ihr Leuchten
+      .replace('#include <color_fragment>', glow ? '#include <color_fragment>\n  diffuseColor.rgb = mix(vec3(0.6, 0.54, 0.45), diffuseColor.rgb, uRoomK);' : '#include <color_fragment>')
       .replace('#include <aomap_fragment>', /* glsl */ `#include <aomap_fragment>
         {
           ${map ? /* glsl */ `vec3 lamp = texture2D(uRoomMap, vec2(vRoomL.x * 0.5, vRoomL.y)).rgb;
-          vec2 occ = texture2D(uRoomMap, vec2(vRoomL.x * 0.5 + 0.5, vRoomL.y)).rg;` : /* glsl */ `vec3 lamp = vec3(vRoomL.xy, vRoomL.y * vRoomL.y / max(vRoomL.x, 0.02)); // warmes Licht: Blau folgt aus Rot und Grün
-          vec2 occ = vRoomL.zw;`}
+          vec2 occ = texture2D(uRoomMap, vec2(vRoomL.x * 0.5 + 0.5, vRoomL.y)).rg;` : /* glsl */ `vec3 lamp = vec3(clamp(vRoomL.xy, 0.0, 1.0), 0.0); // begrenzt: an geglätteten Kanten schiessen die Werte sonst übers Ziel (helle Punkte)
+          lamp.b = min(lamp.g, lamp.g * lamp.g / max(lamp.r, 0.02)); // warmes Licht: Blau folgt aus Rot und Grün
+          vec2 occ = clamp(vRoomL.zw, 0.0, 1.0);`}
           lamp *= lamp * ${LIGHTMAP.lampMax.toFixed(2)} * uRoomK;
           occ *= occ;
           reflectedLight.indirectDiffuse *= occ.x;
