@@ -257,3 +257,21 @@ test('Stand aus der ersten Fassung (ohne finds/lured) läuft in jeder Stufe weit
   assert.equal(q.lured, false, 'hervorgekommen gibt es nur in Stufe 4');
   assert.equal(q.emit('find', { id: 'hair' }), 'new');
 });
+
+test('Mira reagiert auf neue Funde, einmal pro Fund; die Dose in Stufe 4 meldet nur «lured»', () => {
+  const q = createQuest(null, () => 0);
+  const got = [];
+  q.on((m) => got.push(m.type === 'find' ? `find:${m.id}` : m.type));
+  q.jump(1);
+  got.length = 0;
+  assert.equal(q.emit('find', { id: 'pen' }), 'new');
+  assert.equal(q.emit('find', { id: 'pen' }), 'known');
+  assert.equal(q.emit('find', { id: 'tag' }), 'new'); // darauf antwortet Mira erst mit der Stufe
+  assert.deepEqual(got, ['find:pen']);
+  q.jump(4);
+  got.length = 0;
+  q.emit('find', { id: 'tin' });
+  q.emit('treat');
+  assert.deepEqual(got, ['lured']);
+  for (const id of Object.keys(QUEST_TEXT.react)) assert.ok(QUEST_TEXT.react[id].length > 10);
+});

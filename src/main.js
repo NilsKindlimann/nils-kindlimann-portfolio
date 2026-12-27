@@ -1632,7 +1632,7 @@ renderer.setAnimationLoop(() => {
   ghint.update();
   roomDetail.update(dt);
   pop.hold('zzz', hope.state === 'home' && objects.cat.userData.mood?.() === 'sleep', { at: catHead, up: 0.07 });
-  pop.hold('badge', running(quest.stage) && !vanish.pending && focused !== objects.phone && fakeIos.questUnread(), { at: objects.phone, offset: PHONE_CORNER });
+  pop.hold('badge', (!films.active || films.id === 1) && running(quest.stage) && !vanish.pending && focused !== objects.phone && fakeIos.questUnread(), { at: objects.phone, offset: PHONE_CORNER });
   pop.update(dt);
   grade?.update(dt, !!focused || opening.close);
   if (composer) composer.render(dt); else renderer.render(scene, camera);

@@ -77,7 +77,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
       // hinter der Tischkante auf der unteren Ablage ihres Kratzbaums (room-props.js).
       const p = V(shelf.min.x - 0.27, 0, 0.13);
       p.y = height(p.x, p.z);
-      return { p, yaw: -Math.PI / 2, den: V(shelf.min.x + 0.005, 0.06, 0.1), treat: V(p.x - 0.13, p.y + 0.001, p.z + 0.09) };
+      return { p, yaw: -Math.PI / 2, den: V(shelf.min.x + 0.005, 0.012, 0.1), treat: V(p.x - 0.13, p.y + 0.001, p.z + 0.09) };
     }
     // Desktop: Regal an der Rückwand, Hope liegt rechts neben den Büchern auf demselben Brett und schaut in den Raum
     const y = books ? b.min.y : Math.min(shelf.max.y - 0.4, 0.5);
@@ -138,7 +138,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
   function hide() {
     const h = hideout();
     if (!h) return false;
-    move = null;
+    stopMove();
     shade(1);
     warmGoal = 0;
     shy = !quest.lured;
@@ -242,7 +242,7 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const h = hideout();
     if (!h || state === 'home') return 0;
     state = 'jumping';
-    den.show(false);
+    den.show(false, isMobile()); // am Handy steht sie genau dort, wo eben noch die Augen waren
     shy = false;
     body.visible = true;
     board.visible = !isMobile();
@@ -252,7 +252,9 @@ export function createHopeTrail({ scene, camera, objects, quest, isMobile = () =
     const to = { p: h.p.toArray() };
     if (isMobile()) {
       pose.p.copy(h.den).setY(perch(h.den)); // springt von der Ablage auf den Tisch
-      return travel([{ type: 'hop', to, apex: 0.13 }], { stand: true, done });
+      const T = travel([{ type: 'hop', to, apex: 0.13 }], { stand: true, done });
+      if (isDark()) { shade(0); move.dawn = 0.45; } // aus dem Umriss wird Hope
+      return T;
     }
     pose.p.copy(h.p).x = h.p.x + 0.36;
     shade(0);
