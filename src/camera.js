@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { LAYOUTS, layoutName } from './layout.js';
 import { focusInfo } from './objects.js';
+import { toVec, toView, nearTurn } from './film-camera.js';
 
 export const isMobileLayout = () => layoutName() === 'mobile';
 
@@ -58,6 +59,7 @@ export function closeup(obj) {
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export function createRig(camera) {
+  let cam = camera; // während einer Zwischenszene ein Stellvertreter: die Übersicht lebt weiter, das Bild gehört dem Film
   const target = new THREE.Vector3();
   let anim = null;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -65,11 +67,11 @@ export function createRig(camera) {
   function set(view) {
     anim?.resolve();
     anim = null;
-    camera.position.copy(view.pos);
+    cam.position.copy(view.pos);
     target.copy(view.target);
-    camera.fov = view.fov;
-    camera.updateProjectionMatrix();
-    camera.lookAt(target);
+    cam.fov = view.fov;
+    cam.updateProjectionMatrix();
+    cam.lookAt(target);
     rest = view;
   }
 
@@ -83,9 +85,13 @@ export function createRig(camera) {
     return new Promise((resolve) => {
       anim = {
         t: -delay / duration, duration, resolve, curve,
-        fromPos: camera.position.clone(), fromTarget: target.clone(), fromFov: camera.fov,
-        view,
+        fromPos: cam.position.clone(), fromTarget: target.clone(), fromFov: cam.fov,
+        view, turn: null,
       };
+      // Stark abgewandter Blick (Handy, 360°): Winkel drehen, auf dem kurzen Weg. Sonst zöge der Blickpunkt durch die Kamera
+      const [a, b] = [{ pos: cam.position.toArray(), target: target.toArray(), fov: 0 }, { pos: view.pos.toArray(), target: view.target.toArray(), fov: 0 }].map(toVec);
+      a[3] = nearTurn(a[3], b[3]);
+      if (Math.abs(a[3] - b[3]) > 1) anim.turn = { a, b };
     });
   }
 
@@ -116,17 +122,20 @@ export function createRig(camera) {
     if (anim) {
       anim.t = Math.min(1, anim.t + dt / anim.duration);
       const k = anim.curve(Math.max(0, anim.t));
-      camera.position.lerpVectors(anim.fromPos, anim.view.pos, k);
-      if (anim.view.arc) camera.position.addScaledVector(anim.view.arc, 4 * k * (1 - k)); // Bogen statt gerader Linie
-      target.lerpVectors(anim.fromTarget, anim.view.target, k);
-      camera.fov = anim.fromFov + (anim.view.fov - anim.fromFov) * k;
-      camera.updateProjectionMatrix();
+      cam.position.lerpVectors(anim.fromPos, anim.view.pos, k);
+      if (anim.view.arc) cam.position.addScaledVector(anim.view.arc, 4 * k * (1 - k)); // Bogen statt gerader Linie
+      if (anim.turn && k < 1) {
+        const { a, b } = anim.turn;
+        target.fromArray(toView([...cam.position.toArray(), a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k, 0]).target);
+      } else target.lerpVectors(anim.fromTarget, anim.view.target, k);
+      cam.fov = anim.fromFov + (anim.view.fov - anim.fromFov) * k;
+      cam.updateProjectionMatrix();
       if (anim.t >= 1) { rest = anim.view; const r = anim.resolve; anim = null; r(); }
     } else if (!idle && sway && rest && !reduced.matches) {
       // Nahansicht am Handy: Blick schwankt leicht mit der Neigung, Text bleibt lesbar
       const fwd = rest.target.clone().sub(rest.pos);
       const d = fwd.length();
-      const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, cam.up).normalize();
       const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
       const goal = rest.target.clone()
         .addScaledVector(right, parallax.x * d * Math.tan(SWAY_YAW))
@@ -145,9 +154,9 @@ export function createRig(camera) {
         orb.theta += freeCur.yaw;
         orb.phi = THREE.MathUtils.clamp(orb.phi + freeCur.pitch, 0.35, 2.6);
         orb.radius = 1;
-        camera.position.lerp(base.pos, 1 - Math.exp(-dt * 2.2));
-        target.copy(camera.position).add(new THREE.Vector3().setFromSpherical(orb));
-        camera.lookAt(target);
+        cam.position.lerp(base.pos, 1 - Math.exp(-dt * 2.2));
+        target.copy(cam.position).add(new THREE.Vector3().setFromSpherical(orb));
+        cam.lookAt(target);
         return;
       }
       if (base.pov) {
@@ -157,10 +166,10 @@ export function createRig(camera) {
         orb.theta -= parallax.x * POV_YAW;
         orb.phi = THREE.MathUtils.clamp(orb.phi + parallax.y * POV_PITCH, 0.9, 2.1);
         const lean = new THREE.Vector3(parallax.x * 0.04, 0, 0);
-        camera.position.lerp(base.pos.clone().add(lean), 1 - Math.exp(-dt * 2.2));
+        cam.position.lerp(base.pos.clone().add(lean), 1 - Math.exp(-dt * 2.2));
         const goalTarget = new THREE.Vector3().setFromSpherical(orb).add(base.pos);
         target.lerp(goalTarget, 1 - Math.exp(-dt * 3));
-        camera.lookAt(target);
+        cam.lookAt(target);
         return;
       }
       orb.setFromVector3(base.pos.clone().sub(base.target));
@@ -172,12 +181,27 @@ export function createRig(camera) {
       if (look) shiftGoal.subVectors(look, base.target).setY(0).multiplyScalar(TRUCK);
       shift.lerp(shiftGoal, 1 - Math.exp(-dt * 1.6));
       const goal = new THREE.Vector3().setFromSpherical(orb).add(base.target).add(shift);
-      camera.position.lerp(goal, 1 - Math.exp(-dt * 2.2));
+      cam.position.lerp(goal, 1 - Math.exp(-dt * 2.2));
       const goalTarget = base.target.clone().addScaledVector(shift, 1 + TURN);
       target.lerp(goalTarget, 1 - Math.exp(-dt * 2.2));
     }
-    camera.lookAt(target);
+    cam.lookAt(target);
   }
 
-  return { set, fly, update, setParallax, setLook, setFree, get busy() { return !!anim; } };
+  return {
+    set, fly, update, setParallax, setLook, setFree,
+    get busy() { return !!anim; },
+    /** Ansicht des Besuchers (auch während eines Films) */
+    view: () => ({ pos: cam.position.toArray(), target: target.toArray(), fov: cam.fov }),
+    /** true: ab jetzt bewegt sich nur noch der Stellvertreter · false: die Kamera liegt wieder genau auf der Übersicht */
+    lend(on) {
+      if (on === (cam !== camera)) return;
+      const to = on ? camera.clone(false) : camera;
+      to.position.copy(cam.position);
+      to.quaternion.copy(cam.quaternion);
+      to.fov = cam.fov;
+      to.updateProjectionMatrix();
+      cam = to;
+    },
+  };
 }

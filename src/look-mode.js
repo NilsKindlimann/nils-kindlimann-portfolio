@@ -142,6 +142,8 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     get mode() { return mode; },
     /** Blick wird gerade geführt (oder gleitet zurück) */
     get gliding() { return !!glide; },
+    /** der Finger zieht gerade */
+    get dragging() { return !!drag; },
     get needsPermission() { return needsPermission && !granted; },
     setMode,
     request,

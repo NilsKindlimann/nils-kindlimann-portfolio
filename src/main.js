@@ -3,6 +3,7 @@ import { createLiveSite } from './live-site.js';
 import { createFakeOs } from './fake-os.js';
 import { createFakeIos } from './fake-ios.js';
 import { createQuest, QUEST_TEXT, DONE, STAGES } from './quest.js';
+import { STORY, tempoOf } from './story-clock.js';
 import { createHopeTrail } from './hope-trail.js';
 import { createHopeScenes } from './hope-scenes.js';
 import { createCables } from './models/cables.js';
@@ -737,10 +738,15 @@ let lastInput = -Infinity;
 for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
   addEventListener(t, () => { lastInput = performance.now(); }, { capture: true, passive: true });
 }
-const visitorActive = () => document.visibilityState === 'visible' && performance.now() - lastInput < 20000;
+// Auch wer nur zuschaut, erlebt die Geschichte zu Ende (STORY.away); im verborgenen Tab steht die Uhr
+const visitorActive = () => document.visibilityState === 'visible' && performance.now() - lastInput < STORY.away * 1000;
+lastInput = performance.now();
+const tempo = tempoOf(query);
+// Wann hat der Besucher zuletzt etwas angefasst? Solange er dran ist, nimmt ihm die Geschichte nichts ab
+const touch = { down: false, at: -Infinity };
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touch.down = t === 'pointerdown'; touch.at = performance.now(); }, { capture: true, passive: true });
+for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => { touch.down = false; }, { capture: true, passive: true });
 const QUEST_NOTICE = { title: QUEST_TEXT.sender, text: QUEST_TEXT.notice };
-// Erinnerung: solange Miras Nachricht ungelesen ist, alle 45 s aktive Zeit ein leises Brummen, höchstens 3×
-const questNag = { t: 0, n: 0 };
 // Hope verschwindet, die Nachricht kommt erst kurz nach der Rückkehr zur Übersicht (erst die leere Matte sehen)
 const vanish = { pending: false, t: 0 };
 function buzzPhone() {
@@ -755,17 +761,42 @@ function questNotice() {
   if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${QUEST_TEXT.notice}`);
 }
 const running = (st) => st >= 1 && st < DONE;
+// «Bewegung reduzieren»: das jetzige Bild bleibt als Foto stehen und blendet aus, darunter steht schon die neue Ansicht
+let still = null;
+function holdStill() {
+  still ??= document.body.appendChild(Object.assign(document.createElement('canvas'), { className: 'film-still' }));
+  if (composer) composer.render(0); else renderer.render(scene, camera);
+  still.width = canvas.width;
+  still.height = canvas.height;
+  still.getContext('2d').drawImage(canvas, 0, 0);
+  still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-in-out' });
+}
 // Zwischenszenen (src/hope-scenes.js): solange eine läuft, gehört ihr die Kamera
 const films = createHopeScenes({
   hope, quest, objects,
   portrait: () => isMobileLayout(),
   reduced: () => calmMotion.matches,
-  camera: (v) => rig.set({ pos: new THREE.Vector3(...v.pos), target: new THREE.Vector3(...v.target), fov: v.fov }),
-  begin() { setHover(null); lookAt(null); label.classList.remove('show'); toggleWeatherCard(false); toggleInfo(false); if (ghint.key) ghint.hide(); hope.putBack(); lookMode.reset(); },
-  end() { lookMode.reset(); rig.fly(overview(), 1.2); },
-  focus: () => focused?.userData.id ?? '',
-  leave: () => back(),
-  busy: () => opening.active || rig.busy || hope.holding || motionPending || drag || $('#contact').open || !$('#loader')?.hidden && getComputedStyle($('#loader')).opacity > 0.01,
+  live: rig.view,
+  camera(v) {
+    camera.position.fromArray(v.pos);
+    camera.fov = v.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(...v.target);
+  },
+  begin() { rig.lend(true); setHover(null); lookAt(null); label.classList.remove('show'); toggleWeatherCard(false); toggleInfo(false); if (ghint.key) ghint.hide(); hope.putBack(); lookMode.glideTo(null); },
+  end: () => rig.lend(false),
+  fade: holdStill,
+  state: () => ({
+    focus: focused?.userData.id ?? '',
+    dialog: $('#contact').open,
+    flight: rig.busy,
+    held: hope.holding,
+    drag: !!drag || lookMode.dragging,
+    finger: touch.down,
+    ask: motionPending,
+    intro: opening.active || (!$('#loader')?.hidden && getComputedStyle($('#loader')).opacity > 0.01),
+    hidden: document.visibilityState !== 'visible',
+  }),
   notice: () => (vanish.pending ? questNotice() : buzzPhone()),
   light: (on) => setLamp(on),
   tell: (t) => toast(t),
@@ -773,23 +804,23 @@ const films = createHopeScenes({
 });
 quest.on((m) => {
   if (m.type === 'lured') {
-    questNag.t = 0;
     if (m.reason === 'treat') objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.react.lured });
     return;
   }
   if (m.type === 'find') return objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.react[m.id] });
   if (m.type === 'hint') {
-    questNag.t = 0;
     buzzPhone();
     if (focused !== objects.phone) toast(`📱 ${QUEST_TEXT.sender}: ${quest.hintText(m.stage, m.n)}`);
     return;
   }
   const { stage, prev, reason } = m;
   if (!(stage === 1 && prev === 0)) vanish.pending = false;
-  questNag.t = 0;
-  questNag.n = 0;
   // Zustand: gilt immer, auch beim Laden ('restore') und Zurücksetzen
-  if (running(stage) && (hope.state === 'home' || reason === 'debug')) hope.hide(); // Testsprung zurück: wieder scheu
+  if (stage === 1 && reason === 'vanish' && !focused && !calmMotion.matches) hope.slipAway(); // vor den Augen des Besuchers (Szene 1)
+  else if (running(stage) && (hope.state === 'home' || reason === 'debug')) hope.hide(); // Testsprung zurück: wieder scheu
+  if (reason === 'help' && stage === 2) { lamp.press(); setLamp(false); pop('click', { at: objects.lamp, up: 0.24, text: 'KLACK' }); } // Mira schaltet die Lampe über die App aus
+  if (reason === 'help' && stage === DONE) pop('click', { at: objects.phone, up: 0.1 }); // Selbstauslöser
+  solved = reason === 'photo';
   const live = reason !== 'restore' && reason !== 'debug' && reason !== 'reset';
   // Schluss: Hope springt in der Szene «Heimkehr» zurück, sobald der Besucher wieder am Tisch ist
   if (!running(stage) && hope.state !== 'home' && !(stage === DONE && live)) hope.goHome();
@@ -806,8 +837,8 @@ quest.on((m) => {
     return;
   }
   if (focused !== objects.phone) { // im Handy zeigt iOS selbst ein Banner
-    if (stage === 3) toast('🏷️ Hopes Anhänger! Mit Tracker-Nummer …');
-    if (stage === 4 && reason === 'locate') toast('📍 «Wo ist?» hat Hope geortet: beim Bücherregal');
+    if (stage === 3) toast(reason === 'help' ? '🏷️ Aus dem Buch rutscht Hopes Anhänger! Mit Tracker-Nummer …' : '🏷️ Hopes Anhänger! Mit Tracker-Nummer …');
+    if (stage === 4 && (reason === 'locate' || reason === 'help')) toast('📍 «Wo ist?» hat Hope geortet: beim Bücherregal');
   }
   if (running(stage) && stage > 1) { objects.phone.userData.setNotice?.({ title: QUEST_TEXT.sender, text: QUEST_TEXT.lines[stage][0] }); buzzPhone(); }
 });
@@ -835,36 +866,41 @@ function questGaze(p, begin) {
   const b = new THREE.Spherical().setFromVector3(o.target.clone().sub(o.pos));
   lookMode.glideTo({ yaw: a.theta - b.theta, pitch: (a.phi - b.phi) * 0.5 }, begin); // Höhe nur halb: der Tisch bleibt im Bild
 }
-// Hope ist wieder auf ihrer Matte: der Zähler «die wievielte Person»
+// Hope ist wieder auf ihrer Matte: der Zähler «die wievielte Person», aber nur, wenn der Besucher sie gefunden hat
+let solved = false;
 function hopeIsHome() {
   popPurr();
+  if (!solved) { setTimeout(() => toast('🧡 Hope ist wieder da.'), 900); return; }
   hopeFound().then((n) => setTimeout(() => toast(n ? `🧡 Hope ist gefunden! Du bist die ${n.toLocaleString('de-CH')}. Person, die sie gefunden hat.` : '🧡 Hope ist gefunden. Danke!'), 900));
 }
 function updateQuest(dt) {
   if (films.active || opening.active) return;
   // Hope verschwindet, sobald die Quest bereit ist und weder ihre Matte noch das Versteck im Bild ist
   // (also während man etwas anderes anschaut). Nicht in der Handy-Nahansicht: dort käme die Nachricht ohne Grund.
-  if (quest.ready && focused && focused !== objects.phone && !rig.busy && hope.state === 'home' && hope.canVanish()) {
+  // Ist ihre Zeit um und der Besucher sitzt am Tisch, springt sie vor seinen Augen davon.
+  const calm = films.calm && !films.pending;
+  if (quest.ready && hope.state === 'home' && (focused ? focused !== objects.phone && !rig.busy && hope.canVanish() : quest.due && calm && hope.places().den)) {
     quest.emit('vanish');
   }
-  if (vanish.pending) {
+  if (vanish.pending) { // die Uhr läuft erst, wenn Mira geschrieben hat
     vanish.t += dt;
     if (vanish.t > 25 && !rig.busy) questNotice(); // Besucher kehrt nicht zur Übersicht zurück
+    return;
   }
+  if (films.pending) return; // eine fällige Szene hält die Uhr an
   // schon dunkel (tagsüber ist die Lampe aus): kurz nach Miras Nachricht geht es am Tisch von selbst weiter
-  if (quest.stage === 1 && !lampOn && !focused && !vanish.pending && quest.inStage > 6) quest.emit('lamp', { on: false });
+  if (quest.stage === 1 && !lampOn && calm && quest.inStage > STORY.dark) quest.emit('lamp', { on: false });
   if (!visitorActive()) return;
-  quest.emit('tick', { dt });
-  // erinnern nur, solange eine Nachricht ungelesen ist
-  if (!running(quest.stage) || vanish.pending || focused === objects.phone || !fakeIos.questUnread()) { questNag.t = 0; return; }
-  questNag.t += dt;
-  if (questNag.t >= 45 && questNag.n < 3) {
-    questNag.t = 0;
-    questNag.n++;
-    buzzPhone();
-    toast(`📱 ${QUEST_TEXT.sender}: Bist du noch da?`);
-  }
+  const doing = Math.max(touch.at, closed.id === TOOL[quest.stage] ? closed.at : -Infinity);
+  quest.emit('tick', { dt, tempo, free: calm && performance.now() - doing > STORY.busy * 1000 });
+  // Zeit um, aber der Besucher schaut etwas an: ein leiser Hinweis, sonst nichts
+  if (!focused || !quest.late) lateT = 0;
+  else if (lateT < 6 && (lateT += dt) >= 6) toast('🐾 Am Tisch geht die Geschichte weiter, wann du magst.');
 }
+// Womit der Besucher in einer Stufe beschäftigt ist: eben noch offen heisst, er ist gerade dabei
+const TOOL = { 1: 'phone', 2: 'sketchbook', 3: 'macbook', 4: 'phone' };
+const closed = { id: '', at: -Infinity };
+let lateT = 0;
 
 // ---------- Mobile: Wisch-Tour ----------
 // Reihenfolge der Tour. Die Lampe ist kein Inhalt, sie hat oben einen eigenen Button.
@@ -1039,6 +1075,7 @@ async function activate(obj) {
 async function back() {
   if (!focused) return;
   pageDrag.drop();
+  Object.assign(closed, { id: focused.userData.id, at: performance.now() });
   focused = null;
   histLeave();
   guestbook.setFocus(null);
@@ -1418,7 +1455,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
-  const show = !glowDone && !focused && !films.active && !hope.holding && !lookMode.gliding && !gazeCut && !opening.active && isMobileLayout() && !rig.busy && !motionPending;
+  const show = !glowDone && !focused && !films.moving && !hope.holding && !lookMode.gliding && !gazeCut && !opening.active && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand
   if (!lookHintDone) {
@@ -1507,7 +1544,7 @@ let lookHintT = 0;
 const lookToggle = $('#look-toggle');
 const lookMode = createLookMode({
   canvas,
-  active: () => isMobileLayout() && !focused && !rig.busy && !films.active,
+  active: () => isMobileLayout() && !focused && !rig.busy, // auch während einer Szene: der Blick folgt dem Handy, zu sehen ist es danach
   onLook: (yaw, pitch) => rig.setFree(yaw, pitch),
   onMode: (m) => {
     lookToggle.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
@@ -1564,7 +1601,7 @@ function resize() {
   const name = layoutName();
   document.body.classList.toggle('layout-mobile', name === 'mobile');
   if (name !== currentLayout) {
-    if (currentLayout) films.skip();
+    if (currentLayout) films.cut();
     currentLayout = name;
     layouter.apply(name);
     if (decor) decor.desktopOnly.visible = name === 'desktop';
@@ -1606,7 +1643,8 @@ renderer.setAnimationLoop(() => {
     updateLighting();
     if (curtainAnim.t >= 1) curtainAnim = null;
   }
-  if (!films.active) rig.update(dt, !focused, isMobileLayout() && focused !== objects.notes); // Zeichnen: kein Schwanken
+  rig.update(dt, !focused, isMobileLayout() && focused !== objects.notes); // Zeichnen: kein Schwanken
+  films.tick(dt); // legt die Szene über die Übersicht, die im Hintergrund weiterläuft
   guestbook.update(dt);
   updatePulse(dt);
   // Kamera bewegt sich (Orbit, Hover-Gleiten): gezeichneten Zeiger unter der echten Maus halten
@@ -1627,7 +1665,6 @@ renderer.setAnimationLoop(() => {
   if (lamp.update(dt, party > 0)) updateLighting();
   deskLife.update(dt, elapsed);
   lookMode.update(dt);
-  films.tick(dt);
   nudge(dt);
   ghint.update();
   roomDetail.update(dt);

@@ -7,8 +7,8 @@
 // «Wo ist?» im MacBook → Hope im Regal finden und Mira ein Beweisfoto schicken.
 //
 // Stufen:
-//   0 idle     – Besucher schaut sich um. Nach 3 verschiedenen Objekten oder 120 s aktiv ist die Quest «bereit»;
-//                die Szene versteckt Hope, sobald sie nicht im Bild ist, und meldet 'vanish' → 1
+//   0 idle     – Besucher schaut sich um. Nach 3 verschiedenen Objekten oder STORY.vanish Sekunden ist die Quest «bereit»;
+//                die Szene lässt Hope verschwinden (ungesehen oder mit einem Satz vom Tisch) und meldet 'vanish' → 1
 //   1 gone     – Mira fragt nach Hope: Licht ausmachen. Lampe aus ('lamp' {on:false}) → 2
 //   2 prints   – leuchtende Pfoten führen zu den Skizzenbüchern. Doppelseite mit dem Anhänger ('clue') → 3
 //   3 tag      – Anhänger mit Tracker-Nummer. Nummer in «Wo ist?» auf dem MacBook ('locate') → 4
@@ -16,15 +16,18 @@
 //                dann Foto mit Hope an Mira ('photo' {hope:true}) → 5
 //   5 done     – Hope springt zurück auf ihre Matte. Quest im Mac-Menü zurücksetzbar.
 //
-// Keine Sackgassen: Abkürzungen sind erlaubt. Wer Hope früh entdeckt ('spot') oder die Nummer schon kennt,
-// springt vor. Wer kein Leckerli findet, wartet: mit dem dritten Tipp kommt sie von selbst. Bleibt jemand hängen, kommt nach 60/120/180 s aktiver Zeit ein stärkerer Tipp ('hint').
+// Keine Sackgassen: Abkürzungen sind erlaubt. Wer Hope früh entdeckt ('spot') oder die Nummer schon kennt, springt vor.
+// Die Uhr (story-clock.js) gibt jeder Stufe ein Zeitfenster: zwei Tipps, dann hilft sich die Geschichte selbst weiter
+// (reason 'help' bzw. 'patience'), aber nur, solange tick mit free: true meldet, dass der Besucher gerade nichts tut.
 //
-// Ereignisse (emit): 'open' {id} · 'tick' {dt} · 'vanish' · 'lamp' {on} · 'clue' · 'locate' {text}
+// Ereignisse (emit): 'open' {id} · 'tick' {dt, tempo, free} · 'vanish' · 'lamp' {on} · 'clue' · 'locate' {text}
 //                    · 'spot' · 'treat' · 'photo' {hope, eyes} · 'find' {id} · 'pet' · 'app' {id} · 'mac' {id}
 // Nachrichten (on):  'stage' {stage, prev, reason} – alle Stufenwechsel, auch beim Laden ('restore')
-//                    'hint'  {stage, n} – n-ter Tipp (0, 1, 2) für die aktuelle Stufe, Text: hintText(stage, n)
+//                    'hint'  {stage, n} – n-ter Tipp (0, 1) oder Ankündigung der Hilfe (2) für die aktuelle Stufe, Text: hintText(stage, n)
 //                    'find'  {id}       – neue Spur gefunden, Miras Antwort: QUEST_TEXT.react[id]
 //                    'lured' {reason}   – Hope traut sich aus dem Dunkeln ('treat' | 'patience')
+
+import { STORY, planFor } from './story-clock.js';
 
 export const QUEST_CODE = 'HOPE-2511'; // Tracker-Nummer auf dem Halsband-Anhänger
 export const STAGES = ['idle', 'gone', 'prints', 'tag', 'located', 'done'];
@@ -33,8 +36,7 @@ export const FINDS = ['pen', 'hair', 'tin', 'tag']; // kleine Spuren auf dem Tis
 const KEY = 'nk-quest-v2';
 const PET_WINDOW = 30; // Sekunden, so lange bleibt Hope nach dem Streicheln wach
 const TRIGGER_OBJECTS = 3;
-const TRIGGER_SECONDS = 120;
-const HINT_AFTER = [60, 120, 180]; // aktive Sekunden in einer Stufe bis zum 1./2./3. Tipp
+const HINTS = 3; // zwei Tipps und die Ankündigung, dass es von selbst weitergeht
 
 export const QUEST_TEXT = {
   sender: 'Mira',
@@ -61,17 +63,17 @@ export const QUEST_TEXT = {
     tin: 'Die Dose! Dieses Rascheln hört sie durch drei Wände.',
     lured: 'Sie kommt raus? Schnell, ein Foto! Kamera nach rechts, zum Regal 📸',
   },
-  // Tipps, wenn es nicht weitergeht (Index = Stufe, dann immer deutlicher)
+  // Index = Stufe: zwei Tipps, dann kündigt Mira an, was gleich von selbst passiert
   hints: [
     [],
-    ['Ist das Licht schon aus?', 'Klick auf die Lampe auf dem Tisch, dann wird es dunkel.', 'Licht aus: die Lampe anklicken oder der Knopf «Licht» 💡'],
-    ['Die Pfoten führen zu den Skizzenbüchern. Blätter mal durch.', 'Schau ins oberste Skizzenbuch.', 'Gleich die erste Doppelseite im obersten Buch!'],
-    ['Auf dem Anhänger steht eine Nummer. Ab damit in «Wo ist?» auf dem MacBook.', 'MacBook öffnen, im Dock «Wo ist?» antippen.', `Die Nummer ist ${QUEST_CODE}.`],
-    ['Sie traut sich noch nicht raus. Probier es mit einem Leckerli.', 'Die kleine Dose auf ihrer Matte: einfach antippen.', 'Schau, jetzt kommt sie von selbst! Schnell ein Foto 📸'],
+    ['Ist das Licht schon aus?', 'Klick auf die Lampe auf dem Tisch oder auf den Knopf «Licht» 💡', 'Warte, ich hab ja Nils’ Lampen-App. Ich mach sie aus 💡'],
+    ['Die Pfoten führen zu den Skizzenbüchern. Blätter mal durch.', 'Gleich die erste Doppelseite im obersten Buch!', 'Hörst du das? Da rutscht etwas aus dem Buch 👂'],
+    ['Auf dem Anhänger steht eine Nummer. Ab damit in «Wo ist?» auf dem MacBook.', `MacBook öffnen, im Dock «Wo ist?» antippen. Die Nummer ist ${QUEST_CODE}.`, 'Ich geb die Nummer schnell selbst ein. Moment …'],
+    ['Sie traut sich noch nicht raus. Probier es mit einem Leckerli.', 'Die kleine Dose auf ihrer Matte: einfach antippen.', 'Psst, ganz still. Ich glaub, sie kommt von selbst!'],
     [],
   ],
   // Stufe 4, sobald Hope aus dem Dunkeln gekommen ist: es fehlt nur noch das Foto
-  photoHints: ['Kamera-App öffnen und nach rechts Richtung Regal schwenken.', 'In der Kamera nach links wischen, bis das Regal im Bild ist.', 'Regal ins Bild, auslösen, «An Mira senden».'],
+  photoHints: ['Kamera-App öffnen und nach rechts Richtung Regal schwenken.', 'Regal ins Bild wischen, auslösen, «An Mira senden».', 'Ich starte den Selbstauslöser am iPhone. Bitte lächeln, Hope!'],
   onlyEyes: 'Ich sehe nur zwei Augen 👀 Leg ihr ein Leckerli hin, die Dose steht auf ihrer Matte.',
   noHope: 'Da sehe ich keine Katze 🤔 Sie war zuletzt beim Bücherregal.',
   early: 'Moment, wo bist du gerade? Sie ist doch noch auf der Matte 😄',
@@ -96,12 +98,13 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
       s.active = num(raw.active);
       s.at = Number.isFinite(raw.at) ? raw.at : 0;
       s.inStage = num(raw.inStage);
-      s.hints = Math.min(HINT_AFTER.length, Math.round(num(raw.hints)));
+      s.hints = Math.min(HINTS, Math.round(num(raw.hints)));
       s.finds = Array.isArray(raw.finds) ? FINDS.filter((x) => raw.finds.includes(x)) : [];
       s.lured = raw.lured === true && s.stage === 4;
     }
   } catch { /* kaputter Speicher: neu anfangen */ }
   let lastPet = -Infinity;
+  let helpAt = 0; // Stufenzeit, zu der sich die Geschichte selbst hilft (0 = noch nicht angekündigt)
   let unsaved = 0; // aktive Sekunden seit dem letzten Speichern
 
   const save = () => { try { storage?.setItem(KEY, JSON.stringify(s)); } catch { /* privat/voll */ } };
@@ -115,6 +118,7 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
     s.inStage = 0;
     s.hints = 0;
     s.lured = false;
+    helpAt = 0;
     save();
     tell({ type: 'stage', stage, prev, reason });
   }
@@ -123,17 +127,35 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
     s.lured = true;
     s.inStage = 0;
     s.hints = 0;
+    helpAt = 0;
     save();
     tell({ type: 'lured', reason });
   }
   const running = () => s.stage >= 1 && s.stage < DONE;
+  const late = () => running() && s.inStage >= planFor(s.stage, s.lured).window;
+  // Die Uhr einer laufenden Stufe: Tipp, Ankündigung, Hilfe
+  function beat(free) {
+    const plan = planFor(s.stage, s.lured);
+    const hint = () => { const n = s.hints++; unsaved = 0; save(); tell({ type: 'hint', stage: s.stage, n }); };
+    if (s.hints < HINTS - 1) { if (s.inStage >= plan.hints[s.hints]) hint(); return; }
+    if (!late() || !free) return;
+    if (s.hints < HINTS) { helpAt = s.inStage + STORY.lead; hint(); return; }
+    helpAt ||= s.inStage + STORY.lead; // nach dem Neuladen
+    if (s.inStage < helpAt) return;
+    if (s.stage === 4 && !s.lured) lure('patience');
+    else go(s.stage + 1, 'help');
+  }
 
   const q = {
     get stage() { return s.stage; },
     get name() { return STAGES[s.stage]; },
     get progress() { return { stage: s.stage, of: DONE, seen: s.seen.length }; },
     /** Genug umgeschaut: die Szene darf Hope jetzt verschwinden lassen (und meldet dann 'vanish') */
-    get ready() { return s.stage === 0 && (s.seen.length >= TRIGGER_OBJECTS || s.active >= TRIGGER_SECONDS); },
+    get ready() { return s.stage === 0 && (s.seen.length >= TRIGGER_OBJECTS || s.active >= STORY.vanish); },
+    /** Zeit für den ersten Akt, auch wenn der Besucher nichts geöffnet hat */
+    get due() { return s.stage === 0 && s.active >= STORY.vanish; },
+    /** Das Zeitfenster ist um, die Geschichte wartet nur noch auf einen ruhigen Moment am Tisch */
+    get late() { return late(); },
     /** Hope ist nicht auf ihrer Matte (versteckt im Regal) */
     get hidden() { return running(); },
     /** Hope ist im Versteck hervorgekommen (nur Stufe 4) */
@@ -161,7 +183,7 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
      */
     emit(type, data = {}) {
       if (type === 'tick') {
-        const dt = Number.isFinite(data.dt) && data.dt > 0 ? Math.min(data.dt, 1) : 0;
+        const dt = Number.isFinite(data.dt) && data.dt > 0 ? Math.min(data.dt, 1) * (data.tempo ?? 1) : 0; // tempo: ?tempo=N
         if (s.stage === 0) {
           s.active += dt;
           unsaved += dt;
@@ -169,13 +191,8 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
         } else if (running()) {
           s.inStage += dt;
           unsaved += dt;
-          if (s.hints < HINT_AFTER.length && s.inStage >= HINT_AFTER[s.hints]) {
-            const n = s.hints++;
-            unsaved = 0;
-            save();
-            tell({ type: 'hint', stage: s.stage, n });
-            if (s.stage === 4 && !s.lured && n === HINT_AFTER.length - 1) lure('patience'); // keine Sackgasse
-          } else if (unsaved >= 10) { unsaved = 0; save(); }
+          if (unsaved >= 10) { unsaved = 0; save(); }
+          beat(!!data.free);
         }
         return null;
       }
@@ -223,6 +240,7 @@ export function createQuest(storage = typeof localStorage !== 'undefined' ? loca
     reset() {
       const prev = s.stage;
       s = fresh();
+      helpAt = 0;
       lastPet = -Infinity;
       unsaved = 0;
       save();
