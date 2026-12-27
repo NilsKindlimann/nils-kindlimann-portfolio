@@ -26,19 +26,19 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 | Pinnwand | freigegebene Notizen | Zettel abnehmen, verschieben, gross lesen; eigene Notizen hängen sofort, aber nur auf dem eigenen Gerät; öffentlich erst nach Freigabe |
 
 **Quest «Wo ist Hope?»** ([`src/quest.js`](src/quest.js), Szene in [`src/hope-trail.js`](src/hope-trail.js)): Eine kleine Schnitzeljagd über mehrere Gegenstände.
-1. **Verschwunden:** Nach drei Gegenständen oder zwei Minuten verschwindet Hope, während man gerade etwas anderes anschaut. Zurück am Tisch ist ihre Matte leer, kurz danach brummt das iPhone: Mira, die auf Hope aufpasst, fragt, ob sie noch da ist.
+1. **Verschwunden:** Nach rund 50 Sekunden verschwindet Hope. Ihre Matte ist leer, kurz danach brummt das iPhone: Mira, die auf Hope aufpasst, fragt, ob sie noch da ist.
 2. **Licht aus:** Hope hat in Katzenminze gewühlt. Bei ausgeschalteter Lampe leuchten ihre Pfotenabdrücke über den Tisch bis zu den Skizzenbüchern.
 3. **Skizzenbuch:** Im obersten Buch ist sie über eine Doppelseite gelaufen und hat ihren Halsband-Anhänger verloren, mit Tracker-Nummer.
 4. **«Wo ist?» im MacBook:** Die Nummer ortet sie beim Bücherregal (Raumplan), «Ton abspielen» lässt sie miauen; ein «Miau!» zeigt an, in welcher Richtung sie ist.
-5. **Leckerli und Beweisfoto:** Im dunklen Regal (am Handy im Katzenbaum davor) glänzen zwei Augen. Ein Leckerli aus der Dose auf der Matte lockt Hope hervor. Mit der Kamera-App des iPhones (Sucher schwenken) Hope fotografieren und Mira schicken. Hope springt zurück auf ihre Matte, und man erfährt, als wievielte Person man sie gefunden hat (Zähler im Backend).
+5. **Leckerli und Beweisfoto:** Im dunklen Regal (am Handy im Katzenbaum davor) glänzen zwei Augen. Ein Leckerli aus der Dose auf der Matte lockt Hope hervor. Mit der Kamera-App des iPhones (Sucher schwenken) Hope fotografieren und Mira schicken. Hope springt zurück auf ihre Matte, und wer das Foto selbst geschickt hat, erfährt, als wievielte Person (Zähler im Backend).
 
-**Fünf Zwischenszenen** ([`src/hope-scenes.js`](src/hope-scenes.js), Fahrplan: [`docs/quest-roadmap.md`](docs/quest-roadmap.md)) erzählen die wichtigen Momente wie im Film: leere Matte, Pfotenspur, zwei Augen im Regal, Hope kommt hervor, Heimkehr. Jede dauert höchstens 6 Sekunden und lässt sich überspringen, ohne dass etwas verloren geht. Hopes Weg berechnet der Code zur Laufzeit um alles herum, was auf dem Tisch steht.
+**Fünf Zwischenszenen** ([`src/hope-scenes.js`](src/hope-scenes.js), Fahrplan: [`docs/quest-roadmap.md`](docs/quest-roadmap.md)) erzählen die wichtigen Momente wie im Film: leere Matte, Pfotenspur, zwei Augen im Regal, Hope kommt hervor, Heimkehr. Es gibt keine Schnitte: Die Kamera fährt vom aktuellen Blick in die Szene und wieder zurück ([`src/film-camera.js`](src/film-camera.js)). Eine Szene startet nur am freien Tisch, nie während man einen Gegenstand anschaut, und lässt sich überspringen, ohne dass etwas verloren geht. Hopes Weg berechnet der Code zur Laufzeit um alles herum, was auf dem Tisch steht.
 
-Keine Sackgassen: Wer Hope früh entdeckt oder die Nummer kennt, darf abkürzen, und wer hängen bleibt, bekommt von Mira nach 1, 2 und 3 Minuten deutlichere Tipps. Fortschritt nur in `localStorage`, im Mac-Menü (Pfote) zurücksetzbar.
+**Zeitplan** ([`src/story-clock.js`](src/story-clock.js)): Die Geschichte dauert rund fünf Minuten plus Szenen. Wer schneller ist, kommt schneller weiter. Wer nichts tut, bekommt von Mira pro Stufe zwei Tipps, danach hilft sich die Geschichte selbst weiter. So sehen alle das Ende. Fortschritt nur in `localStorage`, im Mac-Menü (Pfote) zurücksetzbar.
 
 **Einstieg:** Das Ladebild mit dem NK-Logo füllt sich mit dem echten Fortschritt und wird zum Bildschirmschoner des MacBooks. Die Kamera fährt aus dem Bildschirm heraus an den Tisch, während der Mac-Schreibtisch erscheint (überspringbar).
 
-**Zwei Layouts:** Am Desktop sieht man den ganzen Tisch, Hover hebt Objekte hervor, ein Klick fährt heran. Am Handy steht man näher am Tisch und schaut sich mit dem Bewegungssensor (360°) oder per Wischen um; ein Tipp wählt immer genau ein Objekt, auch knapp daneben.
+**Zwei Layouts:** Am Desktop sieht man den ganzen Tisch, Hover hebt Objekte hervor, ein Klick fährt heran. Zieht man an einer leeren Stelle (oder mit A/D, Q/E, Trackpad, Randknöpfen), dreht man sich wie auf einem Drehstuhl im ganzen Zimmer um. Am Handy steht man näher am Tisch und schaut sich mit dem Bewegungssensor (360°) oder per Wischen um; ein Tipp wählt immer genau ein Objekt, auch knapp daneben.
 
 ## Screenshots
 | | |
@@ -51,6 +51,8 @@ Keine Sackgassen: Wer Hope früh entdeckt oder die Nummer kennt, darf abkürzen,
 | iPhone: Mira fragt nach Hope | Handy-Layout mit Wischen/Bewegung |
 | ![Gästebuch](docs/img/screens/gaestebuch.jpg) | ![Leuchtende Pfoten](docs/img/screens/pfoten.jpg) |
 | Gästebuch: auf dem Notizblock zeichnen | Quest: Licht aus, Hopes Pfoten leuchten |
+
+![Umdrehen am Desktop: Sofa mit Fenstertür und die Bilderwand](docs/img/screens/drehstuhl.jpg)
 
 ![Einmal rundherum: das Zimmer am Handy in acht Blicken](docs/img/screens/raum-360.jpg)
 
@@ -77,7 +79,7 @@ npm run build          # Produktion: dist/
 ```
 Ohne laufenden Server funktioniert die Website trotzdem: Videos kommen dann aus `src/content.js`, der Kontakt-Chat meldet einen Fehler.
 
-Nützliche URL-Parameter: `?debug` (Bildrate, Zeichenaufrufe, Texturen), `?zeit=22:30` (Uhrzeit simulieren), `?lite` / `?full` (Handy- bzw. Desktop-Szene erzwingen), `?fur=0` (Katzenfell aus), `?alt` (alte, gecodete Szene), `?quest=0…5|reset` (Quest-Stufe setzen), `?cut=1…5` (Zwischenszene abspielen), `?intro=0` (ohne Kameraflug am Anfang), `?liste` (alle Inhalte als normale Seite ohne 3D; erscheint von selbst, wenn WebGL fehlt).
+Nützliche URL-Parameter: `?debug` (Bildrate, Zeichenaufrufe, Texturen), `?zeit=22:30` (Uhrzeit simulieren), `?lite` / `?full` (Handy- bzw. Desktop-Szene erzwingen), `?fur=0` (Katzenfell aus), `?alt` (alte, gecodete Szene), `?quest=0…5|reset` (Quest-Stufe setzen), `?cut=1…5` (Zwischenszene abspielen), `?tempo=6` (Quest schneller), `?q=high|medium|low` (Bildqualität erzwingen), `?fx=ao:0` (einzelne Effekte ausschalten), `?intro=0` (ohne Kameraflug am Anfang), `?liste` (alle Inhalte als normale Seite ohne 3D; erscheint von selbst, wenn WebGL fehlt).
 
 ## Aufbau
 ```
@@ -131,9 +133,10 @@ Skizze → Greybox mit Grundformen in three.js → Concept Art (Licht, Stimmung)
 - **Kamera:** Blick aus der Sitzposition statt von oben, damit man am Tisch sitzt und nicht auf ein Modell schaut. Am Handy steht man näher, weil die Gegenstände sonst zu klein zum Antippen sind.
 - **Schrift:** Systemschrift für die Oberfläche: schnell, gut lesbar, und iPhone und MacBook wirken dadurch vertraut. Nur die Projekte und Skizzen dürfen laut sein.
 - **Interaktion:** Ein Gegenstand reagiert zuerst (Umriss, Licht, Bewegung), dann fährt die Kamera heran. Der Weg zurück ist immer gleich: Knopf, Esc oder Browser-Zurück. iPhone und MacBook folgen bekannten Mustern von Apple, damit niemand etwas lernen muss.
-- **Ein Materialstil für alles:** Die Modelle aus Blender brachten Foto-Texturen mit, die gecodeten Gegenstände nur Farben. Jetzt gelten für Holz, Metall, Keramik oder Stoff überall dieselben einfachen Regeln ([`src/models/finish.js`](src/models/finish.js)). Das wirkt ruhiger und macht die Dateien leichter.
+- **Realistisch, aber leicht:** Für Holz, Leder, Leinen, Putz, Stein oder Messing gelten überall dieselben Regeln ([`src/models/finish.js`](src/models/finish.js)). Maserung und Rauheit kommen aus wenigen kleinen, gemeinsam genutzten Texturen statt aus Foto-Texturen pro Modell. Spiegelungen stammen aus dem eigenen Raum, das weiche Licht im Zimmer ist in Blender gebacken.
+- **Bildeffekte nach Leistung:** Umgebungsverdeckung, Licht im Dunst und Bewegungsunschärfe (nur bei Kamerafahrten) laufen am Desktop. Das Handy bekommt eine leichte Stufe, langsame Rechner schalten von selbst zurück ([`src/quality.js`](src/quality.js)).
 - **Comic-Effekte:** Handgezeichnete Wörter wie «KLICK», «PRRR» oder «FLIPP» und eine rote 1 am iPhone geben Rückmeldung direkt am Gegenstand.
-- **Der Raum gehört dazu:** Am Handy schaut man sich im ganzen Zimmer um. Darum sind alle vier Seiten eingerichtet, mit eigenen Bildern und Skizzen an den Wänden.
+- **Der Raum gehört dazu:** Man kann sich am Handy und am Desktop im ganzen Zimmer umdrehen. Der Tisch darf verspielt sein, der Rest ist ruhig: getäfelte Wände, Fischgrätparkett, wenige Möbel, eigene Zeichnungen in grossen Rahmen und eine Fenstertür mit Blick auf Zürich.
 - **Zugänglichkeit:** weniger Bewegung bei `prefers-reduced-motion`, Bedienung per Tastatur, alle Inhalte auch ohne 3D (`?liste`).
 
 | Abend, Lampe an | Nacht, Lampe aus |
@@ -177,7 +180,7 @@ Während der Entwicklung haben Freunde, Mitstudierende und auch Eltern die Seite
 
 ## Ressourcen
 **3D-Modelle** (alle von [BlenderKit](https://www.blenderkit.com/), Lizenz *Royalty Free*, ausser vermerkt; für die Website vereinfacht und neu texturiert):
-1920s Wooden Office Desk (Mad Lobster Workshop) · Antique Bookcase (EN.Art) · Apple MacBook Pro 14 M4 (Yevheniy Romanenko) · Apple Studio Display (Ilyas Nugraha) · Bell Portable Moss Table Lamp (Vicky Nguyen) · Iphone 17 Pro Max (Seatla Morake) · White Cat Animated AAA (Kasit Studio) · Speckled Ceramic Mug (Ilyas Nugraha) · Snake Plant (Oliver Kučera) · Classical Window (Dal Roron) · Curtain Parametric (Joris LM) · Cutting Mat (Ahmed Salah El-Din) · Modern USM Bedside table (Bollengier Loris) · Mansion Door (Dal Roron) · Leather Chesterfield Treble Sofa (James Middleton) · Green Wood Accent Cabinet (Vitalii Shmorhun) · Old Lamp Table (Cambur theGrey) · Drafting Table (FriskyTater) · Persian Carpet (abd3d) · Bonsai Pine (Hemase Adamik) · Individual Book Collection 1 (Maiz Abloh) · Binder Notebook (Poly Haven, CC0)
+1920s Wooden Office Desk (Mad Lobster Workshop) · Antique Bookcase (EN.Art) · Apple MacBook Pro 14 M4 (Yevheniy Romanenko) · Apple Studio Display (Ilyas Nugraha) · Bell Portable Moss Table Lamp (Vicky Nguyen) · Iphone 17 Pro Max (Seatla Morake) · White Cat Animated AAA (Kasit Studio) · Speckled Ceramic Mug (Ilyas Nugraha) · Snake Plant (Oliver Kučera) · Classical Window (Dal Roron) · Curtain Parametric (Joris LM) · Cutting Mat (Ahmed Salah El-Din) · Modern USM Bedside table (Bollengier Loris) · Classic Interior Door (Cambur theGrey) · Bonsai Pine (Hemase Adamik) · Individual Book Collection 1 (Maiz Abloh) · Binder Notebook (Poly Haven, CC0)
 
 **Daten und Bibliotheken**
 - Wetterdaten: [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0 (Quellenangabe auch im Fenster-Panel)

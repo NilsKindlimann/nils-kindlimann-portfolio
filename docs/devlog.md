@@ -2,6 +2,16 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 27.12.2026 – Zweite Runde: edler Raum, realistisches Bild, Drehstuhl, Quest nach Zeitplan
+Rückmeldung von Nils auf die erste Runde: Raum grösser und edler, Gitarre und Kleinkram weg, realistischer bei guter Leistung, Zwischenszenen ohne Schnitte.
+- **Raum:** halbe Breite 3,4 → 4,8 m, Rückwand 2,6 → 4,2 m, Decke 2,1 → 2,7 m. Täfelung, Parkett, Fenstertür mit Balkon, Sofa, Sessel, Sideboard mit Plattenspieler. Lampenlicht, Tageslicht und Verschattung sind in Blender getrennt gebacken, darum folgen sie weiterhin Schalter und Uhrzeit. Wer Möbel verschiebt, muss neu backen (`blender/README.md`).
+- **Bild:** Der Entscheid «keine Normal- und Rauheitstexturen» aus der ersten Runde ist zurückgenommen, aber mit wenigen gemeinsamen Kacheltexturen. Dazu Spiegelungen aus dem eigenen Raum, Umgebungsverdeckung, weichere Schatten, Licht im Dunst, durchscheinende Vorhänge, Blätter und Ohren, Farbstimmung, Vignette und Bewegungsunschärfe nur bei Fahrten. Drei Qualitätsstufen in `quality.js`.
+- **Drehstuhl:** Am Desktop kann man sich jetzt auch rundherum umschauen (`chair.js`, `swivel.js`).
+- **Quest:** Zeitplan in `story-clock.js`, durchgehende Kamera in `film-camera.js`. Szenen warten, bis der Tisch frei ist.
+- **Geprüft:** 120 Tests, Build, alle Richtungen am Desktop und im Handy-Layout in Headless Chrome ohne Fehler, Desktop mit 60 Bildern pro Sekunde. Offen: echtes iPhone, Safari, Firefox, echtes Trackpad.
+- **Später:** Nils will die Quest nochmals neu schreiben.
+- KI-Einsatz: Umsetzung mit Claude Code (mehrere Agenten) nach Notizen von Nils.
+
 ## 27.12.2026 – Letzte Runde: Einstieg, Raum, Materialstil, Zwischenszenen
 Vier Teile entstanden parallel in eigenen Branches und wurden danach zusammengeführt und gemeinsam geprüft.
 - **Einstieg (`src/intro.js`):** Ladebild mit dem echten NK-Logo, das zum Bildschirmschoner des MacBooks wird. HTML-Ladebild und 3D-Bildschirm liegen genau übereinander, darum sieht man den Wechsel nicht. Danach fährt die Kamera an den Tisch. Der frühere Handy-Einstieg von oben fällt weg.
