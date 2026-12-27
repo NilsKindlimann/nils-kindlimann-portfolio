@@ -166,10 +166,10 @@ const toolsHtml = () => `
       ${maxHours && t.hours ? `<span class="tl-bar"><i style="width:${Math.round((t.hours / maxHours) * 100)}%"></i></span><em>${hoursText(t)}</em>` : ''}</div>`).join('')}</div>`;
 // Nachrichten wie am iPhone: eine Unterhaltung mit Nils, Eingabe unten
 const msgsHtml = () => `
-  <div class="ms"><aside class="ms-side"><button type="button" class="ms-thread on" data-focus-chat><span class="chat-avatar">NK</span><span><b>Nils Kindlimann</b><small>Schreib mir hier</small></span></button></aside>
-    <div class="ms-main"><div class="ms-head"><span class="chat-avatar">NK</span><b>Nils Kindlimann</b></div><div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
+  <div class="ms"><aside class="ms-side"><button type="button" class="ms-thread on" data-focus-chat><span class="chat-avatar">NK</span><span><b>Assistent von Nils</b><small>Chatbot</small></span></button></aside>
+    <div class="ms-main"><div class="ms-head"><span class="chat-avatar">NK</span><b>Assistent von Nils</b></div><div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
       <form class="chat-input" novalidate><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-        <textarea name="text" rows="1" aria-label="Nachricht" placeholder="iMessage"></textarea><button type="submit" aria-label="Senden">↑</button></form></div></div>`;
+        <textarea name="text" rows="1" aria-label="Nachricht" placeholder="Nachricht"></textarea><button type="submit" aria-label="Senden">↑</button></form></div></div>`;
 const quickHtml = () => '<div class="ql"><img alt=""><div><h3></h3><p></p><div class="fos-btns"><button type="button" class="fos-btn primary ql-go">Auf dem Monitor ansehen</button><a class="fos-btn ql-url" target="_blank" rel="noopener">Im Browser öffnen ↗</a></div></div></div>';
 const quickBar = () => `<span class="fos-tools r"><button type="button" class="tb" data-step-q="-1" aria-label="Vorheriges Projekt">${ICON.prev}</button><button type="button" class="tb" data-step-q="1" aria-label="Nächstes Projekt">${ICON.next}</button></span>`;
 // Finder: zurück/vor und drei Darstellungen in der Titelleiste

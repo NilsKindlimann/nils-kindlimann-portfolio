@@ -2,6 +2,14 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 27.12.2026 – Kontakt-Chat: Assistent mit Smalltalk
+- **Idee (Nils):** Der Chat soll mehr können und zuerst plaudern. Er heisst jetzt «Assistent von Nils», damit klar ist, dass man mit einem Bot schreibt.
+- **Umsetzung:** Vorbereitete Antworten statt KI-Schnittstelle (`src/assistant.js`), dazu Antworten zum Antippen; das Textfeld erscheint nur für Name, Nachricht und E-Mail. Bei einem Projekt fragt er nach Art und Termin, vor dem Abschicken zeigt er alles nochmals.
+- **Entscheid:** Nur Angaben, die auf der Seite belegt sind. Bei Preisen, Terminen und Unbekanntem verweist er an Nils. Lange Texte bietet er zum Weiterleiten an, damit keine Nachricht verloren geht.
+- **Bestätigung:** Die Mail an die Person gab es schon; neu passt ein Satz zum Thema. Häufige Tippfehler in der E-Mail-Adresse fallen auf, bevor die Mail ins Leere geht.
+- **Geprüft:** 130 Tests, ganzer Ablauf in iPhone, MacBook und Seite ohne 3D (Headless Chrome, lokaler Cap-Server).
+- KI-Einsatz: Umsetzung mit Claude Code.
+
 ## 27.12.2026 – Zweite Runde: edler Raum, realistisches Bild, Drehstuhl, Quest nach Zeitplan
 Rückmeldung von Nils auf die erste Runde: Raum grösser und edler, Gitarre und Kleinkram weg, realistischer bei guter Leistung, Zwischenszenen ohne Schnitte.
 - **Raum:** halbe Breite 3,4 → 4,8 m, Rückwand 2,6 → 4,2 m, Decke 2,1 → 2,7 m. Täfelung, Parkett, Fenstertür mit Balkon, Sofa, Sessel, Sideboard mit Plattenspieler. Lampenlicht, Tageslicht und Verschattung sind in Blender getrennt gebacken, darum folgen sie weiterhin Schalter und Uhrzeit. Wer Möbel verschiebt, muss neu backen (`blender/README.md`).

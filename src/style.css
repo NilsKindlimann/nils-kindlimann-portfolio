@@ -281,6 +281,16 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .bubble.me { align-self: flex-end; background: #2a8cff; color: #fff; border-bottom-right-radius: 6px; }
 .bubble.me.failed { background: #ff6b5e; }
 .bubble.typing { width: 3.4rem; height: 2.1rem; background: #e9e9eb radial-gradient(circle, #8e8e93 3px, transparent 3.5px) 0 50% / 1.1rem 100% repeat-x; background-origin: content-box; padding: 0 .55rem; animation: typing 1s steps(3) infinite; }
+/* Gewählt statt getippt: ohne Eingabefeld, dafür Platz für den Home-Balken */
+.chat-input.choosing.choosing { display: none; }
+.chat-log:has(~ .choosing) { padding-bottom: 1rem; }
+.ios-chat .chat-log:has(~ .choosing) { padding-bottom: 40px; }
+/* Vorschläge zum Antippen */
+.chat-chips { flex: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: .3rem 0 .2rem; animation: bubble-in .22s ease-out; }
+.chat-log .chat-chips > :is(button, a) { width: auto; height: auto; border: 1px solid #2a8cff; border-radius: 16px; background: none; padding: .4rem .75rem; font: inherit; font-size: .88em; line-height: 1.25; color: #0a6fe0; text-decoration: none; text-align: left; cursor: var(--cur-hand, pointer); }
+.chat-log .chat-chips > :is(button, a):is(:hover, :focus-visible) { background: #2a8cff; color: #fff; }
+.ios.dark .chat-chips > :is(button, a), .fos.dark-mode .chat-chips > :is(button, a) { color: #6db3ff; }
+.chat-log .chat-chips > .own { border-style: dashed; }
 .chat-note { margin: -.1rem .2rem .2rem 0; align-self: flex-end; font-size: .7rem; color: #8a8a8f; }
 .chat-input { position: relative; display: flex; align-items: flex-end; gap: .45rem; padding: .55rem .7rem calc(.6rem + env(safe-area-inset-bottom)); border-top: 1px solid #ececf0; }
 .chat-input textarea {
@@ -304,7 +314,7 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .cg-dots { display: flex; gap: .5rem; }
 .cg-dots i { font-style: normal; font-weight: 700; color: #5a4d41; }
 .cg-dots i.on { color: #e0a04a; }
-.cg-foot button { border: 0; background: none; padding: .35rem 0; font: inherit; color: inherit; opacity: .75; text-decoration: underline; cursor: var(--cur-hand, pointer); }
+.cg-foot button { flex: none; white-space: nowrap; border: 0; background: none; padding: .35rem 0; font: inherit; color: inherit; opacity: .75; text-decoration: underline; cursor: var(--cur-hand, pointer); }
 .cap-game.done :is(canvas, button) { pointer-events: none; }
 .cap-game.done button { visibility: hidden; }
 .chat-log cap-widget {
@@ -318,7 +328,7 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .cap-mark { width: 13px; height: 13px; border-radius: 4px; background: #9341e9 radial-gradient(circle at 70% 50%, #fffb00 0 2.2px, transparent 2.6px); }
 @keyframes bubble-in { from { transform: translateY(6px) scale(.97); opacity: 0; } }
 @keyframes typing { 0% { background-position: 0 50%; } 100% { background-position: .35rem 50%; } }
-@media (prefers-reduced-motion: reduce) { .bubble, .bubble.typing { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bubble, .bubble.typing, .chat-chips { animation: none; } }
 
 /* Kurze Meldung unten (z. B. Katzen-Zähler) */
 .toast {

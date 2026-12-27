@@ -233,7 +233,7 @@ export const SECTIONS = {
     title: 'Kontakt & Socials',
     teaser: 'Schreib mir – oder finde mich auf Social Media.',
     html: `
-      <p>Schreib mir direkt hier – die Nachricht landet bei mir.</p>
+      <p>Plaudere mit meinem Assistenten (ein Chatbot) – er leitet deine Nachricht an mich weiter.</p>
       <p><button type="button" class="btn-contact" data-contact>Nachricht schreiben</button></p>
       <ul class="links">
         <li><a href="${LINKS.github}" target="_blank" rel="noopener">GitHub</a></li>

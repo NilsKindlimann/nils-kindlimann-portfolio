@@ -16,7 +16,7 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 |---|---|---|
 | Monitor | Arbeiten: eigene Websites und Videos | Browser mit Tabs; Add Motion läuft live im Monitor, ANK Studios als Bild (die Seite verbietet das Einbetten), Videos aus der Datenbank; Tab «Arcade» mit zwei eigenen Spielen (Snake, Easy Ease) |
 | MacBook | Skills & Lebenslauf | macOS im Stil des iPhones: Menüs, Finder, Lebenslauf, Software-Widget, `skills.js`, Terminal, Suche, Nachrichten, heller und dunkler Modus; jedes Element führt irgendwohin ([Audit](docs/macos-audit.md)) |
-| iPhone | Kontakt & Socials | iOS in HTML: Sperrbildschirm, zwei Home-Seiten, Nachrichten (Kontakt-Chat, Spam-Schutz als kleines ASCII-Spiel mit Hope), NK Reels (sechs Videos, Doppeltipp = Like), Kamera, Fotos mit den Skizzen |
+| iPhone | Kontakt & Socials | iOS in HTML: Sperrbildschirm, zwei Home-Seiten, Nachrichten (Kontakt-Chat mit dem «Assistenten von Nils», Spam-Schutz als kleines ASCII-Spiel mit Hope), NK Reels (sechs Videos, Doppeltipp = Like), Kamera, Fotos mit den Skizzen |
 | Skizzenbücher | Galerie: drei echte Skizzenbücher (Scans) | blättern per Wischen/Ziehen, jeder Scan ist eine Doppelseite |
 | Visitenkarte | Über mich (QR-Code zur Website) | mit Schwung drehen |
 | Fenster | Live-Wetter Zürich | Ausblick nach Jahreszeit, Wetter und Tageszeit; Vorhang ziehen |
@@ -110,6 +110,8 @@ docs/           Projektplan, Devlog, Deployment, Bilder
 | `GET /api/admin/notes?status=…`, `POST`/`DELETE /api/admin/notes/:id` | Notizen freigeben, ablehnen, löschen, nur mit `ADMIN_TOKEN` |
 
 **Gästebuch freigeben:** `/admin.html` öffnen und das `ADMIN_TOKEN` eingeben (bleibt nur in diesem Tab gespeichert). Öffentlich sind nur freigegebene Notizen. Ist SMTP eingerichtet, kommt bei jeder neuen Notiz eine Mail.
+
+**Assistent im Kontakt-Chat** ([`src/assistant.js`](src/assistant.js)): ein regelbasierter Chatbot ohne KI und ohne API. Er plaudert zuerst, erkennt rund 40 Themen an Stichwörtern, lässt Antworten antippen (die Tastatur erscheint nur, wenn ein eigener Text gefragt ist) und stellt je nach Anliegen passende Rückfragen. Vor dem Abschicken zeigt er die ganze Nachricht. Er sagt offen, dass er ein Bot ist und was er nicht weiss. Das Geplauder bleibt im Browser, nur die fertige Nachricht geht an den Server. Betreff und Bestätigungsmail passen zum Thema.
 
 **Spam-Schutz im Kontakt-Chat:** Zuerst hilft man Hope, drei Fische zu fangen (Snake in ASCII, [`src/chat-game.js`](src/chat-game.js), überspringbar), dann ein Häkchen bei **Add Captcha**, der selbst gehosteten [Cap](https://capjs.js.org/)-Instanz von Add Use. Das Spiel ist nur Spass; sicher ist erst die Prüfung auf dem Server ([`server/cap.js`](server/cap.js)): Jedes Token gilt einmal, ohne gültiges Token wird nichts gespeichert.
 
