@@ -1677,6 +1677,7 @@ let elapsed = 0;
 let drawable = false;
 const firstLook = compileScene({ renderer, scene, camera, target: composer?.readBuffer })
   .then(() => drawInSteps({ scene, draw: () => (composer ? composer.render(0) : renderer.render(scene, camera)) }))
+  .catch((err) => console.warn('[start]', err)) // Vorbereitung gescheitert: trotzdem zeigen, nicht im Ladebild hängen bleiben
   .then(() => { drawable = true; });
 renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
