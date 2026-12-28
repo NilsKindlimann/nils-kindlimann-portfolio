@@ -142,7 +142,7 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   }
   let wakeT = 0;
   return {
-    story, tap, scenes, hope, door, props, paper, notice, tempo,
+    story, tap, scenes, hope, door, props, paper, notice, tempo, pictures: PICTURES,
     /** Drehstuhl und Handy-Blick stehen still, wo der Türflügel liegt; dazu eine Raststelle vor der Tür */
     veto: (x, y) => door.held || door.hit(x, y, 4),
     rest: () => (story.can('door') ? turn.yaw() : null),

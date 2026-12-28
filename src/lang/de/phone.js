@@ -24,7 +24,6 @@ export default {
   botSub: 'Chatbot · antwortet automatisch',
   chat: 'Unterhaltung',
   newMessage: 'Neue Nachricht schreiben',
-  openNew: 'Neue Nachricht öffnen',
   perMessage: 'Am liebsten per Nachricht – ich antworte persönlich.',
   message: 'Nachricht',
   send: 'Senden',
@@ -119,4 +118,10 @@ export default {
   wallLamp: 'Lampenlicht',
   hey: 'Hey 👋 Schön, dass du da bist.',
   now: 'jetzt',
+  // Chats der Geschichte (src/ios-threads.js)
+  photo: 'Foto',
+  replies: 'Antworten',
+  chatWith: 'Unterhaltung mit {name}',
+  unread: { one: '{n} ungelesene Nachricht', other: '{n} ungelesene Nachrichten' },
+  lampPhoto: 'Foto: eine Stehlampe im Hof zwischen zwei Stapeln Zügelkisten. Auf jeder Kiste klebt ein runder gelber Punkt, auf der Lampe keiner.',
 };
