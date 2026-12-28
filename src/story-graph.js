@@ -15,7 +15,7 @@ export const NODES = [
     E('s1', 'lookedPage', { sets: ['sawPage'] }), // eines davon war das rote Skizzenbuch beim Bleistift
     E('s1', 'time', { idle: true })),
   N('s1', 'scene', 9, E('offer', 'scene', { idle: true })),
-  N('offer', 'choice', 30,
+  N('offer', 'choice', 40,
     E('self', 'self', { sets: ['asSelf'] }),
     E('nils', 'nils', { sets: ['asNils'] }),
     E('silent', 'time', { idle: true, sets: ['onRead'] })),
@@ -59,7 +59,7 @@ export const NODES = [
     E('ret', 'both', { sets: ['sawPage', 'toldL', 'toldNils'], needs: ['!toldL', '!toldNils'] }),
     E('ret', 'time', { idle: true })),
   N('ret', 'scene', 9, E('door', 'scene', { idle: true })),
-  N('door', 'choice', 40,
+  N('door', 'choice', 50,
     E('s_closed', 'shut', { sets: ['closed'] }),
     E('s4', 'open', { sets: ['opened'] }),
     E('s4', 'sold', { sets: ['sold'], needs: ['readLetter'] }),
@@ -71,14 +71,14 @@ export const NODES = [
     E('s4', 'sold', { sets: ['sold'] }),
     E('s_across', 'time', { idle: true, sets: ['across'] }))),
   N('s_closed', 'scene', 9, E('closed', 'scene', { idle: true })),
-  N('s4', 'scene', 14,
+  N('s4', 'scene', 16,
     E('open', 'scene', { idle: true, needs: ['opened'] }),
     E('sold', 'scene', { idle: true, needs: ['sold'] })),
-  N('s_across', 'scene', 9, E('threshold', 'scene', { idle: true })),
-  N('closed', 'ending', 25),
-  N('open', 'ending', 16),
-  N('sold', 'ending', 27),
-  N('threshold', 'ending', 26),
+  N('s_across', 'scene', 11.5, E('threshold', 'scene', { idle: true })),
+  N('closed', 'ending', 27),
+  N('open', 'ending', 18),
+  N('sold', 'ending', 29),
+  N('threshold', 'ending', 28),
 ];
 
 const byId = new Map(NODES.map((n) => [n.id, n]));

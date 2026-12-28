@@ -11,6 +11,7 @@
 .notice small b { margin-right: .35rem; font-weight: 600; color: #f4efe6; }
 .notice-text { display: block; font-size: .92rem; line-height: 1.35; text-wrap: pretty; }
 .notice img { flex: none; width: 2.9rem; height: 2.9rem; border-radius: 8px; object-fit: cover; }
+.notice-act { flex: none; padding: .5rem .85rem; border-radius: 999px; background: #f4efe6; color: #1b1714; font-size: .85rem; font-weight: 600; white-space: nowrap; }
 .notice.out { position: absolute; opacity: 0; transition: opacity .28s; pointer-events: none; }
 @keyframes notice-in { from { opacity: 0; transform: translateY(-8px); } }
 .has-notice .toast { top: 10.5rem; }
@@ -35,9 +36,9 @@
 @keyframes door-breath { 50% { opacity: .45; background-color: rgba(224, 160, 74, .5); } }
 .story-arrow { background: none !important; }
 
-.story-title { position: fixed; z-index: 30; left: 0; right: 0; bottom: max(6.5rem, env(safe-area-inset-bottom)); margin: 0; text-align: center; color: #f4efe6; font: 500 1.5rem/1.2 system-ui, sans-serif; text-shadow: 0 1px 12px rgba(0, 0, 0, .75); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+.story-title { position: fixed; z-index: 30; left: 0; right: 0; bottom: max(6.5rem, env(safe-area-inset-bottom)); margin: 0; text-align: center; color: #f4efe6; font: 500 2.4rem/1.2 system-ui, sans-serif; text-shadow: 0 1px 12px rgba(0, 0, 0, .75); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
 .story-title.on { opacity: 1; }
-.layout-mobile .story-title { font-size: 1.9rem; bottom: 9rem; }
+.layout-mobile .story-title { font-size: 2.2rem; bottom: 9rem; }
 
 body.in-film :is(.notice-box, .story-bar, .story-arrow), .intro :is(.notice-box, .story-bar, .story-arrow) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {

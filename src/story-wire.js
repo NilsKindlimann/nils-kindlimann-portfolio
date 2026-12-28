@@ -43,7 +43,7 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
   const door = createDoor({
     parts, camera, movable: () => story.can('door'), calm: reduced, play: sound.play,
     on: { tried: () => story.act('doorTried'), closed: () => story.act('doorClosed'), opened: () => story.act('doorOpened') },
-    turn: () => turn.turn(), needsTurn: mobile,
+    turn: () => turn.turn(), needsTurn: () => mobile() || pointing, // am Desktop erst, wenn L. nach der Tür gefragt hat
   });
   const props = createProps({ scene, parts, door, calm: reduced, play: sound.play, on: { flatDoor: () => paper.fetch() } });
   const { stair } = props;
@@ -93,6 +93,28 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
     const last = story.log.findLast((id) => THREADS.some((th) => id.startsWith(`${th}.`) && story.unread(th) > 0));
     phone.notice(last ? { title: tr(`story.ui.${last.split('.')[0]}`), text: clip(text(last).replace(/\s*\n\s*/g, ' ')) } : null);
   }
+  // Zwei Fragen gehen an den Besucher. Ihre Mitteilung bleibt mit einem Knopf stehen, bis er antwortet oder die Zeit um ist,
+  // und kommt wieder, wenn er zwischendurch etwas anderes angesehen hat.
+  const ASKS = [
+    { id: /^l\.offer2/, act: 'antworten', open: () => story.can('reply', 'self') },
+    { id: /^l\.wide/, act: 'zurTuer', open: () => story.can('door') && !door.glimpse(), onAct: () => turn.turn() },
+  ];
+  /** Ist diese Zeile eine offene Frage? Dann stellen */
+  function ask(id) {
+    const q = ASKS.find((o) => o.id.test(id));
+    if (!q?.open()) return false;
+    notice.push({ thread: 'l', text: text(id), act: tr(`story.ui.${q.act}`), onAct: q.onAct, stay: q.open });
+    return true;
+  }
+  let asked = 0;
+  /** Eine offene Frage, die gerade niemand sieht, noch einmal stellen */
+  function remind(t) {
+    if (notice.busy || !atDesk() || !active()) { asked = 0; return; }
+    if ((asked += t) < 1.5) return;
+    asked = 0;
+    const id = story.log.findLast((x) => ASKS.some((o) => o.id.test(x) && o.open()));
+    if (id) ask(id);
+  }
   const putAway = () => (paper.view ? paper.putDown() : back());
   let pointing = false; // L. hat geschrieben, dass die Tür offen steht
   let titleDue = false;
@@ -118,7 +140,7 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
       lockScreen();
       if (phone.focused()) return; // dort zeigt iOS die Zeile selbst
       buzz();
-      if (plot) notice.push({ thread, text: text(id), img: PICTURES[img] ?? null });
+      if (plot && !ask(id)) notice.push({ thread, text: text(id), img: PICTURES[img] ?? null });
     },
     read: lockScreen,
     paper: () => apply(),
@@ -137,7 +159,7 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
 
   /** Zeigt der Pfeil am Handy nach links oder rechts zur Tür? */
   function point() {
-    const on = pointing && story.can('door') && !door.inView(camera);
+    const on = pointing && story.can('door') && !door.glimpse();
     document.body.classList.toggle('door-arrow', on);
     if (!on) return;
     const e = camera.matrixWorld.elements; // Spalte 0: rechts
@@ -159,9 +181,10 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
       const open = paper.view ?? w.open;
       calm.tick(t, state());
       const ok = free();
-      if (!preview) story.tick(t, { open, story: paper.view === 'letter' ? 'letter' : w.story, free: ok, calm: calm.t, visible: active(), leafHeld: door.held, doorInView: !open && door.inView(camera) });
+      if (!preview) story.tick(t, { open, story: paper.view === 'letter' ? 'letter' : w.story, free: ok, calm: calm.t, visible: active(), leafHeld: door.held, doorInView: !open && door.glimpse() });
       if (notice.hinting && !open) notice.hint(null);
       notice.tick(t, atDesk());
+      remind(t);
       if (titleDue && ok && !notice.busy) { titleDue = false; sound.play('shutter', { level: 1 }); title.show(); stair.light(true); onStairs = 9.7; /* wie im Film «Unter der Tür» */ }
       if (onStairs > 0 && (onStairs -= t) <= 0) stair.light(false);
       title.tick(t);

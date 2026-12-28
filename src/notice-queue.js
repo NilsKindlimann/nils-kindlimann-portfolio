@@ -4,6 +4,7 @@ import { STORY } from './story-clock.js';
 /**
  * Reihenfolge und Abstand: eine nach der anderen, sechs Sekunden lang. Über etwas Offenem wartet sie, und
  * kam inzwischen eine neuere von derselben Person, fällt die alte weg.
+ * stay(): eine Frage an den Besucher bleibt stehen, solange sie offen ist und niemand anderes schreibt.
  */
 export function createNoticeQueue({ show, hide }) {
   const wait = [];
@@ -25,7 +26,7 @@ export function createNoticeQueue({ show, hide }) {
       if (now) {
         if (!free) return close(); // der Besucher hat etwas geöffnet: die Zeile steht im Chat
         t -= dt;
-        if (t > 1e-6) return undefined;
+        if (t > 1e-6 || (now.stay?.() && !wait.length)) return undefined;
         close();
       }
       if (!free || !wait.length) return undefined;

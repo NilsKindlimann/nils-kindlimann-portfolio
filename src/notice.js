@@ -14,9 +14,9 @@ export function createNotice({ onOpen, onLit = () => {} }) {
   let el = null;
   const queue = createNoticeQueue({
     show(n) {
-      box.innerHTML = `<button type="button" class="notice">${n.img ? `<img src="${esc(n.img)}" alt="">` : ''}<span><small><b>${esc(tr('story.ui.iphone'))}</b> ${esc(tr(`story.ui.${n.thread}`))}</small><span class="notice-text">${esc(n.text.replace(/\s*\n\s*/g, ' '))}</span></span></button>`;
+      box.innerHTML = `<button type="button" class="notice">${n.img ? `<img src="${esc(n.img)}" alt="">` : ''}<span><small><b>${esc(tr('story.ui.iphone'))}</b> ${esc(tr(`story.ui.${n.thread}`))}</small><span class="notice-text">${esc(n.text.replace(/\s*\n\s*/g, ' '))}</span></span>${n.act ? `<span class="notice-act">${esc(n.act)}</span>` : ''}</button>`;
       el = box.firstChild;
-      el.addEventListener('click', () => { if (swiped) return; queue.close(); onOpen(n.thread); });
+      el.addEventListener('click', () => { if (swiped) return; queue.close(); if (n.onAct) n.onAct(); else onOpen(n.thread); });
       document.body.classList.add('has-notice');
       onLit(true, n);
     },
@@ -51,5 +51,5 @@ export function createNotice({ onOpen, onLit = () => {} }) {
     hint.addEventListener('click', () => { setHint(null); onTap(); });
     box.append(hint);
   }
-  return { push: queue.push, tick: queue.tick, clear() { queue.clear(); setHint(null); }, hint: setHint, get hinting() { return !!hint; }, get busy() { return queue.busy; } };
+  return { push: queue.push, get now() { return queue.now; }, tick: queue.tick, clear() { queue.clear(); setHint(null); }, hint: setHint, get hinting() { return !!hint; }, get busy() { return queue.busy; } };
 }

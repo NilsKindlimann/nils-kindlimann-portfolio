@@ -247,6 +247,11 @@ export function createDoor({ parts = null, camera, movable, calm = () => false, 
     const x = [HOLE.z - HOLE.w / 2, HOLE.z, HOLE.z + HOLE.w / 2].map((z) => { p.set(-W, FLOOR + 1.1, z).project(cam); return p.z < 1 ? p.x : 9; });
     return Math.abs(x[1]) < 0.72 && x.filter((q) => Math.abs(q) < 1.02).length >= (cam.aspect < 0.85 ? 1 : 3);
   }
+  /** Ist sie wenigstens so weit im Bild, dass man sieht, worum es geht? Dann stehen die Knöpfe da und die Uhr wartet */
+  function glimpse(cam = camera) {
+    const p = new THREE.Vector3(-W, FLOOR + 1.1, HOLE.z).project(cam);
+    return p.z < 1 && Math.abs(p.x) < 0.96;
+  }
   /** Liegt der Bildpunkt auf dem beweglichen Flügel? tol in Pixeln */
   function hit(x, y, tol = 0) {
     const q = [[0, 0.03], [1, 0.03], [1, 2.6], [0, 2.6]].map(([r, h]) => { seen(onLeaf(r, h, new THREE.Vector3())); return v.z < 1 ? [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] : null; });
@@ -279,9 +284,9 @@ export function createDoor({ parts = null, camera, movable, calm = () => false, 
   /** Einträge für die Antipp-Liste (story-tap.js): tap.add(...) für jeden */
   const taps = [
     { id: 'balcony-door', at: () => onLeaf(0.5, 1.2), radius: 0.42, hit, label: null, enabled: () => true, onTap: () => swing.knock(), drag, button: null },
-    { id: 'door-shut', at: () => nowhere, radius: 0, label: null, enabled: () => ready() && inView(), onTap: () => swing.go('shut'), drag: null, button: 'story.ui.zuziehen' },
-    { id: 'door-wide', at: () => nowhere, radius: 0, label: null, enabled: () => ready() && inView(), onTap: () => swing.go('wide'), drag: null, button: 'story.ui.aufstossen' },
-    { id: 'door-turn', at: () => nowhere, radius: 0, label: null, enabled: () => !!turn && needsTurn() && movable() && !inView(), onTap: () => turn(), drag: null, button: 'story.ui.balkontuer' },
+    { id: 'door-shut', at: () => nowhere, radius: 0, label: null, enabled: () => ready() && glimpse(), onTap: () => swing.go('shut'), drag: null, button: 'story.ui.zuziehen' },
+    { id: 'door-wide', at: () => nowhere, radius: 0, label: null, enabled: () => ready() && glimpse(), onTap: () => swing.go('wide'), drag: null, button: 'story.ui.aufstossen' },
+    { id: 'door-turn', at: () => nowhere, radius: 0, label: null, enabled: () => !!turn && needsTurn() && movable() && !glimpse(), onTap: () => turn(), drag: null, button: 'story.ui.balkontuer' },
   ];
 
   function apply(angle) {
@@ -292,7 +297,7 @@ export function createDoor({ parts = null, camera, movable, calm = () => false, 
   apply(swing.angle);
 
   return {
-    leaf, taps, inView, hit, onLeaf,
+    leaf, taps, inView, glimpse, hit, onLeaf,
     get angle() { return swing.angle; },
     get pose() { return swing.pose; },
     get wedge() { return swing.wedge; },

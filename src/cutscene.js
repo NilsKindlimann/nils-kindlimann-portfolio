@@ -125,8 +125,8 @@ export function createDirector({ live, view = () => {}, boxes = () => [], reduce
 /**
  * Schwarze Balken, Untertitel und «Überspringen». Liegt über allem und fängt Klicks und Tasten ab.
  * Nur der Knopf, Escape und Enter beenden den Film. Ein Klick ins Bild hebt den Knopf hervor (onLater entscheidet, ob er
- * in der ersten Sekunde stattdessen «nicht jetzt» heisst: true = ja). Bis der Knopf hervorgehoben ist, zählt ein
- * Fingertipp darauf wie ein Tipp ins Bild: dort lag eben noch die Leiste mit «Zuziehen».
+ * in der ersten Sekunde stattdessen «nicht jetzt» heisst: true = ja). Ganz am Anfang zählt auch der Knopf noch als Bild:
+ * dort lag eben noch die Leiste mit «Zuziehen».
  */
 export function createLetterbox({ label, onSkip, onLater = () => false }) {
   const el = document.createElement('div');
@@ -150,7 +150,7 @@ export function createLetterbox({ label, onSkip, onLater = () => false }) {
   el.addEventListener('click', (e) => {
     if (!on()) return;
     const now = performance.now();
-    const ready = button.classList.contains('ask') ? now - asked > 300 /* Doppeltipp */ : e.pointerType !== 'touch' && now - since > ASK * 1000;
+    const ready = button.classList.contains('ask') ? now - asked > 300 /* Doppeltipp */ : now - since > (e.pointerType === 'touch' ? 1200 : 350); // ein Klick genau auf den Knopf ist Absicht
     if (e.target === button && (ready || e.detail === 0 /* Vorleseprogramm */)) { onSkip(); return; }
     if (!onLater()) ask();
   });

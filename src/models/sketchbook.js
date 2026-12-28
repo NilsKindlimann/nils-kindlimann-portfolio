@@ -586,7 +586,7 @@ function makeBook(def, idx) {
       filler.visible = shut;
       if (shut && !isOpen && !preload) unload();
       if (pencil) {
-        if (shut && !isOpen && k < 0.02) b.step = mark; // der Bleistift hält die Seite: dort geht das Buch auf
+        if (shut && !isOpen && k < 0.02) b.step = marked ? mark : 0; // beim Bleistift geht das Buch erst auf, wenn die Geschichte es braucht
         const lift = blow(dt, shut);
         if (lift) coverPivot.rotation.z = b.coverA + lift;
         stick(dt, k, lift);
@@ -666,6 +666,7 @@ function makeBook(def, idx) {
   return b;
 }
 
+let marked = false; // steckt der Bleistift schon an der Seite, um die es in der Geschichte geht?
 export function createSketchbook() {
   const g = new THREE.Group();
   const books = SKETCH_BOOKS.map(makeBook);
@@ -687,6 +688,7 @@ export function createSketchbook() {
   const red = books.find((b) => b.mark >= 0);
   /** Der Luftzug von der Balkontür hebt einmal die Kanten der Seiten, wo der Bleistift steckt */
   g.userData.draught = () => red?.draught();
+  g.userData.setMarked = (on) => { marked = on; };
   g.userData.setPencil = ({ washing = false, yard = false } = {}) => red?.answer(yard ? 2 : washing ? 1 : 0);
   const neighbour = (dir) => readable[readable.indexOf(cur()) + dir];
 

@@ -14,7 +14,7 @@ export const fresh = () => ({
   flags: { who: null, knowsMat: false, sawTracker: false, beeped: false, readLetter: false, sawBack: false, sawPage: false, toldL: false, end: null, kept: null, toldNils: null },
   paper: { env: 'none', letter: 'env', money: 'in' },
   log: [], read: { l: 0, mira: 0 },
-  holds: { story: 0, letter: 0, door: 0 },
+  holds: { story: 0, letter: 0, door: 0, look: 0 },
   skips: 0, turned: 0, done: false, endedAt: 0,
   next: false, // nächster Besuch: das Zimmer ist wieder wie am Anfang, dazu Foto und zweiter Zettel
 });
@@ -222,6 +222,7 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
       if (s.node === 'halves' && !F().sawBack) return spend('story', dt, STORY.hold); // die zehn Sekunden zählen erst ab der Rückseite
     }
     if (DOOR.includes(s.node) && w.leafHeld) return true;
+    if (DOOR.includes(s.node) && w.doorInView && !queue().some((l) => l.plot && !l.only) && spend('look', dt, STORY.doorLook)) return true; // er steht davor und überlegt
     if (haggling()) return spend('story', dt, STORY.hold);
     const next = queue()[0];
     if (!holdsOwn(w) || (next && !next.ask) || r.held + dt > STORY.holdOnce) return false; // wer noch schreibt, schreibt zu Ende

@@ -231,25 +231,25 @@ function s4(stage, v) {
       yield s.until(4.6);
       s.say('');
       yield s.until(6);
-      shade(0.6, 0.75, 2.2); // einmal, langsam: Zeit ist vergangen, und nichts wurde geschnitten
+      shade(0.42, 0.62, 3.6); // einmal, langsam: Zeit ist vergangen, und nichts wurde geschnitten
       if (!open) {
-        yield s.until(10);
+        yield s.until(11.5);
         s.say(line('cap.fall'));
         sound.play('fardoor', { at: plate, level: 0.8 });
-        yield s.until(12.3);
+        yield s.until(13.8);
         s.say('');
         yield () => false;
       }
-      yield s.until(7.6);
+      yield s.until(9.6);
       hope.dot(false);
       if (!s.reduced) { // zu sehen und zu hören ist sie erst nach neun
-        cues(s, ladder(sound, 8.75, true, 4, 0.13));
-        hope.walk('desk', { wide: true, speed: 0.82, onMark: pads(s, stage, {}, [9.1, Infinity]) });
+        cues(s, ladder(sound, 10.75, true, 4, 0.13));
+        hope.walk('desk', { wide: true, speed: 0.82, onMark: pads(s, stage, {}, [11.1, Infinity]) });
       }
-      yield s.until(8.5);
+      yield s.until(10.5);
       s.say(line('l.letout'), { head: line('ui.l') });
       if (s.reduced) {
-        yield s.until(10.2);
+        yield s.until(12.2);
         hope.place('gap');
         s.shot(at);
       }

@@ -38,13 +38,13 @@ function drive(opts = {}) {
 }
 const near = (a, b, tol = 0.35) => assert.ok(Math.abs(a - b) <= tol, `${a} statt ${b}`);
 
-test('wer nichts tut, ist nach 4:35 auf der Schwelle', () => {
+test('wer nichts tut, ist nach fünf Minuten auf der Schwelle', () => {
   const o = drive().run();
   assert.equal(o.s.flags.end, 'across');
   assert.equal(o.s.node, 'threshold');
-  near(o.time, 275, 1);
+  near(o.time, 299.5, 1);
   assert.deepEqual(o.films(), ['s1', 'knock', 'ret', 's_across']);
-  near(o.ev.find((m) => m.id === 'knock' && m.type === 'scene').time, 129, 1);
+  near(o.ev.find((m) => m.id === 'knock' && m.type === 'scene').time, 139, 1);
 });
 
 test('zwölf Mitteilungen in dieser Reihenfolge erzählen die Handlung, mindestens sechs Sekunden auseinander', () => {
@@ -189,7 +189,7 @@ test('L.s Chat hält das Angebot offen, höchstens 25 s, dann ist die Schweigeze
   o.at = L;
   const from = o.time;
   o.run(() => o.s.node !== 'offer');
-  near(o.time - from, 30 + STORY.hold - STORY.holdKept, 0.2);
+  near(o.time - from, 40 + STORY.hold - STORY.holdKept, 0.2);
   assert.equal(o.s.flags.who, 'silent');
 });
 test('jeder denkbare Aufenthalt führt zu einem Schluss, in unter sieben Minuten Geschichte', () => {
@@ -486,4 +486,17 @@ test('nach dem Verkauf: «Ja.» und «Noch nicht.» bleiben im spät geöffneten
   near(sold(1), 8);
   near(sold(6), 12);
   near(sold(6, 'yes'), 8);
+});
+
+test('wer vor der Balkontür steht, hat Zeit: die Uhr wartet 35 Sekunden, danach entscheidet Hope', () => {
+  const o = drive().to('door').run(8);
+  const t = o.s.t;
+  o.at = { ...DESK, doorInView: true };
+  o.run(30);
+  near(o.s.t, t, 0.2);
+  assert.equal(o.s.act('doorClosed'), true);
+  const p = drive().to('door').run(8);
+  p.at = { ...DESK, doorInView: true };
+  p.run();
+  assert.equal(p.s.flags.end, 'across');
 });

@@ -13,6 +13,7 @@ export const STORY = {
   holdOnce: 30, // pro Öffnen
   letter: 30, // erstes Lesen des Briefs, zählt nicht zu den 40
   letterDoor: 60, // dasselbe an der Tür
+  doorLook: 35, // so lange steht die Uhr, während der Besucher zur Tür schaut und überlegt
   doorLeft: 20, // so viel bleibt an der Tür nach Brief oder Geld, einmal
 
   hint: 6, // ein Film wartet hinter einem Ding der Geschichte: Hinweis
@@ -29,7 +30,7 @@ export const STORY = {
   hurry: 2, // Abstand der letzten Zeilen, wenn Hope schon kommt
   cue: 6, // Brief hingelegt → Luftzug im roten Skizzenbuch
   notice: 6, // so lange steht eine Mitteilung, so weit sind sie auseinander
-  title: 4, // «Nach neun» am Schluss
+  title: 6, // «Nach neun» am Schluss
   titleWait: 60,
   later: 2, // so oft heisst ein Klick in der ersten Sekunde «nicht jetzt»
   skips: 2, // danach kommt `ret` ohne Film

@@ -128,6 +128,8 @@ export default {
   'ui.l': '079 … 17',
   'ui.mira': 'Mira',
   'ui.heute': 'Heute',
+  'ui.antworten': 'Antworten',
+  'ui.zurTuer': 'Zur Tür',
   'ui.umschlag': 'Umschlag',
   'ui.rueckseite': 'Rückseite',
   'ui.vorderseite': 'Vorderseite',

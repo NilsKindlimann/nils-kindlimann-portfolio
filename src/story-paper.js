@@ -357,6 +357,7 @@ export function createPaper({ story, tap, scene, camera, objects, renderer = nul
   }
   const english = document.documentElement.lang === 'en';
   function pageBar(dt) {
+    book.setMarked(story.flags.readLetter || !!story.next);
     const on = onPage();
     if (on !== (document.body.dataset.page === 'von-hinten')) { if (on) document.body.dataset.page = 'von-hinten'; else delete document.body.dataset.page; }
     if (!on) { bar.hidden = true; sentT = 0; return; }

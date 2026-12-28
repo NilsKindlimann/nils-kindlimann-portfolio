@@ -90,7 +90,7 @@ test('Brief erst an der Tür: nichts von Entscheidung 2, jeder Schluss bleibt of
   }
 });
 
-test('Länge: 4:35 ohne etwas zu tun, 5:28 auf dem längsten Weg, mit allen Haltezeiten unter sieben Minuten', () => {
+test('Länge: 5:00 ohne etwas zu tun, 5:52 auf dem längsten Weg, mit allen Haltezeiten höchstens acht Minuten', () => {
   let paths = 0;
   let max = 0;
   let late = 0;
@@ -102,16 +102,16 @@ test('Länge: 4:35 ohne etwas zu tun, 5:28 auf dem längsten Weg, mit allen Halt
     n.exits.forEach((e) => ok(e, f) && go(e.to, add(f, e), t, late0));
   }('start', new Set(), 0, false));
   assert.equal(paths, 5720);
-  assert.equal(max, 328);
+  assert.equal(max, 352);
   const [n, f, t] = (function idle(id, f, t) { const x = nodeOf(id); const e = x.exits.find((y) => y.idle && ok(y, f)); return e ? idle(e.to, add(f, e), t + cost(x)) : [id, f, t + cost(x)]; }('start', new Set(), 0));
   assert.equal(n, 'threshold');
-  assert.equal(t, 275);
+  assert.equal(t, 299.5);
   assert.deepEqual([...f], ['onRead', 'across']);
-  assert.ok(max + STORY.hold + STORY.letter + STORY.doorLeft <= 420);
-  assert.ok(late + STORY.hold + STORY.letterDoor + STORY.doorLeft <= 420);
+  assert.ok(max + STORY.hold + STORY.letter + STORY.doorLook + STORY.doorLeft <= 480);
+  assert.ok(late + STORY.hold + STORY.letterDoor + STORY.doorLook + STORY.doorLeft <= 480);
 });
 
-test('höchstens 9 s pro Film, ausser «Unter der Tür» und «Der Spalt»', () => {
-  assert.deepEqual(NODES.filter((n) => n.kind === 'scene' && n.sec > 9).map((n) => n.id), ['knock', 's4']);
-  assert.deepEqual([windowOf('tracker'), windowOf('lateletter')], [22, 40]);
+test('höchstens 9 s pro Film, ausser «Unter der Tür», «Der Spalt» und «Schwelle»', () => {
+  assert.deepEqual(NODES.filter((n) => n.kind === 'scene' && n.sec > 9).map((n) => n.id), ['knock', 's4', 's_across']);
+  assert.deepEqual([windowOf('tracker'), windowOf('lateletter')], [22, 50]);
 });
