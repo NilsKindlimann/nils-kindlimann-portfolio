@@ -25,6 +25,7 @@
 .story-bar button:hover { background: #fff; }
 .chair-turned:not(.layout-mobile) .story-bar { bottom: 8.4rem; }
 .layout-mobile .story-bar { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 6.1rem); } /* über dem Umschalter für den Blick */
+.story-bar:has([data-tap=door-shut]:not([hidden])) :is([data-tap=note], [data-tap=envelope], [data-tap=print]) { display: none; } /* vor der Tür zählt nur die Tür */
 .has-title .story-bar { visibility: hidden; } /* der Titel steht allein */
 .layout-mobile .story-bar button { min-height: 52px; padding: .8rem 1.35rem; font-size: 1rem; }
 
