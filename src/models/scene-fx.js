@@ -639,7 +639,7 @@ export function furDetail(far) {
   const n = layers.length;
   if (!n) return;
   const on = far > (fur.mode[0] === 's' ? 0.3 : 0.33); // kein Hin und Her an der Grenze
-  const near = on && far < 0.48; // kurz vor der Grenze: volles Netz, alle Schalen über der Decke, damit das Umschalten nicht auffällt
+  const near = on && far < (fur.mode === 's1' ? 0.5 : 0.46); // kurz vor der Grenze: volles Netz, alle Schalen über der Decke, damit das Umschalten nicht auffällt
   const skip = !on && (lite || far < 0.07) ? 2 : 1; // jede wievielte Schale; furStrand schliesst die Lücken
   CAT_U.uFurRim.value = 0.7 + 0.6 * THREE.MathUtils.smoothstep(0.55 - far, 0, 0.2); // zur Grenze hin decken die Schalen wieder alles
   const mode = on ? (near ? 's1' : 's2') : `b${skip}`;
