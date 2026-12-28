@@ -1060,7 +1060,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
     if (!rows) return;
     const html = `
       <button type="button" class="ios-mpin" data-mview="nils"><span class="ios-chat-av">NK</span>
-        <span class="ios-mtxt"><b>${tr('phone.bot')}</b><em>${tr('story.ui.kontakt')}</em></span><i>${PIN}</i></button>
+        <span class="ios-mtxt"><b>${tr('phone.bot')}</b><i>${PIN}</i><em>${tr('story.ui.kontakt')}</em></span></button>
       ${threads.order().map((th) => { const n = threads.unread(th); return `
       <button type="button" class="ios-mrow" data-mview="${th}" aria-label="${esc(nameOfThread(th))}${n ? `, ${tr('phone.unread', { n })}` : ''}, ${esc(preview(threads.last(th)))}"><i class="ios-mdot${n ? ' on' : ''}"></i>
         <span class="ios-chat-av q">${th === 'l' ? glyph('contacts') : 'M'}</span>
