@@ -39,6 +39,8 @@ export function makeCatLife(skinned) {
   const heard = [0, 0]; // so lange bleibt das Ohr gedreht
   const shy = new Spring(38, 10.5);
   let shyFor = 0;
+  let shyDir = 0; // -1 = nach rechts weg (Hand am linken Ohr)
+  let shyFrom = null; // Richtung der Nase, als die Hand kam
   let twitches = []; // geplante Zucker: { i, t }
   const gx = new Spring(260, 30);
   const gy = new Spring(260, 30);
@@ -86,7 +88,7 @@ export function makeCatLife(skinned) {
     /** Ohr zuckt n-mal kurz. side: 'left' | 'right', von ihr aus gesehen */
     flick(side, n = 1) { for (let j = 0; j < n; j++) twitches.push({ i: side === 'left' ? 0 : 1, t: 0.12 + j * 0.3 }); },
     /** Kopf weg von der Hand an diesem Ohr, für eine Weile */
-    avert(side = 'left', sec = 1.5) { shy.goal = side === 'left' ? -1 : 1; shyFor = sec; },
+    avert(side = 'left', sec = 1.5) { shyDir = side === 'left' ? -1 : 1; shy.goal = shyDir; shyFor = sec; shyFrom = null; },
     /** Das nähere Ohr dreht sich zu einem Geräusch am Weltpunkt p, für eine Weile */
     hear(p, sec = 2.2) {
       if (!ok) return;
@@ -172,7 +174,13 @@ export function makeCatLife(skinned) {
       const away = shy.step(dt);
       if (Math.abs(away) > 0.003) {
         const amp = sleep ? 0.3 : 0.62;
-        R.setFromAxisAngle(UP, away * amp).multiply(q.setFromAxisAngle(bodyF, away * amp * 0.45)).multiply(q.setFromAxisAngle(bodyS, Math.abs(away) * 0.16));
+        // Die Animation und der Blick drehen den Kopf auch: von der Richtung aus rechnen, in der die Hand ihn traf
+        for (const h of [...neck, ...head]) h.updateWorldMatrix(true, false);
+        f.copy(fwdL).transformDirection(head[0].matrixWorld);
+        const now = Math.atan2(f.dot(bodyS), f.dot(bodyF));
+        shyFrom ??= now;
+        const by = (clamp(shyFrom + shyDir * amp * 0.8, -0.95, 0.95) - now) * Math.min(1, Math.abs(away)) * 1.6; // rund 60 % kommen an der Nase an
+        R.setFromAxisAngle(UP, by).multiply(q.setFromAxisAngle(bodyF, away * amp * 0.45)).multiply(q.setFromAxisAngle(bodyS, Math.abs(away) * 0.16));
         Rn.slerpQuaternions(ID, R, 0.45);
         for (const h of [...neck, ...head]) h.updateWorldMatrix(true, false);
         turn(neck, Rn);

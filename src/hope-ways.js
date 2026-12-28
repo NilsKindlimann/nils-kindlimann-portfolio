@@ -59,12 +59,12 @@ export function route(name, { from, wide = false, mat, speed } = {}) {
  */
 export function leanFor({ m, yaw, k }, side = SIDE) {
   let need = 0;
-  for (let i = 0; i <= 10; i++) {
-    const [x, , z] = place(m, yaw, k, [0, 0, -0.17 + i * 0.037]); // Rücken von der Hüfte bis zur Nase
+  for (let i = -4; i <= 10; i++) {
+    const [x, , z] = place(m, yaw, k, [0, 0, -0.17 + i * 0.037]); // vom Schwanz (i < 0) über die Hüfte bis zur Nase
     const dx = x - LEAF.x;
     const dz = LEAF.z - z;
     const r = Math.hypot(dx, dz);
-    const room = (side * k + LEAF.half) * (i > 7 ? 0.75 : 1); // der Kopf ist schmaler
+    const room = (side * k + LEAF.half) * (i > 7 ? 0.75 : i < 0 ? 0.6 : 1); // Kopf und Schwanz sind schmaler
     if (r > LEAF.len + 0.03 || r < 0.05 || dx < -0.16) continue;
     need = Math.max(need, Math.atan2(dx, dz) / RAD + Math.asin(clamp(room / r)) / RAD);
   }

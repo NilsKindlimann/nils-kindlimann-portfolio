@@ -8,7 +8,7 @@ import { CAT_U } from './models/scene-fx.js';
 // Erfunden: nach der Vorwahl beginnt in der Schweiz keine Nummer mit 0
 export const TAG_PHONE = '079 012 34 56';
 const TAG = 0.0125; // Radius in Metern
-const FUR = [0.011, 0.024]; // so weit steht er vor der Haut: bei kurzem und bei ganzem Fell
+const FUR = [0.011, 0.038]; // so weit steht er vor der Haut: bei kurzem und bei ganzem Fell
 const AT = new THREE.Vector3(0, 0.303, 0.663); // Mitte des Bands in der Grundhaltung des Modells (wie die Rille im Fell, scene-fx.js)
 const N = new THREE.Vector3(0, 0.48, 0.877); // seine Richtung: Hals entlang zum Kopf
 const LOW = new THREE.Vector3(0, -0.877, 0.48); // vom Hals zur Kehle
