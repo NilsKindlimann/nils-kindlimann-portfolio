@@ -11,7 +11,7 @@ const W = 960;
 const H = 720;
 const SHOTS = 12;
 const LIMIT = 80000; // Zeichen der Data-URL: 60 kB als Bild
-const EYE = { pos: [3.45, 0.5, -0.12], at: [-1.9, -0.17, 1.12], fov: 31 };
+const EYE = { pos: [3.35, 0.72, 0.22], at: [-2.2, -0.14, 1.12], fov: 30 };
 const SEAT = [-0.05, 1.2]; // Stuhl vor dem Tisch, [x, z]
 
 /** Wie die Stufen verteilt sind: dunkelstes und hellstes Prozent werden Schwarz und Weiss (rein, getestet) */
@@ -111,14 +111,16 @@ export function createPrint({ story, scene, renderer, hope, door, store, blocked
     const cat = hope.at !== want[0];
     if (leaf) door.set({ leaf: want[1], wedge: want[2] }, true);
     if (cat) {
-      hope.still(want[0] === 'way' ? 'door' : want[0], want[0] === 'way' ? { p: [-4.7, FLOOR + 0.013, 1.62], yaw: 1.35 } : null);
+      hope.still(want[0] === 'way' ? 'door' : want[0], want[0] === 'way' ? { p: [-4.5, FLOOR + 0.013, 1.17], yaw: -1.9 } : null);
     }
     // Der Besucher: je mehr er sich umgedreht hat, desto breiter
-    const wide = Math.min(1, 0.22 + story.state.turned * 0.13);
+    const wide = Math.min(1, 0.4 + story.state.turned * 0.1);
     const u = (i + 0.5) / SHOTS * 2 - 1;
     chair.body.rotation.y = u * 1.1 * wide;
-    chair.body.position.set(Math.sin(i * 2.4) * 0.035 * wide, Math.sin(i * 1.7) * 0.006, u * 0.12 * wide);
-    chair.body.rotation.z = Math.sin(i * 3.1) * 0.05 * wide;
+    chair.body.position.set(Math.sin(i * 2.4) * 0.075 * wide, Math.sin(i * 1.7) * 0.02 * wide, u * 0.17 * wide);
+    chair.body.rotation.z = Math.sin(i * 3.1) * 0.09 * wide;
+    chair.body.rotation.x = Math.cos(i * 1.9) * 0.08 * wide;
+    chair.body.visible = i % 6 !== 5; // zwischendurch weg: das Zimmer scheint durch
     chair.g.visible = true;
     return () => {
       chair.g.visible = false;
@@ -159,7 +161,7 @@ export function createPrint({ story, scene, renderer, hope, door, store, blocked
     const hist = new Uint32Array(256);
     for (let i = 0; i < px.length; i += 4) hist[px[i]]++;
     const [a, b] = levels(hist, W * H);
-    const lut = Uint8ClampedArray.from({ length: 256 }, (_, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return 16 + 222 * (t * 0.8 + t * t * (3 - 2 * t) * 0.2) ** 1.06; });
+    const lut = Uint8ClampedArray.from({ length: 256 }, (_, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return 16 + 222 * (t * 0.8 + t * t * (3 - 2 * t) * 0.2) ** 0.93; });
     const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
     const ctx = c.getContext('2d');
     const img = ctx.createImageData(W, H);
@@ -194,6 +196,7 @@ export function createPrint({ story, scene, renderer, hope, door, store, blocked
   return {
     get url() { return url; },
     get job() { return job; },
+    cam,
     start,
     /** Beim nächsten Besuch: das gespeicherte Foto, sonst eines machen */
     want() {

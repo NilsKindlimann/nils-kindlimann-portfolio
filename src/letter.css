@@ -106,7 +106,7 @@ body[data-page='von-hinten'].layout-mobile .swipe-home { display: none !importan
 .layout-mobile .rd-letter .rd-line { font-size: 1.03rem; line-height: 1.46; }
 .layout-mobile .rd-note { padding: 1.2rem 1.1rem 1.3rem 1.5rem; }
 .layout-mobile .rd-print { padding: .8rem .8rem .55rem; }
-.layout-mobile .rd-print img { aspect-ratio: 4 / 5; }
+.layout-mobile .rd-print img { aspect-ratio: 1; }
 .layout-mobile :is(.rd-bar, .rd-close) button, .layout-mobile .rd-bar button { min-height: 48px; }
 @media (max-width: 22rem), (max-height: 36rem) {
   .rd-bar button { padding: .55rem .9rem; font-size: .86rem; }
