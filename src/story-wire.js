@@ -8,9 +8,9 @@ import { createTap } from './story-tap.js';
 import { createNotice } from './notice.js';
 import { createTitle } from './story-title.js';
 import { createWakeLock } from './wake-lock.js';
-import { createDoor, createDoorTurn, DOOR_AT } from './stub/door.js'; // Paket 4: './story-door.js'
-import { createProps } from './stub/props.js'; // Paket 4: './story-props.js'
-import { createHopeHome } from './stub/hope.js'; // Paket 5: './hope-home.js'
+import { createDoor, createDoorTurn, DOOR_AT } from './story-door.js';
+import { createProps } from './story-props.js';
+import { createHopeHome } from './hope-home.js';
 import { createPaper } from './stub/paper.js'; // Paket 3: './story-paper.js'
 import { createScenes } from './stub/scenes.js'; // Paket 6: './story-scenes.js'
 import { createSound } from './stub/sound.js'; // Paket 6: './story-sound.js'
@@ -161,9 +161,10 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
       title.tick(t);
       point();
       tap.tick();
+      hope.tick(dt);
+      door.yieldTo(hope.lean); // der Flügel weicht ihr aus und lehnt sich an sie
       door.tick(dt);
       props.tick(dt);
-      hope.tick(dt);
       if ((wakeT += dt) > 5) { wakeT = 0; wake.sync(); }
     },
     /** Nach der Kamera des Tisches: die Szene legt sich darüber */

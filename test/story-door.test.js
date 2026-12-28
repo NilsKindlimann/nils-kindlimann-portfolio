@@ -5,6 +5,16 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createSwing, lookTo, DOOR, DOOR_AT } from '../src/story-door.js';
+
+test('Der Flügel weicht Hope aus und fällt danach auf die Handbreit zurück', () => {
+  const s = createSwing({});
+  const run = (sec) => { for (let t = 0; t < sec; t += 1 / 60) s.tick(1 / 60); };
+  s.yieldTo(15.8); run(2);
+  assert.ok(Math.abs(s.angle - 15.8) < 0.3, `offen ${s.angle}`);
+  assert.equal(s.wedge, 'jammed');
+  s.yieldTo(0); run(3);
+  assert.ok(Math.abs(s.angle - DOOR.rest.gap) < 0.3, `zurück ${s.angle}`);
+});
 import { nextStop, createSwivel } from '../src/swivel.js';
 import { cutLeaf, createLeafLight, HINGE, LEAF_W } from '../src/models/room-leaf.js';
 import { furnish } from '../blender/room/furniture.mjs';

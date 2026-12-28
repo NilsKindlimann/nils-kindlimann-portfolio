@@ -356,7 +356,7 @@ let lastMove = null; // letzte Mausposition: steht der Drehstuhl wieder, liegt d
 canvas.addEventListener('pointermove', onMove);
 function onMove(e) {
   lastMove = e;
-  if (chair.dragging) return; // die Hand dreht den Stuhl
+  if (chair.dragging || tale.door.held) return; // die Hand dreht den Stuhl oder hält den Türflügel
   if (pageDrag.busy && ghint.key) ghint.hide(); // kein Hinweis über der gehaltenen Seite
   if (guestbook.drawing || pageDrag.busy) return; // beim Zeichnen und Blättern bleibt die Kamera ruhig
   // Touch im Skizzenbuch: der Finger blättert, das Buch bleibt in der Bildmitte
@@ -648,8 +648,8 @@ for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']
 }
 const visitorActive = () => document.visibilityState === 'visible' && performance.now() - lastInput < STORY.away * 1000;
 // Wann hat der Besucher zuletzt etwas angefasst? Solange er dran ist, nimmt ihm die Geschichte nichts ab
-const touch = { down: false, at: -Infinity };
-for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touch.down = t === 'pointerdown'; touch.at = performance.now(); }, { capture: true, passive: true });
+const touch = { down: false, at: -Infinity, x: -1, y: -1 };
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, (e) => { touch.down = t === 'pointerdown'; touch.at = performance.now(); [touch.x, touch.y] = touch.down ? [e.clientX, e.clientY] : [-1, -1]; }, { capture: true, passive: true });
 for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => { touch.down = false; }, { capture: true, passive: true });
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const loading = () => opening.active || (!$('#loader')?.hidden && getComputedStyle($('#loader')).opacity > 0.01);
@@ -723,7 +723,8 @@ const { story, tap, scenes } = tale;
 // Erst hier: Hope (hope-home.js) braucht vorher das unverpackte pet
 const petLocal = objects.cat.userData.pet;
 objects.cat.userData.pet = () => {
-  if (!tale.home) return false; // draussen oder an der Tür: gezählt wird nur auf der Matte
+  if (!tale.home) return !scenes.active && ['ok', 'ear'].includes(tale.hope.pet(touch.x, touch.y)); // an der Tür lässt sie sich streicheln, gezählt wird nur auf der Matte
+  if (tale.hope.onLeftEar(touch.x, touch.y)) return tale.hope.pet(touch.x, touch.y) === 'ear'; // am linken Ohr nicht
   if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
   popPurr();
   const { name, breed } = SECTIONS.cat;

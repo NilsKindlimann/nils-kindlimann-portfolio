@@ -42,7 +42,8 @@ export function createSwing({ calm = () => false, movable = () => false, on = ()
   let gust = 3;
   let puff = 0; // Rest eines Windstosses, s
 
-  const rest = () => DOOR.rest[pose];
+  let room = 0; // so weit braucht Hope den Spalt gerade, in Grad
+  const rest = () => Math.max(DOOR.rest[pose], ['gap', 'side'].includes(pose) ? room : 0);
   const free = () => pose === 'gap' && wedge !== 'jammed' && movable();
   function hum(level = 1) { v += (v > 0 ? -1 : 1) * 26 * level; on('rattle', level); }
 
@@ -110,6 +111,8 @@ export function createSwing({ calm = () => false, movable = () => false, on = ()
       told = true;
       if (!free()) { if (wedge === 'jammed') on('creak', 1); on('tried'); }
     },
+    /** Hope streift hindurch: der Flügel weicht bis hierhin aus und fällt danach zurück (0 = sie ist vorbei) */
+    yieldTo(deg) { room = deg; },
     /** Knopf: 'shut' | 'wide' */
     go(to) {
       if (!free() || auto) return false;
@@ -151,7 +154,7 @@ export function createSwing({ calm = () => false, movable = () => false, on = ()
         held = end ? held + dt : 0;
         if (held >= DOOR.hold) settle(end);
       }
-      if (wedge === 'loose' && old < 13 && a >= 13 && pose === 'gap') { wedge = 'floor'; on('wedge', 1); }
+      if (wedge === 'loose' && old < 13 && a >= 13 && pose === 'gap' && !room) { wedge = 'floor'; on('wedge', 1); }
       // Zugluft: auf dem losen Keil klappert der Flügel hin und wieder von selbst
       puff = Math.max(0, puff - dt);
       if (pose === 'gap' && wedge === 'loose' && hand === null && !auto && !calm() && (gust -= dt) < 0) {
@@ -296,7 +299,7 @@ export function createDoor({ parts = null, camera, movable, calm = () => false, 
     get progress() { return swing.progress; },
     get latched() { return swing.latched; },
     set: (state, snap) => { swing.set(state, snap); if (snap) apply(swing.angle); },
-    push: swing.push, grab: swing.grab, rattle: swing.rattle, handle: swing.handle, go: swing.go, knock: swing.knock,
+    push: swing.push, grab: swing.grab, rattle: swing.rattle, handle: swing.handle, go: swing.go, knock: swing.knock, yieldTo: swing.yieldTo,
     tick(dt) { apply(swing.tick(dt)); },
   };
 }
