@@ -718,7 +718,8 @@ const tale = createStoryWire({
   },
 });
 const { story, tap, scenes } = tale;
-fakeIos.connect(story, tale.pictures);
+fakeIos.connect(story, tale.pictures); // vor tale.start()
+fakeOs.connect(story);
 
 // Katze: jedes Streicheln wird gezählt, die Gesamtzahl aller Besucher erscheint kurz oben.
 // Erst hier: Hope (hope-home.js) braucht vorher das unverpackte pet
