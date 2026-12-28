@@ -52,7 +52,19 @@ export function welcome() {
     box.querySelector('legend').textContent = first('pick');
     box.querySelectorAll('[data-f]').forEach((el) => { el.textContent = first(el.dataset.f); });
   });
-  box.addEventListener('cancel', (e) => e.preventDefault()); // Esc: es gibt nichts, wohin man zurück könnte
+  // Esc und die Zurück-Geste: es gibt nichts, wohin man zurück könnte. Chrome schliesst beim zweiten Mal trotzdem, dann geht sie wieder auf.
+  box.addEventListener('cancel', (e) => e.preventDefault());
+  box.addEventListener('close', () => {
+    if (box.dataset.gone) return;
+    try { box.showModal(); } catch { box.setAttribute('open', ''); }
+    form.querySelector('input:checked')?.focus({ preventScroll: true });
+  });
+  // Direkt im Tipp auf den Knopf, ohne Umweg: sonst fragt iOS nicht
+  box.querySelector('[value=gyro]')?.addEventListener('click', () => {
+    if (box.dataset.gone) return;
+    try { choice.asked = Promise.resolve(D.requestPermission()); } catch (err) { choice.asked = Promise.reject(err); }
+    choice.asked.catch(() => {});
+  });
   try { box.showModal(); } catch { box.setAttribute('open', ''); }
   form.querySelector('input:checked')?.focus({ preventScroll: true });
 
@@ -61,9 +73,7 @@ export function welcome() {
       e.preventDefault(); // die Karte blendet zuerst aus
       if (box.dataset.gone) return;
       box.dataset.gone = '1';
-      // direkt im Tipp, ohne await davor: sonst fragt iOS nicht
-      if (e.submitter?.value === 'gyro') { try { choice.asked = Promise.resolve(D.requestPermission()); } catch (err) { choice.asked = Promise.reject(err); } choice.asked.catch(() => {}); }
-      else if (askLook) rememberLook('drag');
+      if (askLook && !choice.asked) rememberLook('drag');
       const code = picked ? form.lang.value || guess : known;
       if (picked) rememberLang(code);
       waiting(false);

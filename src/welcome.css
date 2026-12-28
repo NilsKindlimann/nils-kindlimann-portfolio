@@ -1,7 +1,7 @@
 /* Karte am Anfang (src/welcome.js): liegt ohne eigene Fläche auf dem Ladebild, in dessen Farben und Schrift.
    Das Logo rückt dafür nach oben (quer am Handy nach links) und gleitet nach der Wahl zurück in die Mitte. */
 .loader-logo { transition: translate .7s cubic-bezier(.4, 0, .15, 1), scale .7s cubic-bezier(.4, 0, .15, 1); }
-.welcoming .loader-logo { translate: 0 calc(-50% - 23cqh); scale: .72; }
+.welcoming .loader-logo { translate: 0 calc(-50% - 23vh); translate: 0 calc(-50% - 23cqh); scale: .72; }
 
 .welcome {
   --line: rgba(223, 214, 201, .3);
@@ -41,14 +41,14 @@
 
 /* kleine Handys hochkant */
 @media (max-height: 700px) and (orientation: portrait) {
-  .welcoming .loader-logo { translate: 0 calc(-50% - 32cqh); scale: .62; }
+  .welcoming .loader-logo { translate: 0 calc(-50% - 32vh); translate: 0 calc(-50% - 32cqh); scale: .62; }
   .welcoming .loader-name { display: none; }
-  .welcome { inset-block: 32vh calc(2.9rem + env(safe-area-inset-bottom)); }
+  .welcome { inset-block: 32vh calc(2.9rem + env(safe-area-inset-bottom)); inset-block-start: 32dvh; }
   .welcome form { gap: .85rem; }
 }
 /* Handy quer: Logo links, Karte rechts */
 @media (max-height: 560px) and (orientation: landscape) {
-  .welcoming .loader-logo { translate: -25cqw -50%; scale: 1; }
+  .welcoming .loader-logo { translate: -25vw -50%; translate: -25cqw -50%; scale: 1; }
   .welcoming .loader-info { right: 50%; }
   .welcoming .loader-name { display: none; }
   .welcome { inset: 0 max(1.2rem, env(safe-area-inset-right)) 0 50%; width: auto; max-width: 23rem; display: grid; align-content: safe center; padding-block: 1rem; }

@@ -1,4 +1,5 @@
 // Assistent im Kontakt-Chat (src/assistant.js), englisch. Aufbau und Regeln: siehe ../de/assistant.js
+// Kein (?<! … ) in den Mustern: ältere Safari-Versionen kennen das nicht und könnten die ganze Datei nicht lesen.
 export default {
   chips: {
     project: 'Request a project', job: 'Job or internship', collab: 'Work together', feedback: 'Give feedback', hello: 'Just say hello', write: 'Message to Nils',
@@ -22,7 +23,7 @@ export default {
       say: ['I can’t give you any numbers, it depends on the scope. Briefly describe your project and Nils can tell you something specific.', 'That’s up to Nils, not the bot 😄 With a few details on type, length and date, he can judge it best.'] },
     time: { re: /\b(when .*(reply|replies|answer|respond|hear|get back)\w*|response time|how (long|fast|quickly|soon)|availab\w*|capacity|time for|booked|deadline)\b/,
       say: ['I’m afraid I can’t see his calendar. It’s best to include the date you have in mind, then Nils can respond to it directly.'] },
-    job: { re: /\b((?<!(good|great|nice) )jobs?|position|vacanc\w*|internships?|intern|hire|hiring|recruit\w*|employ\w*|full[- ]?time|part[- ]?time)\b/ },
+    job: { re: /\b(position|vacanc\w*|internships?|intern|hire|hiring|recruit\w*|employ\w*|full[- ]?time|part[- ]?time)\b|^(?!.*\b(good|great|nice) jobs?\b).*\bjobs?\b/ },
     collab: { re: /\b(collab\w*|co-?operat\w*|partner\w*|(work|create|build|make|do) (something |things )?together|team up|work with (you|him|nils)|join forces)\b/ },
     project: { re: /\b(request a project|new project|have a project|commission|enquir\w*|inquir\w*|(i|we) need (?!help)|looking for|(i|we) (would|'d) like (a|an|to (order|commission|have))|i'd like (a|an|to (order|commission|have))|(can|could) (you|he|nils) .*(make|build|design|create|film|shoot|edit)|(make|build|design) (me|us))\b/ },
     feedback: { re: /\b(feedback|suggestions?|improve\w*|bugs?|found (a|an) (mistake|error|typo)|broken|(doesn't|does not|don't|not|isn't) work\w*|laggy|lags?|stutter\w*|slow|typo)\b/ },
@@ -30,7 +31,7 @@ export default {
     hint: { re: /\b(hints?|clues?|tips?|stuck|where('s| is) hope|find hope|hope (is |has )?(gone|missing|lost|disappeared|vanished)|quest|paws?|paw ?prints?|collar|mira|scavenger hunt)\b/,
       say: ['Hope likes to disappear 🐾 First see what Mira is writing to you on the iPhone. And one more hint: some tracks only show in the dark.', 'Don’t tell anyone, but: lamp off, sketchbook open, then to the MacBook. You’ll find the rest.'] },
     // «hope» ist auch ein gewöhnliches Wort («I hope you are well»): nur als Name zählen
-    hope: { re: /\b((?<!\b(i|we|you|they|do|really|just|and|to|would|with|in|any|no|some) )hope(?! (you|to|so|that|this|it|he|she|they|we|i|all|your|everything|for|not)\b)|cats?|kitty|kitten|miaow|meow|pets?)\b/,
+    hope: { re: /\b(cats?|kitty|kitten|miaow|meow|pets?)\b|^(?!.*(\b(i|we|you|they|do|really|just|and|to|would|with|in|any|no|some) hope\b|\bhope (you|to|so|that|this|it|he|she|they|we|i|all|your|everything|for|not)\b)).*\bhope\b/,
       say: ['Hope is Nils’s cat and secretly the boss of this desk. You may pet her, she keeps count.', 'Meow. Sorry, that was Hope on the keyboard 🐈 If she’s suddenly gone: take a look at the messages from Mira.'] },
     film: { re: /\b(videos?|films?|filming|movies?|director|directing|editing|reels?|youtube|medienhaus|fashion fish|amore|hermes|aftermovie|trailer)\b/,
       say: ['Videos are a big part of his work. On the monitor you can watch {videos}, for example. You’ll find short clips on the iPhone under “NK Reels”.', 'My tip: “{video}”, a short film by NK Studios. It’s playing on the monitor.'] },
@@ -84,7 +85,7 @@ export default {
     hi: { re: /^(hello|hey|hi|hiya|howdy|yo|good (morning|afternoon|evening|day))\b/, say: ['Hello{n}! Nice to have you here.', 'Hey{n} 👋'] },
   },
   good: /\b(good|great|fine|well|super|perfect|fantastic|excellent|amazing|awesome|happy|wonderful|lovely|relaxed|chill|not (too |so )?bad)\b/,
-  bad: /\b((?<!not (too |so )?)bad|tired|stress\w*|sad|ill|sick|not (so |very |that |too |really )?(good|great|well)|exhausted|long day|rough|awful|terrible|meh|so[- ]so|could be better)\b/,
+  bad: /^(?!.*\bnot (too |so )?bad\b).*\bbad\b|\b(tired|stress\w*|sad|ill|sick|not (so |very |that |too |really )?(good|great|well)|exhausted|long day|rough|awful|terrible|meh|so[- ]so|could be better)\b/,
   yes: /^(yes|yeah|yep|yup|ok|okay|sure|of course|please( do)?|gladly|correct|exactly|right|looks good|perfect|send( it)?|go ahead)\b/,
   no: /^(no|nope|nah|not yet|rather not|better not|don't)\b/,
   nameLead: /^(hello|hey|hi|hiya|good (morning|afternoon|evening|day))( there)?[,!. ]*/i,

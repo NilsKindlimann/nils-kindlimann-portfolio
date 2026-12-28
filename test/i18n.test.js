@@ -55,7 +55,7 @@ test('Englisch: kein Deutsch übrig', () => {
   const long = [...leaves(PACKS.de).values()].filter((v) => typeof v === 'string' && v.split(/\s+/).length > 5);
   assert.ok(long.filter((v) => GERMAN.test(v)).length > long.length * 0.9);
   const left = [...leaves(PACKS.en), ...leaves(MAIL.en, 'mail'), ...leaves(FIRST.en, 'first')]
-    .filter(([k, v]) => typeof v === 'string' && !k.startsWith('assistant.intents.german') && k !== 'assistant.chips.switchTo' && !free(k) && GERMAN.test(v.replace(NAMES, '')));
+    .filter(([k, v]) => typeof v === 'string' && !k.startsWith('assistant.intents.german') && k !== 'assistant.chips.switchTo' && !k.startsWith('mac.k') && GERMAN.test(v.replace(NAMES, '')));
   assert.deepEqual(left, []);
   // Ganz gleich wie auf Deutsch darf nur sein, was wirklich gleich heisst: längere Sätze fallen auf
   const same = [...leaves(PACKS.de)].filter(([k, v]) => typeof v === 'string' && v.split(/\s+/).length > 5 && leaves(PACKS.en).get(k) === v);
@@ -149,6 +149,16 @@ test('Bestätigungsmail folgt der Sprache der Seite, Mails an Nils bleiben deuts
   assert.match(mails[1].text, /^Hi Anna/);
   assert.match(mails[2].text, /^Hallo Anna/);
   assert.match(mails[3].text, /^Hallo Anna/);
+});
+
+test('jeder Fehlercode des Servers hat einen Text', () => {
+  const codes = readdirSync(join(ROOT, 'server')).filter((f) => f.endsWith('.js')).flatMap((f) => [...read(join('server', f)).matchAll(/\bcode: '(\w+)'/g)].map((m) => m[1]));
+  assert.ok(codes.length > 10);
+  for (const c of LIVE) assert.deepEqual(codes.filter((x) => !PACKS[c].errors[x]), [], c);
+});
+
+test('Sprachdateien ohne Lookbehind: ältere Safari könnten sie sonst nicht laden', () => {
+  for (const f of readdirSync(join(ROOT, 'src/lang'), { recursive: true }).filter((x) => x.endsWith('.js'))) assert.ok(!/\(\?<[!=][^ ]/.test(read(join('src/lang', f))), f);
 });
 
 test('Docker-Image: mit den kopierten Dateien startet der Server', async () => {
