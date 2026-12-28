@@ -1,4 +1,4 @@
-// Comic-Effekte in 2D über der 3D-Szene: KLICK an der Lampe, Z's über der schlafenden Hope, rote 1 am Handy …
+// Comic-Effekte in 2D über der 3D-Szene: KLICK an der Lampe, Z's über der schlafenden Hope, rote Zahl am Handy …
 // Von Hand gezeichnete Schrift (Striche als SVG-Pfade, keine Schriftdatei) in den Farben des Zimmers.
 //
 //   const pop = createPop({ camera, quiet: () => !!focused });
@@ -88,11 +88,6 @@ const DRAW = {
     const w = t.w;
     return svg(-24, -30, w + 48, 76, t.svg + rays([`M${w * 0.18} -13L${w * 0.13} -21`, `M${w * 0.5} -15L${w * 0.51} -24`, `M${w * 0.84} -18L${w * 0.92} -25`]));
   },
-  buzz(text = 'BRRR') {
-    const t = word(text, { grow: -0.03, wave: 2.4, seed: 8 });
-    const w = t.w;
-    return svg(-26, -14, w + 54, 58, t.svg + rays(['M-9 4C-14 11 -14 17 -9 24', 'M-17 8C-20 12 -20 16 -17 20', `M${w + 9} 4C${w + 14} 11 ${w + 14} 17 ${w + 9} 24`, `M${w + 17} 8C${w + 20} 12 ${w + 20} 16 ${w + 17} 20`]));
-  },
   purr(text = tr('desk.popPurr')) {
     const t = word(text, { grow: -0.07, wave: 4, seed: 5, w: 5.4 });
     return svg(-14, -16, t.w + 30, 62, t.svg);
@@ -138,7 +133,6 @@ const MOVE = {
   click: [jump(-7), 900],
   flip: [jump(-9, 20), 950],
   puff: [jump(5, 34), 1100],
-  buzz: [shake, 950],
   purr: [[
     { transform: 'translate(0,6px) scale(.6)', opacity: 0, easing: 'ease-out' },
     ...Array.from({ length: 9 }, (_, i) => ({ transform: `translate(${i * 2 + (i % 2) * 2}px,${-i * 3}px) rotate(${i % 2 ? 1.5 : -1.5}deg)`, opacity: 1, offset: 0.12 + i * 0.08 })),
@@ -165,7 +159,7 @@ const RISE = [
 ];
 
 const POOL = 8;
-const REST = { click: 0.25, flip: 0.7, buzz: 1.2, purr: 2, heart: 0.5, puff: 0.8, badge: 0, zzz: 0 }; // Mindestabstand je Art (s): kein Gewitter
+const REST = { click: 0.25, flip: 0.7, purr: 2, heart: 0.5, puff: 0.8, badge: 0, zzz: 0 }; // Mindestabstand je Art (s): kein Gewitter
 
 /**
  * @param {object} o
@@ -255,6 +249,10 @@ export function createPop({ camera, quiet = () => false }) {
   pop.hold = (kind, on, o) => {
     const s = held.get(kind);
     if (on && !s) { const n = start(kind, o, true); if (n) held.set(kind, n); }
+    else if (on && o.text && s.live) { // die Zahl zählt mit
+      const html = drawing(kind, o.text);
+      if (s.html !== html) { s.art.innerHTML = html; s.html = html; }
+    }
     else if (!on && s) {
       held.delete(kind);
       const { live } = s;

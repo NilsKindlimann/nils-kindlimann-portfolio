@@ -124,9 +124,9 @@ export function createShell({ tree, act, info, about, skills, software, hope }) 
     uptime: () => tr('shell.uptime', { time: act.uptime() }),
     echo: (a) => strip(a),
     history: () => past.map((l, i) => `${String(i + 1).padStart(4)}  ${l}`).join('\n'),
-    hope: () => hope.text(),
+    hope: () => hope.now(),
     ping: (a) => (/^hope$/i.test(a) ? hope.ping() : tr('shell.pingNone', { a: a || '?' })),
-    find: (a) => (/^hope$/i.test(a) ? hope.ping() : tr('shell.findOne')),
+    find: (a) => (/^hope$/i.test(a) ? cmds.open('Wo ist?') : tr('shell.findOne')),
     sudo: (a) => (/kaffee|coffee|sandwich/i.test(a) ? `${CUP}${tr('shell.sudoCoffee')}` : tr('shell.sudo')),
     kaffee: () => tr('shell.coffee'),
     rm: (a) => (/-\w*r/.test(a) ? tr('shell.rmAll') : tr('shell.rm')),
@@ -143,7 +143,6 @@ export function createShell({ tree, act, info, about, skills, software, hope }) 
     const [w] = line.split(/\s+/, 1);
     const key = (w ?? '').toLowerCase();
     if (!key) return '';
-    if (/^hope[-\s_]*\d+$/i.test(line)) return hope.number(line); // sieht aus wie die Tracker-Nummer
     const arg = line.slice(w.length).trim();
     const al = Object.hasOwn(ALIAS, key) ? ALIAS[key] : null;
     if (Array.isArray(al)) return cmds[al[0]](arg || al[1]);

@@ -4,9 +4,24 @@
 import * as THREE from 'three';
 import { ROOM } from './room-size.js';
 import { ROOM_LAMPS, ROOM_U, roomLit } from './room-light.js';
+import { cutLeaf, HINGE, LEAF_W } from './room-leaf.js';
+import { patchShader } from './shader-patch.js';
 
 const { W, FLOOR, BACK, DOOR } = ROOM;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Aussicht: gerade Fläche, die rechts (zur Fensterwand hin) in einem Bogen bis an die Hauswand weiterläuft.
+// Durch die offene Tür sieht man schräg den Balkon entlang, dort wäre sonst das Bild zu Ende.
+function outsideGeometry(w, h) {
+  const R = 2.2;
+  const N = 10;
+  const pts = [[-w / 2, 0, 0], ...Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * (Math.PI / 2); return [w / 2 + R * Math.sin(a), R * (1 - Math.cos(a)), 1 + (R * a) / w]; })];
+  const geo = new THREE.PlaneGeometry(1, 1, pts.length - 1, 3);
+  const rows = [[h / 2 + 2.5, 1 + 2.5 / h], [h / 2, 1], [-h / 2, 0], [-h / 2 - 2.5, -2.5 / h]]; // oben noch ein Stück Himmel, gespiegelt: vom Boden aus schaut man steil hinauf, vom Balkon steil hinunter
+  const { position: p, uv } = geo.attributes;
+  pts.forEach(([x, z, u], i) => { rows.forEach(([y, t], r) => { const j = i + r * pts.length; p.setXYZ(j, x, y, z); uv.setXY(j, u, t); }); });
+  return geo;
+}
 
 /** contacts: Liste [Matrix, halbeBreite, halbeTiefe, Weichheit, Deckkraft] für createContacts (contact-shadows.js) */
 export function createRoomProps({ room, view }) {
@@ -24,22 +39,49 @@ export function createRoomProps({ room, view }) {
     roomLit(m, { from: o.geometry.attributes.aLight ? 'map' : 'vertex', glow: m.name.startsWith('room-opal') ? 1 : 0 });
   });
 
-  // ---------- Aussicht hinter der Fenstertür: dasselbe Bild wie im Fenster (Wetter, Tageszeit), anderer Ausschnitt ----------
+  // ---------- Balkontür: ein Flügel bewegt sich (src/story-door.js), jeder hat seine eigene Scheibe ----------
+  const leaf = cutLeaf(room);
+  let out = null;
   if (view) {
-    const h = 5.2;
-    const w = h * 1.5;
-    const geo = new THREE.PlaneGeometry(w, h);
-    const out = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: view, toneMapped: false, fog: false }));
+    out = new THREE.Mesh(outsideGeometry(7.8, 5.2), new THREE.MeshBasicMaterial({ map: view, toneMapped: false, fog: false }));
+    view.wrapS = view.wrapT = THREE.MirroredRepeatWrapping; // hinter dem Bildrand spiegelt es sich
     out.name = 'room-view';
     // weit draussen und nach rechts gerückt: in der Tür steht das Limmatquartier, nicht noch einmal das Grossmünster
     out.position.set(-W - 2.4, FLOOR + 1.5, DOOR.z + 1.15);
     out.rotation.y = Math.PI / 2;
     g.add(out);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(DOOR.w, DOOR.h - 0.7), new THREE.MeshStandardMaterial({ name: 'room-glass-door', color: '#0c0f12', roughness: 0.06, transparent: true, opacity: 0.12, depthWrite: false }));
-    glass.position.set(-W - 0.13, FLOOR + 0.7 + (DOOR.h - 0.7) / 2, DOOR.z);
-    glass.rotation.y = Math.PI / 2;
-    g.add(glass);
+    const glass = new THREE.MeshStandardMaterial({ name: 'room-glass-door', color: '#0c0f12', roughness: 0.06, transparent: true, opacity: 0.12, depthWrite: false });
+    const pane = new THREE.PlaneGeometry(LEAF_W - 0.1, DOOR.h - 0.7);
+    for (const s of leaf ? [1, -1] : [0]) { // ohne Einrichtung gibt es keinen Flügel, dann eine Scheibe über die ganze Breite
+      const m = new THREE.Mesh(s ? pane : new THREE.PlaneGeometry(DOOR.w, DOOR.h - 0.7), glass);
+      m.name = 'room-glass-door';
+      m.raycast = () => {};
+      m.rotation.y = Math.PI / 2;
+      m.position.set(-W - 0.13, FLOOR + 0.7 + (DOOR.h - 0.7) / 2, DOOR.z + (s * DOOR.w) / 4);
+      if (s === 1) { m.position.sub(HINGE); leaf.leaf.add(m); } else g.add(m);
+    }
   }
+
+  // ---------- Vorhang der Balkontür: bewegt sich im Zug, am Saum und an der Kante zur Öffnung am meisten ----------
+  const draught = { uDraught: { value: 0 }, uDraughtT: { value: 0 }, uDraughtLag: { value: 0 } };
+  const curtain = room.getObjectByName('room-static-linen-curtains')?.material;
+  if (curtain) patchShader(curtain, 'draught', (sh) => {
+    Object.assign(sh.uniforms, draught);
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'uniform float uDraught, uDraughtT, uDraughtLag;\nvoid main() {')
+      .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+        {
+          vec3 w = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          float hem = clamp((${(FLOOR + 2.7).toFixed(2)} - w.y) / 2.6, 0.0, 1.0);
+          float edge = 1.0 - smoothstep(0.75, 1.45, abs(w.z - ${DOOR.z.toFixed(2)})); // zur Öffnung hin
+          float side = sign(w.z - ${DOOR.z.toFixed(2)});
+          float a = sin(uDraughtT * 0.9 + w.z * 5.0 + hem * 1.8) * 0.6 + sin(uDraughtT * 1.6 + w.z * 9.0 + side) * 0.4;
+          float k = hem * hem * (0.25 + 0.75 * edge);
+          vec3 o = vec3((0.55 + 0.45 * a) * uDraught + uDraughtLag, 0.0, side * (0.3 * a * uDraught - 0.25 * uDraughtLag)) * k;
+          mvPosition.xyz += (viewMatrix * vec4(o, 0.0)).xyz;
+          gl_Position = projectionMatrix * mvPosition;
+        }`);
+  });
 
   // ---------- Lichtschein um die Lampen: ein Gitter aus Flächen, die immer zur Kamera schauen ----------
   // (keine Punkte: die verschwinden auf manchen Handys, sobald ihre Mitte aus dem Bild ist)
@@ -72,6 +114,10 @@ export function createRoomProps({ room, view }) {
   const record = room.getObjectByName('room-record');
   return {
     group: g,
+    leaf, // Balkontür: { leaf, handle, meshes } oder null
+    draught, // Vorhang: Stärke (m am Saum), Zeit, Ausschlag
+    /** Helligkeit der Aussicht: 1 = wie immer */
+    outside(k) { out?.material.color.setScalar(k); },
     contacts: [
       [new THREE.Matrix4().setPosition(0.94, FLOOR + 0.006, 0.02), 0.23, 0.2, 0.1, 0.7], // Kratzbaum: nicht im gebackenen Licht
       [new THREE.Matrix4().setPosition(0.08, FLOOR + 0.702, BACK - 0.26), 0.21, 0.165, 0.03, 0.5], // Plattenspieler

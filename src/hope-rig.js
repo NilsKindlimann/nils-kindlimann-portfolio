@@ -145,6 +145,8 @@ export function createRig(cat, body) {
   const Y = new THREE.Vector3(0, 1, 0);
   const Z = new THREE.Vector3(0, 0, 1);
   const p = V();
+  const earAt = Object.fromEntries(list.filter((o) => /^ear[LR]/.test(nameOf(o.bone.name))).map((o) => [o.bone.name, V().setFromMatrixPosition(o.local)]));
+  const E = new THREE.Matrix4();
   const one = new THREE.Vector3(1, 1, 1);
   let held = false;
   function hold(on) {
@@ -179,6 +181,9 @@ export function createRig(cat, body) {
       }
       for (const { bone, joint: n, local } of list) {
         M.multiplyMatrices(jm[n], local);
+        const ear = earAt[bone.name];
+        const by = ear && pose.ears?.[nameOf(bone.name).startsWith('earL') ? 0 : 1];
+        if (by) M.copy(jm[n]).multiply(E.makeRotationZ(by).setPosition(p.copy(ear).sub(pa.copy(ear).applyAxisAngle(Z, by)))).multiply(local); // Ohr zuckt um seine Wurzel
         if (pose.w < 1) {
           bone.matrixWorld.decompose(pa, qa, sa);
           M.decompose(pb, qb, sb);

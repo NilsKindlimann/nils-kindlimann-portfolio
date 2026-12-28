@@ -236,6 +236,8 @@ body.is-focused:not(.layout-mobile) .objnav { left: calc((100% - min(420px, 42vw
 .fb-mid strong { font-size: .88rem; white-space: nowrap; }
 .fb-mid span { font-size: .7rem; opacity: .7; white-space: nowrap; }
 .fb-mid span:empty { display: none; }
+.layout-mobile .fb-mid span { white-space: normal; line-height: 1.2; text-wrap: balance; }
+.layout-mobile .focusbar > button { min-width: 2.75rem; height: 2.75rem; }
 .focusbar .dot { width: 6px; height: 6px; background: rgba(244, 239, 230, .35); }
 .focusbar .dot[aria-current='true'] { width: 16px; background: #f4efe6; }
 /* fokussiert: Bereichs-Chips weg, Info-Panel nur auf Wunsch */
@@ -290,7 +292,7 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .ios-chat .chat-log:has(~ .choosing) { padding-bottom: 40px; }
 /* Vorschläge zum Antippen */
 .chat-chips { flex: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: .3rem 0 .2rem; animation: bubble-in .22s ease-out; }
-.chat-log .chat-chips > :is(button, a) { width: auto; height: auto; border: 1px solid #2a8cff; border-radius: 16px; background: none; padding: .4rem .75rem; font: inherit; font-size: .88em; line-height: 1.25; color: #0a6fe0; text-decoration: none; text-align: left; cursor: var(--cur-hand, pointer); }
+.chat-log .chat-chips > :is(button, a) { width: auto; height: auto; border: 1px solid #2a8cff; border-radius: 18px; background: none; padding: .55rem .85rem; font: inherit; font-size: .88em; line-height: 1.25; color: #0a6fe0; text-decoration: none; text-align: left; cursor: var(--cur-hand, pointer); }
 .chat-log .chat-chips > :is(button, a):is(:hover, :focus-visible) { background: #2a8cff; color: #fff; }
 .ios.dark .chat-chips > :is(button, a), .fos.dark-mode .chat-chips > :is(button, a) { color: #6db3ff; }
 .chat-log .chat-chips > .own { border-style: dashed; }
@@ -568,15 +570,8 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .ios-chat-av.q svg { width: 64%; height: 64%; }
 .ios-mback-n { margin-left: 2px; font-size: 17px; vertical-align: 5px; }
 .ios-mback-n:empty { display: none; }
-.ios-qchat .bubble.me { background: #34c759; }
-.ios-qchat:has(.ios-qbar[hidden]) .chat-log { padding-bottom: 40px; } /* ohne Foto-Knopf: Platz für den Home-Balken */
 .ios-chat .bubble.img { padding: 0; overflow: hidden; width: 62%; border-radius: 18px; background: none; }
 .ios-chat .bubble.img img { display: block; width: 100%; }
-.ios-qbar { flex: none; padding: 10px 16px 38px; border-top: .5px solid var(--sep); background: var(--card); }
-.ios-qphoto { width: 100%; display: flex !important; align-items: center; justify-content: center; gap: 8px; padding: 12px !important; border-radius: 14px; background: var(--blue) !important; color: #fff !important; font-weight: 600 !important; }
-.ios-qphoto svg { width: 22px; height: 22px; }
-.ios-qphoto:disabled { opacity: .4; }
-.ios-qphoto:not(:disabled):active, .ios-cam-send:active { filter: brightness(.85); }
 /* Mitteilung als Banner von oben (über Apps, unter der Meldung) */
 .ios-banner { position: absolute; left: 8px; right: 8px; top: 52px; z-index: 65; display: flex; gap: 12px; align-items: center; padding: 12px 14px !important; border-radius: 22px; text-align: left !important; color: #000;
   background: rgba(245, 245, 247, .82); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 8px 30px rgba(0, 0, 0, .22); }
@@ -584,8 +579,6 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .ios-banner > span:last-child { display: grid; grid-template-columns: 1fr auto; flex: 1; min-width: 0; font-size: 15px; }
 .ios-banner small { color: rgba(60, 60, 67, .6); font-size: 13px; }
 .ios-banner em { grid-column: 1 / -1; font-style: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-/* Kamera: Foto an «Unbekannt» senden */
-.ios-cam-send { position: absolute; left: 0; right: 0; top: 566px; z-index: 2; width: max-content; margin: 0 auto; padding: 12px 22px !important; border-radius: 22px; background: var(--blue) !important; color: #fff !important; font-weight: 600 !important; white-space: nowrap; box-shadow: 0 4px 16px rgba(0, 0, 0, .35); animation: ios-pop .3s cubic-bezier(.3, 1.4, .5, 1); }
 
 /* NK Reels */
 .app-reels { background: #000 !important; }

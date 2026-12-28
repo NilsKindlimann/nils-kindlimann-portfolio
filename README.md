@@ -25,16 +25,7 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 | Notizblock | Gästebuch | Stift nehmen, auf den obersten Zettel zeichnen, ankleben |
 | Pinnwand | freigegebene Notizen | Zettel abnehmen, verschieben, gross lesen; eigene Notizen hängen sofort, aber nur auf dem eigenen Gerät; öffentlich erst nach Freigabe |
 
-**Quest «Wo ist Hope?»** ([`src/quest.js`](src/quest.js), Szene in [`src/hope-trail.js`](src/hope-trail.js)): Eine kleine Schnitzeljagd über mehrere Gegenstände.
-1. **Verschwunden:** Nach rund 50 Sekunden verschwindet Hope. Ihre Matte ist leer, kurz danach brummt das iPhone: Mira, die auf Hope aufpasst, fragt, ob sie noch da ist.
-2. **Licht aus:** Hope hat in Katzenminze gewühlt. Bei ausgeschalteter Lampe leuchten ihre Pfotenabdrücke über den Tisch bis zu den Skizzenbüchern.
-3. **Skizzenbuch:** Im obersten Buch ist sie über eine Doppelseite gelaufen und hat ihren Halsband-Anhänger verloren, mit Tracker-Nummer.
-4. **«Wo ist?» im MacBook:** Die Nummer ortet sie beim Bücherregal (Raumplan), «Ton abspielen» lässt sie miauen; ein «Miau!» zeigt an, in welcher Richtung sie ist.
-5. **Leckerli und Beweisfoto:** Im dunklen Regal (am Handy im Katzenbaum davor) glänzen zwei Augen. Ein Leckerli aus der Dose auf der Matte lockt Hope hervor. Mit der Kamera-App des iPhones (Sucher schwenken) Hope fotografieren und Mira schicken. Hope springt zurück auf ihre Matte, und wer das Foto selbst geschickt hat, erfährt, als wievielte Person (Zähler im Backend).
-
-**Fünf Zwischenszenen** ([`src/hope-scenes.js`](src/hope-scenes.js), Fahrplan: [`docs/quest-roadmap.md`](docs/quest-roadmap.md)) erzählen die wichtigen Momente wie im Film: leere Matte, Pfotenspur, zwei Augen im Regal, Hope kommt hervor, Heimkehr. Es gibt keine Schnitte: Die Kamera fährt vom aktuellen Blick in die Szene und wieder zurück ([`src/film-camera.js`](src/film-camera.js)). Eine Szene startet nur am freien Tisch, nie während man einen Gegenstand anschaut, und lässt sich überspringen, ohne dass etwas verloren geht. Hopes Weg berechnet der Code zur Laufzeit um alles herum, was auf dem Tisch steht.
-
-**Zeitplan** ([`src/story-clock.js`](src/story-clock.js)): Die Geschichte dauert rund fünf Minuten plus Szenen. Wer schneller ist, kommt schneller weiter. Wer nichts tut, bekommt von Mira pro Stufe zwei Tipps, danach hilft sich die Geschichte selbst weiter. So sehen alle das Ende. Fortschritt nur in `localStorage`, im Mac-Menü (Pfote) zurücksetzbar.
+**Geschichte «Nach neun»** ([`src/story.js`](src/story.js), Vertrag: [`docs/quest-roadmap.md`](docs/quest-roadmap.md)): Nils ist kurz weg, der Besucher sitzt an seinem Schreibtisch, und auf dem iPhone schreibt jemand, der die Katze kaufen will. Drei Entscheidungen führen zu vier Schlüssen. Wer nichts tut, sieht sie in rund fünf Minuten bis zum Ende; wer sich das Portfolio anschaut, hält sie an. Alle Wege stehen in einem Graphen ([`src/story-graph.js`](src/story-graph.js)), den die Tests ganz ablaufen. Der Fortschritt liegt nur in `localStorage`.
 
 **Einstieg:** Das Ladebild mit dem NK-Logo füllt sich mit dem echten Fortschritt und wird zum Bildschirmschoner des MacBooks. Die Kamera fährt aus dem Bildschirm heraus an den Tisch, während der Mac-Schreibtisch erscheint (überspringbar).
 
@@ -48,9 +39,9 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 | ![Arcade](docs/img/screens/arcade.jpg) | ![NK Reels](docs/img/screens/reels.jpg) |
 | Monitor: Arcade mit Snake und Easy Ease | iPhone: NK Reels mit echten Likes |
 | ![iPhone mit Apps](docs/img/screens/handy-kontakt.jpg) | ![Handy-Layout](docs/img/screens/mobile.jpg) |
-| iPhone: Mira fragt nach Hope | Handy-Layout mit Wischen/Bewegung |
-| ![Gästebuch](docs/img/screens/gaestebuch.jpg) | ![Leuchtende Pfoten](docs/img/screens/pfoten.jpg) |
-| Gästebuch: auf dem Notizblock zeichnen | Quest: Licht aus, Hopes Pfoten leuchten |
+| iPhone: Apps und Nachrichten | Handy-Layout mit Wischen/Bewegung |
+| ![Gästebuch](docs/img/screens/gaestebuch.jpg) | |
+| Gästebuch: auf dem Notizblock zeichnen | |
 
 ![Umdrehen am Desktop: Sofa mit Fenstertür und die Bilderwand](docs/img/screens/drehstuhl.jpg)
 
@@ -65,7 +56,7 @@ Ein Portfolio ist meist eine Liste von Bildern. Hier steht man stattdessen an me
 - **Backend:** Node.js 22 (Express 5) + PostgreSQL 17: REST-API, Kontakt mit Captcha, Rate-Limit und Mails (nodemailer), Streichel-Zähler
 - **API:** Open-Meteo (Live-Wetter Zürich, ohne Key)
 - **Betrieb:** Docker, GitHub Actions (Test + Image), Coolify auf eigenem Hetzner-Server, Domain nkstudios.ch
-- **Tests:** `node --test` (92 Tests: API, Validierung, Captcha, Mailer, Quest, Zwischenszenen, Hopes Sprünge, Gästebuch, Spiele, Terminal, Skizzenbuch)
+- **Tests:** `node --test` (API, Validierung, Captcha, Mailer, Geschichte und ihr Graph, Texte in beiden Sprachen, Zwischenszenen, Hopes Sprünge, Gästebuch, Spiele, Terminal, Skizzenbuch)
 
 ## Setup
 ```bash
@@ -79,7 +70,7 @@ npm run build          # Produktion: dist/
 ```
 Ohne laufenden Server funktioniert die Website trotzdem: Videos kommen dann aus `src/content.js`, der Kontakt-Chat meldet einen Fehler.
 
-Nützliche URL-Parameter: `?debug` (Bildrate, Zeichenaufrufe, Texturen), `?zeit=22:30` (Uhrzeit simulieren), `?lite` / `?full` (Handy- bzw. Desktop-Szene erzwingen), `?fur=0` (Katzenfell aus), `?alt` (alte, gecodete Szene), `?quest=0…5|reset` (Quest-Stufe setzen), `?cut=1…5` (Zwischenszene abspielen), `?tempo=6` (Quest schneller), `?q=high|medium|low` (Bildqualität erzwingen), `?fx=ao:0` (einzelne Effekte ausschalten), `?intro=0` (ohne Kameraflug am Anfang), `?liste` (alle Inhalte als normale Seite ohne 3D; erscheint von selbst, wenn WebGL fehlt).
+Nützliche URL-Parameter: `?debug` (Bildrate, Zeichenaufrufe, Texturen), `?zeit=22:30` (Uhrzeit simulieren), `?lite` / `?full` (Handy- bzw. Desktop-Szene erzwingen), `?fur=0` (Katzenfell aus), `?alt` (alte, gecodete Szene), `?story=door&who=nils&read=1` (in die Geschichte springen, `?story=reset` von vorn), `?cut=s4&v=open` (Szene ansehen), `?tempo=6` (Geschichte schneller), `?q=high|medium|low` (Bildqualität erzwingen), `?fx=ao:0` (einzelne Effekte ausschalten), `?intro=0` (ohne Kameraflug am Anfang), `?liste` (alle Inhalte als normale Seite ohne 3D; erscheint von selbst, wenn WebGL fehlt).
 
 ## Aufbau
 ```
@@ -102,7 +93,7 @@ docs/           Projektplan, Devlog, Deployment, Bilder
 | `GET /api/captcha` | sagt, welche Prüfung gilt: Add Captcha oder als Ersatz eine signierte Rechenaufgabe (HMAC, 10 min gültig, nur einmal verwendbar) |
 | `POST /api/contact` | Nachricht aus dem Kontakt-Chat (Tabelle `messages`): Validierung, Captcha, Honeypot, max. 5 pro 10 min und IP, Mail an mich + Bestätigung |
 | `GET /api/cat`, `POST /api/cat/pet` | Wie oft die Katze gestreichelt wurde, über alle Besucher (Tabelle `counters`) |
-| `POST /api/hope/found` | Quest gelöst: zählt mit und meldet, als wievielte Person man Hope gefunden hat (Tabelle `counters`) |
+| `POST /api/hope/found` | Zähler der früheren Suche nach Hope (Tabelle `counters`), von der Seite nicht mehr benutzt |
 | `GET /api/reels/likes`, `POST`/`DELETE /api/reels/:id/like` | Likes der NK Reels, über alle Besucher (Tabelle `counters`), max. 40 pro 10 Min. und IP |
 | `GET /api/messages` | Nachrichten lesen, nur mit `ADMIN_TOKEN` |
 | `POST /api/notes` | Gästebuch: gezeichnete Notiz einreichen (Tabelle `notes`, Status `pending`), max. 4 pro 10 Min. pro IP |
@@ -131,7 +122,7 @@ Skizze → Greybox mit Grundformen in three.js → Concept Art (Licht, Stimmung)
 
 - **Erst die Richtung, dann die Modelle:** Ein erster Look direkt im Code fühlte sich nicht nach mir an und wurde verworfen. Danach entstanden drei Concept-Bilder derselben Szene (mit ChatGPT): warmer Abend, skandinavisches Tageslicht, Nachtstudio. Entscheid: A als Hauptlook, C als Nachtversion.
 - **Farben:** Beige Wände, dunkles Holz und Leinen als ruhige Basis, dazu Terrakotta, Creme und Salbei bei Büchern und Deko. Die Oberfläche übernimmt das: Creme (`#f4efe6`) auf dunklem Braun (`#1b1714`), warmes Gelb (`#e0a04a`) als Akzent.
-- **Licht als Erzähler:** Die Lampe setzt den warmen Mittelpunkt, das Fenster folgt Tageszeit und Wetter in Zürich. Ist die Lampe aus, tragen Mondlicht und Bildschirme die Szene. In der Quest wird das Licht selbst zum Werkzeug, weil Hopes Pfoten nur im Dunkeln leuchten.
+- **Licht als Erzähler:** Die Lampe setzt den warmen Mittelpunkt, das Fenster folgt Tageszeit und Wetter in Zürich. Ist die Lampe aus, tragen Mondlicht und Bildschirme die Szene.
 - **Kamera:** Blick aus der Sitzposition statt von oben, damit man am Tisch sitzt und nicht auf ein Modell schaut. Am Handy steht man näher, weil die Gegenstände sonst zu klein zum Antippen sind.
 - **Schrift:** Systemschrift für die Oberfläche: schnell, gut lesbar, und iPhone und MacBook wirken dadurch vertraut. Nur die Projekte und Skizzen dürfen laut sein.
 - **Interaktion:** Ein Gegenstand reagiert zuerst (Umriss, Licht, Bewegung), dann fährt die Kamera heran. Der Weg zurück ist immer gleich: Knopf, Esc oder Browser-Zurück. iPhone und MacBook folgen bekannten Mustern von Apple, damit niemand etwas lernen muss.
@@ -153,7 +144,7 @@ Während der Entwicklung haben Freunde, Mitstudierende und auch Eltern die Seite
 | Rückmeldung | Was ich geändert habe |
 |---|---|
 | Bedienung am Handy: das wichtigste Thema der Tests | Zwei Arten, sich umzuschauen: Handy bewegen oder wischen. Man wählt beim Start und kann jederzeit umschalten |
-| Es dürfte mehr sein als nur ein Portfolio | Hope verschwindet, und die Suche nach ihr führt über mehrere Gegenstände (Quest «Wo ist Hope?») |
+| Es dürfte mehr sein als nur ein Portfolio | Eine Geschichte läuft über die Gegenstände des Schreibtischs: «Nach neun» |
 | Reels auf dem Handy gewünscht | App «NK Reels» mit sechs eigenen Videos, Doppeltipp und echten Likes |
 | Alles, was man sieht, soll auch anklickbar sein | Jedes Element in iPhone und MacBook führt irgendwohin; Attrappen wurden entfernt ([Audit](docs/macos-audit.md)) |
 

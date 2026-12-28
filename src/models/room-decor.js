@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const base = import.meta.env.BASE_URL;
 
-const ROOM_PARTS = ['room-static', 'room-door', 'room-bonsai', 'room-cattree', 'room-record'];
+const ROOM_PARTS = ['room-static', 'room-leaf', 'room-door', 'room-bonsai', 'room-cattree', 'room-record'];
 const FOLLOW = { 'decor-books': 'shelf', 'decor-mat': 'cat' }; // wandert mit diesem Objekt
 // am Handy ist der Tisch schmaler. Den Stiftehalter bringt jetzt das Gästebuch mit (models/notes.js), auch am Handy.
 const DESKTOP_ONLY = ['decor-binder'];

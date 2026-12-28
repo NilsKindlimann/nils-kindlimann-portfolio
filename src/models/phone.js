@@ -108,7 +108,9 @@ export function createPhone() {
   g.userData.pageRect = { half: 0.0695 / 2, top: 0.1506 / 2, bottom: -0.1506 / 2 };
   g.userData.tap = () => {}; // Eingaben nimmt das HTML-iOS
   g.userData.setWeather = () => {};
-  // Mitteilung auf dem Sperrbildschirm (Quest), null = wieder die normale Begrüssung
+  // Bildschirm leuchtet hell, solange über dem Tisch eine Mitteilung steht (notice.js)
+  g.userData.setLit = (on) => { screen.userData.base = screen.material.emissiveIntensity = on ? 1.9 : 1; };
+  // Mitteilung auf dem Sperrbildschirm (Geschichte), null = wieder die normale Begrüssung
   let notice = null;
   g.userData.setNotice = (n) => {
     notice = n ? { title: n.title, text: n.text } : null;

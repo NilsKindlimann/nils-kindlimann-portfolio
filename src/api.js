@@ -55,12 +55,6 @@ export async function petCat() {
   return r.ok ? r.data.pets : null;
 }
 
-// Quest: Hope gefunden, gibt zurück, die wievielte Person (oder null)
-export async function hopeFound() {
-  const r = await request('/hope/found', { method: 'POST', timeout: 4000 });
-  return r.ok ? r.data.found : null;
-}
-
 // NK Reels: Likes aller Reels { id: Anzahl } (oder null)
 export async function getReelLikes() {
   const r = await request('/reels/likes', { timeout: 4000 });

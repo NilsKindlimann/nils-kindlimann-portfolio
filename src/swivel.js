@@ -28,8 +28,19 @@ export function seatWeight(yaw) {
 /** Vertikaler Bildwinkel im Stuhl: rund 78° breit, in schmalen und sehr breiten Fenstern begrenzt (kein Fischauge) */
 export const seatFov = (aspect) => clamp((2 * Math.atan(Math.tan(39 * RAD) / aspect)) / RAD, 36, 58);
 
-/** calm(): Bewegung reduzieren, dann kein Schwung und nur kurze Drehungen */
-export function createSwivel({ calm = () => false } = {}) {
+/** Nächste Raststelle von from aus. extra = zusätzliche Stelle (z. B. die Balkontür), null = nur die festen */
+export function nextStop(from, dir, extra = null) {
+  const S = SWIVEL.step;
+  let n = dir > 0 ? Math.floor(from / S + 1e-6) + 1 : Math.ceil(from / S - 1e-6) - 1;
+  if (Math.abs(n * S - from) < S / 3) n += dir;
+  if (extra === null) return n * S;
+  const e = extra + Math.round((from + dir * S * 0.5 - extra) / TAU) * TAU;
+  const ahead = (e - from) * dir;
+  return ahead > 6 * RAD && ahead < (n * S - from) * dir ? e : n * S;
+}
+
+/** calm(): Bewegung reduzieren, dann kein Schwung und nur kurze Drehungen · extra(): zusätzliche Raststelle (rad) oder null */
+export function createSwivel({ calm = () => false, extra = () => null } = {}) {
   let yaw = 0;
   let pitch = 0;
   let v = [0, 0];
@@ -73,12 +84,10 @@ export function createSwivel({ calm = () => false } = {}) {
     roll(dy) { if (held) return; turn = null; still(); set(yaw + dy, pitch); rolled = 0.25; },
     /** eine Stufe weiter: 1 = nach links, -1 = nach rechts. Mehrmals drücken zählt zusammen und trifft immer wieder den Tisch */
     step(dir) {
-      const from = turn ? turn.yaw : yaw;
-      const S = SWIVEL.step;
-      let n = dir > 0 ? Math.floor(from / S + 1e-6) + 1 : Math.ceil(from / S - 1e-6) - 1;
-      if (Math.abs(n * S - from) < S / 3) n += dir;
-      turnTo(n * S, 0);
+      turnTo(nextStop(turn ? turn.yaw : yaw, dir, extra()), 0);
     },
+    /** zu einem bestimmten Winkel, auf dem kürzeren Weg */
+    face(y, p = 0) { held = false; turnTo(yaw + wrap(y - yaw), clamp(p, -SWIVEL.pitch, SWIVEL.pitch)); },
     /** zurück zum Tisch, auf dem kürzeren Weg */
     home() { if (yaw || pitch || turn) turnTo(0, 0); },
     reset() { yaw = pitch = 0; held = false; rolled = 0; turn = null; still(); },

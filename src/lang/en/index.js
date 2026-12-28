@@ -13,5 +13,6 @@ import phone from './phone.js';
 import chat from './chat.js';
 import errors from './errors.js';
 import assistant from './assistant.js';
+import story from './story.js';
 
-export default { page, content, desk, weather, notes, book, games, monitor, mac, shell, phone, chat, errors, assistant };
+export default { page, content, desk, weather, notes, book, games, monitor, mac, shell, phone, chat, errors, assistant, story };

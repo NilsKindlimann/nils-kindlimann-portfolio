@@ -12,7 +12,9 @@ const G = 7.6; // etwas weniger als echte Schwerkraft, damit man den Sprung lese
 export const PAWS = ['FL', 'FR', 'HL', 'HR'];
 // Wo die Pfoten im Sitzen stehen (aus der Sitz-Animation gemessen). Alle Bewegungen beginnen und enden genau dort.
 export const SIT = { front: 0.091, hind: 0.017, fx: 0.024, hx: 0.036 };
-const WALK = { front: 0.112, hind: -0.095, fx: 0.022, hx: 0.027 };
+// Liegend, Kopf oben: Vorderpfoten vor der Brust, Hinterpfoten unter den Flanken
+const LIE = { front: 0.18, hind: -0.055, fx: 0.018, hx: 0.05 };
+const WALK = { front: 0.13, hind: -0.095, fx: 0.022, hx: 0.027 };
 // Rumpfmitte (Knochen spine002) über dem Standpunkt: [Höhe, nach vorn]
 const READY = [0.13, 0.012];
 const CROUCH = [0.092, -0.012];
@@ -42,6 +44,7 @@ export function stance(at, spread = SIT) {
 
 // ---------- Ein Sprung ----------
 const PUSH = 0.13; // Abstoss: so lange drücken die Hinterbeine
+const REACHED = 0.2; // so weit (in k) streckt sich der Körper dabei höchstens hoch: ein hoher Satz geht darum schneller weg
 const LAND = 0.2; // Einfedern
 const HIND_LATE = 0.085; // so viel später setzen die Hinterpfoten auf
 /** Flugbahn der Rumpfmitte in der Sprungebene (s = Weg, y = Höhe). apex = Scheitel über dem höheren Ende */
@@ -49,17 +52,20 @@ export function arc(from, to, apex) {
   const D = Math.hypot(to.p[0] - from.p[0], to.p[2] - from.p[2]);
   const c0 = [from.k * CROUCH[1], from.p[1] + from.k * CROUCH[0]];
   const c1 = [D + to.k * 0.004, to.p[1] + to.k * 0.1];
-  const m2 = [c1[0] - 0.115 * to.k, c1[1] + 0.075 * to.k];
+  const rise = clamp((to.p[1] - from.p[1]) / 0.5); // hinauf: die Vorderpfoten setzen kurz nach dem Scheitel auf, der Körper fast waagrecht
+  const m2 = [c1[0] - mix(0.115, 0.1, rise) * to.k, c1[1] + mix(0.075, 0.035, rise) * to.k];
   let v = [1.5, 1];
   let m1 = c0;
   let T = 0.4;
+  let push = PUSH;
   for (let i = 0; i < 8; i++) { // Absprungpunkt und Tempo hängen voneinander ab: ein paar Runden genügen
-    m1 = [c0[0] + (v[0] * PUSH) / 2, c0[1] + (v[1] * PUSH) / 2];
+    push = Math.min(PUSH, (2 * REACHED * from.k) / Math.max(0.1, v[1]));
+    m1 = [c0[0] + (v[0] * push) / 2, c0[1] + (v[1] * push) / 2];
     const top = Math.max(m1[1], m2[1]) + apex;
     T = Math.sqrt((2 * (top - m1[1])) / G) + Math.sqrt((2 * (top - m2[1])) / G);
     v = [(m2[0] - m1[0]) / T, (m2[1] - m1[1]) / T + (G * T) / 2];
   }
-  return { D, T, v, c0, m1, m2, c1, v2: [v[0], v[1] - G * T], at: (t) => [m1[0] + v[0] * t, m1[1] + v[1] * t - (G * t * t) / 2] };
+  return { D, T, v, push, rise, c0, m1, m2, c1, v2: [v[0], v[1] - G * T], at: (t) => [m1[0] + v[0] * t, m1[1] + v[1] * t - (G * t * t) / 2] };
 }
 const hermite = (a, va, b, vb, T, t) => {
   const u = clamp(t / T);
@@ -70,16 +76,17 @@ const hermite = (a, va, b, vb, T, t) => {
 
 function hopPhase(from, to, apex, load, next) {
   const A = arc(from, to, apex);
+  const PUSH = A.push;
   const yaw = from.yaw;
   const dir = [Math.sin(yaw), Math.cos(yaw)];
   const T = load + PUSH + A.T + LAND + (next ? 0 : 0.2);
   const tPush = load;
   const tAir = load + PUSH;
   const tLand = tAir + A.T;
-  const up = clamp(Math.atan2(A.v[1], A.v[0]) * 0.8 + 0.06, 0.05, 0.95);
-  const down = clamp(Math.atan2(A.v2[1], A.v2[0]) * 0.55, -0.72, -0.1);
+  const up = clamp(Math.atan2(A.v[1], A.v[0]) * 0.8 + 0.06, 0.05, mix(1.15, 0.16, clamp((from.p[1] - to.p[1]) / 0.5))); // hinunter bäumt sie sich nicht auf, sie lässt sich nach vorn fallen
+  const down = clamp(Math.atan2(A.v2[1], A.v2[0]) * 0.55, mix(-0.72, -0.16, A.rise), -0.1);
   const plants = [stance(from), stance({ ...to, yaw })];
-  const drop = clamp((from.p[1] - to.p[1]) * 1.2, 0, 0.5);
+  const drop = clamp((from.p[1] - to.p[1]) * 1.2, -0.5, 0.5); // Blick vor dem Sprung: hinunter (+) oder hinauf (−)
   function body(t) {
     const k = mix(from.k, to.k, smooth((t - tAir) / A.T));
     let s;
@@ -198,46 +205,153 @@ function turnPhase(from, to, low) {
   };
 }
 
-// ---------- Gehen: jede Pfote steht zwei Drittel der Zeit fest auf ihrem Platz ----------
-const STRIDE = 0.17;
+// ---------- Hinlegen: sie steht, wartet, lässt sich hinten zuerst nieder. Die Pfoten bleiben, wo sie sind ----------
+const DOWN = 1.7;
+/** Ruhige Haltung zwischen Stehen (u = 0) und Liegen (u = 1) am Ort o, jede Pfote auf der Höhe ihres Bodens */
+export function lying(o, ground = FLAT_FLOOR, u = 1) {
+  const feet = stance(o, LIE).map((p) => ({ p: [p[0], ground(p[0], p[2]) ?? p[1], p[2]], tip: 0, down: true }));
+  const y = feet.reduce((a, f) => a + f.p[1], 0) / 4;
+  const step = Math.atan2(feet[0].p[1] - feet[2].p[1], (LIE.front - LIE.hind) * o.k); // auf einer Stufe liegt sie leicht schräg
+  const a = smooth(u);
+  const rear = Math.sin(Math.PI * smooth(u * 1.05)) * 0.13; // die Hüfte sinkt vor den Schultern
+  return {
+    lie: a, k: o.k, yaw: o.yaw, w: 1, feet, m: place([o.p[0], y, o.p[2]], o.yaw, o.k, [0, mix(STAND[0], 0.066, a), mix(STAND[1], 0.002, a)]),
+    pitch: mix(0, 0.05, a) + rear + step * 0.8, arch: mix(0.04, 0.24, a), neck: mix(-0.12, 0.16, a) - rear * 0.5, head: 0, headYaw: mix(0, -0.4, a), // schaut halb zurück ins Zimmer: ihr Gesicht bleibt von innen lesbar
+    tail: { base: mix(1, 0.55, a), curl: mix(-0.12, 0.05, a), sway: mix(0, -0.2, a) },
+  };
+}
+function liePhase(o, ground, wait) {
+  return { T: wait + DOWN, end: 'lie', sample: (t) => lying(o, ground, clamp((t - wait) / DOWN)) };
+}
+
+// ---------- Gehen: jede Pfote steht rund zwei Drittel der Zeit fest auf ihrem Platz ----------
 const BEAT = [0.25, 0.75, 0, 0.5]; // Reihenfolge der Pfoten: hinten links, vorn links, hinten rechts, vorn rechts
-function walkPhase(from, to, speed = 0.34) {
-  const D = Math.hypot(to.p[0] - from.p[0], to.p[2] - from.p[2]);
-  const yaw = from.yaw;
-  const cyc = (STRIDE * from.k) / speed;
-  const SWING = 0.34;
-  const run = D / speed;
-  const T = run + cyc * 0.55;
-  const go = (t) => clamp((t - 0.05) / run) * D; // Weg des Rumpfs
-  const at = (s) => ({ ...from, p: mix3(from.p, to.p, D ? clamp(s / D) : 1) });
-  const spread = (s) => { const q = smooth((s - (D - STRIDE * 0.8)) / (STRIDE * 0.8)); return Object.fromEntries(Object.keys(SIT).map((x) => [x, mix(WALK[x], SIT[x], q)])); };
+const swingAt = (v) => clamp(0.34 + (v - 0.34) * 0.3, 0.34, 0.42); // Anteil des Schritts in der Luft
+const ROLL = 0.72; // danach rollt die stehende Pfote über die Zehen ab
+const FLAT_FLOOR = () => null; // ohne Boden: Höhe gleitet vom Anfang zum Ende
+/** Schrittlänge (in k): schneller heisst vor allem längere Schritte, nicht nur schnellere */
+export const strideAt = (v) => clamp(0.2 * (v / 0.34) ** 0.7, 0.13, 0.3);
+
+/**
+ * Weg durch Punkte [x, z], Ecken gerundet (Radius r). at(s) → { x, z, yaw }, auch vor dem Anfang und nach dem Ende.
+ * Der Körper ist lang: seine Richtung ist die Verbindung zwischen Schultern und Hüfte (± half), darum dreht er weich.
+ */
+export function makePath(pts, r = 0.3, half = 0.09) {
+  const line = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]];
+    const [la, lc] = [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1])];
+    const cut = Math.min(r, la / 2, lc / 2);
+    const p = [0, 1].map((k) => b[k] + ((a[k] - b[k]) * cut) / la);
+    const q = [0, 1].map((k) => b[k] + ((c[k] - b[k]) * cut) / lc);
+    for (let j = 0; j <= 14; j++) { const u = j / 14; line.push([0, 1].map((k) => (1 - u) ** 2 * p[k] + 2 * u * (1 - u) * b[k] + u * u * q[k])); }
+  }
+  line.push(pts.at(-1));
+  const len = [0];
+  for (let i = 1; i < line.length; i++) len.push(len[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+  const D = len.at(-1);
+  const point = (s) => {
+    let i = 1;
+    while (i < line.length - 1 && len[i] < s) i++;
+    while (i < line.length - 1 && len[i] - len[i - 1] < 1e-9) i++;
+    const u = (s - len[i - 1]) / (len[i] - len[i - 1] || 1); // unter 0 und über 1 geht es geradeaus weiter
+    return [0, 1].map((k) => mix(line[i - 1][k], line[i][k], u));
+  };
+  return {
+    D,
+    at(s) {
+      const [x, z] = point(s);
+      const a = point(s - half);
+      const b = point(s + half);
+      return { x, z, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+    },
+  };
+}
+/** Weg in der Zeit t: anlaufen (T0), gleichmässig gehen, auslaufen (T1). Ergebnis { T, at(t) } */
+export function pace(D, v, T0 = 0.45, T1 = 0.5) {
+  const k = Math.min(1, D / ((v * (T0 + T1)) / 2)); // kurzer Weg: kürzer anlaufen
+  const [a, b] = [T0 * k, T1 * k];
+  const T = D / v + (a + b) / 2;
+  return { T, at: (t) => { const x = clamp(t, 0, T); return x < a ? (v * x * x) / (2 * a) : x > T - b ? D - (v * (T - x) ** 2) / (2 * b) : v * (x - a / 2); } };
+}
+
+/** opts: speed (m/s), via [[x, z], …], ground(x, z) → Höhe oder null, stand: kommt schon im Gang ins Bild, stay: bleibt am Ende stehen */
+function walkPhase(from, to, { stay = false, speed = 0.34, via = [], ground = FLAT_FLOOR, stand = false } = {}) {
+  const k = from.k;
+  const path = makePath([[from.p[0], from.p[2]], ...via, [to.p[0], to.p[2]]], 0.34 * k, 0.09 * k);
+  const { D } = path;
+  const stride = strideAt(speed / k) * k;
+  const cyc = stride / speed;
+  const SWING = swingAt(speed / k);
+  const tall = STAND[0] - clamp((speed / k - 0.3) * 0.05, 0, 0.015); // schneller: etwas tiefer, sonst reichen die Beine nicht
+  const run = pace(D, speed, stand ? 0.01 : 0.5);
+  const T = run.T + cyc * 0.6;
+  const go = (t) => run.at(t - 0.04);
+  const high = (x, z, s) => ground(x, z) ?? mix(from.p[1], to.p[1], D ? clamp(s / D) : 1);
+  const at = (s) => { const o = path.at(s); return { p: [o.x, 0, o.z], yaw: o.yaw, k }; };
+  // Rumpf: folgt dem Boden gemittelt über seine Länge, an einer Stufe neigt er sich nur leicht
+  const lie = (s) => {
+    const y = [-0.13, -0.07, 0, 0.07, 0.13].map((d) => { const o = path.at(s + d * k); return high(o.x, o.z, s); });
+    return { y: y.reduce((a, b) => a + b) / 5, tilt: Math.atan2((y[3] + y[4] - y[0] - y[1]) / 2, 0.2 * k) };
+  };
+  const spread = (s) => {
+    const q = smooth((s - (D - stride * 0.8)) / (stride * 0.8));
+    const u = stand ? 1 : smooth(s / (stride * 0.8));
+    const o = Object.fromEntries(Object.keys(SIT).map((x) => [x, mix(mix(SIT[x], WALK[x], u), (stay ? LIE : SIT)[x], q)]));
+    // aus dem Sitz: die Hinterpfoten bleiben stehen, bis der Körper über sie hinweg ist, statt rückwärts zu treten
+    if (!stand && q === 0) o.hind = Math.max(WALK.hind, SIT.hind - s / k);
+    return o;
+  };
   // n-ter Stand einer Pfote: dort, wo der Rumpf in der Mitte der Standzeit ist
-  const plant = (i, n) => { const s = clamp(go((n + BEAT[i] + SWING + (1 - SWING) / 2) * cyc), 0, D); return stance(at(s), spread(s))[i]; };
+  const seen = PAWS.map(() => new Map());
+  const plant = (i, n) => {
+    if (seen[i].has(n)) return seen[i].get(n);
+    const s = clamp(go((n + BEAT[i] + SWING + (1 - SWING) / 2) * cyc), 0, D);
+    const o = at(s);
+    const p = stance(o, spread(s))[i];
+    // nie halb auf eine Kante treten: ein wenig davor oder dahinter aufsetzen
+    const [sx, sz] = [Math.sin(o.yaw), Math.cos(o.yaw)];
+    const even = (d) => { const h = [-0.02, 0, 0.02].map((e) => high(p[0] + sx * (d + e * k), p[2] + sz * (d + e * k), s)); return Math.max(...h) - Math.min(...h) < 0.004; };
+    const d = s > 0 && s < D ? ([0, 0.01, -0.01, 0.02, -0.02, 0.03].find(even) ?? 0) : 0;
+    p[0] += sx * d;
+    p[2] += sz * d;
+    p[1] = high(p[0], p[2], s);
+    seen[i].set(n, p);
+    return p;
+  };
   return {
     T,
     end: 'ready',
-    from: WALK,
+    yaw: at(D).yaw,
     sample(t) {
       const s = go(t);
       const o = at(s);
-      const q = smooth((s - D * 0.55) / (D * 0.45));
+      const { y, tilt } = lie(s);
+      o.p[1] = y;
+      const sit = Math.max(stay ? 0 : smooth((s - (D - stride * 1.6)) / (stride * 1.6)), stand ? 0 : 1 - smooth(s / (stride * 0.9)));
       const feet = PAWS.map((_, i) => {
         const ph = t / cyc - BEAT[i];
         const n = Math.floor(ph);
         const u = ph - n;
         const a = plant(i, n - 1);
         const b = plant(i, n);
-        if (u >= SWING) return { p: b, tip: 0, down: true };
+        // wie weit sie zum nächsten Stand muss, bestimmt, wie stark sie abrollt
+        const gap = (x, y) => clamp((Math.hypot(y[0] - x[0], y[2] - x[2]) / k) * 5);
+        const off = (x) => 0.45 * smooth((x - ROLL) / (1 - ROLL));
+        if (u >= SWING) return { p: b, tip: off(u) * gap(b, plant(i, n + 1)), down: true };
         const p = mix3(a, b, smooth(u / SWING));
         const far = Math.hypot(b[0] - a[0], b[2] - a[2]);
         const lift = Math.sin((Math.PI * u) / SWING);
-        p[1] += lift * Math.min(0.026 * from.k, far * 0.4);
-        return { p, tip: lift * 0.5 * clamp(far * 12), down: far < 1e-5 };
+        p[1] += lift * (Math.min(0.026 * k, far * 0.4) + Math.abs(b[1] - a[1]) * 0.8);
+        return { p, tip: Math.max(lift * 0.5 * clamp((far / k) * 12), 0.45 * gap(a, b) * (1 - smooth((u / SWING) * 3))), down: far < 1e-5 };
       });
-      const bob = Math.cos((t / cyc) * Math.PI * 4) * 0.0025 * (1 - q);
+      const v = (go(t + 0.02) - go(t - 0.02)) / 0.04 / speed;
+      const beat = (t / cyc) * Math.PI * 2;
       return {
-        k: from.k, yaw, m: place(o.p, yaw, from.k, [0, mix(STAND[0], READY[0], q) + bob, mix(STAND[1], READY[1], q)]),
-        pitch: mix(0.0, 0.06, q), arch: mix(0.04, 0.18, q), w: 1, feet, head: 0, neck: mix(-0.12, 0, q), tail: { base: mix(1.0, 0.75, q), curl: -0.12, sway: Math.sin((t / cyc) * Math.PI * 2) * 0.1 },
+        k, yaw: o.yaw, m: place(o.p, o.yaw, k, [Math.sin(beat) * 0.004 * v, mix(tall, READY[0], sit) + Math.cos(beat * 2) * 0.003 * v, mix(STAND[1], READY[1], sit)]),
+        pitch: mix(0.0, 0.06, sit) + tilt * 0.6, arch: mix(0.04, 0.18, sit), w: 1, feet,
+        head: 0, neck: mix(-0.12, 0, sit) + Math.cos(beat * 2 + 1) * 0.015 * v, headYaw: clamp(wrap(path.at(s + 0.24 * k).yaw - o.yaw) * 0.8, -0.6, 0.6),
+        tail: { base: mix(1.0, 0.75, sit), curl: -0.12, sway: Math.sin(beat * 0.5) * 0.07 },
       };
     },
   };
@@ -245,7 +359,7 @@ function walkPhase(from, to, speed = 0.34) {
 
 // ---------- Zeitplan ----------
 /**
- * start { p, yaw, k }, steps [{ type: 'hop', to: {p, k}, apex } | { type: 'turn', yaw } | { type: 'walk', to: {p} }]
+ * start { p, yaw, k }, steps [{ type: 'hop', to: {p, k}, apex } | { type: 'turn', yaw } | { type: 'walk', to: {p}, speed, via, ground, stay } | { type: 'lie', wait } (nur zuletzt)]
  * stand: Hope steht schon (kommt aus dem Bild gelaufen), kein Aufstehen am Anfang
  * Ergebnis { T, sample(t), marks: [{ t, type: 'leave' | 'land', i }], end: { p, yaw, k } }
  */
@@ -255,10 +369,11 @@ export function buildMoves(start, steps, { stand = false } = {}) {
   let at = { ...start };
   let t = 0;
   let low = false;
+  let floor = null; // Boden des letzten Wegs zu Fuss
   const add = (ph) => { parts.push({ t0: t, ...ph }); t += ph.T; low = ph.end === 'crouch'; };
   const still = (T, w0, w1) => { // sitzen ↔ bereit: Pfoten bleiben, der Rumpf hebt oder senkt sich
     const o = { ...at };
-    const feet = stance(o).map((p) => ({ p, tip: 0, down: true }));
+    const feet = stance(o).map((p) => ({ p: [p[0], floor?.(p[0], p[2]) ?? p[1], p[2]], tip: 0, down: true })); // an einer Stufe steht jede Pfote auf ihrer Höhe
     add({ T, end: 'ready', sample: (x) => ({ k: o.k, yaw: o.yaw, m: place(o.p, o.yaw, o.k, [0, READY[0], READY[1]]), pitch: 0.06, arch: 0.18, w: mix(w0, w1, smooth(x / T)), feet, head: 0, neck: 0, tail: { base: 0.75, curl: 0.12, sway: 0 } }) });
   };
   const turnTo = (yaw) => {
@@ -270,10 +385,17 @@ export function buildMoves(start, steps, { stand = false } = {}) {
   if (!stand) still(0.24, 0, 1);
   steps.forEach((s, i) => {
     if (s.type === 'turn') return turnTo(s.yaw);
-    turnTo(yawTo(at.p, s.to.p));
+    if (s.type === 'lie') return add(liePhase({ ...at }, floor ?? FLAT_FLOOR, s.wait ?? 1));
+    const via = s.type === 'walk' ? s.via ?? [] : [];
+    turnTo(via.length ? Math.atan2(via[0][0] - at.p[0], via[0][1] - at.p[2]) : yawTo(at.p, s.to.p));
     const to = { p: s.to.p, yaw: at.yaw, k: s.to.k ?? at.k };
-    if (s.type === 'walk') add(walkPhase(at, to, s.speed));
-    else {
+    if (s.type === 'walk') {
+      const ph = walkPhase(at, to, { ...s, stand: stand && !parts.length });
+      add(ph);
+      to.yaw = ph.yaw;
+      floor = s.ground;
+    } else {
+      floor = null;
       const next = steps[i + 1]?.type === 'hop';
       const t0 = t;
       const ph = hopPhase(at, to, s.apex ?? 0.12, low ? 0.1 : 0.22, next);
@@ -282,7 +404,7 @@ export function buildMoves(start, steps, { stand = false } = {}) {
     }
     at = to;
   });
-  still(0.38, 1, 0);
+  if (steps.at(-1)?.type !== 'lie') still(0.38, 1, 0);
   const last = parts.at(-1);
   // Übergänge zwischen den Teilen weich machen: Haltung (nicht die Pfoten) über 70 ms überblenden
   const SOFT = 0.07;
