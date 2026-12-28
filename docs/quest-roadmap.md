@@ -83,4 +83,4 @@ tap.add({ id, at(), radius, hit, label, enabled(), onTap(), drag: { start, move,
 | 3 Papier | Zettel, Umschlag, Brief, Geld, Foto. Bis dahin holt und öffnet ein Knopf «Umschlag» den Brief ohne Bild. Die Doppelseite mit `clue: true` in `content.js` ist noch die mit dem Anhänger. Miras Bild kommt in `PICTURES` (`story-wire.js`) |
 | 4 Zimmer | `src/stub/door.js` und `src/stub/props.js` ersetzen (nur die Importe in `story-wire.js`). `main.js` reicht `veto` und `extra` schon an `chair.js` und `look-mode.js`; dort fehlen sie noch |
 | 5 Hope | `src/stub/hope.js` ersetzen. `hope-clues.js` braucht nur noch ein Test |
-| 6 Film und Ton | `src/stub/scenes.js` und `src/stub/sound.js` ersetzen. `cutscene.js` beendet eine Szene noch bei jedem Klick. `quest.js` brauchen nur noch `fake-os.js` und `fake-ios.js` (Paket 2) |
+| 6 Film und Ton | `cutscene.js` (Regie), `story-scenes.js` (Balken, Bühne), `story-films.js` (die sechs Filme), `story-sound.js`: siehe Verlauf des Zweigs `swarm/s-film`. `quest.js` brauchen nur noch `fake-os.js` und `fake-ios.js` (Paket 2) |

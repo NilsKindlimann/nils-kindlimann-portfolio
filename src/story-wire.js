@@ -12,8 +12,8 @@ import { createDoor, createDoorTurn, DOOR_AT } from './story-door.js';
 import { createProps } from './story-props.js';
 import { createHopeHome } from './hope-home.js';
 import { createPaper } from './stub/paper.js'; // Paket 3: './story-paper.js'
-import { createScenes } from './stub/scenes.js'; // Paket 6: './story-scenes.js'
-import { createSound } from './stub/sound.js'; // Paket 6: './story-sound.js'
+import { createScenes } from './story-scenes.js';
+import { createSound } from './story-sound.js';
 import { tr } from './i18n.js';
 
 const PICTURES = {}; // Kennung → Adresse, z. B. 'mira-lamp' (Paket 3)
@@ -24,7 +24,7 @@ const JUMP = ['who', 'read', 'page', 'told', 'lamp', 'money', 'mat', 'beep', 'en
  * where()     → { open: was offen ist oder null, story: 'l' | 'mira' | 'list' | 'home' | 'find' | 'page' | 'letter' | null }
  * blockers()  → Felder von deskFree (story-clock.js) · active(): Tab sichtbar, Besucher da, Einstieg vorbei
  * phone       { focused(), open(thread), buzz(), notice({ title, text } | null) } · back(): Offenes weglegen
- * film        { begin(), end(), camera(v), live(), fade(), light(an) } für die Szenen
+ * film        { begin(), end(), camera(v), live(), fade(), light(an), dim(k) } für die Szenen
  * view        { rig, chair(), lookMode(), overview, seat() } für den Blick zur Tür · parts: roomDetail.door
  */
 export function createStoryWire({ query, store, scene, camera, objects, mobile, reduced, where, blockers, active, phone, back, film, view, parts, covered }) {
@@ -57,10 +57,9 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   // ---------- Filme ----------
   let preview = false; // ?cut: nur ansehen, die Geschichte erfährt nichts davon
   const scenes = createScenes({
-    hope, door, paper, props, stair, sound, objects, camera, ...film, reduced, portrait: mobile,
+    hope, door, paper, props, stair, sound, objects, ...film, reduced, portrait: mobile,
     onStart: () => film.begin(),
-    onEnd(id, why) {
-      film.end();
+    onEnd(id, why) { // die Kamera fährt noch zurück; film.end() folgt, wenn sie steht
       if (preview) preview = false; else story.sceneDone(id, why);
       apply(true);
     },

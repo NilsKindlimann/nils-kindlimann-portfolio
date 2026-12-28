@@ -655,7 +655,6 @@ const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const loading = () => opening.active || (!$('#loader')?.hidden && getComputedStyle($('#loader')).opacity > 0.01);
 function buzzPhone() {
   objects.phone.userData.buzz?.();
-  pop('buzz', { at: objects.phone, offset: new THREE.Vector3(-0.1, 0, 0.05) });
   if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([70, 60, 70]); // vor der ersten Eingabe verboten
 }
 // «Bewegung reduzieren»: das jetzige Bild bleibt als Foto stehen und blendet aus, darunter steht schon die neue Ansicht
@@ -714,7 +713,7 @@ const tale = createStoryWire({
     live: rig.view,
     fade: holdStill,
     light: (on) => setLamp(on),
-    pop,
+    dim: (k) => roomDetail.dim(k), // Tageslicht im Raum und Aussicht, 1 = wie immer
   },
 });
 const { story, tap, scenes } = tale;
