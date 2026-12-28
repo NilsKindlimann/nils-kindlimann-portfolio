@@ -1,4 +1,4 @@
-// Comic-Effekte in 2D über der 3D-Szene: KLICK an der Lampe, Z's über der schlafenden Hope, rote 1 am Handy …
+// Comic-Effekte in 2D über der 3D-Szene: KLICK an der Lampe, Z's über der schlafenden Hope, rote Zahl am Handy …
 // Von Hand gezeichnete Schrift (Striche als SVG-Pfade, keine Schriftdatei) in den Farben des Zimmers.
 //
 //   const pop = createPop({ camera, quiet: () => !!focused });
@@ -249,6 +249,10 @@ export function createPop({ camera, quiet = () => false }) {
   pop.hold = (kind, on, o) => {
     const s = held.get(kind);
     if (on && !s) { const n = start(kind, o, true); if (n) held.set(kind, n); }
+    else if (on && o.text && s.live) { // die Zahl zählt mit
+      const html = drawing(kind, o.text);
+      if (s.html !== html) { s.art.innerHTML = html; s.html = html; }
+    }
     else if (!on && s) {
       held.delete(kind);
       const { live } = s;

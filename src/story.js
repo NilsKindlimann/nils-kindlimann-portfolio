@@ -23,6 +23,7 @@ const ENDS = { closed: 'closed', opened: 'open', sold: 'sold', across: 'threshol
 const DOOR = ['door', 'lateletter'];
 const EVENING = ['evenings', 'tracker'];
 const HALVES = ['halves', 'page', 'drawn', 'laid', 'last', 'late']; // Entscheidung 2 offen, das Skizzenbuch hält die Uhr an
+const AGAIN = 25; // s
 const HOME = ['start', 's1']; // Hope liegt noch auf der Matte
 const PHONE = ['l', 'mira', 'list', 'home'];
 
@@ -90,6 +91,8 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
       Object.assign(o, { done: true, endedAt: now() });
     }
     if (o.done) o.next = true;
+    // Neu geladen, während eine Entscheidung offen ist: es bleibt Zeit, sich wieder zurechtzufinden
+    if (!o.done && ['offer', 'last', 'door'].includes(o.node) && Number.isFinite(windowOf(o.node))) o.t = Math.min(o.t, Math.max(0, windowOf(o.node) - AGAIN));
     return o;
   }
   function save() { r.saved = 0; try { store?.setItem(KEY, JSON.stringify(s)); } catch { /* voll oder gesperrt */ } }

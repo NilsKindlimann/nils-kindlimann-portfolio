@@ -526,3 +526,17 @@ test('Hopes Rückkehr läuft auch, wenn ein Chat offen ist: nach zwölf Sekunden
   near(o.of('putDown')[0].time, 12, 0.1);
   assert.deepEqual(o.films(), ['ret']);
 });
+
+test('neu geladen kurz vor Ablauf: an der Tür und beim Angebot bleiben noch 25 Sekunden', () => {
+  for (const node of ['offer', 'door']) {
+    const store = memory();
+    const a = createStory(store, { hour: () => 14 });
+    a.jump(node);
+    a.state.t = nodeOf(node).sec - 1;
+    a.save?.();
+    store.setItem(KEY, JSON.stringify(a.state));
+    const b = createStory(store, { hour: () => 14 });
+    assert.equal(b.node, node);
+    near(b.state.t, nodeOf(node).sec - 25, 0.01);
+  }
+});

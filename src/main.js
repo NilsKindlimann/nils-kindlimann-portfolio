@@ -1503,7 +1503,8 @@ renderer.setAnimationLoop(() => {
   ghint.update();
   roomDetail.update(dt);
   pop.hold('zzz', tale.home && objects.cat.userData.mood?.() === 'sleep', { at: catHead, up: 0.07 });
-  pop.hold('badge', !scenes.active && focused !== objects.phone && story.unread('l') + story.unread('mira') > 0, { at: objects.phone, offset: PHONE_CORNER });
+  const unread = story.unread('l') + story.unread('mira');
+  pop.hold('badge', !scenes.active && focused !== objects.phone && unread > 0, { at: objects.phone, offset: PHONE_CORNER, text: unread > 9 ? '9+' : String(unread) });
   pop.update(dt);
   look.update(dt, { focused: !!focused, flying: (rig.busy || scenes.active) && !chair.moving, opening: opening.close, intro: opening.active, busy: rig.busy || scenes.active || opening.active || warming });
   if (!drawable) return; // Shader werden noch übersetzt, der Ladebildschirm liegt darüber
