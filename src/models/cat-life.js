@@ -34,6 +34,12 @@ export function makeCatLife(skinned) {
   const held = { yaw: 0, pitch: 0 }; // Kopf bleibt stehen, bis das Ziel deutlich weiterwandert
   const ear = [new Spring(300, 15), new Spring(300, 15)];
   const flick = new Spring(42, 5);
+  // Ohr dreht sich einem Geräusch zu (beide Ohren einzeln); Kopf weicht einer Hand aus (am linken Ohr)
+  const swivel = [new Spring(70, 13), new Spring(70, 13)];
+  const heard = [0, 0]; // so lange bleibt das Ohr gedreht
+  const shy = new Spring(38, 10.5);
+  let shyFor = 0;
+  let twitches = []; // geplante Zucker: { i, t }
   const gx = new Spring(260, 30);
   const gy = new Spring(260, 30);
   const pupil = new Spring(8, 5.5, 1);
@@ -44,6 +50,7 @@ export function makeCatLife(skinned) {
   let nextTail = 3;
   let stare = 0;
   let lids = 0;
+  let ease = 0; // so weit sind die Lider ruhig gesenkt (0 = weit offen)
 
   const R = new THREE.Quaternion();
   const Rn = new THREE.Quaternion();
@@ -74,6 +81,24 @@ export function makeCatLife(skinned) {
   return {
     lookAt(p) { target = p; },
     setDark(k) { pupil.goal = 1 + 0.55 * k; },
+    /** Lider ruhig gesenkt: 0 = weit offen … 1 = zu */
+    softEyes(k) { ease = k; },
+    /** Ohr zuckt n-mal kurz. side: 'left' | 'right', von ihr aus gesehen */
+    flick(side, n = 1) { for (let j = 0; j < n; j++) twitches.push({ i: side === 'left' ? 0 : 1, t: 0.12 + j * 0.3 }); },
+    /** Kopf weg von der Hand an diesem Ohr, für eine Weile */
+    avert(side = 'left', sec = 1.5) { shy.goal = side === 'left' ? -1 : 1; shyFor = sec; },
+    /** Das nähere Ohr dreht sich zu einem Geräusch am Weltpunkt p, für eine Weile */
+    hear(p, sec = 2.2) {
+      if (!ok) return;
+      const e = skinned.matrixWorld;
+      bodyF.set(0, 0, 1).transformDirection(e).setY(0).normalize();
+      bodyS.crossVectors(UP, bodyF);
+      d.copy(p).sub(pivot.setFromMatrixPosition(head[0].matrixWorld)).setY(0).normalize();
+      const a = Math.atan2(d.dot(bodyS), d.dot(bodyF)); // + = links von ihr
+      const i = a >= 0 ? 0 : 1;
+      heard[i] = sec;
+      swivel[i].goal = clamp(a, -2, 2) * 0.55;
+    },
     apply(dt, t, mood) {
       const calm = calmMotion.matches;
       const sleep = mood === 'sleep';
@@ -94,7 +119,9 @@ export function makeCatLife(skinned) {
         b = blinkT < 1 ? Math.min(1, Math.sin(Math.PI * blinkT) * 1.25) : 0;
         if (blinkT >= 1) blinkT = -1;
       }
-      lids += ((sleep ? 1 : 0) - lids) * (1 - Math.exp(-dt * 2.2));
+      shyFor -= dt;
+      if (shyFor <= 0) shy.goal = 0;
+      lids += ((sleep ? 1 : shyFor > 0 ? Math.max(0.3, ease) : ease) - lids) * (1 - Math.exp(-dt * 2.2));
       CAT_U.uBlink.value = Math.max(b, lids);
       CAT_U.uPupil.value = pupil.step(dt);
       // ---- Atem ----
@@ -141,6 +168,17 @@ export function makeCatLife(skinned) {
         for (const h of head) h.updateWorldMatrix(false, false);
         turn(head, R.multiply(Rn.invert()));
       }
+      // Hand am Ohr: der Kopf geht zur anderen Seite und etwas hinunter, der Körper bleibt
+      const away = shy.step(dt);
+      if (Math.abs(away) > 0.003) {
+        const amp = sleep ? 0.3 : 0.62;
+        R.setFromAxisAngle(UP, away * amp).multiply(q.setFromAxisAngle(bodyF, away * amp * 0.45)).multiply(q.setFromAxisAngle(bodyS, Math.abs(away) * 0.16));
+        Rn.slerpQuaternions(ID, R, 0.45);
+        for (const h of [...neck, ...head]) h.updateWorldMatrix(true, false);
+        turn(neck, Rn);
+        for (const h of head) h.updateWorldMatrix(false, false);
+        turn(head, R.multiply(Rn.invert()));
+      }
       // Augen: der Rest, den der Kopf noch nicht macht
       let ex = 0;
       let ey = 0;
@@ -160,11 +198,16 @@ export function makeCatLife(skinned) {
         ear[Math.random() < 0.5 ? 0 : 1].v += 7.5;
         nextEar = (sleep ? 5 : 2.5) + Math.random() * 6;
       }
+      twitches = twitches.filter((w) => { if ((w.t -= dt) > 0) return true; ear[w.i].v += 17; return false; });
       f.copy(fwdL).transformDirection(head[0].matrixWorld);
       ears.forEach((o, i) => {
         const a = ear[i].step(dt);
+        heard[i] -= dt;
+        if (heard[i] <= 0) swivel[i].goal = 0;
+        const s = swivel[i].step(dt) + (i ? 1 : -1) * Math.max(0, away * (i ? 1 : -1)) * -0.5; // bedrängtes Ohr legt sich nach hinten
         o.updateWorldMatrix(true, false);
         turn([o], q.setFromAxisAngle(P.copy(f), (i ? 1 : -1) * a * 0.75));
+        if (Math.abs(s) > 0.003) turn([o], q.setFromAxisAngle(P.copy(sideL).transformDirection(head[0].matrixWorld).cross(f).negate(), s));
       });
 
       // ---- Schwanz: Spitze pendelt langsam, schlägt manchmal kurz aus ----
