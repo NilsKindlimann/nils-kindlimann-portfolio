@@ -94,8 +94,8 @@
 .ios .chat-input:has(textarea:placeholder-shown) button { scale: .4; opacity: 0; pointer-events: none; }
 /* Unterhaltung fertig: statt eines toten Eingabefelds ein klarer nächster Schritt */
 .ios .ios-again { display: none; padding: 8px 16px 38px; background: var(--card); border-top: .5px solid var(--sep); }
-.ios .ios-chat:has(textarea[placeholder='Nachricht gesendet']) .chat-input { display: none; }
-.ios .ios-chat:has(textarea[placeholder='Nachricht gesendet']) .ios-again { display: block; }
+.ios .ios-chat:has(textarea:is([placeholder='Nachricht gesendet'], [placeholder='Message sent'])) .chat-input { display: none; }
+.ios .ios-chat:has(textarea:is([placeholder='Nachricht gesendet'], [placeholder='Message sent'])) .ios-again { display: block; }
 
 /* Kontrollzentrum */
 .ios .ios-cc { position: absolute; inset: 0; z-index: 45; padding: 74px 27px 0; background: rgba(24, 20, 34, .5); backdrop-filter: blur(28px) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5); color: #fff; opacity: 0; }
