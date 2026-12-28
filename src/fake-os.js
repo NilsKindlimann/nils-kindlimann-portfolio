@@ -1292,5 +1292,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     },
     get radius() { return (parseFloat(getComputedStyle(root).borderTopLeftRadius) || 0) / W; },
   };
-  return { update, open, forIntro };
+  /** «Wo ist?» liegt zuvorderst: ein Ding der Geschichte, alles andere ist Portfolio */
+  const where = () => (frontWin() === wins.find ? 'find' : null);
+  return { update, open, where, forIntro };
 }

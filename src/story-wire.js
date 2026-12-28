@@ -1,0 +1,182 @@
+// Verdrahtung von «Nach neun»: übersetzt, was die Geschichte meldet (story.js), in Tür, Hope, Papier, Filme und Mitteilungen,
+// und sagt ihr in jedem Bild, wo der Besucher gerade ist. main.js reicht nur Kamera, Handy und Lampe herein.
+// Solange ein Paket fehlt, steht hier sein Platzhalter aus src/stub/: ersetzen heisst, den Import zu tauschen.
+import { nodeOf } from './story-graph.js';
+import { createStory } from './story.js';
+import { STORY, tempoOf, createCalm, deskFree } from './story-clock.js';
+import { createTap } from './story-tap.js';
+import { createNotice } from './notice.js';
+import { createTitle } from './story-title.js';
+import { createWakeLock } from './wake-lock.js';
+import { createDoor, createDoorTurn, DOOR_AT } from './stub/door.js'; // Paket 4: './story-door.js'
+import { createStair } from './stub/stair.js'; // Paket 4: createProps(…).stair aus './story-props.js'
+import { createHopeHome } from './stub/hope.js'; // Paket 5: './hope-home.js'
+import { createPaper } from './stub/paper.js'; // Paket 3: './story-paper.js'
+import { createScenes } from './stub/scenes.js'; // Paket 6: './story-scenes.js'
+import { createSound } from './stub/sound.js'; // Paket 6: './story-sound.js'
+import { tr } from './i18n.js';
+
+const PICTURES = {}; // Kennung → Adresse, z. B. 'mira-lamp' (Paket 3)
+const THREADS = ['l', 'mira'];
+const JUMP = ['who', 'read', 'page', 'told', 'lamp', 'money', 'mat', 'beep', 'end', 'next'];
+
+/**
+ * where()     → { open: was offen ist oder null, story: 'l' | 'mira' | 'list' | 'home' | 'find' | 'page' | 'letter' | null }
+ * blockers()  → Felder von deskFree (story-clock.js) · active(): Tab sichtbar, Besucher da, Einstieg vorbei
+ * phone       { focused(), open(thread), buzz(), notice({ title, text } | null) } · back(): Offenes weglegen
+ * film        { begin(), end(), camera(v), live(), fade(), light(an) } für die Szenen
+ * view        { rig, chair(), lookMode(), overview, seat() } für den Blick zur Tür
+ */
+export function createStoryWire({ query, store, scene, camera, objects, mobile, reduced, where, blockers, active, phone, back, film, view, covered }) {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  let wake = null;
+  const story = createStory(store, { shortStart: () => touch && !wake?.supported });
+  wake = createWakeLock({ wanted: () => story.running && active() });
+  const tempo = tempoOf(query);
+  const sound = createSound();
+  const calm = createCalm();
+  const free = () => deskFree(state());
+  // Mitteilungen und Knöpfe brauchen nur die Übersicht: ein Finger auf dem Bild oder ein drehender Stuhl nimmt sie nicht weg
+  const atDesk = () => { const s = state(); return !['focus', 'dialog', 'film', 'intro', 'hidden'].some((k) => s[k]) && !paper.view; };
+  const tap = createTap({ camera, free: atDesk, covered });
+  const title = createTitle();
+  const turn = createDoorTurn({ rig: view.rig, chair: view.chair, lookMode: view.lookMode, overview: view.overview, seat: view.seat, mobile, calm: reduced });
+  const door = createDoor({
+    camera, movable: () => story.can('door'), calm: reduced, play: sound.play,
+    on: { tried: () => story.act('doorTried'), closed: () => story.act('doorClosed'), opened: () => story.act('doorOpened') },
+    turn: () => turn.turn(), needsTurn: mobile,
+  });
+  const stair = createStair({ scene });
+  const hope = createHopeHome({ scene, camera, objects, reduced });
+  const paper = createPaper({ story, tap, scene, camera, objects });
+  door.taps?.forEach(tap.add);
+  const notice = createNotice({ onOpen: (thread) => phone.open(thread), onLit: (on) => objects.phone.userData.setLit?.(on) });
+  const arrow = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'story-arrow', ariaHidden: 'true' }));
+
+  // ---------- Filme ----------
+  let preview = false; // ?cut: nur ansehen, die Geschichte erfährt nichts davon
+  const scenes = createScenes({
+    hope, door, paper, stair, sound, objects, camera, ...film, reduced, portrait: mobile,
+    onStart: () => film.begin(),
+    onEnd(id, why) {
+      film.end();
+      if (preview) preview = false; else story.sceneDone(id, why);
+      apply(true);
+    },
+  });
+  const state = () => ({ ...blockers(), film: scenes.active, held: tap.dragging || !!paper.view });
+
+  // ---------- Was die Geschichte meldet ----------
+  /** Zimmer und Papier auf den Stand bringen. force: auch wenn sich nichts geändert hat (ein Film hat umgestellt) */
+  let shown = {};
+  function apply(force = false) {
+    const r = story.room();
+    if (force || r.hope !== shown.hope) hope.place(r.hope);
+    if (force || r.leaf !== shown.leaf || r.wedge !== shown.wedge) door.set({ leaf: r.leaf, wedge: r.wedge }, force);
+    if (force || r.dot !== shown.dot) hope.dot(r.dot);
+    shown = r;
+    paper.show({ ...story.paper, note: story.next ? 2 : 1, end: story.next ? story.flags.end : null });
+  }
+  const text = (id) => tr(`story.${id}`);
+  let buzzed = -Infinity;
+  function buzz() { // mehrere Blasen auf einmal: das Handy brummt einmal
+    if (performance.now() - buzzed < 900) return;
+    buzzed = performance.now();
+    phone.buzz();
+  }
+  const clip = (s) => (s.length > 34 ? `${s.slice(0, 33).trimEnd()}…` : s); // eine Zeile auf dem kleinen Bildschirm
+  /** Sperrbildschirm des iPhones auf dem Tisch: die letzte ungelesene Zeile */
+  function lockScreen() {
+    const last = story.log.findLast((id) => THREADS.some((th) => id.startsWith(`${th}.`) && story.unread(th) > 0));
+    phone.notice(last ? { title: tr(`story.ui.${last.split('.')[0]}`), text: clip(text(last).replace(/\s*\n\s*/g, ' ')) } : null);
+  }
+  const putAway = () => (paper.view ? paper.putDown() : back());
+  let pointing = false; // L. hat geschrieben, dass die Tür offen steht
+  let titleDue = false;
+  const HANDLERS = {
+    restore() {
+      notice.clear();
+      title.hide();
+      titleDue = false;
+      pointing = story.log.some((id) => id.startsWith('l.wide'));
+      apply(true);
+      lockScreen();
+    },
+    node({ id, prev }) {
+      notice.hint(null);
+      if (nodeOf(id).kind !== 'scene') apply(!!prev && nodeOf(prev).kind === 'scene');
+      if (prev === 'door' || prev === 'lateletter') turn.home();
+    },
+    message({ thread, id, from, plot, img }) {
+      if (from === 'me' || from === 'sys') return;
+      lockScreen();
+      if (phone.focused()) return; // dort zeigt iOS die Zeile selbst
+      buzz();
+      if (plot) notice.push({ thread, text: text(id), img: PICTURES[img] ?? null });
+    },
+    read: lockScreen,
+    paper: () => apply(),
+    scene: ({ id, variant, quiet, max, later }) => { if (!quiet) scenes.play({ id, variant, max, later }); },
+    cue({ id }) {
+      if (id === 'pages') paper.cue();
+      if (id === 'phone' && !phone.focused()) buzz();
+      if (id === 'arrow') pointing = true;
+    },
+    putDown() { if (phone.focused()) back(); },
+    hint: () => notice.hint(tr('story.ui.weiter'), putAway),
+    title: () => { titleDue = true; },
+    done: () => wake.sync(),
+  };
+  story.on((m) => HANDLERS[m.type]?.(m));
+
+  /** Zeigt der Pfeil am Handy nach links oder rechts zur Tür? */
+  function point() {
+    const on = pointing && story.can('door') && !door.inView(camera);
+    document.body.classList.toggle('door-arrow', on);
+    if (!on) return;
+    const e = camera.matrixWorld.elements; // Spalte 0: rechts
+    const side = (DOOR_AT[0] - camera.position.x) * e[0] + (DOOR_AT[1] - camera.position.y) * e[1] + (DOOR_AT[2] - camera.position.z) * e[2];
+    arrow.classList.toggle('right', side > 0);
+    arrow.textContent = side > 0 ? '›' : '‹';
+  }
+  let wakeT = 0;
+  return {
+    story, tap, scenes, hope, door, paper, notice, tempo,
+    /** Hope liegt auf ihrer Matte: streicheln, schnurren, schlafen */
+    get home() { return story.room().hope === 'mat' && !scenes.active; },
+    update(dt) {
+      const t = dt * tempo;
+      const w = where();
+      const open = paper.view ?? w.open;
+      calm.tick(t, state());
+      const ok = free();
+      if (!preview) story.tick(t, { open, story: paper.view === 'letter' ? 'letter' : w.story, free: ok, calm: calm.t, visible: active(), leafHeld: door.held, doorInView: !open && door.inView(camera) });
+      if (notice.hinting && !open) notice.hint(null);
+      notice.tick(t, atDesk());
+      if (titleDue && ok && !notice.busy) { titleDue = false; sound.play('shutter', { level: 1 }); title.show(); }
+      title.tick(t);
+      point();
+      tap.tick();
+      door.tick(dt);
+      hope.tick(dt);
+      if ((wakeT += dt) > 5) { wakeT = 0; wake.sync(); }
+    },
+    /** Nach der Kamera des Tisches: die Szene legt sich darüber */
+    film: (dt) => scenes.tick(dt * tempo),
+    relayout() { scenes.cut(); hope.relayout(); },
+    /** Einmal, wenn alles verdrahtet ist: gespeicherter Stand oder Sprung aus der Adresse (?story=…) */
+    start() {
+      const to = query.get('story');
+      if (to === 'reset') return story.reset();
+      if (to && story.jump(to, Object.fromEntries(JUMP.filter((k) => query.has(k)).map((k) => [k, query.get(k)])))) return undefined;
+      return story.restore();
+    },
+    /** ?cut=<Szene>&v=<Variante> */
+    cut() {
+      const id = query.get('cut');
+      if (nodeOf(id)?.kind !== 'scene') return;
+      preview = true;
+      scenes.play({ id, variant: query.get('v'), max: nodeOf(id).sec, later: false });
+    },
+  };
+}

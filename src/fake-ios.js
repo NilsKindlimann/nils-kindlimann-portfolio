@@ -1422,7 +1422,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     /** Quest-Nachricht noch ungelesen? (Erinnerungs-Summen auf dem Tisch) */
     questUnread: () => qUnread(),
     // Kontakt von aussen (Info-Panel, MacBook): Nachrichten-App öffnen
-    openMessages() { openApp('messages', 'nils'); },
+    openMessages(view = 'nils') { openApp('messages', view === 'nils' ? view : 'list'); }, // Chats von L. und Mira: Paket 2
+    /** Wo in der Geschichte ist der Besucher? 'list' | 'home' (auch Sperrbildschirm), null = etwas vom Portfolio (Paket 2: dazu 'l', 'mira') */
+    where() { return locked || cover || !current ? 'home' : current === 'messages' && mview === 'list' ? 'list' : null; },
     setWeather(w) {
       weather = w;
       renderWeatherWidget();

@@ -112,6 +112,7 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
     s.log.push(id);
     const thread = threadOf(id);
     if (id === 'sys.unsent') emit('unsend', { thread, id: 'l.offer2' });
+    if (baseOf(id) === 'l.wide') emit('cue', { id: 'arrow' }); // die Tür liegt hinter dem Besucher
     if (id === 'l.beep') r.beepT = 0;
     if (id === 'l.haggle') r.haggleT = 0;
     if (fromOf(id) !== 'me') { r.since = 0; r.speaker = thread; }

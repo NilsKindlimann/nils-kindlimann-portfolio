@@ -1,48 +1,86 @@
-# Quest «Wo ist Hope?»: Ablauf und Zwischenszenen
+# «Nach neun»: der Vertrag, wie er gebaut ist
 
-Fünf kurze Zwischenszenen erzählen die wichtigen Momente. Die Regeln der Quest stehen in `src/quest.js`, die Szenen in `src/hope-scenes.js`, die Regie (Ablauf, Kinobalken, Überspringen) in `src/cutscene.js`.
+Die Geschichte ersetzt die Suche «Wo ist Hope?». Hier steht, wer wofür zuständig ist und was ein späteres Paket anfassen muss. Was erzählt wird, steht in den Texten selbst (`src/lang/*/story.js`).
 
-| Stufe | Was der Besucher tut | Was ihn weiterbringt | Zwischenszene |
-| --- | --- | --- | --- |
-| 0 → 1 | schaut sich drei Dinge an oder ist 50 Sekunden da | Hope verschwindet | **1 «Wo ist Hope?»** Wer am Tisch sitzt, sieht Hope mit einem Satz vom Tisch springen. Wer etwas anderes angeschaut hat, findet die leere Matte. Die Kamera gleitet hin und weiter zum iPhone: Es vibriert, Mira schreibt. |
-| 1 → 2 | liest Miras Nachricht | macht die Lampe aus | **2 «Pfoten. Sie leuchten!»** Es wird dunkel. Pfote um Pfote leuchtet auf, die Kamera schwebt ihnen nach bis zu den Skizzenbüchern. |
-| 2 → 3 | blättert im Skizzenbuch | findet den Anhänger | keine. Der Anhänger rutscht aus dem Buch auf den Tisch. |
-| 3 → 4 | tippt die Nummer in «Wo ist?» | Ortung auf dem MacBook | **3 «Da ist doch jemand …»** Die Kamera fährt zum dunklen Regal. Zwei Augen gehen auf. Am Handy lauert Hope auf ihrem Kratzbaum und schaut über die Tischkante. |
-| 4 (hervorgelockt) | gibt ein Leckerli | Hope traut sich | **4 «Ein Leckerli wirkt immer»** Das Leckerli fliegt herein. Hope läuft hinter der Regalwand hervor (Handy: springt vom Kratzbaum auf den Tisch), setzt sich und miaut. |
-| 4 → 5 | schickt Mira ein Foto | Mira antwortet | **5 «Ab nach Hause»** Hope springt über den Tisch auf ihre Matte, die Kamera folgt. Das Licht wird warm, sie schnurrt. Danach steht das Foto als Andenken an ihrem Fundort. |
+## Wer macht was
 
-## Die Uhr der Geschichte
+| Datei | Aufgabe |
+| --- | --- |
+| `src/story-graph.js` | 26 Knoten und ihre Ausgänge. Es gibt nur diesen einen Graphen, `test/story-graph.test.js` läuft jeden Weg ab |
+| `src/story-lines.js` | welche Zeile wann kommt, als Kennung mit Pause. Kein Text |
+| `src/story-clock.js` | alle Zeiten, dazu `deskFree` und `createCalm` |
+| `src/story.js` | Zustand, Uhr, Entscheidungen, Speichern. Kein DOM, kein 3D |
+| `src/story-wire.js` | übersetzt zwischen Geschichte, Tür, Hope, Papier, Filmen und Mitteilungen. Der einzige Ort, an dem ein Platzhalter ersetzt wird |
+| `src/story-tap.js` | Verzeichnis der Dinge zum Antippen samt Knopfleiste unten |
+| `src/notice.js`, `src/notice-queue.js` | «Nils' iPhone» über dem Tisch, sechs Sekunden, eine nach der anderen |
+| `src/story-title.js`, `src/wake-lock.js` | Titel am Schluss, Bildschirm wach halten |
+| `src/stub/*.js` | Platzhalter mit der endgültigen Schnittstelle |
 
-Die Quest läuft nach einem Fahrplan. Wer selbst handelt, ist schneller. Wer nur zuschaut, sieht die ganze Geschichte in rund fünf Minuten. Alle Zeiten stehen oben in `src/story-clock.js`.
+`main.js` reicht nur Kamera, Handy, Lampe und die Störungen (`blockers`) herein und ruft `tale.update(dt)`, `tale.film(dt)`, `tale.relayout()` und einmal `tale.start()`.
 
-| Abschnitt | Zeitfenster | Tipps von Mira nach | Was am Ende von selbst passiert |
-| --- | --- | --- | --- |
-| Umschauen | 50 s | – | Hope springt vom Tisch, Mira schreibt |
-| Lampe | 50 s | 18 und 34 s | Mira schaltet die Lampe über Nils’ Lampen-App aus |
-| Anhänger | 55 s | 20 und 38 s | Er rutscht klimpernd aus dem Skizzenbuch |
-| Nummer | 55 s | 20 und 38 s | Mira gibt sie selbst in «Wo ist?» ein |
-| Leckerli | 45 s | 16 und 31 s | Hope traut sich von allein hervor |
-| Foto | 45 s | 16 und 31 s | Mira startet den Selbstauslöser am iPhone |
+## Schnittstelle der Geschichte
 
-- Mira kündigt jede Hilfe an, 3.5 Sekunden später passiert sie.
-- Geholfen wird nur am ruhigen Tisch. Wer gerade etwas offen hat, in den letzten 6 Sekunden etwas angetippt oder den passenden Gegenstand erst geschlossen hat, dem nimmt die Geschichte nichts ab.
-- Es zählt nur Zeit im sichtbaren Tab. Während einer Szene und solange eine fällig ist, steht die Uhr. Nach 6 Minuten ohne Eingabe hält sie an.
-- Stand und Uhr überstehen ein Neuladen.
-- Den Zähler «Du bist die x. Person» gibt es nur, wenn der Besucher das Foto selbst geschickt hat.
+```js
+story = createStory(store, { hour, now, shortStart })
+story.act(name, data)     // true = angenommen
+story.can(name, id)       // darf er das jetzt?
+story.tick(dt, where)     // jedes Bild
+story.on(fn)              // → abmelden()
+story.sceneDone(id, 'end' | 'skip' | 'later')
+story.room()              // { hope, leaf, wedge, dot, rattles }, rein aus dem Zustand
+story.thread('l'|'mira')  // [{ id, from, img }] in der Reihenfolge des Chats
+story.unread(name), story.chips(), story.badge, story.lCalls()
+story.node, t, flags, paper, log, done, next, playing, running
+story.jump(node, flags), story.reset(), story.restore()
+```
 
-## Regeln für alle Szenen
+- **act:** `opened {id}`, `reply {id: self|nils|mat|here|yes|notyet}`, `tracker`, `beep`, `fetchEnvelope`, `openEnvelope`, `letterBack`, `letterDown`, `sawPage`, `sendPage`, `layLetter`, `unlayLetter`, `takeMoney`, `returnMoney`, `haggle`, `sold`, `doorTried`, `doorClosed`, `doorOpened`, `turned`.
+- **where:** `{ open, story, free, calm, visible, leafHeld, doorInView }`. `open` ist die Kennung dessen, was offen ist. `story` sagt, dass es zur Geschichte gehört: `l`, `mira`, `list`, `home`, `find`, `page`, `letter`. Ist `open` gesetzt und `story` leer, steht die Uhr.
+- **Ereignisse:** `node {id, prev}`, `flag {name}`, `message {thread, id, from, plot, img}`, `read {thread}`, `typing {thread, on}`, `chips {ids}`, `unsend {thread, id}`, `scene {id, variant, quiet, max, later}`, `cue {id: pages|phone|arrow}`, `putDown {id: phone}`, `hint {id: desk}`, `paper {env, letter, money, turn}`, `title`, `done {end}`, `restore`.
+- **Texte:** `tr('story.' + id)`; jede Kennung aus `message` und `chips` (`chip.…`) hat ihre Zeile in beiden Sprachen.
 
-- **Keine Schnitte.** Die Kamera fliegt aus genau der Ansicht los, die der Besucher gerade hat, durch die Szene und zurück auf die Übersicht, die im Hintergrund weiterlebt (Maus, Wischen, Gyro). Ort, Richtung, Tempo und Bildwinkel springen nie (`src/film-camera.js`, geprüft in `test/film-camera.test.js`). Hat sich das Handy um mehr als 180° gedreht, nimmt sie den kurzen Weg.
-- **Nur am Tisch.** Eine Szene beginnt, wenn nichts geöffnet ist, keine Kamerafahrt, kein Dialog und keine Geste läuft, der Drehstuhl am Desktop stillsteht, der Tab sichtbar ist und 1.5 Sekunden Ruhe war. Bis dahin wartet sie. Es wartet immer nur die neuste. Ist noch etwas offen, erscheint dort die Belohnung und nach 5 Sekunden ein leiser Hinweis, zum Tisch zurückzukehren.
-- **Aus jeder Blickrichtung.** Wer sich am Desktop mit dem Drehstuhl oder am Handy mit dem 360°-Blick abgewandt hat, wird von dort abgeholt und nach der Szene genau dorthin zurückgebracht.
-- Höchstens 9 Sekunden samt An- und Rückflug, mit schmalen Kinobalken. Klick, Tippen, Escape, Enter oder «Überspringen» beendet sie: Der Endzustand gilt sofort, die Kamera gleitet in 0.6 Sekunden zurück.
-- Übersprungen oder fertig: Der Endzustand ist gleich, denn nur `finish()` verändert etwas, und das läuft genau einmal. Die Quest hängt nie an einer Szene.
-- Jede Szene läuft einmal, nicht beim Neuladen und nicht mit `?quest=0…5`. Öffnet der Besucher das iPhone, bevor Szene 1 oder 4 begonnen hat, fällt sie weg: Die Nachricht ist dann schon da, und Hope sitzt bereit fürs Foto.
-- Browser-Zurück beendet die Szene. Beim Drehen des Handys endet sie ohne Rückflug, weil es die alte Ansicht nicht mehr gibt.
-- «Bewegung reduzieren»: stille Bilder mit kurzer Überblendung statt Kamerafahrt.
+## Schnittstellen der Pakete
 
-**Hopes Sprünge** (`src/hope-moves.js` plant, `src/hope-rig.js` stellt die Knochen)
-- Der Weg wird jedes Mal aus dem berechnet, was gerade auf dem Tisch steht. Höchstens 98 cm pro Satz, sonst mit Zwischenstopp.
-- Blick und Gewicht nach hinten, Abstoss aus den Hinterbeinen, Wurfparabel, Vorderpfoten zuerst, Hinterpfoten gleich danach, einfedern. Eine Pfote, die steht, bewegt sich nicht (`test/hope-moves.test.js`).
+```js
+door:   createDoor({ parts, camera, movable, calm, play, on: { tried, closed, opened }, turn, needsTurn })
+        → { taps, set(leaf | { leaf, wedge }, snap), angle, push, grab, rattle, handle, latched, held, inView(camera), tick(dt) }
+turn:   createDoorTurn({ rig, chair(), lookMode(), overview, seat(), mobile, calm }) → { turn(), home() }
+hope:   createHopeHome({ scene, camera, objects, onSound, reduced })
+        → { place(id), walk(route, { speed, onMark }), clip(name, { from, speed }), flick, turnAway, dot(on), headAt(), relayout(), tick(dt) }
+paper:  createPaper({ story, tap, scene, camera, objects })
+        → { show({ env, letter, money, note, end }), envelope.slide(k), cue(), chip(), view, putDown() }
+stair:  { light(on), shadows(a, b) }
+sound:  { play(name, { at, level }), city(level), stop() }
+scenes: createScenes({ hope, door, paper, stair, sound, …Kamera, onStart(id), onEnd(id, grund) })
+        → { play({ id, variant, max, later }), cut(), tick(dt), active, id }
+tap.add({ id, at(), radius, hit, label, enabled(), onTap(), drag: { start, move, end }, button }) → { remove() }
+```
 
-**Testen:** `?cut=1` bis `?cut=5` spielt eine Szene über das echte Ereignis ab. `?tempo=N` lässt die Uhr N-mal so schnell laufen (höchstens 20), zum Beispiel `?intro=0&tempo=6`.
+`chair` und `lookMode` kommen als Funktionen herein, weil es sie beim Aufbau der Geschichte noch nicht gibt. `paper.view` ist `null` oder der Name der offenen Nahansicht; bei `'letter'` zählt das Lesen als Teil der Geschichte.
+
+## Regeln
+
+- Das Portfolio geht vor: Solange etwas davon offen ist, steht die Uhr. Nichts schliesst sich, ausser dem Handy in `knock` (nach 12 s) und nach dem Verkauf.
+- Dinge der Geschichte halten ihr eigenes Fenster auf, zusammen höchstens 40 s im ganzen Besuch. Das erste Lesen des Briefs zählt extra.
+- Ein Film beginnt nur am freien, ruhigen Tisch. `knock` gilt nie ohne sein Bild, nur weil ein Chat offen ist.
+- Nur «Überspringen», Escape oder Enter beenden einen Film. Ein Klick ins Bild hebt den Knopf hervor. In der ersten Sekunde heisst er «nicht jetzt», zweimal pro Szene. Zurück im Browser und ein Wechsel des Layouts beenden den Film, zählen aber nicht als Überspringen.
+- Der Verkauf braucht immer den Besucher: Von selbst endet die Geschichte auf der Schwelle.
+- Neu geladen wird am gleichen Ort. Ist die letzte Entscheidung gefallen, gilt der Schluss, und der nächste Besuch beginnt danach.
+- Zwölf Mitteilungen erzählen die Handlung auch dem, der nichts öffnet. Jede hat höchstens 90 Zeichen.
+
+## Testen
+
+- `?story=<Knoten>` mit `who=self|nils|silent`, `read`, `page`, `told`, `lamp`, `money`, `mat`, `beep`, `end`, `next`; `?story=reset`
+- `?cut=s1|knock|ret|s_closed|s4|s_across`, dazu `&v=open|sold` oder `&v=self|nils|silent`
+- `?tempo=N`: Uhr, Filme und Mitteilungen N-mal so schnell
+- In der Konsole: `__portfolio.story`, `.tale`, `.tap`, `.scenes`
+
+## Offen für die nächsten Pakete
+
+| Paket | Was noch der Platzhalter oder die alte Suche ist |
+| --- | --- |
+| 2 Handy und Mac | `fake-ios.js` kennt nur Liste und Kontakt: Chats von L. und Mira, Antworten, Punkte, Banner und Marken fehlen. `where()` gibt noch nicht `l` und `mira` zurück, `openMessages(thread)` öffnet dafür die Liste. In `fake-os.js` und `mac-shell.js` stehen noch Pfote, Nummernfeld, Terminalbefehle und das gesperrte Hope-Bild; «Ton abspielen» meldet schon `beep`, sagt aber noch die alten Sätze. Die Karte «Anzeigen» muss `story.act('tracker')` melden |
+| 3 Papier | Zettel, Umschlag, Brief, Geld, Foto. Bis dahin holt und öffnet ein Knopf «Umschlag» den Brief ohne Bild. Die Doppelseite mit `clue: true` in `content.js` ist noch die mit dem Anhänger. Miras Bild kommt in `PICTURES` (`story-wire.js`) |
+| 4 Zimmer | `src/stub/door.js` und `src/stub/stair.js` ersetzen; `door.held` und `door.hit` als Sperre in `chair.js` und `look-mode.js` |
+| 5 Hope | `src/stub/hope.js` ersetzen. `hope-trail.js`, `hope-clues.js`, `hope-den.js`, `hope-paws.js`, `hope-trail.css` lädt die Seite nicht mehr, sie können weg |
+| 6 Film und Ton | `src/stub/scenes.js` und `src/stub/sound.js` ersetzen. `cutscene.js` beendet eine Szene noch bei jedem Klick. Danach können `hope-scenes.js`, `hope-sound.js` und `quest.js` weg, sobald sie auch in den Tests niemand mehr braucht |
