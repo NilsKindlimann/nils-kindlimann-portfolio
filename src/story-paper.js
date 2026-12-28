@@ -328,7 +328,7 @@ export function createPaper({ story, tap, scene, camera, objects, renderer = nul
   const alive = () => state && state.note !== 2;
   tap.add({ id: 'note', at: at(note), radius: 0.075, button: 'notes.zettel', enabled: () => lies(note), onTap: openNote });
   tap.add({
-    id: 'envelope', at: at(env), radius: 0.08, button: 'story.ui.umschlag', enabled: () => alive() && lies(env),
+    id: 'envelope', at: at(env), radius: 0.11, button: 'story.ui.umschlag', enabled: () => alive() && lies(env),
     onTap: () => { if (state.env === 'floor') fetch(); else openLetter(); },
   });
   tap.add({ id: 'letter', at: at(letter), radius: 0.09, enabled: () => alive() && lies(letter), onTap: openLetter });
