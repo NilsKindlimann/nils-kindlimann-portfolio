@@ -210,12 +210,12 @@ function s4(stage, v) {
   const at = lens(portrait(), [[-3.34, -0.5, 0.71], [-4.9, -0.42, 1.4], 40], [[-3.34, -0.48, 0.7], [-4.9, -0.34, 1.37], 54]);
   const plate = [-34, 0.5, 9]; // im Haus gegenüber
   return {
-    out: 1.9,
+    out: 1.95,
     * run(s) {
       door.set(open ? { leaf: 'wide', wedge: 'floor' } : { leaf: 'gap', wedge: 'loose' });
       hope.place('gap');
       hope.dot(true);
-      s.shot(at, at, 1, { travel: 1.95 });
+      s.shot(at, at, 1, { travel: 2 });
       yield s.until(1.7);
       s.say(line('cap.plate'));
       sound.play('spoon', { at: plate, level: 0.8 });
