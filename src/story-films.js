@@ -285,17 +285,33 @@ function closed({ hope, door, sound, portrait }) {
   };
 }
 
-/** Noch nicht gedreht: die Kamera bleibt beim Besucher, Untertitel und Dauer stimmen */
-const still = (caps = () => []) => (stage, v) => ({
-  * run(s) {
-    for (const [from, id, to] of caps(v)) {
-      yield s.until(from);
-      s.say(stage.line(id));
-      yield s.until(to);
-      s.say('');
-    }
-    yield () => false; // bis zur Grenze des Films
-  },
-});
+/**
+ * S6 «Schwelle». Danach weiss man: sie hatte ihre eigene Antwort.
+ * Bodenhöhe, von der Seite, die Kamera rührt sich nicht. Der Wind drückt den Flügel auf, er kommt zurück und bleibt an ihrer Hüfte liegen.
+ */
+function across(stage) {
+  const { hope, door, sound, portrait } = stage;
+  const at = lens(portrait(), [[-4.25, -0.55, 0.72], [-4.8, -0.6, 1.48], 34], [[-3.98, -0.54, 0.4], [-4.8, -0.5, 1.43], 50]);
+  const leaf = [-4.7, -0.3, 1.5];
+  return {
+    out: 2.4,
+    * run(s) {
+      door.set({ leaf: 'gap', wedge: 'loose' });
+      hope.place('gap');
+      hope.dot(true);
+      if (s.reduced) hope.place('sill');
+      s.shot(at, at, 1, { travel: 2.35 });
+      if (s.reduced) yield () => false;
+      let down = false;
+      sound.play('rattle', { at: leaf, level: 0.8 });
+      hope.walk('sill', { speed: 0.56, onMark: pads(s, stage), done() { down = true; } });
+      yield () => down;
+      sound.play('breath', { at: hope.center(), level: 0.7 });
+      yield () => false;
+    },
+    finish() { if (hope.at !== 'sill' || hope.moving) hope.place('sill'); },
+    drop() { hope.place('gap'); },
+  };
+}
 
-export const FILMS = { s1, knock, ret, s4, s_closed: closed, s_across: still() };
+export const FILMS = { s1, knock, ret, s4, s_closed: closed, s_across: across };

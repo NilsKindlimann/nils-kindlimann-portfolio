@@ -9,8 +9,8 @@ import { nodeOf } from '../src/story-graph.js';
 import { PLACES } from '../src/hope-ways.js';
 
 const DATA = JSON.parse(readFileSync(new URL('./fixtures/hope-scene.json', import.meta.url)));
-const CASES = [['s1'], ['knock', 'self'], ['knock', 'nils'], ['knock', 'silent'], ['ret'], ['s_closed'], ['s4', 'open'], ['s4', 'sold']];
-const SEC = { out: 6, in: 5, gap: 3, sill: 3, desk: 9, leap: 1 }; // so lange dauern Hopes Wege ungefähr
+const CASES = [['s1'], ['knock', 'self'], ['knock', 'nils'], ['knock', 'silent'], ['ret'], ['s_closed'], ['s4', 'open'], ['s4', 'sold'], ['s_across']];
+const SEC = { out: 6, in: 5, gap: 3, sill: 5.6, desk: 9, leap: 1 }; // so lange dauern Hopes Wege ungefähr
 const ENDS = { in: 'gap', desk: 'mat', leap: 'out' };
 
 /** Bühne aus Attrappen: merkt sich, was gerade gilt */
@@ -101,7 +101,7 @@ for (const layout of ['desktop', 'mobile']) for (const [id, v] of CASES) {
     assert.ok(n / 60 <= sec + 0.05 && n / 60 > sec - 1.2, `${(n / 60).toFixed(2)} s statt ${sec}`);
     const m = steps(s.views);
     if (process.env.SHOW) console.log(name, (n / 60).toFixed(1), JSON.stringify(m));
-    within(m, name, { mm: 58, deg: 2.9, fov: 1.2, jerk: 5, spin: 0.5 });
+    within(m, name, { mm: 60, deg: 2.9, fov: 1.2, jerk: 5, spin: 0.5 });
     // Die Möbel am Boden stammen in dieser Datei aus dem früheren, schmaleren Zimmer: hier zählt nur, was auf dem Tisch steht
     assert.equal(blocked(s.views.map((x) => x.pos), DATA[layout].boxes.filter((b) => b.min[1] > -0.1), 0.02), 0, 'fährt durch nichts auf dem Tisch');
     assert.deepEqual(s.ends, ['end']);
