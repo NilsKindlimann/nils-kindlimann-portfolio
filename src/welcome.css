@@ -6,7 +6,7 @@
 .welcome {
   --line: rgba(223, 214, 201, .3);
   position: fixed; z-index: 60; inset: 43vh 0 calc(4.4rem + env(safe-area-inset-bottom)); inset-block-start: 43dvh;
-  box-sizing: border-box; width: min(23rem, 100vw - 2.5rem); max-width: none; height: auto; max-height: none; margin: 0 auto; padding: 3px;
+  box-sizing: border-box; width: min(23.25rem, 100vw - 2.25rem); max-width: none; height: auto; max-height: none; margin: 0 auto; padding: 5px;
   overflow: auto; border: 0; background: none; color: #dfd6c9; font: 1rem/1.45 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: center;
   animation: wel-in .6s .25s ease-out backwards; transition: opacity .34s ease, translate .34s ease;
 }
