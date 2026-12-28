@@ -11,9 +11,10 @@ const SEEN = 'nk-stuhl'; // Hinweis schon gesehen
  * usable(): Übersicht am Desktop, nichts anderes läuft · empty(x, y): dort liegt nichts zum Anklicken
  * onTurn(): Drehung beginnt · onRest(): steht wieder · onDragged(): der folgende Klick zählt nicht
  * hint: { show(), hide() } einmaliger Hinweis
+ * extra(): zusätzliche Raststelle in rad oder null · veto(x, y): beim Drücken liegt dort etwas zum Ziehen (der Türflügel), der Stuhl bleibt stehen
  */
-export function createChair({ canvas, rig, usable, empty, calm, onTurn, onRest, onDragged, hint }) {
-  const sw = createSwivel({ calm });
+export function createChair({ canvas, rig, usable, empty, calm, onTurn, onRest, onDragged, hint, extra, veto = () => false }) {
+  const sw = createSwivel({ calm, extra });
   const emit = (snap) => rig.setFree(sw.yaw, sw.pitch, snap);
 
   // ---------- Knöpfe ----------
@@ -34,7 +35,7 @@ export function createChair({ canvas, rig, usable, empty, calm, onTurn, onRest, 
   let grab = null; // { id, x, y, t, on, thing }
   const perPx = () => 2.8 / Math.max(600, innerWidth);
   canvas.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0 || !usable()) return;
+    if (!e.isPrimary || e.button !== 0 || !usable() || veto(e.clientX, e.clientY)) return;
     const thing = !empty(e.clientX, e.clientY); // auf einem Gegenstand dreht nichts
     grab = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, on: false, thing };
     if (!thing && sw.moving) sw.grab(); // Hand auf den drehenden Stuhl: er hält an
@@ -112,6 +113,8 @@ export function createChair({ canvas, rig, usable, empty, calm, onTurn, onRest, 
     get yaw() { return sw.yaw; },
     home: () => sw.home(),
     step,
+    /** zu einem Winkel drehen und dort bleiben */
+    face(yaw, pitch) { if (!usable()) return false; used(); sw.face(yaw, pitch); return true; },
     reset() { drop(); sw.reset(); emit(true); mark(usable()); },
     /** true = Taste gehört dem Stuhl */
     key(e) {

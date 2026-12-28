@@ -18,7 +18,8 @@ export function deviceForward(alpha, beta, gamma, screenAngle) {
   return new THREE.Vector3(0, 0, -1).applyQuaternion(q);
 }
 
-export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
+// veto(x, y): beim Drücken liegt dort etwas zum Ziehen (der Flügel der Balkontür), der Blick bleibt stehen
+export function createLookMode({ canvas, onLook, onMode, active, onDragged, veto = () => false }) {
   let mode = 'gyro';
   let yaw = 0;
   let pitch = 0;
@@ -46,11 +47,27 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     };
     const dy = step(yaw, to.yaw, 'x');
     const dp = step(pitch, to.pitch, 'y');
-    yaw += dy;
-    pitch += dp;
-    if (gyroBase) { gyroBase.heading -= dy; gyroBase.phi -= dp; } // sonst springt der Blick beim nächsten Sensorwert zurück
+    shift(dy, dp); // sonst springt der Blick beim nächsten Sensorwert zurück
     emit();
     if (glide.back && Math.abs(to.yaw - yaw) + Math.abs(to.pitch - pitch) < 0.002) glide = null;
+  }
+  // Drehen und dort bleiben (Knopf «Balkontür»): { from, to, t, T, done }. Gilt in beiden Modi; ein Fingerzug beendet es
+  let turn = null;
+  const shift = (dy, dp) => {
+    yaw += dy;
+    pitch += dp;
+    if (gyroBase) { gyroBase.heading -= dy; gyroBase.phi -= dp; } // der Sensor zählt ab hier weiter
+  };
+  function endTurn(ok) { const t = turn; turn = null; t?.done(ok); }
+  function turnStep(dt) {
+    const s0 = turn.t / turn.T;
+    turn.t = Math.min(turn.T, turn.t + dt);
+    const s1 = turn.t / turn.T;
+    const f = (s) => s * s * s * (10 - 15 * s + 6 * s * s);
+    const k = f(s1) - f(s0);
+    shift(turn.dy * k, turn.dp * k);
+    emit();
+    if (s1 >= 1) endTurn(true);
   }
   const clampPitch = (p) => THREE.MathUtils.clamp(p, -1.1, 1.1);
 
@@ -102,6 +119,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     if (m === mode) return;
     mode = m;
     glide = null;
+    endTurn(false);
     gyroBase = null; // beim Wechsel zu Gyro: aktuelle Blickrichtung bleibt
     lastHeading = null;
     vel = { x: 0, y: 0 };
@@ -111,7 +129,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
 
   // Ziehen mit dem Finger (nur Modus 'drag', nur Übersicht)
   canvas.addEventListener('pointerdown', (e) => {
-    if (mode !== 'drag' || !active() || !e.isPrimary) return;
+    if (mode !== 'drag' || !active() || !e.isPrimary || veto(e.clientX, e.clientY)) return;
     drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
     vel = { x: 0, y: 0 };
   });
@@ -125,7 +143,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     drag.y = e.clientY;
     drag.t = now;
     drag.moved += Math.abs(dx) + Math.abs(dy);
-    if (drag.moved > 6) glide = null; // der Finger gewinnt, der Blick bleibt, wo er gerade ist
+    if (drag.moved > 6) { glide = null; endTurn(false); } // der Finger gewinnt, der Blick bleibt, wo er gerade ist
     const k = 0.0055; // rad pro Pixel
     yaw += dx * k; // Finger nach rechts = Inhalt nach rechts = Blick dreht nach links
     pitch = clampPitch(pitch - dy * k);
@@ -142,7 +160,8 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
   return {
     get mode() { return mode; },
     /** Blick wird gerade geführt (oder gleitet zurück) */
-    get gliding() { return !!glide; },
+    get gliding() { return !!glide || !!turn; },
+    get yaw() { return yaw; },
     /** der Finger zieht gerade */
     get dragging() { return !!drag; },
     get needsPermission() { return needsPermission && !granted; },
@@ -150,7 +169,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     request,
     sync: emit, // nach einem Layoutwechsel: der Drehstuhl benutzt denselben Weg zur Kamera
     // Blick wieder nach vorn; Gyro nimmt die aktuelle Haltung als neue Mitte
-    reset() { glide = null; yaw = 0; pitch = 0; gyroBase = null; vel = { x: 0, y: 0 }; emit(); },
+    reset() { glide = null; endTurn(false); yaw = 0; pitch = 0; gyroBase = null; vel = { x: 0, y: 0 }; emit(); },
     /**
      * Blick zu {yaw, pitch} gleiten lassen; null = zurück. begin startet eine neue Fahrt,
      * ohne begin wird nur eine laufende nachgeführt (hat der Besucher sie beendet, bleibt sie beendet).
@@ -164,9 +183,21 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
       glide.yaw = goal.yaw + Math.round((yaw - goal.yaw) / (Math.PI * 2)) * Math.PI * 2; // kürzester Weg
       glide.pitch = clampPitch(goal.pitch);
     },
+    /** Blick zu { yaw, pitch } drehen und dort lassen, sec = 0 springt. → Promise: true = angekommen, false = der Besucher hat übernommen */
+    turnTo(goal, sec = 1.3) {
+      if (!active()) return Promise.resolve(false);
+      glide = drag = null;
+      endTurn(false);
+      vel = { x: 0, y: 0 };
+      const dy = goal.yaw - yaw - Math.round((goal.yaw - yaw) / (Math.PI * 2)) * Math.PI * 2;
+      const dp = clampPitch(goal.pitch) - pitch;
+      if (sec <= 0) { shift(dy, dp); emit(); return Promise.resolve(true); }
+      return new Promise((done) => { turn = { dy, dp, t: 0, T: sec, done }; });
+    },
     // jedes Bild: Schwung nach dem Loslassen
     update(dt) {
-      if (glide && active()) glideStep(dt);
+      if (turn && active()) turnStep(dt);
+      else if (glide && active()) glideStep(dt);
       if (mode !== 'drag' || drag || !active()) return;
       if (Math.abs(vel.x) + Math.abs(vel.y) < 0.02) return;
       yaw += vel.x * dt;
