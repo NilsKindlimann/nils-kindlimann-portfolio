@@ -37,4 +37,8 @@ export default {
   sentMany: 'It’s up on your side! Too many notes are on their way right now – this one stays on your device.',
   sentFull: 'It’s up on your side! The guestbook is full right now – this one stays on your device.',
   sentOffline: 'It’s up on your side! Nils can’t be reached right now – the note stays on your device.',
+  zettel: 'Note', // Nils' Zettel neben dem iPhone («Nach neun»)
+  letter: 'Letter from L.',
+  print: 'Print',
+  printAlt: 'Black-and-white photograph of the room, a long exposure: the desk, the chair in front of it, the balcony door behind',
 };

@@ -3,6 +3,7 @@
 // in der Leiste unten sein (Finger, Tastatur, Vorleseprogramme).
 //   tap.add({ id, at(), radius, label, enabled(), onTap(), drag: null | { start(e), move(e), end(e) }, button: null | Textschlüssel }) → { remove() }
 //   hit(x, y, tol)  statt Kreis: eigene Form auf dem Bildschirm (der Türflügel); kleine Dinge davor gewinnen
+//   front: true  steht vor den grossen Dingen (Foto vor dem Monitor): was dahinter liegt, verdeckt es nicht
 //   at()   Punkt im Raum (THREE.Vector3) · radius in m · label Textschlüssel fürs Schildchen oder null
 import * as THREE from 'three';
 import { tr } from './i18n.js';
@@ -36,7 +37,7 @@ export function createTap({ camera, free = () => true, covered = () => false }) 
       const d = reach(v.copy(p).project(camera), camera.position.distanceTo(p), { radius: it.radius, tol, fov: camera.fov, w: innerWidth, h: innerHeight, px: x, py: y });
       if (d < 1 && (!best || d < best.d)) best = { it, d };
     }
-    return best && !covered(x, y, best.it) ? best.it : null;
+    return best && (best.it.front || !covered(x, y, best.it)) ? best.it : null;
   }
   return {
     add(item) {

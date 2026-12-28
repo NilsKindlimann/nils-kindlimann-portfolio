@@ -41,6 +41,7 @@
 .nb-icon { font-size: 1.25rem; line-height: 1; }
 .nb-text { min-height: 2.75rem; padding: 0 .8rem; border: 0; border-radius: 999px; background: transparent; font-size: .9rem; font-weight: 500; color: #c4291c !important; }
 .nb-text:not(:disabled):hover { background: rgba(0, 0, 0, .06); }
+.nb-write-him { flex-basis: 100%; min-height: 2.75rem; margin-top: -.35rem; font-weight: 400; font-size: .85rem; color: #4d4841 !important; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(77, 72, 65, .4); }
 .nb-ink:hover, .nb-paper:hover, .nb-icon:not(:disabled):hover, .nb-width:hover { background: rgba(0, 0, 0, .06); }
 
 /* Handy: Palette in zwei Reihen, Trennlinien nur innerhalb einer Reihe */
