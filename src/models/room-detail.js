@@ -14,7 +14,7 @@ const FLOOR = -0.75;
 const DAY = 0.8; // Stärke des gebackenen Tageslichts im Verhältnis zum Fensterlicht (main.js)
 
 export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelfHome, lite = false }) {
-  if (!DETAIL) return { update() {} };
+  if (!DETAIL) return { update() {}, dim() {}, door: null };
 
   // ---------- Gebackenes Licht für Wände, Boden und Decke, auch wenn die Einrichtung nicht geladen ist ----------
   const fill = scene.getObjectByName('room-fill');
@@ -23,13 +23,14 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
   scene.getObjectByName('room').traverse(shell);
   scene.children.forEach(shell); // Boden, Fensterwand
   loadRoomLight();
+  let dim = 1; // Zwischenszene am Balkon: Tageslicht im Raum etwas zurücknehmen
   /** level: Helligkeit der Lampen, 0 bis 1 */
   const light = (level) => {
     ROOM_U.uRoomK.value = level;
     fill.intensity = 1.8 * level;
-    if (daylight) ROOM_U.uRoomDay.value.copy(daylight.color).multiplyScalar(daylight.intensity * DAY);
+    if (daylight) ROOM_U.uRoomDay.value.copy(daylight.color).multiplyScalar(daylight.intensity * DAY * dim);
   };
-  if (!decor) return { update() { light(Math.min(1, lampLight.intensity / 1.6)); } };
+  if (!decor) return { update() { light(Math.min(1, lampLight.intensity / 1.6)); }, dim(k) { dim = k; }, door: null };
 
   // ---------- Regal ----------
   const shelfDecor = createShelfDecor();
@@ -66,7 +67,8 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
   objects.shelf.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) bounce(o.material, 1); });
 
   // ---------- Kontaktschatten ----------
-  const contacts = createContacts(96);
+  const MAX = 96;
+  const contacts = createContacts(MAX);
   scene.add(contacts.mesh);
   const box = new THREE.Box3();
   const v = new THREE.Vector3();
@@ -280,5 +282,18 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
       }
     }
   }
-  return { update };
+  // Plätze am Ende des Satzes: Schatten für Dinge, die erst in der Geschichte dazukommen (story-props.js)
+  let spare = MAX;
+  const blob = () => {
+    const i = --spare;
+    contacts.set(i, M.identity(), 0, 0, 0.01, 0);
+    return (m, hw, hd, soft, op) => contacts.set(i, m, hw, hd, soft, op);
+  };
+  return {
+    update,
+    /** Balkontür für createDoor: { leaf, handle, meshes }, Vorhang im Zug, neuer weicher Schatten: blob() → set(Matrix, halbeBreite, halbeTiefe, Weichheit, Deckkraft) */
+    door: { room: decor.room, cut: props.leaf, draught: props.draught, blob },
+    /** Tageslicht im Raum und Aussicht vor der Tür zusammen dämpfen (1 = wie immer) */
+    dim(k) { dim = k; props.outside(k); },
+  };
 }

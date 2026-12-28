@@ -61,8 +61,11 @@ export function furnish() {
   for (const [a, b] of [[-4.62, -4.18], [-4.0, -2.34], [2.78, 4.62]]) panel(FACE, a, b);
 
   // ---------- Links: Fenstertür mit Balkon ----------
+  // Der linke Flügel (zum Sofa hin) bewegt sich in der Geschichte: eigene Gruppe, siehe src/models/room-leaf.js
+  const wing = createKit(RECTS, ATLAS);
   {
     kit.at(-W, F, DOOR.z, Math.PI / 2);
+    wing.at(-W, F, DOOR.z, Math.PI / 2);
     const { w, h } = DOOR;
     const P = 'lacquer-joinery';
     // Laibung, Zarge, Verdachung
@@ -78,20 +81,21 @@ export function furnish() {
     // zwei Flügel: unten Füllung, oben Glas mit schlanken Sprossen
     const leaf = w / 2 - 0.004;
     for (const s of [-1, 1]) {
+      const own = s < 0 ? wing : kit;
       const cx = s * (leaf / 2 + 0.002);
       const z = -0.13;
-      for (const e of [-1, 1]) kit.add(P, box(0.075, h - 0.03, 0.045), PAINT, [cx + (e * (leaf - 0.075)) / 2, 0.025 + (h - 0.03) / 2, z], { edge: 0.7 });
-      for (const [y, t] of [[0.09, 0.13], [0.62, 0.09], [h - 0.05, 0.09]]) kit.add(P, box(leaf - 0.15, t, 0.043), PAINT, [cx, y, z]);
-      kit.add(P, box(leaf - 0.14, 0.42, 0.02), PAINT, [cx, 0.36, z]);
-      kit.add(P, moulding(leaf - 0.2, 0.36, [[0, 0], [0, 0.008], [0.012, 0.012], [0.024, 0]]), PAINT, [cx, 0.365, z + 0.01]);
-      kit.add(P, box(0.02, h - 0.76, 0.032), PAINT, [cx, 0.665 + (h - 0.76) / 2, z], { edge: 0.7 });
-      for (let i = 1; i < 4; i++) kit.add(P, box(leaf - 0.15, 0.02, 0.032), PAINT, [cx, 0.665 + (i * (h - 0.76)) / 4, z]);
+      for (const e of [-1, 1]) own.add(P, box(0.075, h - 0.03, 0.045), PAINT, [cx + (e * (leaf - 0.075)) / 2, 0.025 + (h - 0.03) / 2, z], { edge: 0.7 });
+      for (const [y, t] of [[0.09, 0.13], [0.62, 0.09], [h - 0.05, 0.09]]) own.add(P, box(leaf - 0.15, t, 0.043), PAINT, [cx, y, z]);
+      own.add(P, box(leaf - 0.14, 0.43, 0.02), PAINT, [cx, 0.365, z]);
+      own.add(P, moulding(leaf - 0.2, 0.36, [[0, 0], [0, 0.008], [0.012, 0.012], [0.024, 0]]), PAINT, [cx, 0.365, z + 0.01]);
+      own.add(P, box(0.02, h - 0.76, 0.032), PAINT, [cx, 0.665 + (h - 0.76) / 2, z], { edge: 0.7 });
+      for (let i = 1; i < 4; i++) own.add(P, box(leaf - 0.15, 0.02, 0.032), PAINT, [cx, 0.665 + (i * (h - 0.76)) / 4, z]);
     }
-    kit.add(P, box(0.05, h - 0.03, 0.02), PAINT, [0, 0.025 + (h - 0.03) / 2, -0.1], { edge: 0.7 }); // Schlagleiste
+    wing.add(P, box(0.05, h - 0.03, 0.02), PAINT, [0, 0.025 + (h - 0.03) / 2, -0.1], { edge: 0.7 }); // Schlagleiste
     // Drehstange und Griff
-    kit.add('brass-fittings', cyl(0.006, 0.006, h - 0.4, 8), BRASS, [0, h / 2 + 0.05, -0.082]);
-    kit.add('brass-fittings', soft(0.03, 0.1, 0.012, 0.005), BRASS, [0, 1.06, -0.084]);
-    kit.add('brass-fittings', tube([[0, 1.06, -0.075], [0.005, 1.06, -0.04], [0.045, 1.058, -0.032], [0.105, 1.05, -0.034]], 0.0075, 10, 8), BRASS, [0, 0, 0], { edge: 0 });
+    wing.add('brass-fittings', cyl(0.006, 0.006, h - 0.4, 8), BRASS, [0, h / 2 + 0.05, -0.082]);
+    wing.add('brass-fittings', soft(0.03, 0.1, 0.012, 0.005), BRASS, [0, 1.06, -0.084]);
+    wing.add('brass-fittings', tube([[0, 1.06, -0.075], [0.005, 1.06, -0.04], [0.045, 1.058, -0.032], [0.105, 1.05, -0.034]], 0.0075, 10, 8), BRASS, [0, 0, 0], { edge: 0 });
     // Balkon: Steinplatte und schmiedeeisernes Geländer
     kit.add('stone-sill', box(2.6, 0.08, 0.7), '#8d8578', [0, -0.03, -0.62], { edge: 0.5 });
     const rail = -0.86;
@@ -331,6 +335,7 @@ export function furnish() {
   return {
     groups: [
       { name: 'room-static', parts: kit.build() },
+      { name: 'room-leaf', parts: wing.build() },
       { name: 'room-cattree', parts: cat.build() },
       { name: 'room-record', parts: disc.build(), at: [0.2 - 0.12 + 0.045, F + 0.7 + 0.08, BACK - 0.26] },
     ],
