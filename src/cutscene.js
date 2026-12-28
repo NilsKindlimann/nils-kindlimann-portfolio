@@ -1,5 +1,5 @@
 // Kleine Regie für die Filme von «Nach neun» (src/story-scenes.js). Ein Film ist ein Objekt:
-//   { id, max, later, out, *run(s), finish(), drop() }
+//   { id, max, later, out, *run(s), finish(warum), drop() }
 // run zeigt nur (Kamera, Geräusche, Bewegungen) und gibt mit «yield» an, wie lange gewartet wird: eine Zahl in
 // Sekunden oder eine Funktion, die true liefert (s.until(t): bis zur Sekunde t des Films). finish stellt her, was nicht
 // schon aus dem Stand der Geschichte folgt, und läuft genau einmal, ob zu Ende geschaut oder übersprungen: danach ist
@@ -57,7 +57,7 @@ export function createDirector({ live, view = () => {}, boxes = () => [], reduce
     if (!r) return;
     run = null; // zuerst, damit finish keine zweite Runde auslösen kann
     say('');
-    try { if (why === 'later') r.scene.drop?.(); else r.scene.finish?.(); } catch (e) { console.error('[szene]', e); }
+    try { if (why === 'later') r.scene.drop?.(); else r.scene.finish?.(why); } catch (e) { console.error('[szene]', e); }
     aim(live, why !== 'end' ? TRAVEL.skip : r.scene.out ?? TRAVEL.out, pace ?? undefined);
     onEnd(r.scene, why);
   }

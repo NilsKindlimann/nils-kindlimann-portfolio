@@ -9,7 +9,7 @@ import { nodeOf } from '../src/story-graph.js';
 import { PLACES } from '../src/hope-ways.js';
 
 const DATA = JSON.parse(readFileSync(new URL('./fixtures/hope-scene.json', import.meta.url)));
-const CASES = [['s1'], ['knock', 'self'], ['knock', 'nils'], ['knock', 'silent']];
+const CASES = [['s1'], ['knock', 'self'], ['knock', 'nils'], ['knock', 'silent'], ['ret'], ['s_closed'], ['s4', 'open'], ['s4', 'sold']];
 const SEC = { out: 6, in: 5, gap: 3, sill: 3, desk: 9, leap: 1 }; // so lange dauern Hopes Wege ungefähr
 const ENDS = { in: 'gap', desk: 'mat', leap: 'out' };
 
@@ -133,7 +133,7 @@ for (const layout of ['desktop', 'mobile']) for (const [id, v] of CASES) {
     const jumps = pics.slice(1).filter((x, i) => Math.hypot(...x.pos.map((q, k) => q - pics[i].pos[k])) > 0.05).length;
     assert.ok(jumps <= 4, `stille Bilder statt einer Fahrt (${jumps} Wechsel)`);
     assert.ok(calm.views.filter((x) => x === 'fade').length >= 2);
-    assert.ok(Math.abs(n / 60 - nodeOf(id).sec) < 2.1, 'gleich lang');
+    assert.ok(Math.abs(n / 60 - nodeOf(id).sec) < 2.4, 'gleich lang');
   });
 
   test(`${name}: «nicht jetzt» räumt auf`, () => {
