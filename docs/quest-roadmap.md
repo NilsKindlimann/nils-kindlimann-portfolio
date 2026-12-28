@@ -48,11 +48,12 @@ turn:   createDoorTurn({ rig, chair(), lookMode(), overview, seat(), mobile, cal
 hope:   createHopeHome({ scene, camera, objects, onSound, reduced })
         → { place(id), walk(route, { speed, onMark }), clip(name, { from, speed }), flick, turnAway, dot(on), headAt(), relayout(), tick(dt) }
 paper:  createPaper({ story, tap, scene, camera, objects })
-        → { show({ env, letter, money, note, end }), envelope.slide(k), cue(), chip(), view, putDown() }
-props:  createProps({ scene, parts, door, calm, play, on }) → { taps, stair: { light(on), shadows(a, b) }, curtain: { swing() }, tick(dt) }
-sound:  { play(name, { at, level }), city(level), stop() }
+        → { show({ env, letter, money, note, end }), envelope.slide(k, licht), cue(), chip(), view, putDown() }
+props:  createProps({ scene, parts, door, calm, play, on }) → { taps, stair: { light(on), on, shadows(a, b, snap), glow(k, reichweite) }, curtain: { swing() }, tick(dt) }
+sound:  createSound({ camera }) → { play(name, { at, level }), city(level), tick(türwinkel), stop(schnell), log, ready }; Namen und sichtbare Spuren: SOUNDS
 scenes: createScenes({ hope, door, paper, props, stair, sound, …Kamera, onStart(id), onEnd(id, grund) })
-        → { play({ id, variant, max, later }), cut(), tick(dt), active, id }
+        → { play({ id, variant, max, later }), cut(), tick(dt), active, moving, id }
+filme:  FILMS[id](bühne, fassung) → { out, *run(s), finish(warum), drop() } (story-films.js), Bühne = stage in story-scenes.js
 tap.add({ id, at(), radius, hit, label, enabled(), onTap(), drag: { start, move, end }, button }) → { remove() }
 ```
 
@@ -83,4 +84,4 @@ tap.add({ id, at(), radius, hit, label, enabled(), onTap(), drag: { start, move,
 | 3 Papier | Zettel, Umschlag, Brief, Geld, Foto. Bis dahin holt und öffnet ein Knopf «Umschlag» den Brief ohne Bild. Die Doppelseite mit `clue: true` in `content.js` ist noch die mit dem Anhänger. Miras Bild kommt in `PICTURES` (`story-wire.js`) |
 | 4 Zimmer | `src/stub/door.js` und `src/stub/props.js` ersetzen (nur die Importe in `story-wire.js`). `main.js` reicht `veto` und `extra` schon an `chair.js` und `look-mode.js`; dort fehlen sie noch |
 | 5 Hope | `src/stub/hope.js` ersetzen. `hope-clues.js` braucht nur noch ein Test |
-| 6 Film und Ton | `cutscene.js` (Regie), `story-scenes.js` (Balken, Bühne), `story-films.js` (die sechs Filme), `story-sound.js`: siehe Verlauf des Zweigs `swarm/s-film`. `quest.js` brauchen nur noch `fake-os.js` und `fake-ios.js` (Paket 2) |
+| 6 Film und Ton | Fertig. `story-films.js` zeigt den Umschlag über `paper.envelope.slide(k, licht)`: 0 = draussen, 0.5 = halb durch, 1 = liegt drinnen, licht 1 = der helle Türspalt fällt darauf. Bis Paket 3 da ist, liegt dort ein einfacher Umschlag aus `src/stub/paper.js` |

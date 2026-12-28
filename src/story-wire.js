@@ -55,13 +55,16 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   const arrow = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'story-arrow', ariaHidden: 'true' }));
 
   // ---------- Filme ----------
+  let soft = false; // ein Film lief zu Ende: Hope ist schon dort oder dorthin unterwegs, und der Flügel schwingt noch aus
   let preview = false; // ?cut: nur ansehen, die Geschichte erfährt nichts davon
   const scenes = createScenes({
     hope, door, paper, props, stair, sound, objects, ...film, reduced, portrait: mobile,
     onStart: () => film.begin(),
     onEnd(id, why) { // die Kamera fährt noch zurück; film.end() folgt, wenn sie steht
+      soft = why === 'end'; // gilt auch für alles, was die Geschichte beim Weitergehen meldet
       if (preview) preview = false; else story.sceneDone(id, why);
-      apply(true, why === 'end');
+      apply(true);
+      soft = false;
     },
   });
   const state = () => ({ ...blockers(), film: scenes.active, held: tap.dragging || !!paper.view });
@@ -69,8 +72,7 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   // ---------- Was die Geschichte meldet ----------
   /** Zimmer und Papier auf den Stand bringen. force: auch wenn sich nichts geändert hat (ein Film hat umgestellt) */
   let shown = {};
-  // soft: ein Film lief zu Ende. Hope sitzt dann schon dort oder ist dorthin unterwegs, und der Flügel schwingt noch aus
-  function apply(force = false, soft = false) {
+  function apply(force = false) {
     const r = story.room();
     if (!(soft && hope.at === r.hope) && (force || r.hope !== shown.hope)) hope.place(r.hope);
     if (force || r.leaf !== shown.leaf || r.wedge !== shown.wedge) door.set({ leaf: r.leaf, wedge: r.wedge }, force && !soft);
