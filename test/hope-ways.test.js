@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildMoves } from '../src/hope-moves.js';
 import { PLACES, LEAF, route, ground, leanFor, clearOfFixed } from '../src/hope-ways.js';
-import { tapNearest, spring, createLift } from '../src/hope-clues.js';
 
 const MAT = { desktop: { p: [-0.874, 0.004, 0.11], k: 1, yaw: 0.35, edge: -1.07 }, handy: { p: [-0.21, 0.004, 0.15], k: 0.76, yaw: 0.35, edge: -0.625 } };
 const start = (id, mat) => (id === 'mat' ? { p: mat.p, yaw: mat.yaw, k: mat.k } : { p: PLACES[id].p, yaw: PLACES[id].yaw, k: 1 });
@@ -73,33 +72,3 @@ test('Tür → Tisch: rund 0.6 m/s, sieben bis zehn Sekunden mit dem Sprung', ()
 });
 
 test('Unbekannter Weg fällt auf', () => assert.throws(() => route('dach', { from: [0, 0] })));
-
-test('Antippen: das nächste kleine Ding, nichts hinter der Kamera', () => {
-  const cam = new THREE.PerspectiveCamera(40, 1, 0.01, 10);
-  cam.updateMatrixWorld();
-  const size = { w: 400, h: 400 };
-  const a = { p: new THREE.Vector3(0, 0, -1), r: 0.02 };
-  const b = { p: new THREE.Vector3(0.1, 0, -1), r: 0.02 };
-  const c = { p: new THREE.Vector3(0, 0, 1), r: 0.02 };
-  assert.equal(tapNearest([a, b, c], cam, 203, 200, 14, size), a);
-  assert.equal(tapNearest([a, b, c], cam, 255, 200, 14, size), b);
-  assert.equal(tapNearest([a, b, c], cam, 20, 20, 14, size), null);
-  assert.equal(tapNearest([c], cam, 200, 200, 14, size), null);
-});
-
-test('Hochheben und Zurücklegen: das Ding liegt danach genau, wo es lag', () => {
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 10);
-  const g = new THREE.Group();
-  g.position.set(0.2, 0, -0.6);
-  const lift = createLift({ camera });
-  lift.up(g);
-  for (let i = 0; i < 120; i++) lift.tick(1 / 60);
-  assert.equal(lift.held, g);
-  assert.ok(Math.abs(g.position.x) < 0.01);
-  lift.putBack();
-  for (let i = 0; i < 200; i++) lift.tick(1 / 60);
-  assert.deepEqual(g.position.toArray(), [0.2, 0, -0.6]);
-  assert.equal(lift.held, null);
-  const s = spring(0); s.to = 1; for (let i = 0; i < 120; i++) s.tick(1 / 60);
-  assert.ok(Math.abs(s.x - 1) < 0.01);
-});

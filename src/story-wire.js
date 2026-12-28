@@ -1,6 +1,5 @@
 // Verdrahtung von «Nach neun»: übersetzt, was die Geschichte meldet (story.js), in Tür, Hope, Papier, Filme und Mitteilungen,
 // und sagt ihr in jedem Bild, wo der Besucher gerade ist. main.js reicht nur Kamera, Handy und Lampe herein.
-// Solange ein Paket fehlt, steht hier sein Platzhalter aus src/stub/: ersetzen heisst, den Import zu tauschen.
 import { nodeOf } from './story-graph.js';
 import { createStory } from './story.js';
 import { STORY, tempoOf, createCalm, deskFree } from './story-clock.js';
