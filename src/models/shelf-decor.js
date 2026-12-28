@@ -18,15 +18,17 @@ export const FREE_BAY = { min: [0.376, 0.269, -0.856], max: [1.136, 0.505, -0.58
 
 const GLOBE_R = 0.07;
 // Landflächen auf dem Globus pro Bildpunkt: glatte Küsten ohne dichtes Gitter und ohne Textur
-function addLand(material, center) {
+function addLand(material, center, spin) {
   material.userData.patch = (sh) => { // room-detail.js ruft das beim Übersetzen auf
     sh.uniforms.uGlobe = { value: center };
+    sh.uniforms.uSpin = spin;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vShelf;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShelf = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vShelf;\nuniform vec3 uGlobe;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vShelf;\nuniform vec3 uGlobe; uniform float uSpin;')
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec3 gp = (vShelf - uGlobe) / ${GLOBE_R.toFixed(3)};
         float gl = length(gp);
+        gp.xz = mat2(cos(uSpin), -sin(uSpin), sin(uSpin), cos(uSpin)) * gp.xz;
         vec3 gq = gp * 2.3 + 0.55 * sin(gp.yzx * 3.1 + vec3(0.7, 2.1, 4.4)) + 0.16 * sin(gp.zxy * 9.0 + 1.3) + 0.06 * sin(gp.yzx * 21.0);
         float land = sin(gq.x * 1.3 + 0.7) * cos(gq.y * 1.1 + gq.x * 0.4) + sin(gq.z * 1.6 + gq.y * 0.9) * 0.7 - 0.3;
         float aa = fwidth(land) + 0.01;
@@ -250,10 +252,13 @@ export function createShelfDecor() {
   };
   const group = new THREE.Group();
   group.name = 'shelf-decor';
+  group.userData.globe = { spin: null, at: () => group.localToWorld(globeAt.clone()) };
   const a = mesh(matte, 0.82);
   a.material.side = THREE.DoubleSide; // Blätter sind einseitige Flächen
   const shiny = mesh(gloss, 0.32);
-  addLand(shiny.material, globeAt);
+  const spin = { value: 0 }; // antippen dreht ihn (story-furniture.js)
+  addLand(shiny.material, globeAt, spin);
+  group.userData.globe.spin = spin;
   group.add(a, shiny, contacts.mesh);
   group.traverse((m) => {
     if (!m.isMesh) return;

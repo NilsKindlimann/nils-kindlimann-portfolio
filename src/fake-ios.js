@@ -15,6 +15,8 @@ import { WALLS, wallCss } from './ios-walls.js';
 import { tr, num, locale, lang, LIVE } from './i18n.js';
 import { nameOf, switchLang } from './lang-choice.js';
 import './ios.css';
+import { sfx, sound } from './audio/sound.js';
+import { HANDLE, online, createClip } from './story-clips.js';
 
 const W = 390; // logische iPhone-Punkte
 const H = 844;
@@ -111,9 +113,9 @@ const APP_VIEWS = {
     </div>`,
   reels: () => `
     <div class="ios-reels" tabindex="-1">
-      ${REELS.map((r, i) => `
+      ${feed.map((r, i) => `
         <article class="reel" data-i="${i}">
-          <img class="reel-poster" src="${BASE}${r.poster}" alt="" loading="lazy">
+          ${r.clip ? `<canvas class="reel-poster reel-clip" data-clip="${r.clip}"></canvas>` : `<img class="reel-poster" src="${BASE}${r.poster}" alt="" loading="lazy">`}
           ${r.src ? `<video class="reel-video" data-src="${BASE}${r.src}" muted loop playsinline preload="none" poster="${BASE}${r.poster}"></video>` : ''}
           <div class="reel-shade"></div>
           <div class="reel-side">
@@ -122,13 +124,13 @@ const APP_VIEWS = {
           </div>
           <div class="reel-cap">
             <div class="reel-feed" aria-hidden="true"></div>
-            <div class="reel-by"><img src="${BASE}${PROFILE.instagram.avatar}" alt=""><b>${esc(PROFILE.instagram.user)}</b></div>
-            <p><b>${esc(r.title)}</b> ${esc(r.text)}</p><small>${esc(r.tag)}</small></div>
+            <div class="reel-by">${r.clip ? `<i class="reel-dot"></i><b>${HANDLE}</b>` : `<img src="${BASE}${PROFILE.instagram.avatar}" alt=""><b>${esc(PROFILE.instagram.user)}</b>`}</div>
+            <p>${r.title ? `<b>${esc(r.title)}</b> ` : ''}${esc(r.text)}</p><small>${esc(r.tag)}</small></div>
           ${i === 0 ? `<div class="reel-tip" hidden>${tr('phone.doubleTap')}</div>` : ''}
           <div class="reel-heart" aria-hidden="true"></div>
         </article>`).join('')}
     </div>
-    <header class="ios-reels-top"><button type="button" class="ios-back light" data-home>‹</button><b>NK Reels</b><span class="reel-count">1 / ${REELS.length}</span></header>`,
+    <header class="ios-reels-top"><button type="button" class="ios-back light" data-home>‹</button><b>NK Reels</b><span class="reel-count">1 / ${feed.length}</span></header>`,
   insta: () => {
     const ig = PROFILE.instagram;
     return `${navBar(ig.user, { dark: true })}
@@ -216,6 +218,7 @@ const APP_VIEWS = {
       <p class="ios-sub">${tr('phone.madeIn')}</p></div>`,
 };
 
+let feed = REELS; // was in den Reels gerade läuft (reelFeed)
 export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp } = {}) {
   const screen = phone.getObjectByName('screen');
   const rect = phone.userData.pageRect;
@@ -312,8 +315,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
   // ---------- Gesten, Meldungen, Schalter ----------
   const local = (e) => (Hm ? unproject(Hm, e.clientX, e.clientY) : [e.offsetX, e.offsetY]);
   const pan = createPan(root, local);
+  root.addEventListener('click', (e) => { if (e.target.closest('button, a, label, [role="button"]')) sfx('tap', { gap: 90 }); }, true); // Finger auf Glas
   root.addEventListener('dragstart', (e) => e.preventDefault()); // sonst zieht der Browser Bilder weg statt zu wischen
-  const haptic = () => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8); }; // Android; vor der ersten Eingabe verboten
+  const haptic = () => { sfx('tap', { gap: 90 }); if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8); }; // Android; vor der ersten Eingabe verboten
   const home0 = $('.ios-home');
   let viewer = null; // offener Fotobetrachter der aktuellen App
   const island = createIsland(root, { onTap: () => openApp('clock') });
@@ -405,6 +409,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
     locked = false;
     unlockedOnce = true;
     haptic();
+    sfx('unlock');
     root.classList.remove('locked', 'first');
     island.say('', UI.open, { color: '#fff', ms: 900 }); // Schloss springt auf
     lockSpring.to({ y: -H }, { velocity: { y: Math.min(vy, -300) }, damping: 1, done: () => { if (!locked && !cover) lock.hidden = true; } });
@@ -604,7 +609,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
     // Nachrichten bleiben bestehen (halb geschriebene Unterhaltung geht nicht verloren)
     const keep = id === 'messages' && msgsNode;
     if (keep) appEl.replaceChildren(msgsNode);
-    else appEl.innerHTML = APP_VIEWS[id]();
+    else { if (id === 'reels') feed = reelFeed(); appEl.innerHTML = APP_VIEWS[id](); }
     homebar.before(appEl);
     root.classList.add('in-app');
     root.classList.toggle('dark-status', ['reels', 'insta', 'github', 'camera', 'weather', 'clock'].includes(id));
@@ -750,7 +755,20 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
   let reelObs = null;
   let reelTimers = [];
   const clearReelTimers = () => { reelTimers.forEach(clearTimeout); reelTimers = []; };
+  // Zwischen Nils' Reels liegen die stillen Videos von hof.hinten (story-clips.js), sobald die Geschichte so weit ist: gleich nach dem ersten
+  let tale = null;
+  let stopClips = () => {};
+  const seenClips = new Set();
+  const newClips = () => (tale ? online(tale).filter((id) => !seenClips.has(id)) : []);
+  function reelFeed() {
+    const mine = (tale ? online(tale) : []).map((id) => ({ id: `hof-${id}`, clip: id, title: '', text: tr(`story.reel.${id}`), tag: '', comments: [], silent: true }));
+    return [REELS[0], ...mine, ...REELS.slice(1)];
+  }
+  function seeClip(id) { if (!seenClips.has(id)) { seenClips.add(id); updateBadges(); } }
   function stopReels() {
+    stopClips();
+    stopClips = () => {};
+    sound.quiet(false);
     clearReelTimers();
     reelObs?.disconnect();
     reelObs = null;
@@ -798,6 +816,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
       const box = el.querySelector('.ios-reels');
       const count = el.querySelector('.reel-count');
       let muted = true;
+      const list = feed;
       const reels = [...box.querySelectorAll('.reel')];
       // Welche Reels dieser Browser geliked hat; die Anzahl kommt aus der Datenbank
       const KEY = 'nk-reel-likes';
@@ -805,7 +824,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
       try { liked = new Set(JSON.parse(localStorage.getItem(KEY)) ?? []); } catch { /* kein Speicher */ }
       const counts = {};
       const paint = (i) => {
-        const { id } = REELS[i];
+        const { id } = list[i];
         const b = reels[i].querySelector('[data-like]');
         b.classList.toggle('on', liked.has(id));
         b.setAttribute('aria-pressed', String(liked.has(id)));
@@ -816,11 +835,20 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
       reels.forEach((_, i) => paint(i));
       const busy = new Set();
       getReelLikes().then((all) => {
-        if (all) REELS.forEach(({ id }, i) => { if (!busy.has(id) && counts[id] == null) { counts[id] = all[id]; paint(i); } });
+        if (all) list.forEach(({ id, clip }, i) => { if (!clip && !busy.has(id) && counts[id] == null) { counts[id] = all[id]; paint(i); } });
       });
       async function setLike(i, on) {
-        const { id } = REELS[i];
+        const { id, clip } = list[i];
         if (liked.has(id) === on || busy.has(id)) return;
+        if (clip) { // kein echtes Konto: das Herz bleibt in diesem Browser, L. merkt es trotzdem
+          if (on) liked.add(id); else liked.delete(id);
+          counts[id] = on ? 1 : 0;
+          tip.hidden = true;
+          haptic();
+          paint(i);
+          if (on) tale?.act('liked');
+          return;
+        }
         busy.add(id);
         const before = counts[id];
         if (on) liked.add(id); else liked.delete(id);
@@ -845,7 +873,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
         clearReelTimers();
         el.querySelectorAll('.reel-feed').forEach((f) => f.replaceChildren());
         const feed = reels[i].querySelector('.reel-feed');
-        REELS[i].comments.forEach(([who, text], n) => reelTimers.push(setTimeout(() => {
+        list[i].comments.forEach(([who, text], n) => reelTimers.push(setTimeout(() => {
           const c = document.createElement('p');
           c.innerHTML = `<b>${esc(who)}</b> ${esc(text)}`;
           feed.append(c);
@@ -854,26 +882,32 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
       }
       function toggleSound() {
         muted = !muted;
+        sound.quiet(!muted);
         box.querySelectorAll('video').forEach((vd) => { vd.muted = muted; });
         box.querySelectorAll('[data-sound]').forEach((b) => b.classList.toggle('on', !muted));
       }
+      const clips = new Map(reels.filter((r) => r.querySelector('canvas')).map((r) => [r, createClip(r.querySelector('canvas'), r.querySelector('canvas').dataset.clip, { still: matchMedia('(prefers-reduced-motion: reduce)').matches })]));
+      stopClips = () => clips.forEach((c) => c.pause());
       reelObs = new IntersectionObserver((entries) => {
         for (const en of entries) {
           const vd = en.target.querySelector('video');
+          const film = clips.get(en.target);
           if (en.isIntersecting && en.intersectionRatio > 0.6) {
-            count.textContent = `${Number(en.target.dataset.i) + 1} / ${REELS.length}`;
+            film?.play();
+            if (film) seeClip(list[Number(en.target.dataset.i)].clip);
+            count.textContent = `${Number(en.target.dataset.i) + 1} / ${list.length}`;
             playComments(Number(en.target.dataset.i));
             if (vd) {
               if (!vd.src) vd.src = vd.dataset.src; // erst laden, wenn sichtbar
               vd.muted = muted;
               vd.play().catch(() => {});
             }
-          } else if (vd) vd.pause();
+          } else { vd?.pause(); film?.pause(); }
         }
       }, { root: box, threshold: [0, 0.6, 1] });
       box.querySelectorAll('.reel').forEach((r) => reelObs.observe(r));
       // Ziehen (Finger und Maus) folgt 1:1, danach federt das nächste Reel ein
-      const last = (REELS.length - 1) * H;
+      const last = (list.length - 1) * H;
       const glide = createSpring({ y: 0 }, ({ y }) => {
         box.scrollTop = clamp(y, 0, last);
         const over = y < 0 ? -y : y > last ? last - y : 0;
@@ -882,7 +916,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
       const go = (i, vy = 0) => {
         box.style.scrollSnapType = 'none';
         if (!glide.moving) glide.set({ y: box.scrollTop });
-        glide.to({ y: clamp(i, 0, REELS.length - 1) * H }, { velocity: { y: -vy }, done: () => { box.style.scrollSnapType = ''; } });
+        glide.to({ y: clamp(i, 0, list.length - 1) * H }, { velocity: { y: -vy }, done: () => { box.style.scrollSnapType = ''; } });
       };
       pan(box, {
         axis: 'y',
@@ -903,7 +937,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
         const reel = e.target.closest('.reel');
         if (!reel) return;
         const i = Number(reel.dataset.i);
-        if (e.target.closest('[data-like]')) return void setLike(i, !liked.has(REELS[i].id));
+        if (e.target.closest('[data-like]')) return void setLike(i, !liked.has(list[i].id));
         if (e.target.closest('[data-sound]')) return toggleSound();
         // Doppeltipp = Herz (nimmt nie zurück), einfacher Tipp = Ton an/aus
         const now = performance.now();
@@ -914,7 +948,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
           h.classList.remove('pop');
           void h.offsetWidth;
           h.classList.add('pop');
-        } else if (!REELS[i].silent) {
+        } else if (!list[i].silent) {
           single = setTimeout(() => { if (current === 'reels') toggleSound(); }, 330);
         }
         reel.lastTap = now;
@@ -995,6 +1029,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
         el.querySelector('.cam-flash').classList.remove('go');
         void el.offsetWidth;
         el.querySelector('.cam-flash').classList.add('go');
+        sfx('shutter');
         url = await snapshot?.(yaw, lens());
         haptic();
         if (url) { roll.unshift(url); roll.length = Math.min(roll.length, 9); thumb.disabled = false; shot.src = url; thumb.style.backgroundImage = `url(${url})`; thumb.classList.add('has'); }
@@ -1086,6 +1121,13 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
       if (!b) { b = document.createElement('span'); b.className = 'ios-badge'; ic.append(b); }
       b.textContent = n;
     });
+    const fresh = newClips().length;
+    root.querySelectorAll('.ios-icon[data-app=reels]').forEach((ic) => {
+      let b = ic.querySelector('.ios-badge');
+      if (!fresh) return b?.remove();
+      if (!b) { b = document.createElement('span'); b.className = 'ios-badge'; ic.append(b); }
+      b.textContent = fresh;
+    });
     const order = threads.order();
     for (const th of THREADS) { // Sperrbildschirm: je Person die letzte ungelesene Zeile, die neueste oben
       const box = root.querySelector(`.ios-notif[data-thread=${th}]`);
@@ -1141,13 +1183,15 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
   /** Die Geschichte entsteht nach dem Handy (story-wire.js), darum kommt sie erst hier dazu. pictures: Kennung → Adresse */
   function connect(story, pictures) {
     threads.connect(story, pictures);
+    tale = story;
     story.on((m) => {
+      if (m.type === 'restore' && story.node === 'start') seenClips.clear();
       if (m.type === 'restore') {
         hideBanner();
         if (THREADS.includes(mview) && !threads.has(mview)) setView('list', true);
       }
       if (m.type === 'message' && THREADS.includes(m.from)) showBanner(m.thread, m.id);
-      if (['restore', 'message', 'read', 'unsend'].includes(m.type)) updateBadges();
+      if (['restore', 'message', 'read', 'unsend', 'node', 'flag'].includes(m.type)) updateBadges();
     });
     updateBadges();
   }
@@ -1262,6 +1306,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
   return {
     update,
     connect,
+    /** Reels öffnen, gleich beim neuesten Video von hof.hinten */
+    openClip() {
+      openApp('reels');
+      const jump = () => { const r = current === 'reels' && appEl.querySelector('.reel-clip')?.closest('.reel'); if (r) appEl.querySelector('.ios-reels').scrollTop = Number(r.dataset.i) * H; return !!r; };
+      if (!jump()) { let n = 0; const wait = setInterval(() => { if (jump() || ++n > 30) clearInterval(wait); }, 150); } // noch gesperrt: entsperrt sich zuerst
+    },
     /** Nachrichten öffnen: 'nils' = Kontakt (von jedem Kontakt-Link aus direkt), 'l' | 'mira' = Chat der Geschichte, 'list' */
     openMessages(view = 'nils') { openApp('messages', view === 'nils' || threads.has(view) ? view : 'list'); },
     /**

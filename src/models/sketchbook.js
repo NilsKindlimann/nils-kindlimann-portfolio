@@ -6,6 +6,7 @@ import { SKETCH_BOOKS } from '../content.js';
 import { makeFold, spring, settles, rubber, smooth, travel, FLICK } from './page-fold.js';
 import { shade, shadeUniforms } from './page-shade.js';
 import { tr } from '../i18n.js';
+import { sfx, rub } from '../audio/sound.js';
 
 // Doppelseiten → Seitenliste: Seite 0 rechts am Anfang, danach je links/rechts.
 // Eine breite Skizze wird auf die linke und rechte Hälfte verteilt.
@@ -830,7 +831,18 @@ export function createSketchbook() {
     const busy = books.some((b) => b.idx !== active && b.k > 0.45);
     for (const b of books) {
       const mine = b.idx === active;
+      const was = b.leaves.map((l) => l.q);
       b.update(dt, { isOpen: s.focused && mine && !busy, target: restOf(b), r, hover: mine && s.hovered && !s.focused ? 0.01 : 0, preload: mine && (s.hovered || s.focused) });
+      if (!mine || !s.focused || !b.ready) continue;
+      // Papier hört man so schnell, wie es sich bewegt; beim Auflegen ein weicher Schlag
+      b.leaves.forEach((l, i) => {
+        const d = Math.abs(l.q - (l.heard ?? was[i]));
+        const air = l.q > 0.001 && l.q < 0.999;
+        if (d < 0.4 && air) rub('page', d / dt / 3.2);
+        if (l.aloft && !air && d < 0.4) sfx('pageLand', { gap: 90 });
+        l.aloft = air;
+        l.heard = l.q;
+      });
     }
   };
   g.userData.focusBox = () => {

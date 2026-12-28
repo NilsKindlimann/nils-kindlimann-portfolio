@@ -1,27 +1,7 @@
 // Schlafende Katze. Atmet, zuckt mit Ohren und Schwanz; beim Streicheln (Klick) wacht sie kurz auf und schnurrt.
 import * as THREE from 'three';
 import { std, canvasTex, damp } from './util.js';
-
-function purr() {
-  try {
-    const A = new (window.AudioContext || window.webkitAudioContext)();
-    const o = A.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.value = 26;
-    const f = A.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 170;
-    const gain = A.createGain();
-    const t = A.currentTime;
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(0.22, t + 0.3);
-    gain.gain.linearRampToValueAtTime(0, t + 2.4);
-    o.connect(f).connect(gain).connect(A.destination);
-    o.start();
-    o.stop(t + 2.5);
-    o.onended = () => A.close();
-  } catch { /* kein Audio verfügbar */ }
-}
+import { sfx } from '../audio/sound.js';
 
 export function createCat() {
   const g = new THREE.Group();
@@ -141,7 +121,7 @@ export function createCat() {
   g.userData.pet = () => {
     if (awake > 0) return false; // noch wach vom letzten Streicheln
     awake = 4.5;
-    purr();
+    sfx('purr', { sec: 2.6 });
     return true;
   };
   g.userData.tick = (dt, t) => {

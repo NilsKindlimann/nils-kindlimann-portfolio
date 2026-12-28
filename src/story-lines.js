@@ -41,13 +41,16 @@ export function script(node, s, hour) {
     case 'evenings': case 'tracker': return [
       L('mira.hi', 0), L('mira.gone', 2, plot), L(`mira.usual.${usual(hour)}`, 3), L('mira.dots', 6, { ...plot, img: 'mira-lamp' }), L('mira.lamp', 3)];
     case 'letter': return self && !f.readLetter ? [L('l.unsealed', 12, { ...plot, only: true })] : [];
-    case 'last': return f.readLetter && !said(s.log, 'l.year')
-      ? [L('l.off', 4, plot), L('l.hungry', 3)]
-      : [L('l.year', 3, plot), L('l.inside', 5), L('l.off', 4, plot)];
+    case 'last': return [
+      ...(f.readLetter && !said(s.log, 'l.year')
+        ? [L('l.off', 4, plot), L('l.hungry', 3)]
+        : [L('l.year', 3, plot), L('l.inside', 5), L('l.off', 4, plot)]),
+      ...(f.mouse ? [L('l.mouse', 2)] : [])];
     case 'door': case 'lateletter': return [
       L(`l.van.${self ? 'nils-' : ''}${vanDay(hour)}`, 3),
       L(`l.wide.${self ? 'the' : 'yours'}`, 3, plot),
       ...(self ? [] : [L('l.write', 4)]),
+      ...(f.liked ? [L('l.heart', 4)] : []),
       L('mira.rattle', self ? 10 : 6, { ...plot, only: true })];
     // Die zwei Zeilen gehören zum Film und stehen danach schon im Chat. Lief er nicht, kommen sie hier.
     case 'open': return [L('l.letout', 2, plot), L(`l.loose.${as}`, 2), L('mira.bike', 6, plot)];
@@ -68,6 +71,8 @@ export function answers(s) {
   const react = { react: true };
   const out = [];
   if (has('me.haggle') && !s.flags.end) out.push(L('l.haggle', 12, { ...react, dots: twice }));
+  if (has('me.diet') && !s.flags.end) out.push(L('l.diet', 4, react));
+  if (has('me.mouse') && !s.flags.end) out.push(L('l.keep', 5, { ...react, dots: once }));
   if (has('me.page')) out.push(L('l.washing', 5, react), L('l.yard', 4, react), L(`l.knew.${s.flags.who === 'self' ? 'nils' : 'you'}`, 5, { ...react, ...plot }));
   if (s.flags.beeped && ['evenings', 'tracker'].includes(s.node)) out.push(L('l.beep', 4, react));
   return out;

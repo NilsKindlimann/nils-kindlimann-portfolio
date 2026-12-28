@@ -48,6 +48,7 @@ import { createEnvironment } from './environment.js';
 import { softenShadows } from './shadow-care.js';
 import { createLook } from './look.js';
 import { compileScene, drawInSteps, warmUp } from './warm-up.js';
+import { sound, sfx, rub } from './audio/sound.js';
 import { DepthFx } from './post-fx.js';
 
 const $ = (s) => document.querySelector(s);
@@ -320,7 +321,7 @@ canvas.addEventListener('pointerup', () => {
   setTimeout(() => { swiped = false; }, 0);
 });
 let curtainAnim = null;
-function animateCurtain(to) { curtainAnim = { from: objects.window.userData.getCurtain(), to, t: 0 }; }
+function animateCurtain(to) { sfx('rings'); curtainAnim = { from: objects.window.userData.getCurtain(), to, t: 0 }; }
 
 canvas.addEventListener('pointerdown', (e) => {
   if (!focused && !drag && !tap.dragging && pickAt(e.clientX, e.clientY) === objects.lamp) lamp.hold(e); // gedrückt halten = dimmen
@@ -373,7 +374,7 @@ function onMove(e) {
   const toy = clue !== null ? null : over;
   const hit = clue !== null || toy ? null : pick(e.clientX, e.clientY);
   setHover(hit);
-  if (toy === objects.plant) lookAt(toy); // steht ganz am Rand: Kamera holt sie ins Bild wie die anderen Dinge
+  if (over === objects.plant && lookAway >= 0) lookAt(over); // steht ganz am Rand: Kamera holt sie ins Bild wie die anderen Dinge
   if (clue) label.textContent = clue;
   label.classList.toggle('show', !!(clue || hit));
   canvas.style.cursor = hit || toy || clue !== null ? HAND : '';
@@ -674,7 +675,14 @@ const tale = createStoryWire({
   reduced: () => calmMotion.matches,
   active: () => visitorActive() && !loading(),
   back: () => back(),
-  covered: (x, y) => !!(seenAt(x, y) || deskLife.over(x, y)),
+  covered(x, y, it) { // was davor liegt; das Möbel selbst verdeckt seine Schublade nicht
+    const o = seenAt(x, y)?.object;
+    const over = deskLife.over(x, y);
+    const on = (p) => { for (let q = p; q; q = q.parent) if (q === it?.on) return true; return false; };
+    return !!((o && !on(o)) || (over && !on(over)));
+  },
+  title: (name) => toast(`♪ ${name}`),
+  peek(o) { lookAt(o); if (o) lookAway = -500; }, // offene Schublade: die Kamera bleibt dort, auch wenn die Maus ein Stück weitergeht
   where: () => ({
     open: $('#contact').open ? 'contact' : focused?.userData.id ?? (card.hidden ? null : 'weather'),
     story: $('#contact').open ? null
@@ -696,6 +704,7 @@ const tale = createStoryWire({
   phone: {
     focused: () => focused === objects.phone,
     open(thread) { if (focused !== objects.phone) activate(objects.phone); fakeIos.openMessages(thread); },
+    clips() { if (focused !== objects.phone) activate(objects.phone); fakeIos.openClip(); },
     buzz: buzzPhone,
     notice: (n) => objects.phone.userData.setNotice?.(n),
   },
@@ -936,6 +945,11 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') step(-1);
 });
 $('#light-btn').addEventListener('click', () => toggleLamp());
+const soundBtn = $('#sound-btn');
+const paintSound = () => { soundBtn.setAttribute('aria-pressed', String(!sound.muted)); soundBtn.setAttribute('aria-label', tr(sound.muted ? 'story.ui.tonAn' : 'story.ui.tonAus')); };
+soundBtn.addEventListener('click', () => sound.toggle());
+sound.on(paintSound);
+paintSound();
 
 // ---------- Lampe & Visitenkarte ----------
 let lampOn = true;
@@ -946,6 +960,7 @@ function toggleLamp(press = true) {
   if (press) pop('click', { at: objects.lamp, up: 0.24, text: lampOn ? tr('desk.popOn') : tr('desk.popOff') });
 }
 function setLamp(on) {
+  if (on !== lampOn) sfx('lamp', { on });
   lampOn = on;
   $('#light-btn').setAttribute('aria-pressed', String(lampOn));
   objects.phone.userData.setLamp?.(on);
@@ -1139,6 +1154,8 @@ function updateLighting() {
   lampBase = (1.0 + (1 - d) * 1.0) * lamp.k; // k = Helligkeit 0…1 (Überblenden, Dimmen)
   lampLight.intensity = lampBase;
   scene.background.copy(tone(PAL.bgNight, PAL.bgDusk, PAL.bgDay, d * 0.8, k * 0.6));
+
+  sound.weather(weather, { curtain, day: d }); // Raumton: Regen und Wind, je nach Vorhang
 
   // Dunkelheit: Nacht und Lampe aus. Dann leuchten nur noch Bildschirme, Tastaturen und der Mond.
   const night = Math.min(1, Math.max(0, 1 - d * 1.8));
@@ -1408,7 +1425,7 @@ const chair = createChair({
   canvas, rig,
   calm: () => calmMotion.matches,
   usable: () => !isMobileLayout() && !focused && !drag && !rig.busy && !scenes.active && !opening.active && !tap.dragging && !motionPending && !$('#contact').open,
-  empty: (x, y) => tap.hover(x, y) === null && !deskLife.over(x, y) && !pickAt(x, y) && !curtainHit(x, y),
+  empty: (x, y) => !tap.solid(x, y) && !deskLife.over(x, y) && !pickAt(x, y) && !curtainHit(x, y),
   onTurn() { setHover(null); lookAt(null); label.classList.remove('show'); screenCursor.hide(); canvas.style.cursor = ''; },
   onRest() { if (lastMove?.pointerType === 'mouse' && !focused && !scenes.active) onMove(lastMove); },
   onDragged() { swiped = true; setTimeout(() => { swiped = false; }, 0); },
@@ -1460,6 +1477,14 @@ renderer.setAnimationLoop(() => {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   elapsed += dt;
   tale.update(dt);
+  { // Musik kommt vom Plattenspieler: von welcher Seite, und wie nah
+    const e = camera.matrixWorld.elements;
+    const { deck } = tale.furniture;
+    const d = [deck.x - e[12], deck.y - e[13], deck.z - e[14]];
+    const far = Math.hypot(...d) || 1;
+    sound.place(Math.max(0, Math.min(1, 1.25 - far / 4)), (d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / far);
+    sound.update(dt);
+  }
   layouter.update(dt);
   objects.window.userData.update(dt);
   for (const o of Object.values(objects)) o.userData.tick?.(dt, elapsed, { focused: focused === o, hovered: hovered === o });
@@ -1470,6 +1495,7 @@ renderer.setAnimationLoop(() => {
     if (party <= 0) lampLight.color.set('#ffb866');
   }
   if (curtainAnim) {
+    rub('cloth', 0.9 * (1 - curtainAnim.t));
     curtainAnim.t = Math.min(1, curtainAnim.t + dt * 1.6);
     const k = 1 - Math.pow(1 - curtainAnim.t, 3);
     objects.window.userData.setCurtain(curtainAnim.from + (curtainAnim.to - curtainAnim.from) * k);

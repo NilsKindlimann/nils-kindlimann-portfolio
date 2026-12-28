@@ -293,7 +293,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
   return {
     update,
     /** Balkontür für createDoor: { leaf, handle, meshes }, Vorhang im Zug, neuer weicher Schatten: blob() → set(Matrix, halbeBreite, halbeTiefe, Weichheit, Deckkraft) */
-    door: { room: decor.room, cut: props.leaf, draught: props.draught, blob },
+    door: { room: decor.room, cut: props.leaf, draught: props.draught, blob, spin: props.spin, globe: shelfDecor.userData.globe },
     /** Tageslicht im Raum und Aussicht vor der Tür zusammen dämpfen (1 = wie immer); lamps: die Raumlampen */
     dim(k, lamps = 1) { dim = k; lampDim = lamps; props.outside(k); },
   };

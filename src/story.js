@@ -11,7 +11,7 @@ const EPS = 1e-6;
 
 export const fresh = () => ({
   v: 1, node: 'start', t: 0,
-  flags: { who: null, knowsMat: false, sawTracker: false, beeped: false, readLetter: false, sawBack: false, sawPage: false, toldL: false, end: null, kept: null, toldNils: null },
+  flags: { who: null, knowsMat: false, sawTracker: false, beeped: false, readLetter: false, sawBack: false, sawPage: false, toldL: false, end: null, kept: null, toldNils: null, weighed: false, mouse: false, liked: false },
   paper: { env: 'none', letter: 'env', money: 'in' },
   log: [], read: { l: 0, mira: 0 },
   holds: { story: 0, letter: 0, door: 0, look: 0 },
@@ -355,6 +355,8 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
     if (can('reply', 'mat')) out.push('mat', 'here');
     if (can('sendPage')) out.push('page');
     if (can('haggle')) out.push('haggle');
+    if (can('reply', 'diet')) out.push('diet');
+    if (can('reply', 'mouse')) out.push('mouse');
     if (can('sold')) out.push('sold');
     if (can('reply', 'yes')) out.push('yes', 'notyet');
     return out;
@@ -367,6 +369,9 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
       case 'reply':
         if (id === 'self' || id === 'nils') return s.node === 'offer';
         if (id === 'mat' || id === 'here') return s.node === 'nils' && has('l.where') && !['me.mat', 'me.here', 'l.nevermind'].some(has);
+        // Funde aus den Möbeln (story-furniture.js) geben etwas zu sagen
+        if (id === 'diet') return F().weighed && (has('l.year') || has('l.hungry')) && !has('me.diet') && !F().end;
+        if (id === 'mouse') return F().mouse && has('l.mouse') && !has('me.mouse') && !F().end;
         if (id === 'yes' || id === 'notyet') return s.node === 'sold' && has('l.knows') && !['me.yes', 'me.notyet', 'l.eats'].some(has);
         return false;
       case 'tracker': return !F().sawTracker;
@@ -405,6 +410,10 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
       if (s.node === 'offer') go(id);
       return true;
     },
+    /** Impfbüchlein oder Filzmaus in der Hand gehabt */
+    found({ id }) { if (!['weighed', 'mouse'].includes(id)) return false; mark(id); return true; },
+    /** Herz unter einem Video von hof.hinten */
+    liked() { mark('liked'); return true; },
     tracker() { mark('sawTracker'); return true; },
     beep() { mark('beeped'); return true; },
     fetchEnvelope() { s.paper.env = 'desk'; r.touched = true; paper(); return true; },
@@ -524,8 +533,9 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
 }
 
 const ROUTE = ['start', 's1', 'offer', 'who', 'evenings', 'knock', 'letter', 'halves', 'last', 'ret', 'door'];
-function jumped(node, { who = 'silent', read, page, told, lamp, money, mat, beep, end, next } = {}, hour) {
+function jumped(node, { who = 'silent', read, page, told, lamp, money, mat, beep, end, next, weighed, mouse, liked } = {}, hour) {
   const s = fresh();
+  Object.assign(s.flags, { weighed: !!weighed, mouse: !!mouse, liked: !!liked });
   const at = { self: 'who', nils: 'who', silent: 'who', tracker: 'evenings', page: 'halves', drawn: 'halves', laid: 'halves', late: 'last', lateletter: 'door' }[node] ?? node;
   const i = ROUTE.includes(at) ? ROUTE.indexOf(at) : ROUTE.length;
   const past = (n) => i > ROUTE.indexOf(n);

@@ -3,6 +3,8 @@
 // in der Leiste unten sein (Finger, Tastatur, Vorleseprogramme).
 //   tap.add({ id, at(), radius, label, enabled(), onTap(), drag: null | { start(e), move(e), end(e) }, button: null | Textschlüssel }) → { remove() }
 //   hit(x, y, tol)  statt Kreis: eigene Form auf dem Bildschirm (der Türflügel); kleine Dinge davor gewinnen
+//   loose: true  gross und fest: ein Zug darüber dreht den Stuhl, nur der Klick zählt · quiet: true  Knopf nur für die Tastatur
+//   on: Objekt, auf dem es sitzt: dieses verdeckt es nicht
 //   front: true  steht vor den grossen Dingen (Foto vor dem Monitor): was dahinter liegt, verdeckt es nicht
 //   at()   Punkt im Raum (THREE.Vector3) · radius in m · label Textschlüssel fürs Schildchen oder null
 import * as THREE from 'three';
@@ -45,6 +47,7 @@ export function createTap({ camera, free = () => true, covered = () => false }) 
       if (it.button) {
         it.el = Object.assign(document.createElement('button'), { type: 'button', textContent: tr(it.button), hidden: true });
         it.el.dataset.tap = it.id;
+        if (it.quiet) it.el.className = 'keys-only';
         bar.append(it.el);
       }
       items.push(it);
@@ -53,6 +56,8 @@ export function createTap({ camera, free = () => true, covered = () => false }) 
     hit,
     /** Name fürs Schildchen unter der Maus, null = nichts da */
     hover(x, y) { const it = hit(x, y, 6); return it ? (it.label ? tr(it.label) : '') : null; },
+    /** Liegt hier etwas, das man anfasst statt den Stuhl zu drehen? */
+    solid(x, y) { const it = hit(x, y, 6); return !!it && !it.loose; },
     /** true = getroffen und erledigt */
     click(x, y, tol) { const it = hit(x, y, tol); it?.onTap(); return !!it; },
     /** Ziehen: solange true zurückkommt, drehen Stuhl und Blick nicht */

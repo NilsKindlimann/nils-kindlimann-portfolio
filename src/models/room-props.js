@@ -112,9 +112,12 @@ export function createRoomProps({ room, view }) {
 
   const tree = room.getObjectByName('room-cattree');
   const record = room.getObjectByName('room-record');
+  let turning = 0;
   return {
     group: g,
     leaf, // Balkontür: { leaf, handle, meshes } oder null
+    /** Platte dreht sich, solange Musik läuft; der Teller läuft an und aus */
+    spin(on, dt) { turning += ((on ? 1 : 0) - turning) * (1 - Math.exp(-dt * 2.4)); if (record && turning > 0.002 && !calm.matches) record.rotation.y -= dt * 3.49 * turning; }, // 33⅓ Umdrehungen pro Minute
     draught, // Vorhang: Stärke (m am Saum), Zeit, Ausschlag
     /** Helligkeit der Aussicht: 1 = wie immer */
     outside(k) { out?.material.color.setScalar(k); },
@@ -126,7 +129,6 @@ export function createRoomProps({ room, view }) {
     update(dt, level, mobile) {
       glowDots.visible = level > 0.02;
       if (tree) tree.visible = mobile;
-      if (record && !calm.matches) record.rotation.y -= dt * 3.49; // 33⅓ Umdrehungen pro Minute
     },
   };
 }

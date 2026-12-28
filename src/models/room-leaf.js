@@ -45,7 +45,7 @@ function some(attr, ids) {
   ids.forEach((id, i) => { for (let c = 0; c < n; c++) out[i * n + c] = src[id * stride + off + c]; });
   return new THREE.BufferAttribute(out, n, attr.normalized);
 }
-function part(mesh, tris, index) {
+export function part(mesh, tris, index) {
   const ids = [];
   const at = new Map();
   const idx = tris.flatMap((t) => [0, 1, 2].map((k) => {
@@ -168,7 +168,7 @@ export function lampAt(p, n) {
   }
   return [r, g];
 }
-const enc = (v) => Math.round(255 * Math.sqrt(Math.min(1, v / LIGHTMAP.lampMax)));
+export const enc = (v) => Math.round(255 * Math.sqrt(Math.min(1, v / LIGHTMAP.lampMax)));
 
 /** Rechnet das Licht für den ganz offenen Flügel (wide, rad) und blendet danach nur noch: set(Öffnungswinkel in rad) */
 export function createLeafLight({ leaf, meshes }, wide) {
