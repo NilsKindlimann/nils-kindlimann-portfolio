@@ -2,6 +2,7 @@
 // Das Spiel ist Spass und keine Sicherheit (der Browser könnte schummeln). Geprüft wird auf dem Server (server/cap.js).
 // Bewusst nachsichtig: Es startet erst mit der ersten Eingabe, ein Crash kostet keine Fische, und man darf überspringen.
 import { createSnake, DIRS } from './games/snake-core.js';
+import { tr } from './i18n.js';
 
 const COLS = 11;
 const ROWS = 8;
@@ -19,8 +20,8 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
   const el = document.createElement('div');
   el.className = 'bubble them cap-game';
   el.innerHTML = `<div class="cg-top"><b>hope.txt</b><span class="cg-dots" aria-hidden="true">${'<i>&lt;&gt;&lt;</i>'.repeat(GOAL)}</span></div>
-    <canvas width="${COLS * CELL}" height="${ROWS * CELL}" tabindex="0" role="application" aria-label="Spiel: Hope mit den Pfeiltasten zu ${GOAL} Fischen lenken. Ohne Spiel geht es mit dem Knopf darunter weiter."></canvas>
-    <div class="cg-foot"><span class="cg-tip" role="status">${matchMedia('(pointer: coarse)').matches ? 'Wischen zum Starten' : 'Pfeiltasten oder ziehen'}</span><button type="button">Überspringen</button></div>`;
+    <canvas width="${COLS * CELL}" height="${ROWS * CELL}" tabindex="0" role="application" aria-label="${tr('chat.gameLabel', { n: GOAL })}"></canvas>
+    <div class="cg-foot"><span class="cg-tip" role="status">${matchMedia('(pointer: coarse)').matches ? tr('chat.swipeStart') : tr('chat.keysStart')}</span><button type="button">${tr('chat.skip')}</button></div>`;
   const canvas = el.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const tip = el.querySelector('.cg-tip');
@@ -59,7 +60,7 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
       el.classList.add('done');
       canvas.tabIndex = -1;
       el.querySelector('button').disabled = true;
-      tip.textContent = how === 'won' ? 'Satt und zufrieden.' : 'Übersprungen';
+      tip.textContent = how === 'won' ? tr('chat.full') : tr('chat.skipped');
       resolve(how);
     };
     const tick = (now) => {
@@ -76,11 +77,11 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
         if (acc >= STEP) {
           acc -= STEP;
           const r = game.step();
-          if (r === 'dead') { crash = 0.7; acc = STEP; tip.textContent = 'Autsch! Die Fische bleiben.'; }
+          if (r === 'dead') { crash = 0.7; acc = STEP; tip.textContent = tr('chat.ouch'); }
           if (r === 'eat') {
             ate = 0.3;
             dots[score++].classList.add('on');
-            tip.textContent = `${score} von ${GOAL}`;
+            tip.textContent = tr('chat.nOf', { n: score, all: GOAL });
             if (score === GOAL) { draw(true); return end('won'); }
           }
         }
@@ -92,7 +93,7 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
       if (crash || el.classList.contains('done')) return;
       // Zum Start nach links geht nicht (dort ist der Körper): einfach loslaufen
       game.turn(DIRS[name]);
-      if (!running) { running = true; acc = STEP; if (!score) tip.textContent = `Fang ${GOAL} Fische`; }
+      if (!running) { running = true; acc = STEP; if (!score) tip.textContent = tr('chat.catch', { n: GOAL }); }
     };
     canvas.addEventListener('keydown', (e) => {
       const d = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -133,7 +134,7 @@ export function playCaptchaGame(parent, { focus = false } = {}) {
       if (running) { if (game.dir.x) go(dy > 0 ? 'down' : 'up'); else go(dx > 0 ? 'right' : 'left'); } else steer(dx, dy);
     });
     canvas.addEventListener('pointercancel', () => { from = null; });
-    canvas.addEventListener('blur', () => { if (running && !el.classList.contains('done')) { running = false; tip.textContent = 'Pause · tippen geht weiter'; } });
+    canvas.addEventListener('blur', () => { if (running && !el.classList.contains('done')) { running = false; tip.textContent = tr('chat.paused'); } });
     el.querySelector('button').addEventListener('click', () => end('skipped'));
 
     parent.append(el);

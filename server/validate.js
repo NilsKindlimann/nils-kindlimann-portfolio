@@ -1,12 +1,15 @@
 // Prüft die Eingaben des Kontaktformulars. Gibt { ok, value } oder { ok: false, errors } zurück.
+import { MAIL_LANGS } from './lang/index.js';
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const TOPICS = ['project', 'job', 'collab', 'feedback', 'hello']; // Thema aus dem Chat, nur für Betreff und Bestätigung
 
+// lang: Sprache der Seite, für die Bestätigung an die Person. Unbekanntes fällt weg, dann gilt Deutsch.
 export function validateContact(body) {
   const b = body && typeof body === 'object' ? body : {};
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
-  const value = { name: str(b.name), email: str(b.email).toLowerCase(), message: str(b.message), ...(TOPICS.includes(b.topic) && { topic: b.topic }) };
+  const value = { name: str(b.name), email: str(b.email).toLowerCase(), message: str(b.message), ...(TOPICS.includes(b.topic) && { topic: b.topic }), ...(MAIL_LANGS.includes(b.lang) && { lang: b.lang }) };
   const errors = {};
   if (value.name.length < 2 || value.name.length > 80) errors.name = 'Bitte deinen Namen angeben (2–80 Zeichen).';
   if (!EMAIL.test(value.email) || value.email.length > 160) errors.email = 'Bitte eine gültige E-Mail-Adresse angeben.';

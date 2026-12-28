@@ -85,10 +85,11 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged }) {
     // Kein Sensor (Desktop-Browser, alte Geräte): nach kurzer Zeit auf Ziehen umstellen
     setTimeout(() => { if (!gotData && mode === 'gyro') setMode('drag'); }, 2000);
   }
-  async function request() {
+  // asked: Anfrage, die schon läuft (die Karte am Anfang stellt sie direkt im Tipp, src/welcome.js)
+  async function request(asked) {
     let r = 'granted';
     if (needsPermission) {
-      try { r = await D.requestPermission.call(D); } catch { r = 'denied'; }
+      try { r = await (asked ?? D.requestPermission.call(D)); } catch { r = 'denied'; }
     }
     granted = r === 'granted';
     if (granted) watchForData();

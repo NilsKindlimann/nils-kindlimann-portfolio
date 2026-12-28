@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { loadNotes, sendNote } from '../api.js';
 import { createWallTouch } from '../note-drag.js';
 import { SLOTS } from '../note-layout.js';
+import { tr } from '../i18n.js';
 
 export const INK = ['#1d1d1f', '#1f5fd6', '#d6336c', '#2f9e44'];
 export const WIDTHS = [2.5, 5, 10]; // Strichbreite bei 256 px Zettelgrösse
@@ -219,23 +220,23 @@ export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onB
   ui.hidden = true;
   ui.innerHTML = `
     <div class="nb-top">
-      <button type="button" class="nb-btn nb-back" aria-label="Zurück zum Tisch">‹ Zurück</button>
-      <strong class="nb-title">Notiz an Nils</strong>
-      <button type="button" class="nb-btn nb-stick" disabled>Ankleben</button>
+      <button type="button" class="nb-btn nb-back" aria-label="${tr('notes.backLabel')}">${tr('notes.back')}</button>
+      <strong class="nb-title">${tr('notes.title')}</strong>
+      <button type="button" class="nb-btn nb-stick" disabled>${tr('notes.stick')}</button>
     </div>
-    <div class="nb-tools" role="toolbar" aria-label="Stift und Papier">
-      <div class="nb-group" role="radiogroup" aria-label="Stiftfarbe">
-        ${INK.map((c, i) => `<button type="button" class="nb-ink" data-ink="${i}" role="radio" aria-label="${['Schwarz', 'Blau', 'Pink', 'Grün'][i]}" style="--c:${c}"></button>`).join('')}
+    <div class="nb-tools" role="toolbar" aria-label="${tr('notes.tools')}">
+      <div class="nb-group" role="radiogroup" aria-label="${tr('notes.ink')}">
+        ${INK.map((c, i) => `<button type="button" class="nb-ink" data-ink="${i}" role="radio" aria-label="${[tr('notes.black'), tr('notes.blue'), tr('notes.pink'), tr('notes.green')][i]}" style="--c:${c}"></button>`).join('')}
       </div>
-      <div class="nb-group" role="radiogroup" aria-label="Strichstärke">
-        ${WIDTHS.map((w, i) => `<button type="button" class="nb-width" data-width="${i}" role="radio" aria-label="${['Fein', 'Mittel', 'Dick'][i]}" style="--d:${[4, 7, 12][i]}px"></button>`).join('')}
+      <div class="nb-group" role="radiogroup" aria-label="${tr('notes.width')}">
+        ${WIDTHS.map((w, i) => `<button type="button" class="nb-width" data-width="${i}" role="radio" aria-label="${[tr('notes.thin'), tr('notes.medium'), tr('notes.thick')][i]}" style="--d:${[4, 7, 12][i]}px"></button>`).join('')}
       </div>
-      <div class="nb-group" role="radiogroup" aria-label="Papierfarbe">
-        ${PAPER.map((c, i) => `<button type="button" class="nb-paper" data-paper="${i}" role="radio" aria-label="${['Gelb', 'Rosa', 'Hellblau'][i]}" style="--c:${c}"></button>`).join('')}
+      <div class="nb-group" role="radiogroup" aria-label="${tr('notes.paper')}">
+        ${PAPER.map((c, i) => `<button type="button" class="nb-paper" data-paper="${i}" role="radio" aria-label="${[tr('notes.yellow'), tr('notes.rose'), tr('notes.lightblue')][i]}" style="--c:${c}"></button>`).join('')}
       </div>
       <div class="nb-group">
-        <button type="button" class="nb-icon nb-undo" aria-label="Rückgängig" title="Rückgängig">↶</button>
-        <button type="button" class="nb-text nb-clear" title="Zettel leeren (lässt sich rückgängig machen)">Leeren</button>
+        <button type="button" class="nb-icon nb-undo" aria-label="${tr('notes.undo')}" title="${tr('notes.undo')}">↶</button>
+        <button type="button" class="nb-text nb-clear" title="${tr('notes.clearTitle')}">${tr('notes.clear')}</button>
       </div>
     </div>`;
   document.body.append(ui);
@@ -275,7 +276,7 @@ export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onB
   // --- Wand ---
   function wallList() {
     const ok = new Set(approved.map((a) => a.id));
-    const own = local.map((n) => ({ ...n, mark: n.id != null && ok.has(n.id) ? 'von dir ✓' : 'nur bei dir' }));
+    const own = local.map((n) => ({ ...n, mark: n.id != null && ok.has(n.id) ? tr('notes.markOk') : tr('notes.markLocal') }));
     const ids = new Set(local.map((n) => n.id).filter((id) => id != null));
     return [...own, ...approved.filter((a) => !ids.has(a.id))].slice(0, SLOTS);
   }
@@ -302,7 +303,7 @@ export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onB
     const h = hit(e);
     if (!h?.inside) return false;
     if (draft.strokes.length >= NOTE_MAX.strokes || notePoints(draft) >= NOTE_MAX.points) {
-      toast('Der Zettel ist voll – ankleben oder etwas rückgängig machen.');
+      toast(tr('notes.full'));
       return true;
     }
     cleared = null;
@@ -400,10 +401,10 @@ export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onB
       onStuck?.(f.to.p);
       refreshUi();
       f.sent.then((r) => {
-        if (r.ok && r.data?.id != null) toast('Klebt! Nils schaut sie sich an – auf deinem Gerät hängt sie schon.');
-        else if (r.status === 429) toast('Klebt bei dir! Gerade sind zu viele Notizen unterwegs – diese bleibt auf deinem Gerät.');
-        else if (r.status === 503) toast('Klebt bei dir! Das Gästebuch ist gerade voll – diese bleibt auf deinem Gerät.');
-        else toast('Klebt bei dir! Nils ist gerade nicht erreichbar – die Notiz bleibt auf deinem Gerät.');
+        if (r.ok && r.data?.id != null) toast(tr('notes.sent'));
+        else if (r.status === 429) toast(tr('notes.sentMany'));
+        else if (r.status === 503) toast(tr('notes.sentFull'));
+        else toast(tr('notes.sentOffline'));
       });
     }
   }

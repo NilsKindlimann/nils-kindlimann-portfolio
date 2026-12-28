@@ -2,6 +2,7 @@
 // Die Zettel selbst (Federn, Schatten, Speichern) stecken in src/models/note-wall.js; Aufrufe kommen über createGuestbook.
 import * as THREE from 'three';
 import { WN } from './note-layout.js';
+import { tr } from './i18n.js';
 
 const SLOP = { mouse: 4, touch: 8, pen: 6 }; // so viele px darf ein Tipp wackeln, bevor er ein Ziehen ist
 const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
@@ -25,13 +26,13 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
   bar.className = 'nw-bar';
   bar.hidden = true;
   bar.innerHTML = `
-    <button type="button" class="nw-keys" aria-label="Zettel mit der Tastatur wählen">Pfeile: wählen · Enter: lesen · ⇧ Pfeile: umhängen</button>
-    <button type="button" class="nw-tidy" hidden>Aufräumen</button>
-    <button type="button" class="nb-write">✏️ Eigene Notiz schreiben</button>
-    <div class="nw-read" role="group" aria-label="Zettel lesen" hidden>
-      <button type="button" data-turn="-1" aria-label="Vorheriger Zettel">‹</button>
+    <button type="button" class="nw-keys" aria-label="${tr('notes.keysLabel')}">${tr('notes.keys')}</button>
+    <button type="button" class="nw-tidy" hidden>${tr('notes.tidy')}</button>
+    <button type="button" class="nb-write">${tr('notes.write')}</button>
+    <div class="nw-read" role="group" aria-label="${tr('notes.read')}" hidden>
+      <button type="button" data-turn="-1" aria-label="${tr('notes.prev')}">‹</button>
       <output aria-live="polite"></output>
-      <button type="button" data-turn="1" aria-label="Nächster Zettel">›</button>
+      <button type="button" data-turn="1" aria-label="${tr('notes.next')}">›</button>
     </div>`;
   document.body.append(bar);
   const [keys, tidy, write, reader] = ['.nw-keys', '.nw-tidy', '.nb-write', '.nw-read'].map((s) => bar.querySelector(s));
@@ -263,7 +264,7 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
     unpick();
     picked = papers.list[i].key;
     papers.raise(i, 0.7);
-    keys.setAttribute('aria-label', `Zettel ${i + 1} von ${papers.list.length}. Pfeiltasten wählen, Enter liest, Umschalt und Pfeiltasten hängen um.`);
+    keys.setAttribute('aria-label', tr('notes.nth', { i: i + 1, n: papers.list.length }));
   }
   // nächster Zettel in dieser Richtung
   function neighbour(i, [dx, dy]) {

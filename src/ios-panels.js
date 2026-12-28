@@ -1,5 +1,6 @@
 // Handy-Oberfläche rund um die Apps: Dynamic Island, Kontrollzentrum, Fotobetrachter und Stoppuhr.
 import { createSpring, clamp, rubber } from './ios-motion.js';
+import { tr } from './i18n.js';
 
 const W = 390;
 const H = 844;
@@ -63,15 +64,15 @@ export function createControls(root, { lamp, dark, onCamera, onLock, onWeather, 
   el.className = 'ios-cc';
   el.hidden = true;
   el.tabIndex = -1;
-  el.setAttribute('aria-label', 'Kontrollzentrum');
+  el.setAttribute('aria-label', tr('phone.controls'));
   el.innerHTML = `
     <div class="cc-grid">
-      <button type="button" class="cc-tile cc-wide" data-cc="lamp" aria-label="Schreibtischlampe" aria-pressed="false"><i>${UI.lamp}</i><span><b>Lampe</b><small></small></span></button>
-      <div class="cc-slider" role="slider" tabindex="0" aria-label="Helligkeit" aria-valuemin="0" aria-valuemax="100"><i class="cc-fill"></i>${UI.sun}</div>
-      <button type="button" class="cc-tile cc-round" data-cc="camera" aria-label="Kamera">${UI.camera}</button>
-      <button type="button" class="cc-tile cc-wide" data-cc="dark" aria-label="Dunkelmodus" aria-pressed="false"><i>${UI.moon}</i><span><b>Dunkel</b><small></small></span></button>
-      <button type="button" class="cc-tile cc-round" data-cc="lock" aria-label="Sperren">${UI.lock}</button>
-      <button type="button" class="cc-tile cc-wx" data-cc="weather"><span><b>Zürich</b><small></small></span><strong></strong></button>
+      <button type="button" class="cc-tile cc-wide" data-cc="lamp" aria-label="${tr('phone.lamp')}" aria-pressed="false"><i>${UI.lamp}</i><span><b>${tr('phone.lampShort')}</b><small></small></span></button>
+      <div class="cc-slider" role="slider" tabindex="0" aria-label="${tr('phone.brightness')}" aria-valuemin="0" aria-valuemax="100"><i class="cc-fill"></i>${UI.sun}</div>
+      <button type="button" class="cc-tile cc-round" data-cc="camera" aria-label="${tr('phone.camera')}">${UI.camera}</button>
+      <button type="button" class="cc-tile cc-wide" data-cc="dark" aria-label="${tr('phone.darkMode')}" aria-pressed="false"><i>${UI.moon}</i><span><b>${tr('phone.darkShort')}</b><small></small></span></button>
+      <button type="button" class="cc-tile cc-round" data-cc="lock" aria-label="${tr('phone.lockIt')}">${UI.lock}</button>
+      <button type="button" class="cc-tile cc-wx" data-cc="weather"><span><b>${tr('phone.zurich')}</b><small></small></span><strong></strong></button>
     </div>`;
   const dim = document.createElement('div');
   dim.className = 'ios-dim';
@@ -96,10 +97,10 @@ export function createControls(root, { lamp, dark, onCamera, onLock, onWeather, 
     for (const [k, on] of [['lamp', lamp.get()], ['dark', dark.get()]]) {
       const b = el.querySelector(`[data-cc=${k}]`);
       b.setAttribute('aria-pressed', String(on));
-      b.querySelector('small').textContent = on ? 'Ein' : 'Aus';
+      b.querySelector('small').textContent = on ? tr('phone.on') : tr('phone.off');
     }
     const w = weather();
-    el.querySelector('.cc-wx small').textContent = w?.ok ? w.text : 'Gerade keine Live-Daten';
+    el.querySelector('.cc-wx small').textContent = w?.ok ? w.text : tr('phone.noLive');
     el.querySelector('.cc-wx strong').textContent = w?.ok ? `${w.temp}°` : '';
   }
   function show() { el.hidden = false; sync(); }
@@ -147,7 +148,7 @@ export function createViewer(host, { pan, back, rectOf, onChange }) {
   el.hidden = true;
   el.innerHTML = `<div class="iv-bg"></div><div class="iv-stage"><div class="iv-track">${'<div class="iv-slide"><img alt="" draggable="false"></div>'.repeat(3)}</div></div>
     <button type="button" class="ios-back light" data-iv="close">‹ ${back}</button>
-    <div class="iv-nav"><button type="button" data-iv="-1" aria-label="Vorheriges Bild">‹</button><span></span><button type="button" data-iv="1" aria-label="Nächstes Bild">›</button></div>`;
+    <div class="iv-nav"><button type="button" data-iv="-1" aria-label="${tr('phone.prevImage')}">‹</button><span></span><button type="button" data-iv="1" aria-label="${tr('phone.nextImage')}">›</button></div>`;
   host.append(el);
   const [bg, stage] = el.children;
   const track = stage.firstElementChild;
@@ -248,18 +249,18 @@ export function createStopwatch(island) {
     const sec = t0 ? fmt(now(), false) : '';
     if (sec === shownSec) return; // Insel nur jede Sekunde neu
     shownSec = sec;
-    if (t0) island.set('watch', { icon: UI.watch, value: sec, color: '#ff9f0a', label: 'Stoppuhr läuft, Uhr öffnen' });
+    if (t0) island.set('watch', { icon: UI.watch, value: sec, color: '#ff9f0a', label: tr('phone.watchRuns') });
   }
   // schnell nur, solange die App offen ist
   function tick() { clearTimeout(timer); if (!t0) return; draw(); timer = setTimeout(tick, el?.isConnected ? 50 : 500); }
   function buttons() {
     if (!el?.isConnected) return;
     const [a, b] = el.querySelectorAll('.sw-b button');
-    a.textContent = t0 ? 'Runde' : 'Löschen';
+    a.textContent = t0 ? tr('phone.lap') : tr('phone.clear');
     a.disabled = !t0 && !sum;
-    b.textContent = t0 ? 'Stopp' : sum ? 'Weiter' : 'Start';
+    b.textContent = t0 ? tr('phone.stop') : sum ? tr('phone.resume') : tr('phone.start');
     b.className = t0 ? 'stop' : 'go';
-    el.querySelector('.sw-laps').innerHTML = laps.map((l, i) => `<li><span>Runde ${i + 1}</span><b>${fmt(l - (laps[i - 1] ?? 0))}</b></li>`).reverse().join('');
+    el.querySelector('.sw-laps').innerHTML = laps.map((l, i) => `<li><span>${tr('phone.lapN', { n: i + 1 })}</span><b>${fmt(l - (laps[i - 1] ?? 0))}</b></li>`).reverse().join('');
   }
   return {
     html: '<div class="sw"><p class="sw-t" role="timer">00:00,00</p><div class="sw-b"><button type="button"></button><button type="button"></button></div><ol class="sw-laps"></ol></div>',

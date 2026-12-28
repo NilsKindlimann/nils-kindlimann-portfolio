@@ -2,13 +2,14 @@
 // Rechnung in ease-core.js.
 import { ease, rate, limit, makeRounds, ROUNDS, Y_MIN, Y_MAX } from './ease-core.js';
 import { C, PW, PH, calm, device, clamp, mix, text, box, diamond, spring, createButtons, header, bestOf, saveBest } from './ui.js';
+import { tr } from '../i18n.js';
 
 const START = [0.25, 0.25, 0.75, 0.75];
 const RUN = 1.25; // Sekunden pro Bewegung
 const REST = 0.55;
 const STEPS = 14; // so viele Bilder zeigt die Spur
-const short = (n) => (n >= 95 ? 'Perfekt' : n >= 85 ? 'Sehr nah' : n >= 55 ? 'Fast' : 'Noch nicht'); // Handy
-const word = (n) => (n >= 95 ? 'Auf den Frame genau' : n >= 85 ? 'Sehr nah dran' : n >= 55 ? 'Die Richtung stimmt' : 'Da geht noch mehr');
+const short = (n) => (n >= 95 ? tr('games.perfect') : n >= 85 ? tr('games.near') : n >= 55 ? tr('games.almost') : tr('games.notYet')); // Handy
+const word = (n) => (n >= 95 ? tr('games.perfectLong') : n >= 85 ? tr('games.nearLong') : n >= 55 ? tr('games.almostLong') : tr('games.notYetLong'));
 
 export function createEaseGame({ onExit, onChange }) {
   const btn = createButtons();
@@ -106,8 +107,8 @@ export function createEaseGame({ onExit, onChange }) {
     for (let i = 0; i <= 4; i++) { ctx.moveTo(px(i / 4), py(0)); ctx.lineTo(px(i / 4), py(1)); }
     for (const y of [0, 0.5, 1]) { ctx.moveTo(px(0), py(y)); ctx.lineTo(px(1), py(y)); }
     ctx.stroke();
-    text(ctx, 'Zeit', px(1), py(0) + (big ? 38 : 24), { size: big ? 32 : 18, color: C.dim, align: 'right' });
-    text(ctx, 'Weg', px(0), py(1) - (big ? 32 : 20), { size: big ? 32 : 18, color: C.dim });
+    text(ctx, tr('games.time'), px(1), py(0) + (big ? 38 : 24), { size: big ? 32 : 18, color: C.dim, align: 'right' });
+    text(ctx, tr('games.way'), px(0), py(1) - (big ? 32 : 20), { size: big ? 32 : 18, color: C.dim });
     const show = mode === 'reveal' || mode === 'over';
     if (show) {
       const k = calm ? 1 : clamp(since / 0.7);
@@ -191,22 +192,22 @@ export function createEaseGame({ onExit, onChange }) {
     ctx.fillStyle = C.bg;
     ctx.fillRect(0, 0, PW, PH);
     const y = big ? 58 : 54;
-    header(ctx, btn, { big, onBack: exit, right: bestOf('ease') ? `Rekord ${bestOf('ease')}` : '' });
+    header(ctx, btn, { big, onBack: exit, right: bestOf('ease') ? tr('games.best', { n: bestOf('ease') }) : '' });
     if (mode === 'ready') return intro(ctx);
     if (mode === 'over') return result(ctx);
     // Fortschritt: fünf Rauten
     for (let i = 0; i < ROUNDS; i++) diamond(ctx, PW / 2 + (i - 2) * (big ? 62 : 40), y, (big ? 17 : 11) * (i === n ? 1.25 : 1), i < n || (i === n && mode === 'reveal') ? C.orange : i === n ? '#fff1e4' : '#34343a');
     editor(ctx);
-    lane(ctx, L.y1, 'Vorlage', rounds[n].curve, '#fff1e4');
-    lane(ctx, L.y2, 'Deine Kurve', mine, C.orange);
+    lane(ctx, L.y1, tr('games.target'), rounds[n].curve, '#fff1e4');
+    lane(ctx, L.y2, tr('games.yours'), mine, C.orange);
     const by = 628;
     const bw = big ? 300 : 210;
     const bh = big ? 96 : 60;
     const o = { primary: true, size: big ? 42 : 26, pad: 14 };
     if (mode === 'play') {
-      text(ctx, big ? 'Zieh an den Griffen' : 'Zieh an den Griffen, bis beide', L.x + 6, big ? by : by - 17, { size: big ? 38 : 25, color: '#d3d0cb' });
-      if (!big) text(ctx, 'Bewegungen gleich laufen.', L.x + 6, by + 17, { size: 25, color: '#d3d0cb' });
-      btn.pill(ctx, 'ok', L.x + L.w - bw / 2, by, bw, bh, 'Vergleichen', submit, o);
+      text(ctx, big ? tr('games.handlesShort') : tr('games.handles1'), L.x + 6, big ? by : by - 17, { size: big ? 38 : 25, color: '#d3d0cb' });
+      if (!big) text(ctx, tr('games.handles2'), L.x + 6, by + 17, { size: 25, color: '#d3d0cb' });
+      btn.pill(ctx, 'ok', L.x + L.w - bw / 2, by, bw, bh, tr('games.compare'), submit, o);
       return;
     }
     const k = clamp(panel.x, 0, 1.2);
@@ -218,7 +219,7 @@ export function createEaseGame({ onExit, onChange }) {
     text(ctx, big ? short(pts) : word(pts), L.x + 32 + w, by - (big ? 24 : 16), { size: big ? 36 : 26, weight: 600 });
     text(ctx, rounds[n].name, L.x + 32 + w, by + (big ? 24 : 18), { size: big ? 32 : 22, color: C.dim });
     ctx.globalAlpha = 1;
-    btn.pill(ctx, 'next', L.x + L.w - bw / 2, by, bw, bh, n + 1 < ROUNDS ? 'Weiter' : 'Ergebnis', next, o);
+    btn.pill(ctx, 'next', L.x + L.w - bw / 2, by, bw, bh, n + 1 < ROUNDS ? tr('games.nextRound') : tr('games.result'), next, o);
   }
 
   function intro(ctx) {
@@ -244,9 +245,9 @@ export function createEaseGame({ onExit, onChange }) {
     const dy = (1 - k) * 26;
     const o = { align: 'center' };
     text(ctx, 'Easy Ease', cx, y0 + 148 * f + dy, { ...o, size: 104 * f, weight: 780 });
-    text(ctx, big ? 'Baue die Bewegung nach' : 'Baue die Bewegung nach, nur mit der Kurve. Fünf Runden, 500 Punkte.', cx, y0 + 230 * f + dy, { ...o, size: 27 * f, color: '#d3d0cb' });
-    btn.pill(ctx, 'play', cx, y0 + 312 * f + dy, 230 * f, 58 * f, 'Spielen', start, { primary: true, size: 26 * f });
-    if (!big) text(ctx, device.touch ? 'Griffe mit dem Finger ziehen, dann vergleichen.' : 'Griffe ziehen. Oder: Pfeiltasten, Leertaste wechselt den Griff, Enter vergleicht.', cx, y0 + 394 + dy, { ...o, size: 21, color: C.dim });
+    text(ctx, big ? tr('games.easeShort') : tr('games.easeHow'), cx, y0 + 230 * f + dy, { ...o, size: 27 * f, color: '#d3d0cb' });
+    btn.pill(ctx, 'play', cx, y0 + 312 * f + dy, 230 * f, 58 * f, tr('games.play'), start, { primary: true, size: 26 * f });
+    if (!big) text(ctx, device.touch ? tr('games.easeTouch') : tr('games.easeKeys'), cx, y0 + 394 + dy, { ...o, size: 21, color: C.dim });
     ctx.globalAlpha = 1;
   }
 
@@ -257,10 +258,10 @@ export function createEaseGame({ onExit, onChange }) {
     const y0 = big ? 150 : 180;
     const total = sum();
     ctx.globalAlpha = clamp(k);
-    text(ctx, record ? 'Neuer Rekord' : 'Ergebnis', cx, y0, { align: 'center', size: 34 * f, weight: 650, color: record ? C.soft : '#d3d0cb' });
+    text(ctx, record ? tr('games.record') : tr('games.result'), cx, y0, { align: 'center', size: 34 * f, weight: 650, color: record ? C.soft : '#d3d0cb' });
     const up = calm ? 1 : 1 - (1 - clamp(since / 0.9)) ** 3;
     text(ctx, String(Math.round(total * up)), cx, y0 + 96 * f, { align: 'center', size: 140 * f, weight: 780 });
-    text(ctx, 'von 500', cx, y0 + 182 * f, { align: 'center', size: 25 * f, color: C.dim });
+    text(ctx, tr('games.of500'), cx, y0 + 182 * f, { align: 'center', size: 25 * f, color: C.dim });
     ctx.globalAlpha = 1;
     // Pro Runde ein Balken, wächst gestaffelt
     const bw = 96 * f;
@@ -273,8 +274,8 @@ export function createEaseGame({ onExit, onChange }) {
       text(ctx, String(s), x + bw / 2, y + 38 * f, { size: 22 * f, align: 'center', color: C.dim });
     });
     const by = y0 + (big ? 350 : 372) * f;
-    btn.pill(ctx, 'again', cx - 118 * f, by, 212 * f, 58 * f, 'Nochmal', start, { primary: true, size: 26 * f });
-    btn.pill(ctx, 'list', cx + 118 * f, by, 212 * f, 58 * f, 'Spiele', exit, { size: 26 * f });
+    btn.pill(ctx, 'again', cx - 118 * f, by, 212 * f, 58 * f, tr('games.again'), start, { primary: true, size: 26 * f });
+    btn.pill(ctx, 'list', cx + 118 * f, by, 212 * f, 58 * f, tr('games.list'), exit, { size: 26 * f });
   }
 
   return {

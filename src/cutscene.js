@@ -14,6 +14,7 @@
 // Es gibt keinen Schnitt: film-camera.js fährt aus der Ansicht des Besuchers in die erste Einstellung, von dort in
 // die nächste und am Ende zurück auf die Übersicht, die im Hintergrund weiterlebt (Maus, Wischen, Gyro).
 import { createTrack, toVec, nearTurn } from './film-camera.js';
+import { tr } from './i18n.js';
 
 export const RUN_MAX = 7.4; // Sekunden, länger läuft keine Szene (mit der Rückfahrt höchstens 9)
 export const TRAVEL = { in: 1.7, next: 1.7, out: 1.6, skip: 0.6 }; // Dauer der Fahrten
@@ -116,7 +117,7 @@ export function createLetterbox({ onSkip }) {
   const el = document.createElement('div');
   el.className = 'film';
   el.hidden = true;
-  el.innerHTML = '<div class="film-bar top"></div><div class="film-bar bottom"><p class="film-text" aria-live="polite"></p><button type="button" class="film-skip">Überspringen</button></div>';
+  el.innerHTML = `<div class="film-bar top"></div><div class="film-bar bottom"><p class="film-text" aria-live="polite"></p><button type="button" class="film-skip">${tr('desk.skip')}</button></div>`;
   document.body.append(el);
   const button = el.querySelector('button');
   let before = null; // Fokus vor der Szene

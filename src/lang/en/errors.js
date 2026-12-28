@@ -1,0 +1,23 @@
+// Meldungen des Servers im Kontakt-Chat (Codes aus server/app.js, captcha.js, validate.js)
+export default {
+  failed: 'That didn’t work.',
+  offline: 'The server can’t be reached.',
+  db: 'The database can’t be reached right now.',
+  down: 'Not available right now. Please try again later.',
+  server: 'Server error.',
+  large: 'The request is too large.',
+  many: 'Too many requests. Please try again later.',
+  manyMessages: 'Too many messages. Please try again later.',
+  fields: 'Please check the marked fields.',
+  name: 'Please enter your name (2–80 characters).',
+  email: 'Please enter a valid email address.',
+  message: 'The message needs 10 to 4000 characters.',
+  capDown: 'The check can’t be reached right now. Please try again later.',
+  capFailed: 'The check didn’t work.',
+  sumMissing: 'Please solve the sum.',
+  sumNumber: 'Please enter a number.',
+  sumInvalid: 'This sum isn’t valid. Please solve a new one.',
+  sumExpired: 'This sum has expired. Please solve a new one.',
+  sumUsed: 'This sum has already been used. Please solve a new one.',
+  sumWrong: 'I’m afraid that’s not right.',
+};

@@ -6,6 +6,7 @@
 // immer sauber auf dem darunter, ohne Durchstechen und ohne Flimmern.
 import * as THREE from 'three';
 import { PAPER, renderNote } from './notes.js';
+import { tr } from '../i18n.js';
 import { BH, BW, COLS, FRAME, ROWS, SLOTS, WN, arrange, clampPose, clearPoses, keysOf, loadPoses, savePoses, seeded } from '../note-layout.js';
 
 const CORK = 0.011; // Vorderseite des Korks
@@ -369,7 +370,7 @@ export function createNoteWall() {
   // Liste setzen (neueste zuerst). hideFirst: der neue Zettel fehlt, bis der fliegende ankommt.
   g.userData.setNotes = (list, { hideFirst = false } = {}) => {
     empty = !list.length;
-    const shown = empty ? [{ text: ['Noch leer –', 'schreib die', 'erste Notiz!'] }] : list.slice(0, SLOTS);
+    const shown = empty ? [{ text: tr('notes.emptyWall') }] : list.slice(0, SLOTS);
     const old = new Map(items.map((o) => [o.key, o]));
     const plan = arrange(shown, saved);
     if (empty) plan.poses[0] = { x: 0, y: BH * 0.53, r: -0.035 };

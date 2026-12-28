@@ -1,5 +1,7 @@
 // «Easy Ease», reine Rechnung ohne Zeichnen: Bézier-Kurven wie in CSS und After Effects, Bewertung, Runden.
 // Kurve = [x1, y1, x2, y2], Zeit und Weg je 0..1.
+import { tr } from '../i18n.js';
+
 export function ease(c, t) {
   if (t <= 0) return 0;
   if (t >= 1) return 1;
@@ -29,11 +31,11 @@ export const limit = (c) => [clamp(c[0], 0, 1), clamp(c[1], Y_MIN, Y_MAX), clamp
 
 // Fünf Runden, von einfach bis Überschwinger. Pro Runde eine aus der Gruppe, leicht verändert.
 const POOL = [
-  [['Easy Ease', [0.42, 0, 0.58, 1]], ['Sanft', [0.3, 0.05, 0.6, 0.95]]],
+  [['Easy Ease', [0.42, 0, 0.58, 1]], [tr('games.soft'), [0.3, 0.05, 0.6, 0.95]]],
   [['Ease Out', [0.12, 0.7, 0.4, 1]], ['Ease In', [0.6, 0, 0.88, 0.3]]],
   [['Expo Out', [0.16, 1, 0.3, 1]], ['Expo In-Out', [0.85, 0.02, 0.15, 0.98]]],
-  [['Überschwinger', [0.34, 1.42, 0.64, 1]], ['Ausholen', [0.36, 0, 0.66, -0.42]]],
-  [['Voller Schwung', [0.66, -0.42, 0.34, 1.42]], ['Schleuder', [0.7, -0.4, 0.2, 1.1]]],
+  [[tr('games.overshoot'), [0.34, 1.42, 0.64, 1]], [tr('games.windup'), [0.36, 0, 0.66, -0.42]]],
+  [[tr('games.swing'), [0.66, -0.42, 0.34, 1.42]], [tr('games.sling'), [0.7, -0.4, 0.2, 1.1]]],
 ];
 export const ROUNDS = POOL.length;
 export function makeRounds(rand = Math.random) {

@@ -2,6 +2,8 @@
 // Bleibt das Laden stehen oder bricht das Skript ab, erscheint ein Hinweis mit «Neu laden»
 // und einem Weg zu den Inhalten ohne 3D (?liste), statt eines Ladebilds, das nie fertig wird.
 // Der Fortschritt füllt das Logo (--p in index.html); den Übergang in die Szene macht src/intro.js.
+import { first } from './lang-choice.js';
+
 const box = document.querySelector('#loader');
 const bar = document.querySelector('#loader-progress');
 const msg = document.querySelector('#loader-msg');
@@ -9,6 +11,7 @@ const parts = new Map();
 const SLOW_MS = 25000; // so lange ohne Fortschritt gilt als «hängt»
 let finished = false;
 let watchdog = 0;
+let asking = false; // die Karte am Anfang ist offen (src/welcome.js)
 
 if (box) box.dataset.alive = '1'; // das Skript läuft: der Notfall-Timer in index.html greift nicht mehr
 
@@ -30,12 +33,18 @@ function show(pct) {
 function say(text) {
   if (!msg || finished) return;
   msg.hidden = false;
-  msg.innerHTML = `${text} <a href="">Neu laden</a> · <a href="?liste">Inhalte ohne 3D</a>`;
+  msg.innerHTML = `${text} <a href="">${first('reload')}</a> · <a href="?liste">${first('list')}</a>`;
 }
+
+// Karte offen: ist alles da, wartet die Seite nur noch auf den Besucher und hängt nicht
+export function waiting(on) { asking = on; arm(); }
+/** Beschriftung in der Sprache der Karte */
+export function relabel() { bar?.parentElement.setAttribute('aria-label', first('loading')); }
 
 function arm() {
   clearTimeout(watchdog);
-  if (!finished) watchdog = setTimeout(() => say('Das Laden dauert länger als üblich.'), SLOW_MS);
+  const idle = asking && parts.size && [...parts.values()].every((p) => p.got >= p.total);
+  if (!finished && !idle) watchdog = setTimeout(() => say(first('slow')), SLOW_MS);
 }
 
 // Datei anmelden: gibt den onProgress-Callback für den Loader zurück. expected = Grösse in Bytes (Schätzwert,
@@ -88,7 +97,7 @@ export function loaderOff() {
 function crashed() {
   if (finished || !box?.isConnected) return;
   clearTimeout(watchdog);
-  say('Die 3D-Szene konnte nicht geladen werden.');
+  say(first('broken'));
 }
 addEventListener('error', crashed);
 addEventListener('unhandledrejection', crashed);

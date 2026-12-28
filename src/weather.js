@@ -1,6 +1,7 @@
 // Live-Wetter für Zürich über die Open-Meteo API (https://open-meteo.com, kein API-Key, Daten CC BY 4.0).
 // Feste Koordinaten (kein Standort-Zugriff beim Besucher). Zeiten kommen als Zürcher Ortszeit ohne Offset zurück –
 // deshalb wird immer mit `current.time` aus derselben Antwort verglichen, nie mit der Uhr des Besuchers.
+import { tr } from './i18n.js';
 
 const URL =
   'https://api.open-meteo.com/v1/forecast?latitude=47.3769&longitude=8.5417' +
@@ -10,18 +11,15 @@ const URL =
 const CACHE_KEY = 'weather-zh-v1';
 const CACHE_MS = 15 * 60 * 1000;
 
-// WMO-Wettercodes → deutscher Text und einer von sechs Zuständen für die Darstellung
+// WMO-Wettercodes → einer von sechs Zuständen für die Darstellung. Die Namen dazu stehen in src/lang/<code>/weather.js.
 const CODES = {
-  0: ['Klar', 'clear'], 1: ['Überwiegend klar', 'clear'], 2: ['Teilweise bewölkt', 'cloudy'], 3: ['Bedeckt', 'overcast'],
-  45: ['Nebel', 'fog'], 48: ['Reifnebel', 'fog'],
-  51: ['Leichter Nieselregen', 'rain'], 53: ['Nieselregen', 'rain'], 55: ['Starker Nieselregen', 'rain'],
-  56: ['Gefrierender Nieselregen', 'rain'], 57: ['Gefrierender Nieselregen', 'rain'],
-  61: ['Leichter Regen', 'rain'], 63: ['Regen', 'rain'], 65: ['Starker Regen', 'rain'],
-  66: ['Gefrierender Regen', 'rain'], 67: ['Gefrierender Regen', 'rain'],
-  71: ['Leichter Schneefall', 'snow'], 73: ['Schneefall', 'snow'], 75: ['Starker Schneefall', 'snow'], 77: ['Schneegriesel', 'snow'],
-  80: ['Regenschauer', 'rain'], 81: ['Regenschauer', 'rain'], 82: ['Starke Regenschauer', 'rain'],
-  85: ['Schneeschauer', 'snow'], 86: ['Starke Schneeschauer', 'snow'],
-  95: ['Gewitter', 'storm'], 96: ['Gewitter mit Hagel', 'storm'], 99: ['Gewitter mit Hagel', 'storm'],
+  0: 'clear', 1: 'clear', 2: 'cloudy', 3: 'overcast',
+  45: 'fog', 48: 'fog',
+  51: 'rain', 53: 'rain', 55: 'rain', 56: 'rain', 57: 'rain',
+  61: 'rain', 63: 'rain', 65: 'rain', 66: 'rain', 67: 'rain',
+  71: 'snow', 73: 'snow', 75: 'snow', 77: 'snow',
+  80: 'rain', 81: 'rain', 82: 'rain', 85: 'snow', 86: 'snow',
+  95: 'storm', 96: 'storm', 99: 'storm',
 };
 
 const minutesOf = (iso) => {
@@ -32,7 +30,7 @@ const minutesOf = (iso) => {
 
 function parse(j) {
   const c = j.current;
-  const [text, state] = CODES[c.weather_code] ?? ['Unbekannt', 'cloudy'];
+  const state = CODES[c.weather_code] ?? 'cloudy';
   return {
     ok: true,
     temp: Math.round(c.temperature_2m),
@@ -42,7 +40,6 @@ function parse(j) {
     precipitation: c.precipitation,
     isDay: c.is_day === 1,
     code: c.weather_code,
-    text,
     state,
     minutes: minutesOf(c.time), // Zürcher Ortszeit in Minuten seit Mitternacht
     sunrise: minutesOf(j.daily.sunrise[0]),
@@ -61,16 +58,19 @@ export function fallbackWeather() {
   const m = Number(parts.find((p) => p.type === 'minute').value);
   const minutes = h * 60 + m;
   return {
-    ok: false, temp: null, text: 'Keine Live-Daten', state: 'cloudy', cloud: 0.6,
+    ok: false, temp: null, text: tr('weather.none'), state: 'cloudy', cloud: 0.6,
     minutes, sunrise: 8 * 60, sunset: 16 * 60 + 40, isDay: minutes > 480 && minutes < 1000,
     fetchedAt: Date.now(),
   };
 }
 
+// Der Name kommt erst hier dazu: im Zwischenspeicher liegt nur der Code, so bleibt er beim Sprachwechsel richtig.
+const named = (w) => ({ ...w, text: tr(CODES[w.code] ? `weather.${w.code}` : 'weather.unknown') });
+
 export async function fetchWeather() {
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
-    if (cached && Date.now() - cached.fetchedAt < CACHE_MS) return cached;
+    if (cached && Date.now() - cached.fetchedAt < CACHE_MS) return named(cached);
   } catch { /* Cache defekt → neu laden */ }
 
   const ctrl = new AbortController();
@@ -80,7 +80,7 @@ export async function fetchWeather() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const w = parse(await r.json());
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(w)); } catch { /* privater Modus */ }
-    return w;
+    return named(w);
   } finally {
     clearTimeout(timeout);
   }

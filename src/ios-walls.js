@@ -1,9 +1,11 @@
 // Hintergründe des Handys: dieselben Farben als CSS (HTML-iOS) und auf der Canvas (Handy auf dem Tisch),
 // damit der Übergang beim Heranfliegen nicht springt.
+import { tr } from './i18n.js';
+
 export const WALLS = [
-  { id: 'abend', name: 'Abendrot', glow: '255,207,154', deep: '59,29,77', lin: ['#f0a35e', '#d4556a', '#4a2f7a'] },
-  { id: 'nacht', name: 'Nacht am See', glow: '96,140,190', deep: '8,12,34', lin: ['#35527e', '#253460', '#12173a'] },
-  { id: 'holz', name: 'Lampenlicht', glow: '255,214,140', deep: '40,22,14', lin: ['#c98a45', '#8a4f2c', '#33211c'] },
+  { id: 'abend', name: tr('phone.wallSunset'), glow: '255,207,154', deep: '59,29,77', lin: ['#f0a35e', '#d4556a', '#4a2f7a'] },
+  { id: 'nacht', name: tr('phone.wallLake'), glow: '96,140,190', deep: '8,12,34', lin: ['#35527e', '#253460', '#12173a'] },
+  { id: 'holz', name: tr('phone.wallLamp'), glow: '255,214,140', deep: '40,22,14', lin: ['#c98a45', '#8a4f2c', '#33211c'] },
 ];
 export const wallCss = (w) => `radial-gradient(70% 45% at 80% 12%, rgb(${w.glow}) 0%, rgba(${w.glow},0) 60%),radial-gradient(80% 60% at 10% 95%, rgb(${w.deep}) 0%, rgba(${w.deep},0) 65%),linear-gradient(165deg, ${w.lin[0]} 0%, ${w.lin[1]} 50%, ${w.lin[2]} 100%)`;
 export function paintWall(ctx, w, W, H) {

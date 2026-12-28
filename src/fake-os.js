@@ -12,6 +12,8 @@ import { createShell } from './mac-shell.js';
 import { search, calc } from './mac-search.js';
 import { paintMac } from './mac-paint.js';
 import { SOFT, BOUNCY, genieFrames, calm } from './mac-spring.js';
+import { tr, num, locale, lang, LIVE } from './i18n.js';
+import { nameOf, switchLang } from './lang-choice.js';
 import './mac.css';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -49,14 +51,14 @@ const ICON = {
 const APPS = [
   { id: 'files', name: 'Finder', bg: 'linear-gradient(160deg,#6cb8f5,#2b73c8)', win: 'files' },
   { id: 'code', name: 'Code', bg: 'linear-gradient(160deg,#2b2f3a,#12141a)', win: 'code' },
-  { id: 'cv', name: 'Vorschau', bg: 'linear-gradient(160deg,#fefefe,#dbdfe3)', win: 'cv' },
+  { id: 'cv', name: tr('mac.preview'), bg: 'linear-gradient(160deg,#fefefe,#dbdfe3)', win: 'cv' },
   { id: 'term', name: 'Terminal', bg: 'linear-gradient(160deg,#3a3f47,#0d0f12)', win: 'term' },
-  { id: 'mail', name: 'Nachrichten', bg: 'linear-gradient(160deg,#6fe27a,#22b83a)', win: 'msgs' }, // Chat mit Nils (src/chat.js)
+  { id: 'mail', name: tr('mac.messages'), bg: 'linear-gradient(160deg,#6fe27a,#22b83a)', win: 'msgs' }, // Chat mit Nils (src/chat.js)
   { id: 'find', name: 'Wo ist?', bg: 'linear-gradient(160deg,#4fd1c5,#0f8f7e)', win: 'find' }, // Halsband-Tracker von Hope (Quest)
 ];
 
 // nicht im Dock, aber unter Programme, im NK-Menü und in der Suche
-const PREFS_APP = { id: 'gear', name: 'Einstellungen', bg: 'linear-gradient(160deg,#a4a9b1,#5d626b)' };
+const PREFS_APP = { id: 'gear', name: tr('mac.prefs'), bg: 'linear-gradient(160deg,#a4a9b1,#5d626b)' };
 
 // Software: Adobe-Programme als Kürzel, die anderen mit einem einfachen, selbst gezeichneten Zeichen
 const MARK = {
@@ -68,13 +70,13 @@ const MARK = {
 };
 const toolTile = (t) => `<i class="tl-tile" style="background:${t.bg};color:${t.fg ?? '#fff'}">${t.mark ? `<b>${t.mark}</b>` : MARK[t.id]}</i>`;
 const maxHours = Math.max(0, ...TOOLS.map((t) => t.hours ?? 0)); // 0 = noch keine Angaben, dann ohne Stunden und Balken
-const hoursText = (t) => (t.hours ? `≈ ${t.hours.toLocaleString('de-CH')} h` : '');
+const hoursText = (t) => (t.hours ? `≈ ${num(t.hours)} h` : '');
 
 // Dateien auf dem Schreibtisch und im Finder
 const FILES = [
-  { name: 'Lebenslauf.pdf', icon: 'pdf', open: 'cv' },
+  { name: tr('mac.cvFile'), icon: 'pdf', open: 'cv' },
   { name: 'skills.js', icon: 'js', open: 'code' },
-  { name: 'Projekte', icon: 'folder', open: 'proj' },
+  { name: tr('mac.projects'), icon: 'folder', open: 'proj' },
 ];
 
 const DEADLINE = new Date(2027, 0, 8); // Abgabe IM5
@@ -88,15 +90,15 @@ function cvHtml() {
     <div class="pv-scroll"><article class="paper">
       <header><img class="cv-photo" src="${import.meta.env.BASE_URL}${PROFILE.linkedin.avatar}" alt=""><div><h1>${esc(CV.name)}</h1><p>${esc(CV.role)} · ${esc(CV.place)}</p></div></header>
       <p class="cv-about">${esc(CV.about)}</p>
-      <h2>Ausbildung</h2>${CV.education.map(row).join('')}
-      <h2>Arbeit</h2>${CV.work.map(row).join('')}
+      <h2>${tr('mac.education')}</h2>${CV.education.map(row).join('')}
+      <h2>${tr('mac.work')}</h2>${CV.work.map(row).join('')}
       <h2>Skills</h2>
       <div class="cv-skills"><div><b>Software</b><span>${TOOLS.map((t) => esc(t.name)).join(', ')}</span></div>${SKILLS.map((g) => `<div><b>${esc(g.label)}</b><span>${g.items.map(esc).join(', ')}</span></div>`).join('')}</div>
-      <h2>Kontakt</h2>
+      <h2>${tr('mac.contact')}</h2>
       <p class="cv-links"><a href="${LINKS.website}" target="_blank" rel="noopener">nkstudios.ch</a>
         <a href="${LINKS.github}" target="_blank" rel="noopener">GitHub</a>
         <a href="${LINKS.linkedin}" target="_blank" rel="noopener">LinkedIn</a>
-        <button type="button" data-mac-msg>Nachricht schreiben</button></p>
+        <button type="button" data-mac-msg>${tr('mac.writeMessage')}</button></p>
     </article></div>`;
 }
 
@@ -108,7 +110,7 @@ function codeLines(plain) {
   const p = (t) => tag('p', t);
   const c = (t) => tag('c', t);
   return [
-    c('// skills.js – womit ich arbeite'),
+    c(tr('mac.codeHead')),
     `${k('const')} nils = {`,
     `  ${p('role')}: ${s(CV.role)},`,
     `  ${p('based')}: ${s(CV.place)},`,
@@ -116,7 +118,7 @@ function codeLines(plain) {
     `  ${p('skills')}: {`,
     ...SKILLS.map((g) => `    ${p(/^\w+$/.test(g.group) ? g.group : `'${g.group}'`)}: [${g.items.map(s).join(', ')}],`),
     '  },',
-    `  ${p('now')}: ${s('Dieses Portfolio in three.js bauen')},`,
+    `  ${p('now')}: ${s(tr('mac.codeNow'))},`,
     '};',
     '',
     `${k('export default')} nils;`,
@@ -125,39 +127,34 @@ function codeLines(plain) {
 // Seitenleiste und Tab sind echte Knöpfe: skills.js tippt den Code neu, die anderen öffnen Fenster
 const codeHtml = () => `
   <div class="ed">
-    <aside class="ed-side"><b>PORTFOLIO</b><button type="button" class="on" data-replay>${ICON.js} skills.js</button><button type="button" data-open="cv">${ICON.pdf} Lebenslauf.pdf</button><button type="button" data-open="plan">${ICON.md} Projektplan.md</button></aside>
-    <div class="ed-main"><button type="button" class="ed-tab" data-replay title="Neu abspielen">${ICON.js} skills.js</button>
+    <aside class="ed-side"><b>PORTFOLIO</b><button type="button" class="on" data-replay>${ICON.js} skills.js</button><button type="button" data-open="cv">${ICON.pdf} ${tr('mac.cvFile')}</button><button type="button" data-open="plan">${ICON.md} ${tr('mac.planFile')}</button></aside>
+    <div class="ed-main"><button type="button" class="ed-tab" data-replay title="${tr('mac.replay')}">${ICON.js} skills.js</button>
       <pre class="ed-code">${codeLines().map((l, i) => `<div class="ln" style="--d:${i}"><em>${i + 1}</em><span>${l}</span></div>`).join('')}<span class="caret"></span></pre></div>
   </div>`;
 
 // Finder: Ordner in der Seitenleiste. Projekte öffnen eine Übersicht (Quick Look) mit Bild und Text.
 const PROJECTS = [
-  ...SITES.filter((s) => s.url).map((s) => ({ name: `${s.title}.webloc`, icon: 'web', title: s.title, text: `${s.sub}. ${s.embed === false ? 'Als Bild' : 'Läuft live'} auf dem Monitor.`, img: s.img, url: s.url, go: 'monitor' })),
+  ...SITES.filter((s) => s.url).map((s) => ({ name: `${s.title}.webloc`, icon: 'web', title: s.title, text: tr('mac.siteText', { sub: s.sub, how: s.embed === false ? tr('mac.siteImage') : tr('mac.siteLive') }), img: s.img, url: s.url, go: 'monitor' })),
   ...VIDEOS.map((v) => ({ name: `${v.title}.mp4`, icon: 'film', title: v.title, text: `${v.tag}. ${v.text}`, img: v.img, url: v.url, go: 'monitor' })),
 ];
 // Papierkorb: kleine Geschichten statt leerer Ordner
-const TRASH = [
-  { name: 'logo_final_v17_FINAL_wirklich.ai', icon: 'doc', text: 'Version 17 war es dann doch nicht. Version 23 ist das Logo, das heute auf der Visitenkarte liegt.' },
-  { name: 'portfolio-v1-greybox.blend', icon: 'doc', text: 'Der erste Schreibtisch: graue Kisten statt Möbel. So hat dieses Portfolio am 09.12.2026 angefangen.' },
-  { name: 'katze-ohne-fell.png', icon: 'img', text: 'Hope vor dem Fell-Shader. Wir reden nicht darüber.' },
-  { name: 'meine-erste-website.html', icon: 'doc', text: '<marquee>Willkommen auf meiner Homepage!</marquee> – mit Besucherzähler. Ein Klassiker.' },
-];
+const TRASH = tr('mac.trash').map(([name, text], i) => ({ name, icon: ['doc', 'doc', 'img', 'doc'][i], text }));
 
-const PLAN_SUB = 'Desk Portfolio · Interaktive Medien V · Abgabe 08.01.2027';
-const PLAN = [['M0', 'Setup', '09.–10.12.', true], ['M1', 'Greybox mit Grundformen', '11.–15.12.', true], ['M2', 'Blender-Szene', '16.–21.12.', true], ['M3', 'Inhalte + Backend', '22.–28.12.', true], ['M4', 'Polish & UX', '29.12.–04.01.', false], ['M5', 'Doku & Abgabe', '05.–07.01.', false]];
-const planText = () => ['# Projektplan', PLAN_SUB, '', ...PLAN.map(([m, t, d, ok]) => `${ok ? '✓' : '○'} ${m}  ${d.padEnd(15)}${t}`)].join('\n');
+const PLAN_SUB = tr('mac.planSub');
+const PLAN = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((m, i) => [m, ...tr('mac.plan')[i], i < 4]);
+const planText = () => [tr('mac.planHead'), PLAN_SUB, '', ...PLAN.map(([m, t, d, ok]) => `${ok ? '✓' : '○'} ${m}  ${d.padEnd(15)}${t}`)].join('\n');
 const planHtml = () => `
-  <div class="pv-scroll md"><article class="paper"><h1>Projektplan</h1><p>${PLAN_SUB}</p>
+  <div class="pv-scroll md"><article class="paper"><h1>${tr('mac.planTitle')}</h1><p>${PLAN_SUB}</p>
     ${PLAN.map(([m, t, d, ok]) => `<div class="cv-row"><span class="cv-when">${m} · ${d}</span><div><strong>${ok ? '✓' : '○'} ${t}</strong></div></div>`).join('')}
   </article></div>`;
 const aboutHtml = () => `
-  <div class="ab"><div class="ab-logo">NK</div><h2>MacBook von Nils</h2><p>PortfolioOS 26.12</p>
-    <dl>${[['Chip', 'three.js r187 (WebGL)'], ['Speicher', '6.8 MB Szene am Handy, 11 MB am Desktop'], ['Grafik', 'Blender, gebackene Verschattung'], ['Backend', 'Node.js + PostgreSQL'], ['Seriennummer', 'IM5-HS26']].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-    <div class="fos-btns"><button type="button" class="fos-btn" data-open="cv">Lebenslauf</button><button type="button" class="fos-btn primary" data-mac-msg>Nils schreiben</button></div></div>`;
+  <div class="ab"><div class="ab-logo">NK</div><h2>${tr('mac.aboutHead')}</h2><p>PortfolioOS 26.12</p>
+    <dl>${tr('mac.specs').map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    <div class="fos-btns"><button type="button" class="fos-btn" data-open="cv">${tr('mac.cvName')}</button><button type="button" class="fos-btn primary" data-mac-msg>${tr('mac.write')}</button></div></div>`;
 // Software: Widget auf dem Schreibtisch und Fenster mit allen Programmen
 const widgetHtml = () => `
   <section class="fos-widget" aria-label="Software">
-    <header><b>Software</b><button type="button" data-tool="">Alle anzeigen</button></header>
+    <header><b>Software</b><button type="button" data-tool="">${tr('mac.showAll')}</button></header>
     <div class="tl-grid">${TOOLS.map((t) => `<button type="button" data-tool="${t.id}">${toolTile(t)}<span>${esc(t.name)}</span>${t.hours ? `<small>${hoursText(t)}</small>` : ''}</button>`).join('')}</div>
   </section>`;
 const toolsHtml = () => `
@@ -166,28 +163,28 @@ const toolsHtml = () => `
       ${maxHours && t.hours ? `<span class="tl-bar"><i style="width:${Math.round((t.hours / maxHours) * 100)}%"></i></span><em>${hoursText(t)}</em>` : ''}</div>`).join('')}</div>`;
 // Nachrichten wie am iPhone: eine Unterhaltung mit Nils, Eingabe unten
 const msgsHtml = () => `
-  <div class="ms"><aside class="ms-side"><button type="button" class="ms-thread on" data-focus-chat><span class="chat-avatar">NK</span><span><b>Assistent von Nils</b><small>Chatbot</small></span></button></aside>
-    <div class="ms-main"><div class="ms-head"><span class="chat-avatar">NK</span><b>Assistent von Nils</b></div><div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
+  <div class="ms"><aside class="ms-side"><button type="button" class="ms-thread on" data-focus-chat><span class="chat-avatar">NK</span><span><b>${tr('mac.bot')}</b><small>Chatbot</small></span></button></aside>
+    <div class="ms-main"><div class="ms-head"><span class="chat-avatar">NK</span><b>${tr('mac.bot')}</b></div><div class="chat-log" role="log" aria-live="polite" aria-label="${tr('mac.chat')}"></div>
       <form class="chat-input" novalidate><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-        <textarea name="text" rows="1" aria-label="Nachricht" placeholder="Nachricht"></textarea><button type="submit" aria-label="Senden">↑</button></form></div></div>`;
-const quickHtml = () => '<div class="ql"><img alt=""><div><h3></h3><p></p><div class="fos-btns"><button type="button" class="fos-btn primary ql-go">Auf dem Monitor ansehen</button><a class="fos-btn ql-url" target="_blank" rel="noopener">Im Browser öffnen ↗</a></div></div></div>';
-const quickBar = () => `<span class="fos-tools r"><button type="button" class="tb" data-step-q="-1" aria-label="Vorheriges Projekt">${ICON.prev}</button><button type="button" class="tb" data-step-q="1" aria-label="Nächstes Projekt">${ICON.next}</button></span>`;
+        <textarea name="text" rows="1" aria-label="${tr('mac.message')}" placeholder="${tr('mac.message')}"></textarea><button type="submit" aria-label="${tr('mac.send')}">↑</button></form></div></div>`;
+const quickHtml = () => `<div class="ql"><img alt=""><div><h3></h3><p></p><div class="fos-btns"><button type="button" class="fos-btn primary ql-go">${tr('mac.onMonitor')}</button><a class="fos-btn ql-url" target="_blank" rel="noopener">${tr('mac.inBrowser')}</a></div></div></div>`;
+const quickBar = () => `<span class="fos-tools r"><button type="button" class="tb" data-step-q="-1" aria-label="${tr('mac.prevProject')}">${ICON.prev}</button><button type="button" class="tb" data-step-q="1" aria-label="${tr('mac.nextProject')}">${ICON.next}</button></span>`;
 // Finder: zurück/vor und drei Darstellungen in der Titelleiste
-const VIEWS = [['icons', 'Symbole', ICON.grid], ['list', 'Liste', ICON.list], ['gallery', 'Galerie', ICON.gallery]];
-const finderBar = () => `<span class="fos-tools"><button type="button" class="tb" data-hist="-1" aria-label="Zurück">${ICON.prev}</button><button type="button" class="tb" data-hist="1" aria-label="Vorwärts">${ICON.next}</button></span>
-  <span class="fos-tools r seg" role="group" aria-label="Darstellung">${VIEWS.map(([id, n, svg]) => `<button type="button" class="tb" data-view="${id}" aria-label="Als ${n}" title="Als ${n}">${svg}</button>`).join('')}</span>`;
+const VIEWS = [['icons', tr('mac.icons'), ICON.grid], ['list', tr('mac.list'), ICON.list], ['gallery', tr('mac.gallery'), ICON.gallery]];
+const finderBar = () => `<span class="fos-tools"><button type="button" class="tb" data-hist="-1" aria-label="${tr('mac.back')}">${ICON.prev}</button><button type="button" class="tb" data-hist="1" aria-label="${tr('mac.forward')}">${ICON.next}</button></span>
+  <span class="fos-tools r seg" role="group" aria-label="${tr('mac.viewGroup')}">${VIEWS.map(([id, n, svg]) => `<button type="button" class="tb" data-view="${id}" aria-label="${tr('mac.viewAs', { n })}" title="${tr('mac.viewAs', { n })}">${svg}</button>`).join('')}</span>`;
 // Hintergrundbilder: id = data-wall (Bilder und Verläufe stehen in mac.css), word = Name im Terminal
 const WALLS = [
-  { id: '', word: 'nacht', name: 'Zürich bei Nacht' }, { id: 'autumn', word: 'herbst', name: 'Zürich im Herbst' }, { id: 'spring', word: 'frühling', name: 'Zürich im Frühling' },
-  { id: 'warm', word: 'abendrot', name: 'Abendrot' }, { id: 'hope', word: 'hope', name: 'Hope', quest: true },
+  { id: '', word: tr('mac.wNight'), name: tr('mac.wallNight') }, { id: 'autumn', word: tr('mac.wAutumn'), name: tr('mac.wallAutumn') }, { id: 'spring', word: tr('mac.wSpring'), name: tr('mac.wallSpring') },
+  { id: 'warm', word: tr('mac.wSunset'), name: tr('mac.wallSunset') }, { id: 'hope', word: 'hope', name: 'Hope', quest: true },
 ];
 const prefsHtml = () => `
-  <div class="pr"><h3>Erscheinungsbild</h3>
-    <div class="pr-row">${[['light', 'Hell'], ['dark', 'Dunkel']].map(([id, n]) => `<button type="button" class="pr-tile" data-look="${id}"><i class="pr-look ${id}"><b></b></i><span>${n}</span></button>`).join('')}</div>
-    <h3>Hintergrundbild</h3><div class="pr-row pr-walls"></div>
-    <h3 class="pr-dock">Dock</h3><button type="button" class="pr-switch" role="switch" data-mag><span>Vergrösserung unter der Maus</span><i></i></button></div>`;
+  <div class="pr"><h3>${tr('mac.look')}</h3>
+    <div class="pr-row">${[['light', tr('mac.light')], ['dark', tr('mac.dark')]].map(([id, n]) => `<button type="button" class="pr-tile" data-look="${id}"><i class="pr-look ${id}"><b></b></i><span>${n}</span></button>`).join('')}</div>
+    <h3>${tr('mac.wall')}</h3><div class="pr-row pr-walls"></div>
+    <h3 class="pr-dock">Dock</h3><button type="button" class="pr-switch" role="switch" data-mag><span>${tr('mac.magnify')}</span><i></i></button></div>`;
 const trashNoteHtml = () => '<div class="ql tn"><div><h3></h3><p></p><div class="fos-btns"><button type="button" class="fos-btn primary" data-act="close">OK</button></div></div></div>';
-const termHtml = () => '<div class="tm"><pre class="tm-out" role="log" aria-live="polite"></pre><label class="tm-line"><span class="tm-ps">nils@macbook ~ %</span><input aria-label="Terminal-Eingabe" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></label></div>';
+const termHtml = () => `<div class="tm"><pre class="tm-out" role="log" aria-live="polite"></pre><label class="tm-line"><span class="tm-ps">nils@macbook ~ %</span><input aria-label="${tr('mac.termInput')}" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></label></div>`;
 
 // «Wo ist?»: Halsband-Tracker von Hope. Links die Liste (ein Eintrag), rechts Formular oder Karte.
 // Die Karte ist ein Grundriss des Zimmers von oben (eigene Zeichnung, gedämpfte Kartenfarben).
@@ -238,22 +235,22 @@ const HOPE_HINT = [
 // lights: 3 = Schliessen/Ablegen/Vollbild (Apps im Dock), 1 = nur Schliessen (Fenster ohne Dock-App)
 const FULL = [3, 8.4, 94, 73.5];
 const WINS = {
-  msgs: { title: 'Nachrichten', app: 'Nachrichten', r: [18, 12, 52, 72], cls: 'w-msgs', min: [480, 300], html: msgsHtml, lights: 3 },
-  about: { title: 'Über diesen Mac', app: 'Finder', r: [33, 14, 34, 64], c: [12, 8.4, 76, 73.5], cls: 'w-about', html: aboutHtml, lights: 1 },
-  plan: { title: 'Projektplan.md', app: 'Vorschau', r: [14, 10, 44, 48], cls: 'w-cv', html: planHtml, lights: 1 },
-  quick: { title: 'Übersicht', app: 'Finder', r: [26, 12, 48, 68], c: [8, 8.4, 84, 73.5], cls: 'w-quick', min: [420, 300], cMin: [480, 280], html: quickHtml, lights: 1, bar: quickBar },
-  note: { title: 'Papierkorb', app: 'Finder', r: [32, 28, 36, 27], c: [16, 22, 68, 44], cls: 'w-note', html: trashNoteHtml, lights: 1 },
-  cv: { title: 'Lebenslauf.pdf', app: 'Vorschau', r: [2.5, 5.5, 45, 80], open: true, cls: 'w-cv', html: cvHtml, lights: 3 },
+  msgs: { title: tr('mac.messages'), app: tr('mac.messages'), r: [18, 12, 52, 72], cls: 'w-msgs', min: [480, 300], html: msgsHtml, lights: 3 },
+  about: { title: tr('mac.about'), app: 'Finder', r: [33, 14, 34, 64], c: [12, 8.4, 76, 73.5], cls: 'w-about', html: aboutHtml, lights: 1 },
+  plan: { title: tr('mac.planFile'), app: tr('mac.preview'), r: [14, 10, 44, 48], cls: 'w-cv', html: planHtml, lights: 1 },
+  quick: { title: tr('mac.quick'), app: 'Finder', r: [26, 12, 48, 68], c: [8, 8.4, 84, 73.5], cls: 'w-quick', min: [420, 300], cMin: [480, 280], html: quickHtml, lights: 1, bar: quickBar },
+  note: { title: tr('mac.trashName'), app: 'Finder', r: [32, 28, 36, 27], c: [16, 22, 68, 44], cls: 'w-note', html: trashNoteHtml, lights: 1 },
+  cv: { title: tr('mac.cvFile'), app: tr('mac.preview'), r: [2.5, 5.5, 45, 80], open: true, cls: 'w-cv', html: cvHtml, lights: 3 },
   code: { title: 'skills.js — portfolio', app: 'Code', r: [41, 10, 50, 60], cls: 'w-code dark', html: codeHtml, lights: 3 },
-  files: { title: 'Schreibtisch', app: 'Finder', r: [22, 16, 52, 56], cls: 'w-files', min: [430, 290], cMin: [400, 250], html: () => '<div class="fi"><aside class="fi-side"></aside><div class="fi-main"><div class="fi-view"></div><footer class="fi-foot"></footer></div></div>', lights: 3, bar: finderBar },
+  files: { title: tr('mac.desktop'), app: 'Finder', r: [22, 16, 52, 56], cls: 'w-files', min: [430, 290], cMin: [400, 250], html: () => '<div class="fi"><aside class="fi-side"></aside><div class="fi-main"><div class="fi-view"></div><footer class="fi-foot"></footer></div></div>', lights: 3, bar: finderBar },
   term: { title: 'nils — zsh', app: 'Terminal', r: [28, 32, 50, 52], cls: 'w-term dark', html: termHtml, lights: 3 },
   tools: { title: 'Software', app: 'Finder', r: [50, 9, 36, 74], cls: 'w-tools', html: toolsHtml, lights: 1 },
-  prefs: { title: 'Einstellungen', app: 'Einstellungen', r: [28, 15, 44, 53], cls: 'w-prefs', html: prefsHtml, lights: 1 },
+  prefs: { title: tr('mac.prefs'), app: tr('mac.prefs'), r: [28, 15, 44, 53], cls: 'w-prefs', html: prefsHtml, lights: 1 },
   find: { title: 'Wo ist?', app: 'Wo ist?', r: [16, 6, 62, 76], cls: 'w-find', min: [580, 380], cMin: [380, 280], html: findHtml, lights: 3 },
 };
 // Diese Fenster schliesst auch Esc (kurze Einblendungen, «Wo ist?»); sonst bringt Esc zurück zum Tisch
 const TRANSIENT = new Set(['about', 'quick', 'note', 'tools', 'prefs', 'find']);
-const lightsHtml = (n) => `<span class="fos-lights"><button type="button" class="l1" data-act="close" aria-label="Schliessen">×</button>${n === 3 ? '<button type="button" class="l2" data-act="min" aria-label="Im Dock ablegen">–</button><button type="button" class="l3" data-act="zoom" aria-label="Zoomen">+</button>' : ''}</span>`;
+const lightsHtml = (n) => `<span class="fos-lights"><button type="button" class="l1" data-act="close" aria-label="${tr('mac.close')}">×</button>${n === 3 ? `<button type="button" class="l2" data-act="min" aria-label="${tr('mac.minimize')}">–</button><button type="button" class="l3" data-act="zoom" aria-label="${tr('mac.zoom')}">+</button>` : ''}</span>`;
 
 // onGo(id): zu einem Objekt fliegen · onPing(): Hope im Regal miauen lassen · onBack(): zurück zum Schreibtisch
 export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = {}) {
@@ -270,16 +267,16 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   const root = document.createElement('div');
   root.className = 'fos';
   root.style.setProperty('--spring', SOFT);
-  root.setAttribute('aria-label', 'macOS auf dem MacBook');
+  root.setAttribute('aria-label', tr('mac.rootLabel'));
   root.innerHTML = `
     <div class="fos-wall" data-wall=""></div>
-    <div class="fos-menu" role="menubar"><button type="button" class="fos-mark" data-menu="nk" aria-label="NK-Menü">NK</button><button type="button" class="fos-app" data-menu="app">Vorschau</button>
-      ${['Ablage', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe'].map((m) => `<button type="button" class="fos-m" data-menu="${m}">${m}</button>`).join('')}
+    <div class="fos-menu" role="menubar"><button type="button" class="fos-mark" data-menu="nk" aria-label="${tr('mac.nkMenu')}">NK</button><button type="button" class="fos-app" data-menu="app">${tr('mac.preview')}</button>
+      ${Object.entries(tr('mac.menus')).map(([id, m]) => `<button type="button" class="fos-m" data-menu="${id}">${m}</button>`).join('')}
       <span class="fos-right"><button type="button" class="fos-st fos-paw" data-menu="quest" aria-label="Wo ist Hope?"${quest ? '' : ' hidden'}>${ICON.paw}<i class="fos-badge"></i></button>
-      <button type="button" class="fos-st fos-glass" data-spot aria-label="Suchen" title="Suchen (⌘K)">${ICON.glass}</button>
+      <button type="button" class="fos-st fos-glass" data-spot aria-label="${tr('mac.search')}" title="${tr('mac.searchKey')}">${ICON.glass}</button>
       <button type="button" class="fos-st fos-clock" data-menu="clock"></button></span></div>
     <div class="fos-dd" role="menu" hidden></div>
-    <div class="fos-veil" hidden><div class="fos-boot"><b>NK</b><i><em></em></i></div><p>Klicken zum Aufwecken</p></div>
+    <div class="fos-veil" hidden><div class="fos-boot"><b>NK</b><i><em></em></i></div><p>${tr('mac.wake')}</p></div>
     <div class="fos-toast" role="status" hidden></div>
     <div class="fos-snap" hidden></div>
     <div class="fos-icons"></div>
@@ -291,8 +288,8 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
         ${['e', 's', 'w', 'se', 'sw'].map((d) => `<i class="rz ${d}" data-rz="${d}"></i>`).join('')}
       </section>`).join('')}
     <nav class="fos-dock">${APPS.map((a) => `<button type="button" class="fos-app-i" data-app-id="${a.id}" style="background:${a.bg}" aria-label="${a.name}">${ICON[a.id]}<span class="fos-label">${a.name}</span><span class="fos-dot"></span></button>`).join('')}
-      <span class="fos-sep"></span><button type="button" class="fos-app-i" data-app-id="trash" style="background:linear-gradient(160deg,#f4f5f7,#c9ced4)" aria-label="Papierkorb">${ICON.trash}<span class="fos-label">Papierkorb</span></button></nav>
-    <div class="sp" role="dialog" aria-label="Suchen" hidden><label class="sp-in">${ICON.glass}<input type="text" placeholder="Suchen" aria-label="Suchen" role="combobox" aria-expanded="true" aria-controls="sp-list" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go"></label><div class="sp-list" id="sp-list" role="listbox"></div></div>`;
+      <span class="fos-sep"></span><button type="button" class="fos-app-i" data-app-id="trash" style="background:linear-gradient(160deg,#f4f5f7,#c9ced4)" aria-label="${tr('mac.trashName')}">${ICON.trash}<span class="fos-label">${tr('mac.trashName')}</span></button></nav>
+    <div class="sp" role="dialog" aria-label="${tr('mac.search')}" hidden><label class="sp-in">${ICON.glass}<input type="text" placeholder="${tr('mac.search')}" aria-label="${tr('mac.search')}" role="combobox" aria-expanded="true" aria-controls="sp-list" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go"></label><div class="sp-list" id="sp-list" role="listbox"></div></div>`;
   document.body.append(root);
 
   const $ = (s) => root.querySelector(s);
@@ -529,30 +526,30 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
     const days = new Date(y, m, 0).getDate();
     const due = DEADLINE.getFullYear() === y && DEADLINE.getMonth() === m - 1 ? DEADLINE.getDate() : 0;
-    return `<div class="cal"><b>${new Date(y, m - 1, 1).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' })}</b>${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((t) => `<small>${t}</small>`).join('')}${'<i></i>'.repeat(lead)}${Array.from({ length: days }, (_, i) => `<span${i + 1 === d ? ' class="now"' : i + 1 === due ? ' class="due"' : ''}>${i + 1}</span>`).join('')}</div>`;
+    return `<div class="cal"><b>${new Date(y, m - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</b>${tr('mac.weekdays').map((t) => `<small>${t}</small>`).join('')}${'<i></i>'.repeat(lead)}${Array.from({ length: days }, (_, i) => `<span${i + 1 === d ? ' class="now"' : i + 1 === due ? ' class="due"' : ''}>${i + 1}</span>`).join('')}</div>`;
   }
   const MENUS = {
-    nk: () => [['Über diesen Mac', 'about'], '-', ['Einstellungen …', 'prefs'], '-', ['Ruhezustand', 'sleep'], ['Neustart …', 'restart']],
+    nk: () => [[tr('mac.about'), 'about'], '-', [tr('mac.prefsMore'), 'prefs'], '-', { h: tr('mac.language') }, ...LIVE.map((l) => [nameOf(l), `lang:${l}`, { on: l === lang }]), '-', [tr('mac.sleep'), 'sleep'], [tr('mac.restart'), 'restart']],
     app: () => {
       const a = $('.fos-app').textContent;
-      return [...(a === 'Finder' ? [['Neues Finder-Fenster', 'finder'], ['Papierkorb öffnen', 'go:trash'], '-'] : []), ['Fenster schliessen', 'close', { off: !frontWin() }], a === 'Finder' ? ['Alle Fenster schliessen', 'closeall', { off: !openList().length }] : [`${a} beenden`, `quit:${a}`]];
+      return [...(a === 'Finder' ? [[tr('mac.newFinder'), 'finder'], [tr('mac.trashOpen'), 'go:trash'], '-'] : []), [tr('mac.closeWin'), 'close', { off: !frontWin() }], a === 'Finder' ? [tr('mac.closeAllWin'), 'closeall', { off: !openList().length }] : [tr('mac.quitApp', { app: a }), `quit:${a}`]];
     },
-    Ablage: () => [['Neues Finder-Fenster', 'finder'], ['Lebenslauf öffnen', 'cv'], ['Projektplan öffnen', 'plan'], '-', ['Suchen …', 'spot', { key: '⌘K' }], ['Link zu nkstudios.ch kopieren', 'copy'], '-', ['Fenster schliessen', 'close', { off: !frontWin() }]],
-    Darstellung: () => {
+    file: () => [[tr('mac.newFinder'), 'finder'], [tr('mac.cvOpen'), 'cv'], [tr('mac.planOpen'), 'plan'], '-', [tr('mac.searchMore'), 'spot', { key: '⌘K' }], [tr('mac.copyLink'), 'copy'], '-', [tr('mac.closeWin'), 'close', { off: !frontWin() }]],
+    view: () => {
       const f = frontWin();
-      return [...(f === wins.files ? [...VIEWS.map(([id, n]) => [`Als ${n}`, `view:${id}`, { on: view === id }]), '-'] : []),
-        ['Heller Modus', 'light', { on: !look.dark }], ['Dunkler Modus', 'dark', { on: look.dark }], '-',
-        ['Hintergrundbild wechseln', 'wall'], ['Hintergrundbild auswählen …', 'prefs'], '-', [f?.classList.contains('zoomed') ? 'Zoom beenden' : 'Fenster zoomen', 'zoom', { off: !f }]];
+      return [...(f === wins.files ? [...VIEWS.map(([id, n]) => [tr('mac.viewAs', { n }), `view:${id}`, { on: view === id }]), '-'] : []),
+        [tr('mac.lightMode'), 'light', { on: !look.dark }], [tr('mac.darkMode'), 'dark', { on: look.dark }], '-',
+        [tr('mac.wallNext'), 'wall'], [tr('mac.wallPick'), 'prefs'], '-', [f?.classList.contains('zoomed') ? tr('mac.zoomEnd') : tr('mac.zoomWin'), 'zoom', { off: !f }]];
     },
-    'Gehe zu': () => [['Zurück', 'hist:-1', { off: frontWin() !== wins.files || hist.at < 1 }], '-', ...Object.entries(FOLDERS).map(([id, f]) => [f.name, `go:${id}`]), '-', ['nkstudios.ch ↗', 'url:website'], ['GitHub ↗', 'url:github'], ['LinkedIn ↗', 'url:linkedin']],
-    Fenster: () => {
+    go: () => [[tr('mac.back'), 'hist:-1', { off: frontWin() !== wins.files || hist.at < 1 }], '-', ...Object.entries(FOLDERS).map(([id, f]) => [f.name, `go:${id}`]), '-', ['nkstudios.ch ↗', 'url:website'], ['GitHub ↗', 'url:github'], ['LinkedIn ↗', 'url:linkedin']],
+    window: () => {
       const f = frontWin();
       const list = winItems();
-      return [['Im Dock ablegen', 'min', { off: !f?.querySelector('.l2') }], ...(compact ? [] : [['Links anordnen', 'tile:l', { off: !f }], ['Rechts anordnen', 'tile:r', { off: !f }]]), ['Zentrieren', 'tile:c', { off: !f }], '-',
-        ...(list.length ? [...list, '-', ['Alle schliessen', 'closeall']] : [{ h: 'Keine Fenster offen' }])];
+      return [[tr('mac.minimize'), 'min', { off: !f?.querySelector('.l2') }], ...(compact ? [] : [[tr('mac.tileLeft'), 'tile:l', { off: !f }], [tr('mac.tileRight'), 'tile:r', { off: !f }]]), [tr('mac.centre'), 'tile:c', { off: !f }], '-',
+        ...(list.length ? [...list, '-', [tr('mac.closeAll'), 'closeall']] : [{ h: tr('mac.noWins') }])];
     },
-    Hilfe: () => [['Was kann ich hier tun?', 'tips'], ['Terminal-Befehle', 'help'], '-', ['Nils schreiben', 'contact']],
-    clock: () => [{ h: new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', dateStyle: 'full' }).format(new Date()) }, { html: monthHtml() }, '-', [daysLeft() ? `Abgabe IM5 am 8. Januar · noch ${daysLeft()} ${daysLeft() === 1 ? 'Tag' : 'Tage'}` : 'Projektplan IM5', 'plan']],
+    help: () => [[tr('mac.whatCanIDo'), 'tips'], [tr('mac.termHelp'), 'help'], '-', [tr('mac.write'), 'contact']],
+    clock: () => [{ h: new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Zurich', dateStyle: 'full' }).format(new Date()) }, { html: monthHtml() }, '-', [daysLeft() ? tr('mac.due', { n: daysLeft() }) : tr('mac.planShort'), 'plan']],
     quest: () => {
       const s = stage();
       return [{ h: 'Wo ist Hope?' }, { t: QUEST_LINE[s] ?? QUEST_LINE[0] }, '-', ['«Wo ist?» öffnen', 'find'], ...(s > 0 ? [['Quest zurücksetzen', 'q:reset']] : [])];
@@ -646,10 +643,10 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     const w = e.target.closest('.fos-win');
     if (app) {
       const list = winItems(app.name);
-      openContext(x - 60, SH, [...(list.length ? [...list, '-'] : []), ['Öffnen', app.win === 'files' ? 'finder' : app.win], ...(list.length ? [['Beenden', `quit:${app.name}`]] : [])]);
+      openContext(x - 60, SH, [...(list.length ? [...list, '-'] : []), [tr('mac.open'), app.win === 'files' ? 'finder' : app.win], ...(list.length ? [[tr('mac.quit'), `quit:${app.name}`]] : [])]);
       dd.style.top = `${SH - dock.offsetHeight - dd.offsetHeight - 14}px`;
-    } else if (e.target.closest('[data-app-id=trash]')) openContext(x, SH - 120, [['Öffnen', 'go:trash']]);
-    else if (w) { if (e.target.closest('.fos-bar')) { front(w); openContext(x, y, [['Im Dock ablegen', 'min', { off: !w.querySelector('.l2') }], ...(compact ? [] : [['Links anordnen', 'tile:l'], ['Rechts anordnen', 'tile:r']]), ['Zentrieren', 'tile:c'], '-', ['Schliessen', 'close']]); } } else openContext(x, y, [['Neues Finder-Fenster', 'finder'], ['Terminal öffnen', 'term'], '-', ['Hintergrundbild wechseln', 'wall'], ['Einstellungen …', 'prefs'], '-', [look.dark ? 'Heller Modus' : 'Dunkler Modus', look.dark ? 'light' : 'dark']]);
+    } else if (e.target.closest('[data-app-id=trash]')) openContext(x, SH - 120, [[tr('mac.open'), 'go:trash']]);
+    else if (w) { if (e.target.closest('.fos-bar')) { front(w); openContext(x, y, [[tr('mac.minimize'), 'min', { off: !w.querySelector('.l2') }], ...(compact ? [] : [[tr('mac.tileLeft'), 'tile:l'], [tr('mac.tileRight'), 'tile:r']]), [tr('mac.centre'), 'tile:c'], '-', [tr('mac.close'), 'close']]); } } else openContext(x, y, [[tr('mac.newFinder'), 'finder'], [tr('mac.termOpen'), 'term'], '-', [tr('mac.wallNext'), 'wall'], [tr('mac.prefsMore'), 'prefs'], '-', [look.dark ? tr('mac.lightMode') : tr('mac.darkMode'), look.dark ? 'light' : 'dark']]);
   });
   function boot(sleepOnly) {
     veil.hidden = false;
@@ -665,6 +662,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     const [kind, arg] = c.split(/:(.*)/s);
     const f = frontWin();
     if (kind === 'win' || kind === 'go') return open(arg);
+    if (kind === 'lang') return arg !== lang && switchLang(arg); // lädt die Seite neu
     if (kind === 'url') return window.open(LINKS[arg], '_blank', 'noopener');
     if (kind === 'view') return setView(arg);
     if (kind === 'hist') return step(Number(arg));
@@ -674,27 +672,27 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     const act = {
       sleep: () => boot(true), restart: () => { openList().forEach(([, w]) => close(w)); boot(false); }, spot: openSpot,
       finder: () => open('desk'), contact, close: () => f && close(f), min: () => f && minimize(f), closeall: () => openList().forEach(([, w]) => close(w)),
-      copy: () => { navigator.clipboard?.writeText(LINKS.website).then(() => toast('Link kopiert: nkstudios.ch'), () => toast('Kopieren nicht erlaubt – nkstudios.ch')); },
+      copy: () => { navigator.clipboard?.writeText(LINKS.website).then(() => toast(tr('mac.copied')), () => toast(tr('mac.copyNo'))); },
       dark: () => setDark(true), light: () => setDark(false), zoom: () => f && zoom(f),
-      wall: () => { const all = walls(); const next = all[(all.findIndex((w) => w.id === look.wall) + 1) % all.length]; setWall(next.id); toast(`Hintergrundbild: ${next.name}`); },
-      tips: () => toast(`Lupe oben rechts findet alles. Fenster an der Titelleiste ziehen${compact ? '' : ', am Rand loslassen teilt den Bildschirm'}. Im Terminal «help» tippen, im Papierkorb stöbern. «Wo ist?» findet Hope.`),
+      wall: () => { const all = walls(); const next = all[(all.findIndex((w) => w.id === look.wall) + 1) % all.length]; setWall(next.id); toast(tr('mac.wallNow', { name: next.name })); },
+      tips: () => toast(tr('mac.tips', { edge: compact ? '' : tr('mac.tipsEdge') })),
       help: () => { open('term'); enter('help'); },
     }[kind];
     if (act) act(); else open(kind); // sonst ist es der Name eines Fensters
   }
 
   // ---------- Finder ----------
-  const KIND = { pdf: 'PDF-Dokument', js: 'JavaScript', md: 'Markdown', folder: 'Ordner', web: 'Weblink', film: 'Film', img: 'Bild', doc: 'Dokument' };
+  const KIND = { pdf: tr('mac.kindPdf'), js: 'JavaScript', md: 'Markdown', folder: tr('mac.kindFolder'), web: tr('mac.kindWeb'), film: tr('mac.kindFilm'), img: tr('mac.kindImg'), doc: tr('mac.kindDoc') };
   const FOLDERS = {
-    desk: { name: 'Schreibtisch', items: () => files() },
-    docs: { name: 'Dokumente', items: () => [
-      { name: 'Lebenslauf.pdf', icon: 'pdf', open: 'cv' },
+    desk: { name: tr('mac.desktop'), items: () => files() },
+    docs: { name: tr('mac.documents'), items: () => [
+      { name: tr('mac.cvFile'), icon: 'pdf', open: 'cv' },
       { name: 'skills.js', icon: 'js', open: 'code' },
-      { name: 'Projektplan.md', icon: 'md', open: 'plan' },
+      { name: tr('mac.planFile'), icon: 'md', open: 'plan' },
     ] },
-    proj: { name: 'Projekte', items: () => PROJECTS.map((p, i) => ({ name: p.name, icon: p.icon, quick: i, img: p.img, text: p.text })) },
-    apps: { name: 'Programme', items: () => [...APPS.map((a) => ({ name: a.name, app: a, open: a.win === 'files' ? 'desk' : a.win })), { name: 'Einstellungen', app: PREFS_APP, open: 'prefs' }] },
-    trash: { name: 'Papierkorb', items: () => TRASH.map((t, i) => ({ name: t.name, icon: t.icon, trash: i, text: 'Im Papierkorb. Öffnen zeigt, warum.' })) },
+    proj: { name: tr('mac.projects'), items: () => PROJECTS.map((p, i) => ({ name: p.name, icon: p.icon, quick: i, img: p.img, text: p.text })) },
+    apps: { name: tr('mac.apps'), items: () => [...APPS.map((a) => ({ name: a.name, app: a, open: a.win === 'files' ? 'desk' : a.win })), { name: tr('mac.prefs'), app: PREFS_APP, open: 'prefs' }] },
+    trash: { name: tr('mac.trashName'), items: () => TRASH.map((t, i) => ({ name: t.name, icon: t.icon, trash: i, text: tr('mac.trashHint') })) },
   };
   let folder = 'desk';
   let view = 'icons';
@@ -703,7 +701,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   // Programme erscheinen als kleine App-Kachel (gleiche Farbe wie im Dock), Filme und Seiten mit Vorschaubild
   const artHtml = (f, big) => (f.app ? `<i class="fos-tile" style="background:${f.app.bg}">${ICON[f.app.id]}</i>` : f.img && (big || view !== 'list') ? `<img class="fi-pic" src="${import.meta.env.BASE_URL}${f.img}" alt="" draggable="false">` : ICON[f.icon] ?? ICON.doc);
   const itemAttr = (f) => `${f.open ? ` data-open="${f.open}"` : ''}${f.quick !== undefined ? ` data-quick="${f.quick}"` : ''}${f.trash !== undefined ? ` data-trash="${f.trash}"` : ''}`;
-  const kindOf = (f) => (f.app ? 'Programm' : KIND[f.icon] ?? KIND.doc);
+  const kindOf = (f) => (f.app ? tr('mac.kindApp') : KIND[f.icon] ?? KIND.doc);
   const itemHtml = (f, cls) => `<button type="button" class="${cls}"${itemAttr(f)}>${artHtml(f)}<span>${cls === 'fi-item' && view === 'icons' ? esc(f.name).replace(/\.(?=\w+$)/, '<wbr>.').replace(/_/g, '_<wbr>') : esc(f.name)}</span>${view === 'list' && cls === 'fi-item' ? `<small>${kindOf(f)}</small>` : ''}</button>`;
   function showFolder(id, fromHist) {
     if (id !== folder) sel = 0;
@@ -711,17 +709,17 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     if (!fromHist && hist.list[hist.at] !== id) { hist.list = [...hist.list.slice(0, hist.at + 1), id]; hist.at = hist.list.length - 1; }
     const w = wins.files;
     const items = FOLDERS[id].items();
-    w.querySelector('.fi-side').innerHTML = `<b>Favoriten</b>${Object.entries(FOLDERS).map(([k, f]) => `<button type="button" class="fi-nav${k === id ? ' on' : ''}" data-folder="${k}">${ICON[k === 'trash' ? 'trash' : 'folder']} ${f.name}</button>`).join('')}`;
+    w.querySelector('.fi-side').innerHTML = `<b>${tr('mac.favourites')}</b>${Object.entries(FOLDERS).map(([k, f]) => `<button type="button" class="fi-nav${k === id ? ' on' : ''}" data-folder="${k}">${ICON[k === 'trash' ? 'trash' : 'folder']} ${f.name}</button>`).join('')}`;
     const box = w.querySelector('.fi-view');
     box.className = `fi-view ${view}`;
     if (view === 'gallery') {
       sel = Math.min(sel, items.length - 1);
       const f = items[sel];
-      box.innerHTML = `<div class="fi-big">${artHtml(f, true)}<h3>${esc(f.name)}</h3><p>${esc(f.text ?? kindOf(f))}</p><button type="button" class="fos-btn"${itemAttr(f)}>Öffnen</button></div>
+      box.innerHTML = `<div class="fi-big">${artHtml(f, true)}<h3>${esc(f.name)}</h3><p>${esc(f.text ?? kindOf(f))}</p><button type="button" class="fos-btn"${itemAttr(f)}>${tr('mac.open')}</button></div>
         <div class="fi-strip">${items.map((x, i) => `<button type="button" class="fi-thumb${i === sel ? ' on' : ''}" data-sel="${i}" aria-label="${esc(x.name)}">${artHtml(x)}</button>`).join('')}</div>`;
-    } else box.innerHTML = (view === 'list' ? '<div class="fi-head"><span>Name</span><small>Art</small></div>' : '') + items.map((f) => itemHtml(f, 'fi-item')).join('');
+    } else box.innerHTML = (view === 'list' ? `<div class="fi-head"><span>Name</span><small>${tr('mac.colKind')}</small></div>` : '') + items.map((f) => itemHtml(f, 'fi-item')).join('');
     box.scrollTop = 0;
-    w.querySelector('.fi-foot').textContent = `${items.length} Objekte`;
+    w.querySelector('.fi-foot').textContent = tr('mac.objects', { n: items.length });
     w.querySelector('.fos-title').textContent = FOLDERS[id].name;
     w.querySelectorAll('[data-view]').forEach((b) => { b.classList.toggle('on', b.dataset.view === view); b.setAttribute('aria-pressed', b.dataset.view === view); });
     w.querySelectorAll('[data-hist]').forEach((b) => { b.disabled = !hist.list[hist.at + Number(b.dataset.hist)]; });
@@ -802,17 +800,18 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   function spIndex() {
     const it = (t, d, icon, run, k = [], boost = 0) => ({ t, d, icon, run, k, boost });
     return [
-      ...APPS.map((a) => it(a.name, 'Programm', appTile(a), () => open(a.win === 'files' ? 'desk' : a.win), { find: ['Hope', 'Katze', 'Tracker', 'verschwunden'], mail: ['Kontakt', 'schreiben', 'Chat', 'Mail'], term: ['Shell', 'zsh', 'Konsole'], cv: ['PDF'], code: ['Editor'], files: ['Dateien', 'Ordner'] }[a.id], 5)),
-      it('Einstellungen', 'Programm', appTile(PREFS_APP), () => open('prefs'), ['Hintergrundbild', 'Wallpaper', 'Erscheinungsbild', 'Dark Mode'], 5),
-      it('Lebenslauf.pdf', 'Dokument', ICON.pdf, () => open('cv'), ['CV', 'Ausbildung', 'Arbeit', 'Studium', 'FHGR', CV.name], 6),
-      it('skills.js', 'Dokument', ICON.js, () => open('code'), ['Code', 'Können']),
-      it('Projektplan.md', 'Dokument', ICON.md, () => open('plan'), ['Termine', 'Abgabe', 'IM5']),
-      ...Object.entries(FOLDERS).map(([id, f]) => it(f.name, 'Ordner', id === 'trash' ? ICON.trash : ICON.folder, () => open(id), id === 'proj' ? ['Arbeiten', 'Portfolio', 'Videos'] : [])),
-      ...PROJECTS.map((p, i) => it(p.title, p.icon === 'web' ? 'Website' : 'Film', ICON[p.icon], () => quick(i), [p.icon === 'web' ? 'Website' : 'Film', 'Projekt', p.text.split('.')[0]])),
+      ...APPS.map((a) => it(a.name, tr('mac.kindApp'), appTile(a), () => open(a.win === 'files' ? 'desk' : a.win), tr('mac.kApps')[a.id], 5)),
+      it(tr('mac.prefs'), tr('mac.kindApp'), appTile(PREFS_APP), () => open('prefs'), tr('mac.kPrefs'), 5),
+      it(tr('mac.cvFile'), tr('mac.kindDoc'), ICON.pdf, () => open('cv'), [...tr('mac.kCv'), CV.name], 6),
+      it('skills.js', tr('mac.kindDoc'), ICON.js, () => open('code'), tr('mac.kSkills')),
+      it(tr('mac.planFile'), tr('mac.kindDoc'), ICON.md, () => open('plan'), tr('mac.kPlan')),
+      ...Object.entries(FOLDERS).map(([id, f]) => it(f.name, tr('mac.kindFolder'), id === 'trash' ? ICON.trash : ICON.folder, () => open(id), id === 'proj' ? tr('mac.kProjects') : [])),
+      ...PROJECTS.map((p, i) => it(p.title, p.icon === 'web' ? 'Website' : tr('mac.kindFilm'), ICON[p.icon], () => quick(i), [p.icon === 'web' ? 'Website' : tr('mac.kindFilm'), tr('mac.kindProject'), p.text.split('.')[0]])),
       ...TOOLS.map((t) => it(t.name, `Software · ${t.kind}`, toolTile(t), () => showTool(t.id), [t.kind])),
       ...SKILLS.flatMap((g) => g.items.filter((s) => !TOOLS.some((t) => t.name === s)).map((s) => it(s, `Skill · ${g.label}`, ICON.js, () => open('code'), [g.label]))),
-      it('Dunkler Modus', 'Erscheinungsbild', sysTile, () => setDark(true), ['Dark', 'Nacht', 'Theme']), it('Heller Modus', 'Erscheinungsbild', sysTile, () => setDark(false), ['Light', 'Tag', 'Theme']),
-      it('Über diesen Mac', 'System', sysTile, () => open('about'), ['System', 'Info']),
+      it(tr('mac.darkMode'), tr('mac.look'), sysTile, () => setDark(true), tr('mac.kDark')), it(tr('mac.lightMode'), tr('mac.look'), sysTile, () => setDark(false), tr('mac.kLight')),
+      ...LIVE.map((l) => it(nameOf(l), tr('mac.language'), sysTile, () => cmd(`lang:${l}`), tr('mac.kLang'))),
+      it(tr('mac.about'), 'System', sysTile, () => open('about'), tr('mac.kAbout')),
       it('nkstudios.ch', 'Link', ICON.link, () => cmd('url:website'), ['Website']), it('GitHub', 'Link', ICON.link, () => cmd('url:github'), ['Code']), it('LinkedIn', 'Link', ICON.link, () => cmd('url:linkedin')),
     ];
   }
@@ -820,11 +819,11 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     const q = spIn.value.trim();
     const all = spIndex();
     const sum = calc(q);
-    if (/^hope[-\s_]*\d+$/i.test(q)) spHits = [{ t: q, d: 'Tracker in «Wo ist?» suchen', icon: appTile(APPS.find((a) => a.id === 'find')), run: () => shellFind(q) }];
-    else if (sum !== null) { const t = sum.toLocaleString('de-CH', { maximumFractionDigits: 8 }); spHits = [{ t: `= ${t}`, d: 'Rechner · Enter kopiert das Ergebnis', icon: ICON.sum, run: () => navigator.clipboard?.writeText(String(sum)).then(() => toast(`Kopiert: ${t}`), () => {}) }]; }
-    else spHits = q ? search(q, all, compact ? 5 : 7) : ['Lebenslauf.pdf', 'Projekte', 'Nachrichten', 'Terminal'].map((t) => all.find((x) => x.t === t));
+    if (/^hope[-\s_]*\d+$/i.test(q)) spHits = [{ t: q, d: tr('mac.searchTracker'), icon: appTile(APPS.find((a) => a.id === 'find')), run: () => shellFind(q) }];
+    else if (sum !== null) { const t = num(sum, { maximumFractionDigits: 8 }); spHits = [{ t: `= ${t}`, d: tr('mac.calcHint'), icon: ICON.sum, run: () => navigator.clipboard?.writeText(String(sum)).then(() => toast(tr('mac.copiedN', { t })), () => {}) }]; }
+    else spHits = q ? search(q, all, compact ? 5 : 7) : [tr('mac.cvFile'), tr('mac.projects'), tr('mac.messages'), 'Terminal'].map((t) => all.find((x) => x.t === t));
     spAt = 0;
-    spList.innerHTML = (q ? '' : '<p>Vorschläge</p>') + (spHits.length ? spHits.map((h, i) => `<button type="button" role="option" id="sp-${i}" data-hit="${i}" tabindex="-1">${`<span class="sp-ic">${h.icon}</span>`}<b>${esc(h.t)}</b><small>${esc(h.d)}</small></button>`).join('') : `<p class="sp-none">Nichts gefunden für «${esc(q)}». Vielleicht weiss es Hope.</p>`);
+    spList.innerHTML = (q ? '' : `<p>${tr('mac.suggestions')}</p>`) + (spHits.length ? spHits.map((h, i) => `<button type="button" role="option" id="sp-${i}" data-hit="${i}" tabindex="-1">${`<span class="sp-ic">${h.icon}</span>`}<b>${esc(h.t)}</b><small>${esc(h.d)}</small></button>`).join('') : `<p class="sp-none">${tr('mac.nothing', { q: esc(q) })}</p>`);
     markSpot();
   }
   function markSpot() {
@@ -901,8 +900,8 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     if (q) return quick(Number(q.dataset.quick));
     const tool = e.target.closest('[data-tool]');
     if (tool) return showTool(tool.dataset.tool);
-    const tr = e.target.closest('[data-trash]');
-    if (tr) return trashNote(Number(tr.dataset.trash));
+    const bin = e.target.closest('[data-trash]');
+    if (bin) return trashNote(Number(bin.dataset.trash));
     const act = e.target.closest('[data-act]');
     if (act) {
       const w = act.closest('.fos-win');
@@ -1061,11 +1060,11 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   const input = root.querySelector('.tm-line input');
   const ps = root.querySelector('.tm-ps');
   const shellFind = (text) => { open('find'); if (text && !findForm.hidden) findInput.value = text; };
-  const upTime = () => { const m = Math.floor(performance.now() / 60000); return m < 1 ? 'weniger als einer Minute' : m === 1 ? '1 Minute' : `${m} Minuten`; };
+  const upTime = () => { const m = Math.floor(performance.now() / 60000); return m < 1 ? tr('mac.upNow') : tr('mac.up', { n: m }); };
   const shell = createShell({
     tree: { name: '~', items: Object.entries(FOLDERS).map(([id, d]) => ({
       name: d.name, run: () => open(id),
-      items: d.items().map((f) => (f.icon === 'folder' ? { name: f.name, run: () => open(f.open), text: 'Alias auf ~/Projekte. Probier «cd ~/Projekte».' } : {
+      items: d.items().map((f) => (f.icon === 'folder' ? { name: f.name, run: () => open(f.open), text: tr('mac.alias') } : {
         name: f.app ? `${f.name}.app` : f.name,
         run: () => (f.quick !== undefined ? quick(f.quick) : f.trash !== undefined ? trashNote(f.trash) : open(f.open)),
         text: f.open === 'code' && !f.app ? codeLines(true).join('\n') : f.trash !== undefined ? TRASH[f.trash].text : f.open === 'plan' ? planText() : f.text,
@@ -1074,7 +1073,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     act: {
       open, link: (l) => cmd(`url:${l}`), dark: setDark, isDark: () => look.dark, walls, wall: setWall, uptime: upTime, closeTerm: () => close(wins.term),
     },
-    info: () => [['OS', 'PortfolioOS 26.12'], ['Kernel', `three.js r${THREE.REVISION}`], ['Shell', 'zsh (fast)'], ['Auflösung', `${W} × ${SH}`], ['Thema', look.dark ? 'dunkel' : 'hell'], ['Läuft seit', upTime()], ['Katze', stage() > 0 && stage() < DONE ? '0 (vermisst)' : '1']],
+    info: () => [['OS', 'PortfolioOS 26.12'], ['Kernel', `three.js r${THREE.REVISION}`], ['Shell', 'zsh (fast)'], [tr('mac.resolution'), `${W} × ${SH}`], [tr('mac.theme'), look.dark ? tr('mac.themeDark') : tr('mac.themeLight')], [tr('mac.uptime'), upTime()], ['Katze', stage() > 0 && stage() < DONE ? '0 (vermisst)' : '1']],
     about: CV, skills: SKILLS, software: TOOLS,
     hope: {
       text: () => HOPE_HINT[stage()] ?? HOPE_HINT[0],
@@ -1093,9 +1092,9 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   function greet() {
     if (out.dataset.met) return;
     out.dataset.met = '1';
-    print(`\x1b[90mLast login: ${new Date().toLocaleDateString('de-CH')} on ttys001\x1b[0m`);
+    print(`\x1b[90mLast login: ${new Date().toLocaleDateString(locale)} on ttys001\x1b[0m`);
     enter('neofetch');
-    print('Tipp \x1b[32mhelp\x1b[0m für alle Befehle.\n');
+    print(tr('mac.termIntro'));
     bottom();
   }
   let hi = 0;
@@ -1136,8 +1135,8 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
 
   // Uhr: Zürcher Zeit
   const clock = $('.fos-clock');
-  const fmt = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const tick = () => { clock.textContent = compact ? new Date().toLocaleTimeString('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }) : fmt.format(new Date()).replace(/,/g, ''); };
+  const fmt = new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Zurich', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const tick = () => { clock.textContent = compact ? new Date().toLocaleTimeString(locale, { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }) : fmt.format(new Date()).replace(/,/g, ''); };
   tick();
   setInterval(tick, 10000);
 

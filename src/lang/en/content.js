@@ -1,0 +1,66 @@
+// Inhalte (src/content.js), englisch. Aufbau und Regeln: siehe ../de/content.js
+export default {
+  igStats: ['posts', 'followers', 'following'],
+  liHeadline: 'BSc student in Media Engineering',
+  liPlace: 'Wald (Zurich), Zurich, Switzerland',
+  liContacts: '176 connections',
+  school: 'FHGR University of Applied Sciences of the Grisons',
+  about: 'Nils brings structure to chaos. With a background in media technology, branding and film directing, he makes sure that projects don’t just look good – they also get finished.',
+
+  videos: {
+    'Nachts im Medienhaus': ['Short film · NK Studios', 'A short by NK Studios: one night in the media building.'],
+    'Fashion Fish': ['Campaign · Animation', '24 individual animations for the digital Advent calendar of a Swiss fashion outlet. A new world every day.'],
+    'Amore Magazine': ['Motion graphics · Opener', 'A visual opener for a Swiss magazine by creatives for creatives – on social media and live at the release event.'],
+    '3D Logos': ['3D · Personal project', 'Our own logo, reinterpreted in different styles – inspired by the best-known brands in the world.'],
+    Traumoffice: ['3D · Concept study', 'This is what our dream office would look like: a mix of modern architecture and classic details.'],
+    'Hermès': ['Brand campaign · Brand study', 'A promo video about the Birkin bag and the iconic silk scarves – conceived as a high-end brand study.'],
+  },
+
+  reels: {
+    'nachts-im-medienhaus': { text: 'One night. One laptop. And the feeling of not being alone. 🌙', tag: 'Short film · Best of',
+      comments: [['lamp', 'I would have just turned on the light'], ['hope', 'Being awake at night is my speciality'], ['coffee', 'At this hour you need a double me ☕']] },
+    'saint-michel': { text: 'Once through the hall, then out into the clouds. ☁️', tag: '3D animation',
+      comments: [['hope', 'I would sleep on that cloud'], ['plant', 'The trees are very good, too'], ['monitor', 'So much white, I’m dazzling myself']] },
+    'bts-clay': { text: 'First grey, then lasers: from clay model to finished image. 🔴', tag: '3D · Making-of',
+      comments: [['macbook', 'My fan remembers 🥵'], ['lamp', 'Lasers. Why don’t I have lasers?'], ['hope', 'RED DOT. WHERE.']] },
+    ottolinger: { text: 'Basel Social Club, straight through the night. 🔊', tag: 'Aftermovie',
+      comments: [['coffee', 'See you the morning after'], ['hope', 'Too loud. Watched it anyway.'], ['pen', 'My head is nodding along']] },
+    usm: { text: 'A piece of furniture takes itself apart and puts itself back together. 🟥🟩⬜', tag: '3D animation',
+      comments: [['sketchbook', 'It has never been this tidy here'], ['hope', 'Does a cat fit in there? Asking for myself'], ['plant', 'Colleagues of mine on screen at last 🌿']] },
+    'motion-graphic-ui': { text: 'One logo in, many styles out. ✨', tag: 'Motion graphics · ANK Studios',
+      comments: [['business card', 'I’ll take that in chrome, please'], ['monitor', 'That pointer is bigger than mine'], ['hope', 'The pointer is moving. I’m watching it.']] },
+  },
+
+  skillFilm: ['Directing', 'Short film'],
+  tools: {
+    ps: 'Image editing', ai: 'Vectors, logos', id: 'Layout, print', pr: 'Video editing', ae: 'Motion design', lr: 'Photography', me: 'Export',
+    blender: '3D, this portfolio’s scene', c4d: '3D, animation', figma: 'UX/UI', cursor: 'Code editor with AI', claude: 'AI, this portfolio’s code',
+  },
+  role: 'Media Engineer',
+  place: 'Wald (ZH), Switzerland',
+  studyWhen: 'since 2024',
+  studyWhat: 'BSc Multimedia Production (Media Engineering)',
+  studyWhere: 'FHGR University of Applied Sciences of the Grisons, Chur',
+  workAnk: ['Motion design & 3D', 'ANK Studios, Zurich'],
+  workAdd: ['Motion design & video', 'Add Motion, Wald ZH'],
+  workNk: ['My own video projects: short film, campaigns, 3D', 'NK Studios'],
+
+  siteWatch: 'My video projects',
+  siteAnk: 'Motion design & 3D · Zurich',
+  siteAdd: 'Motion design & video · Wald ZH',
+  siteArcade: 'Snake and Easy Ease',
+
+  bookSketches: 'Sketchbook',
+  bookNotes: 'Notes & sketches',
+
+  monitor: { label: 'Work', title: 'Portfolio work & websites', teaser: 'My two agencies: ANK Studios and Add Motion.', html: '<p>The two agencies I work with. You can click the tabs on the monitor; two small games are waiting in the last one.</p>', found: '3D browser game, three.js · 2026' },
+  macbook: { label: 'Skills & CV', title: 'Skills & CV', html: '<p>The MacBook runs a small macOS: you can open the CV, skills.js and the Terminal.</p>', skills: 'Skills', cv: 'CV' },
+  phone: { label: 'Contact', title: 'Contact & socials', teaser: 'Write to me – or find me on social media.', html: '<p>Chat with my assistant (a chatbot) – it passes your message on to me.</p>', write: 'Write a message' },
+  sketchbook: { label: 'Gallery', title: 'Sketches & photos', teaser: 'Sketches and photos from my notebooks.', html: '<p>Click the right-hand page to go forward, the left one to go back. Or swipe.</p>' },
+  card: { label: 'About me', title: 'Hello, I’m Nils', teaser: 'Who sits behind this desk.', html: '<p>Media Engineer from Switzerland. I build interactive websites and 3D experiences in the browser.</p>' },
+  window: { label: 'Weather in Zurich – draw the curtain', title: 'View of Zurich', teaser: 'The weather outside is real – live from Zurich.', html: '<p>The window shows the current weather and time of day in Zurich (Open-Meteo API).</p>' },
+  cat: { label: 'Hope · Siberian forest cat – pet her?', breed: 'Siberian forest cat' },
+  notes: { label: 'Guestbook', title: 'Leave a note', teaser: 'Pick up a pen and draw me a greeting on the note.', html: '<p>Draw on the top note with your mouse or finger. “Stick it up” sends it to me; once I’ve approved it, it hangs on the note wall for everyone. On your device it’s up right away.</p>' },
+  notewall: { label: 'Note wall', title: 'Note wall', teaser: 'Greetings from visitors.', html: '<p>This is where approved notes from the guestbook hang. You see your own right away – only on your device until they’re approved.</p><p>Drag the notes wherever you like, or tap one to read it up close. Your arrangement stays on your device.</p>' },
+  lamp: { label: 'Light' },
+};
