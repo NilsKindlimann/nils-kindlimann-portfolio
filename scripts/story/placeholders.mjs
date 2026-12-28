@@ -19,10 +19,10 @@ const draw = `(() => {
       [['Mo', '18.55'], ['Di', '18.40'], ['Mi', '19.00'], ['Do', 'bleibt da. Warum?'], ['Fr', '18.45'], ['Sa', '18.50'], ['So', '18.30']].forEach(([d, t], i) => {
         line(d, 92, 170 + i * 62);
         const e = line(t, 164, 170 + i * 62, i === 3 ? 600 : 500);
-        if (i === 3 && n > 1) line('Waschmaschine.', 164, 170 + i * 62 + 31, 400, 23, '#85817a');
+        if (i === 3 && n > 1) line('Waschmaschine.', 164, 170 + i * 62 + 25, 500, 20, '#716d66');
       });
       line('Wo geht sie hin?', 92, 690, 600);
-      if (n > 2) line('Hof, Tür mit dem Rosmarin.', 92, 728, 400, 23, '#85817a');
+      if (n > 2) line('Hof, Tür mit dem Rosmarin.', 92, 722, 500, 22, '#716d66');
     }
     return c.toDataURL('image/webp', 0.86);
   };

@@ -57,7 +57,7 @@
 .rd-money { right: 12%; bottom: -.95rem; width: 9.5rem; max-width: 50%; height: 4.6rem; touch-action: none; cursor: var(--cur-hand, pointer); -webkit-touch-callout: none; }
 .rd-money b { left: 0; right: 4%; bottom: 1rem; height: 4.4rem; border-radius: 0 0 5px 5px; box-shadow: 0 2px 5px rgba(0, 0, 0, .35), inset 0 -1px 0 rgba(255, 255, 255, .22); transform: translateY(calc(var(--hold) * 1.05rem)) rotate(-1.1deg); transition: transform .28s ease-out, opacity .3s;
   background: linear-gradient(180deg, transparent 88%, rgba(40, 36, 28, .16)), linear-gradient(90deg, #a39783, #b1a690 40%, #a0947f); }
-.rd-money b + b { left: 5%; right: 0; bottom: 1.32rem; transform: translateY(calc(var(--hold) * .8rem)) rotate(.9deg); background: linear-gradient(180deg, transparent 88%, rgba(40, 36, 28, .16)), linear-gradient(90deg, #96a08e, #a4ad99 55%, #939c89); }
+.rd-money b + b { left: 5%; right: 0; bottom: 1.32rem; transform: translateY(calc(var(--hold) * .8rem)) rotate(.9deg); background: linear-gradient(180deg, transparent 88%, rgba(40, 36, 28, .16)), linear-gradient(90deg, #9c9a82, #aba890 55%, #98957d); }
 .holding .rd-money b { transition: none; }
 .rd-env.empty .rd-money { pointer-events: none; }
 .rd-env.empty .rd-money b { opacity: 0; transform: translateY(2.4rem); }

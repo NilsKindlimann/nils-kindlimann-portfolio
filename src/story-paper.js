@@ -15,15 +15,16 @@ const { FLOOR, BACK } = ROOM;
 const text = (id) => tr(`story.${id}`);
 const KEY = 'nk-story-paper-v1'; // welche Zettel schon gelesen sind: der Knopf dafür verschwindet dann
 
-// Plätze [x, y, z, Drehung, Grösse]. Der Umschlag liegt zwischen Block und rotem Buch, der Zettel neben dem iPhone
+// Plätze [x, y, z, Drehung, Grösse]. Der Umschlag liegt zwischen Block und rotem Buch, der Zettel neben dem iPhone,
+// das Foto an der Lampe; am Handy sitzt dort Hope davor, darum lehnt es am Fuss des Monitors
 const AT = {
   desktop: {
-    note: [-0.44, 0.001, 0.235, 0.13, 1.25], env: [0.445, 0.0015, 0.36, 0.08, 1], letter: [0.435, 0.004, 0.385, -0.06, 0.86],
+    note: [-0.44, 0.001, 0.235, 0.13, 1.25], env: [0.445, 0.0015, 0.335, 0.08, 1], letter: [0.435, 0.004, 0.35, -0.06, 0.86],
     lamp: [-0.175, 0.0012, -0.2, 0.16, 1], money: [-0.135, 0.001, 0.12, -0.5, 1], print: [-0.115, 0, -0.4, 0.2, 1],
   },
   mobile: {
     note: [-0.178, 0.001, 0.462, 0.1, 0.84], env: [0.2, 0.0015, 0.385, 0.14, 0.86], letter: [0.2, 0.004, 0.41, -0.04, 0.68],
-    lamp: [-0.27, 0.0012, -0.085, 0.3, 0.62], money: [0.105, 0.001, 0.29, 0.5, 0.8], print: [-0.24, 0, -0.32, 0.12, 0.8],
+    lamp: [-0.27, 0.0012, -0.085, 0.3, 0.62], money: [0.105, 0.001, 0.29, 0.5, 0.8], print: [0.15, 0, -0.27, -0.12, 0.82],
   },
 };
 const DOOR_X = 2.5; // Umschlag an der Wohnungstür: Mitte, und wie weit er im Zimmer liegt
@@ -332,7 +333,7 @@ export function createPaper({ story, tap, scene, camera, objects, renderer = nul
   });
   tap.add({ id: 'letter', at: at(letter), radius: 0.09, enabled: () => alive() && lies(letter), onTap: openLetter });
   tap.add({ id: 'money', at: at(money), radius: 0.045, label: 'story.ui.zuruecklegen', enabled: () => lies(money) && story.can('returnMoney'), onTap: () => story.act('returnMoney') });
-  tap.add({ id: 'print', at: () => v.copy(photo.position).setY(0.055), radius: 0.07, button: 'notes.print', enabled: () => lies(photo) && !!print.url, onTap: openPrint });
+  tap.add({ id: 'print', front: true, at: () => v.copy(photo.position).setY(0.055), radius: 0.07, button: 'notes.print', enabled: () => lies(photo) && !!print.url, onTap: openPrint });
   const chip = (id) => document.querySelector(`.story-bar [data-tap=${id}]`);
   const keysOnly = (id, on) => chip(id)?.classList.toggle('keys-only', on);
 
