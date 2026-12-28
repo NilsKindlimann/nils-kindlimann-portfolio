@@ -232,15 +232,16 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
   const haggling = () => lines((l) => l.id === 'l.haggle').length > 0 || r.haggleT < STORY.afterHaggle;
 
   /** Die Schlange der Zeilen weiterlaufen lassen */
-  function pump(dt, { hurry = false, freeze = false, home = false } = {}) {
+  function pump(dt, { hurry = false, freeze = false, home = false, chat = false } = {}) {
     r.since += dt; r.beepT += dt; r.haggleT += dt;
     for (let left = dt; ;) {
       const l = queue()[0];
       if (!l || (home && !l.react && !(r.inNode && threadOf(l.id) === r.speaker))) { typing(null); return; }
-      if (r.head !== l.id) { r.head = l.id; r.waited = 0; }
+      if (r.head !== l.id) { r.head = l.id; r.waited = 0; r.chatAt = null; }
+      if (chat) r.chatAt ??= r.waited; // wann der Chat aufging, während L. auf eine Antwort wartet
       if (l.ask && freeze) left = 0;
       r.waited += left;
-      const need = hurry && l.id !== 'l.haggle' ? Math.min(l.wait, STORY.hurry) : l.wait;
+      const need = hurry && l.id !== 'l.haggle' ? Math.min(l.wait, STORY.hurry) : l.id === 'l.eats' && r.chatAt != null && can('reply', 'yes') ? Math.max(l.wait, Math.min(STORY.replyMax, r.chatAt + STORY.reply)) : l.wait;
       const gap = !hurry && r.speaker && r.speaker !== threadOf(l.id) && r.since < STORY.speaker - EPS;
       if (r.waited < need - EPS || gap) {
         const k = need ? r.waited / need : 0;
@@ -278,7 +279,7 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
     const freeze = held(dt, w);
     const over = HALVES.includes(s.node) && s.t >= seconds() - EPS; // Hope kommt schon, L. ist noch nicht fertig
     if (over && !freeze) s.holds.story = Math.min(STORY.hold, s.holds.story + dt);
-    pump(dt, { freeze, hurry: over });
+    pump(dt, { freeze, hurry: over, chat: w.story === 'l' });
     if (!freeze) s.t += dt;
     draught(dt);
     if (ending()) finale(dt, w);

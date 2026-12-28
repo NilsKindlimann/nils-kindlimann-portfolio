@@ -462,3 +462,28 @@ test('was die Geschichte tut, steht im Graphen', () => {
   o.run();
   for (const [a, b] of seen) assert.ok(nodeOf(a).exits.some((e) => e.to === b), `${a} > ${b}`);
 });
+
+test('nach dem Verkauf: «Ja.» und «Noch nicht.» bleiben im spät geöffneten Chat sechs Sekunden, sonst schreibt L. nach acht', () => {
+  const sold = (openAfter, answer) => {
+    const o = drive().to('offer').run(3);
+    o.s.act('reply', { id: 'self' });
+    o.to('letter').run(3);
+    o.s.act('openEnvelope'); o.s.act('letterDown'); o.s.act('takeMoney');
+    o.to('door').run(8);
+    o.at = L; o.run(2);
+    assert.equal(o.s.act('sold'), true);
+    o.run(() => o.has('l.knows'));
+    o.at = DESK;
+    if (openAfter != null) { o.run(openAfter); o.at = L; }
+    if (answer) { o.run(1); assert.equal(o.s.act('reply', { id: answer }), true); }
+    o.run(() => o.has('l.eats'));
+    const gap = o.when('l.eats') - o.when('l.knows');
+    o.at = DESK; o.run();
+    assert.ok(o.has('mira.bike') && o.s.done);
+    return gap;
+  };
+  near(sold(null), 8);
+  near(sold(1), 8);
+  near(sold(6), 12);
+  near(sold(6, 'yes'), 8);
+});
