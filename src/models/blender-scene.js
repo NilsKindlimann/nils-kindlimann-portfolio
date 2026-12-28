@@ -244,22 +244,28 @@ function catHooks(model, clips) {
   const go = (a, fade = 0.6) => {
     if (!a || a === current) return;
     a.reset().play();
+    until = Infinity;
     current?.crossFadeTo(a, fade, false);
     current = a;
   };
   let timer = 0;
   let trickN = 0;
+  let until = Infinity; // Sekunde, bei der eine Animation aus clip() vorzeitig ins Sitzen übergeht
+  let pinned = null; // 'sit' | 'lie': bleibt so (an der Tür), statt von selbst einzuschlafen oder aufzusitzen
+  const NAMED = { wash: tricks[0], yawn: tricks[1], sleep: sleeping };
+  const base = () => (pinned === 'lie' ? sleeping : seated);
   // Sperre: solange eine Antipp-Animation läuft (plus Überblenden zurück), zählt kein weiteres Streicheln
   let lock = 0;
   let onPet = null;
-  mixer.addEventListener('finished', () => { go(seated, 0.5); timer = 0; lock = 0.5; });
+  mixer.addEventListener('finished', () => { go(base(), 0.5); timer = 0; lock = 0.5; });
   return {
     // true = angenommen, false = Katze ist noch beschäftigt
     pet() {
       if (lock > 0) return false;
-      const a = tricks[trickN % tricks.length];
+      const a = pinned ? null : tricks[trickN % tricks.length]; // an der Tür nimmt sie es hin, ohne Kunststück
       if (a) {
         trickN++;
+        a.timeScale = 1;
         lock = a.getClip().duration + 0.6; // Reserve, falls «finished» ausbleibt
         go(a, 0.35);
       } else lock = 1.5;
@@ -269,15 +275,35 @@ function catHooks(model, clips) {
     },
     tick(dt) {
       mixer.update(dt);
+      if (current.time >= until) { go(base(), 0.5); timer = 0; lock = 0.5; }
       timer += dt;
       lock = Math.max(0, lock - dt);
+      if (pinned) return;
       // ohne Zutun: nach einer Weile einschlafen, später wieder aufsetzen
       if (current === seated && timer > 16) { go(sleeping, 1.2); timer = 0; }
       else if (current === sleeping && timer > 22) { go(seated, 1.2); timer = 0; }
     },
-    /** aufwachen (vor einem Sprung, hope-trail.js) */
-    wake() { if (current === sleeping) go(seated, 0.35); timer = 0; },
-    /** einrollen und schlafen (nach der Heimkehr, hope-scenes.js) */
+    /** aufwachen und still sitzen (vor einem Weg, hope-home.js) */
+    wake(fade = 0.35) { go(seated, fade); timer = 0; lock = 0; },
+    /** 'sit' | 'lie': diese Haltung behalten, null: wieder von selbst schlafen und aufwachen */
+    pin(k, fade = 1.4) { pinned = k; if (k) go(base(), fade); timer = 0; lock = 0; },
+    /** 'yawn' | 'wash' | 'sleep' ab Sekunde from bis to, speed-mal so schnell. Ergebnis: Dauer (0 = gibt es nicht).
+     *  Beim Putzen steht sie am Anfang und am Ende auf: im Sitzen (Tür) nur der ruhige Teil dazwischen */
+    clip(name, { from, to, speed = 1, fade = 0.35 } = {}) {
+      const a = NAMED[name];
+      const still = name === 'wash';
+      from ??= still ? 0.9 : 0;
+      to ??= still ? 4.5 : Infinity;
+      if (!a) return 0;
+      if (a === current) { a.time = from; a.timeScale = speed; } else { go(a, fade); a.time = from; a.timeScale = speed; }
+      timer = 0;
+      until = to;
+      const T = (Math.min(to, a.getClip().duration) - from) / speed;
+      if (a === sleeping) return T;
+      lock = T + 0.6;
+      return T;
+    },
+    /** einrollen und schlafen (nach der Heimkehr) */
     doze() { go(sleeping, 1.4); timer = 0; lock = 0; },
     /** 1 = fliegt gerade (das Fell schwingt dann weniger), Haltung: hope-rig.js */
     setLeap(k) { leap = k; },
@@ -353,6 +379,8 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {}, onPr
       hooks.tick = (dt, t) => { tick(dt); life.apply(dt, t, hooks.mood()); dyn.tick(dt, t, hooks.mood(), 1 - 0.75 * hooks.leap()); };
       hooks.lookAt = life.lookAt;
       hooks.setDark = life.setDark;
+      Object.assign(hooks, { flick: life.flick, avert: life.avert, hear: life.hear, softEyes: life.softEyes });
+      hooks.stroke = dyn.stroke;
       hooks.onPet(dyn.stroke);
     }
     Object.assign(models.cat.userData, hooks);
