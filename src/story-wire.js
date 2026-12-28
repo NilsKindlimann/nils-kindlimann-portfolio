@@ -166,15 +166,15 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
     },
     message({ thread, id, from, plot, img }) {
       if (from === 'me' || from === 'sys') return;
-      if (id === 'mira.gone' || id === 'mira.back') sound.play('ladder', { at: DOOR_AT, level: 0.8 });
-      if (id === 'l.year' || id === 'l.hungry' || id === 'l.box') sound.play('tape', { at: DOOR_AT, level: 0.5 });
+      if (id === 'mira.gone' || id === 'mira.back') sound.play('ladder', { at: DOOR_AT, level: 1.4 });
+      if (id === 'l.year' || id === 'l.hungry' || id === 'l.box') sound.play('tape', { at: DOOR_AT, level: 1.2 });
       lockScreen();
       if (phone.focused()) return; // dort zeigt iOS die Zeile selbst
       buzz();
       if (!ask(id) && plot) notice.push({ thread, text: text(id), img: PICTURES[img] ?? null });
     },
     read: lockScreen,
-    flag({ name }) { if (name === 'beeped') sound.play('beep', { at: DOOR_AT, level: 0.8 }); },
+    flag({ name }) { if (name === 'beeped') sound.play('beep', { at: DOOR_AT, level: 1.6 }); },
     paper: () => apply(),
     scene: ({ id, variant, quiet, max, later }) => { if (!quiet) scenes.play({ id, variant, max, later }); },
     cue({ id }) {

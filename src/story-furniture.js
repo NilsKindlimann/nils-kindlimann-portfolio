@@ -181,7 +181,7 @@ export function createFurniture({ scene, camera, parts = null, objects, calm = (
     add({ id: 'drawer-pass', on: plant, at: mid, hit: (x, y) => m.k > 0.9 && m.to === 1 && well(x, y), label: 'story.ui.buechlein', enabled: () => m.to === 1, onTap() { play('paper', { at: mid(), level: 0.8 }); onFind('pass'); }, button: 'story.ui.buechlein' });
     add({ id: 'drawer', on: plant, at: mid, hit: face, label: 'story.ui.schublade', onTap() {
       m.to = m.to ? 0 : 1;
-      play(m.to ? 'drawer' : 'drawershut', { at: mid(), level: 1 });
+      play(m.to ? 'drawer' : 'drawershut', { at: mid(), level: 2 });
       peek(m.to ? plant : null);
       if (m.to) onOpen('drawer');
     }, button: 'story.ui.schublade' });
@@ -231,7 +231,7 @@ export function createFurniture({ scene, camera, parts = null, objects, calm = (
       const bayHit = quad(() => [[-1, LOW], [1, LOW], [1, HIGH], [-1, HIGH]].map(([s, y]) => new THREE.Vector3(x + s * 0.165, y, Z)));
       add({ id: `cupboard-${i}`, at, hit: (px, py) => leafHit(px, py) || (m.to === 1 && bayHit(px, py)), label: 'story.ui.sideboard', onTap() {
         m.to = m.to ? 0 : 1;
-        play(m.to ? 'cupboard' : 'cupboardshut', { at: at(), level: 1 });
+        play(m.to ? 'cupboard' : 'cupboardshut', { at: at(), level: 3.2 });
         if (m.to) onOpen('sideboard');
       }, button: i === 0 ? 'story.ui.sideboard' : null });
     });
@@ -268,10 +268,10 @@ export function createFurniture({ scene, camera, parts = null, objects, calm = (
     });
     m.set(0);
     const onMouse = () => mouse.position;
-    add({ id: 'felt-mouse', at: onMouse, radius: 0.07, label: 'story.ui.maus', enabled: () => m.to === 1, onTap() { play('squeak', { at: onMouse(), level: 1 }); onFind('mouse'); }, button: 'story.ui.maus' });
+    add({ id: 'felt-mouse', at: onMouse, radius: 0.07, label: 'story.ui.maus', enabled: () => m.to === 1, onTap() { play('squeak', { at: onMouse(), level: 3 }); onFind('mouse'); }, button: 'story.ui.maus' });
     add({ id: 'pillow', at: () => v.copy(pillow.position).setY(-0.13).clone(), radius: 0.17, label: 'story.ui.kissen', onTap() {
       m.to = m.to ? 0 : 1;
-      play('pillow', { at: seat, level: 1 });
+      play('pillow', { at: seat, level: 3.5 });
       if (m.to) onOpen('pillow');
     }, button: 'story.ui.kissen' });
   }
@@ -292,7 +292,7 @@ export function createFurniture({ scene, camera, parts = null, objects, calm = (
   // ---------- Globus im Regal ----------
   const globe = parts?.globe;
   let turn = 0;
-  if (globe) add({ id: 'globe', at: () => globe.at(), radius: 0.085, on: objects.shelf, label: 'story.ui.globus', onTap() { turn = calm() ? 0 : 9; if (calm()) globe.spin.value += 1.2; play('globe', { at: globe.at(), level: 1 }); onOpen('globe'); }, button: 'story.ui.globus' });
+  if (globe) add({ id: 'globe', at: () => globe.at(), radius: 0.085, on: objects.shelf, label: 'story.ui.globus', onTap() { turn = calm() ? 0 : 9; if (calm()) globe.spin.value += 1.2; play('globe', { at: globe.at(), level: 3 }); onOpen('globe'); }, button: 'story.ui.globus' });
 
   return {
     root, taps, deck,

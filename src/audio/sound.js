@@ -156,7 +156,7 @@ export const sound = {
     if (key !== duck) {
       duck = key;
       musicTone.frequency.setTargetAtTime(2600 * 6.5 ** near, t, 0.18); // aus der Nähe offen, von weitem dumpf
-      musicGain.gain.setTargetAtTime((0.4 + 0.45 * near) * (hush ? 0.12 : 1), t, 0.2);
+      musicGain.gain.setTargetAtTime((1.15 + 0.35 * near) * (hush ? 0.12 : 1), t, 0.2);
       musicPan.pan.setTargetAtTime(pan * (1 - 0.8 * near), t, 0.15);
       fxBus.gain.setTargetAtTime(music.sounding ? 0.6 : 1, t, 0.4);
       roomBus.gain.setTargetAtTime(hush ? 0.1 : music.sounding ? 0.25 : 1, t, hush ? 0.2 : 0.9);

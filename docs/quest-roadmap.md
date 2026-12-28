@@ -14,6 +14,9 @@ Die Geschichte ersetzt die Suche «Wo ist Hope?». Hier steht, wer wofür zustä
 | `src/story-tap.js` | Verzeichnis der Dinge zum Antippen samt Knopfleiste unten |
 | `src/notice.js`, `src/notice-queue.js` | «Nils' iPhone» über dem Tisch, sechs Sekunden, eine nach der anderen |
 | `src/story-title.js`, `src/wake-lock.js` | Titel am Schluss, Bildschirm wach halten |
+| `src/story-furniture.js`, `src/story-find.js` | Möbel zum Öffnen (Schublade, Sideboard, Kissen, Plattenspieler, Globus) und die zwei Funde. Teile werden beim Laden aus den Modellen gelöst |
+| `src/story-clips.js` | «hof.hinten»: fünf stille, gezeichnete Videos zwischen Nils' Reels, ab wann es sie gibt und wie sie aussehen |
+| `src/audio/` | Ton der ganzen Seite: ein AudioContext, ein Schalter, Raumton, Musik des Plattenspielers. `story-sound.js` hängt sich dort ein |
 | `src/stub/*.js` | Platzhalter mit der endgültigen Schnittstelle |
 
 `main.js` reicht nur Kamera, Handy, Lampe und die Störungen (`blockers`) herein und ruft `tale.update(dt)`, `tale.film(dt)`, `tale.relayout()` und einmal `tale.start()`.
@@ -34,7 +37,7 @@ story.node, t, flags, paper, log, done, next, playing, running
 story.jump(node, flags), story.reset(), story.restore()
 ```
 
-- **act:** `opened {id}`, `reply {id: self|nils|mat|here|yes|notyet}`, `tracker`, `beep`, `fetchEnvelope`, `openEnvelope`, `letterBack`, `letterDown`, `sawPage`, `sendPage`, `layLetter`, `unlayLetter`, `takeMoney`, `returnMoney`, `haggle`, `sold`, `doorTried`, `doorClosed`, `doorOpened`, `turned`.
+- **act:** `opened {id}`, `reply {id: self|nils|mat|here|yes|notyet|diet|mouse}`, `tracker`, `beep`, `fetchEnvelope`, `openEnvelope`, `letterBack`, `letterDown`, `sawPage`, `sendPage`, `layLetter`, `unlayLetter`, `takeMoney`, `returnMoney`, `haggle`, `sold`, `doorTried`, `doorClosed`, `doorOpened`, `turned`, `found {id: weighed|mouse}`, `liked`.
 - **where:** `{ open, story, free, calm, visible, leafHeld, doorInView }`. `open` ist die Kennung dessen, was offen ist. `story` sagt, dass es zur Geschichte gehört: `l`, `mira`, `list`, `home`, `find`, `page`, `letter`. Ist `open` gesetzt und `story` leer, steht die Uhr.
 - **Ereignisse:** `node {id, prev}`, `flag {name}`, `message {thread, id, from, plot, img}`, `read {thread}`, `typing {thread, on}`, `chips {ids}`, `unsend {thread, id}`, `scene {id, variant, quiet, max, later}`, `cue {id: pages|phone|arrow}`, `putDown {id: phone}`, `hint {id: desk}`, `paper {env, letter, money, turn}`, `title`, `done {end}`, `restore`.
 - **Texte:** `tr('story.' + id)`; jede Kennung aus `message` und `chips` (`chip.…`) hat ihre Zeile in beiden Sprachen.
@@ -85,3 +88,9 @@ tap.add({ id, at(), radius, hit, label, enabled(), onTap(), drag: { start, move,
 | 4 Zimmer | `src/stub/door.js` und `src/stub/props.js` ersetzen (nur die Importe in `story-wire.js`). `main.js` reicht `veto` und `extra` schon an `chair.js` und `look-mode.js`; dort fehlen sie noch |
 | 5 Hope | `src/stub/hope.js` ersetzen. `hope-clues.js` braucht nur noch ein Test |
 | 6 Film und Ton | Fertig. `story-films.js` zeigt den Umschlag über `paper.envelope.slide(k, licht)`: 0 = draussen, 0.5 = halb durch, 1 = liegt drinnen, licht 1 = der helle Türspalt fällt darauf. |
+
+## Zugaben: Funde und Videos
+
+- Kein neuer Knoten. Die Merkmale `weighed`, `mouse`, `liked` öffnen nur Zeilen und Antworten (`l.mouse`, `l.heart`, `me.diet`, `me.mouse`); ohne sie läuft die Geschichte wie vorher. Zum Ansehen: `?story=last&read=1&weighed=1&mouse=1`, `?story=door&liked=1`.
+- Alle Möbel zählen am Anfang zusammen als ein geöffnetes Ding, sonst unterbricht der erste Film das Stöbern.
+- Die Reels gehören zum Portfolio: dort steht die Uhr. «hof.hinten» ist die eine Ausnahme von der Regel, dass in den Reels nur Dinge vom Tisch sprechen. Herzen dafür bleiben im Browser, die Datenbank kennt sie nicht.
