@@ -9,7 +9,7 @@ import { PLACES, route, ground, leanFor } from './hope-ways.js';
 import { createCollar } from './hope-collar.js';
 import { createMatTrace } from './hope-mat.js';
 import { createContacts } from './models/contact-shadows.js';
-import { CAT_U } from './models/scene-fx.js';
+import { CAT_U, thinFur } from './models/scene-fx.js';
 import { ROOM_U } from './models/room-light.js';
 
 // Weg → Platz, an dem er endet
@@ -270,6 +270,7 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
     const far = Math.hypot(v.x - c[0], v.y - c[1] - 0.12, v.z - c[2]) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const max = at === 'mat' && !move ? 0.32 : 0.62; // auf der Matte bleibt der Blick vom Stuhl beim einfachen Fell
     CAT_U.uFurNear.value = 1 - smooth(clamp((far - max) / 0.12));
+    thinFur(far < 0.07);
   }
   /** An der Balkontür kommt kein Licht des Tischs an: das Material hellt sich dort auf (kein neues Licht) */
   function brighten(dt) {
