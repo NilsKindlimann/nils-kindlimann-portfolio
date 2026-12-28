@@ -152,6 +152,7 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged, veto
   });
   const end = () => {
     if (drag?.moved > 6) onDragged?.();
+    if (drag && matchMedia('(prefers-reduced-motion: reduce)').matches) vel = { x: 0, y: 0 }; // kein Nachlauf
     drag = null;
   };
   window.addEventListener('pointerup', end);

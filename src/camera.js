@@ -173,10 +173,17 @@ export function createRig(camera) {
         .addScaledVector(up, -parallax.y * d * Math.tan(SWAY_PITCH));
       target.lerp(goal, 1 - Math.exp(-dt * 3));
     } else if (idle && reduced.matches) {
-      if (free && !overview().pov) { // Bewegung reduzieren: Tischansicht steht, nur der Stuhl dreht (ohne Nachlauf)
+      const base = overview();
+      if (free) { // Bewegung reduzieren: das Bild steht, nur die eigene Hand dreht es (ohne Nachlauf)
         freeCur.yaw = free.yaw;
         freeCur.pitch = free.pitch;
-        swivel({ x: 0, y: 0 });
+        if (base.pov) { // Handy: Finger oder Haltung des Geräts
+          orb.setFromVector3(base.target.clone().sub(base.pos));
+          orb.theta += free.yaw;
+          orb.phi = THREE.MathUtils.clamp(orb.phi + free.pitch, 0.35, 2.6);
+          orb.radius = 1;
+          target.setFromSpherical(orb).add(cam.position);
+        } else swivel({ x: 0, y: 0 });
       }
     } else if (idle) {
       // Übersicht: Kamera kreist mit der Maus um den Tisch (Orbit statt nur Verschieben)
