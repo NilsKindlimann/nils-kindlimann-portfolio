@@ -238,6 +238,7 @@ export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onB
         <button type="button" class="nb-icon nb-undo" aria-label="${tr('notes.undo')}" title="${tr('notes.undo')}">↶</button>
         <button type="button" class="nb-text nb-clear" title="${tr('notes.clearTitle')}">${tr('notes.clear')}</button>
       </div>
+      <button type="button" class="nb-text nb-write-him" data-contact>${tr('story.ui.nachricht')}</button>
     </div>`;
   document.body.append(ui);
   const touch = createWallTouch({ wall, scene, camera, canvas, onWrite });

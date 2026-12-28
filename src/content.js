@@ -173,10 +173,10 @@ const B2 = [
   { right: S('b2-22') }, // Scan 052
   { left: S('b2-23') }, // Scan 053
 ];
-// Buch 3: 20 Doppelseiten + 1 Quest-Seite
+// Buch 3: 20 Doppelseiten + 1 Seite der Geschichte «Nach neun»
 const B3 = [
   { right: S('b3-03') }, // Start: Seite 1 leer
-  { left: S('hope-l'), right: S('hope-r'), clue: true }, // Quest «Wo ist Hope?»: Pfoten + Anhänger (scripts/sketches/quest_pages.py)
+  { left: 'sketches/hinten-l.webp', right: 'sketches/hinten-r.webp', clue: true }, // «Von hinten», gehört zu «Nach neun»: hier steckt der Bleistift, hier geht das Buch auf (Platzhalter, siehe public/story/README.md)
   { left: S('b3-05'), right: S('b3-04') }, // Scan 056
   { left: S('b3-07'), right: S('b3-06') }, // Scan 060
   { left: S('b3-08'), right: S('b3-09') }, // Scan 061

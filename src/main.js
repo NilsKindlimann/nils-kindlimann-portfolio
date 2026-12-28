@@ -670,7 +670,7 @@ function holdStill() {
 }
 let seat = null; // Augenpunkt im Drehstuhl
 const tale = createStoryWire({
-  query, store, scene, camera, objects,
+  query, store, renderer, scene, camera, objects,
   mobile: isMobileLayout,
   reduced: () => calmMotion.matches,
   active: () => visitorActive() && !loading(),

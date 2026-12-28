@@ -37,4 +37,8 @@ export default {
   sentMany: 'Klebt bei dir! Gerade sind zu viele Notizen unterwegs – diese bleibt auf deinem Gerät.',
   sentFull: 'Klebt bei dir! Das Gästebuch ist gerade voll – diese bleibt auf deinem Gerät.',
   sentOffline: 'Klebt bei dir! Nils ist gerade nicht erreichbar – die Notiz bleibt auf deinem Gerät.',
+  zettel: 'Zettel', // Nils' Zettel neben dem iPhone («Nach neun»)
+  letter: 'Brief von L.',
+  print: 'Foto',
+  printAlt: 'Schwarzweissfoto des Zimmers, lange belichtet: der Tisch, davor der Stuhl, hinten die Balkontür',
 };
