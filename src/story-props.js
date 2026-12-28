@@ -93,7 +93,7 @@ function stairMesh() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 3)); // Abstand von der Mitte, Tiefe, 0 = Spalt / 1 = Schein
-  const uni = { uOn: { value: 0 }, uA: { value: new THREE.Vector3(0, 0.05, 0) }, uB: { value: new THREE.Vector3(0, 0.05, 0) }, uCol: { value: new THREE.Color('#ffe3b4') } };
+  const uni = { uOn: { value: 0 }, uA: { value: new THREE.Vector3(0, 0.05, 0) }, uB: { value: new THREE.Vector3(0, 0.05, 0) }, uCol: { value: new THREE.Color('#ffe3b4') }, uGlow: { value: 1 }, uReach: { value: 1 } };
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: uni,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -103,7 +103,7 @@ function stairMesh() {
     vertexShader: 'attribute vec3 aAt; varying vec3 vAt; void main() { vAt = aAt; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `
       varying vec3 vAt;
-      uniform float uOn; uniform vec3 uA, uB, uCol; // Schatten: Ort, halbe Breite, Stärke
+      uniform float uOn, uGlow, uReach; uniform vec3 uA, uB, uCol; // Schatten: Ort, halbe Breite, Stärke
       float foot(vec3 f) {
         float d = vAt.y * ${SPILL.toFixed(2)};
         float x = abs(vAt.x - f.x * (1.0 + d * 0.9)); // Licht kommt von hinten: der Schatten wird vorne breiter und weicher
@@ -113,11 +113,11 @@ function stairMesh() {
       void main() {
         float lit = (1.0 - foot(uA)) * (1.0 - foot(uB));
         float end = 1.0 - smoothstep(${(FLAT.w / 2 - 0.012).toFixed(3)}, ${(FLAT.w / 2).toFixed(3)}, abs(vAt.x));
-        if (vAt.z < 0.5) { gl_FragColor = vec4(mix(vec3(0.004, 0.003, 0.002), uCol * 1.5, uOn * (0.03 + 0.97 * lit)) * end, end); }
+        if (vAt.z < 0.5) { gl_FragColor = vec4(mix(vec3(0.004, 0.003, 0.002), uCol * 1.5, uOn * (0.012 + 0.988 * lit)) * end, end); }
         else {
           float d = vAt.y * ${SPILL.toFixed(2)};
           float side = 1.0 - smoothstep(${(FLAT.w / 2 - 0.05).toFixed(3)}, ${(FLAT.w / 2 + 0.03).toFixed(3)} + d * 0.35, abs(vAt.x));
-          float fall = exp(-d * 9.0) * (1.0 - smoothstep(0.7, 1.0, vAt.y));
+          float fall = uGlow * exp(-d * 9.0 / uReach) * (1.0 - smoothstep(0.7, 1.0, vAt.y));
           gl_FragColor = vec4(uCol * vec3(0.34, 0.24, 0.16) * (uOn * lit * side * fall), 0.0);
         }
         #include <tonemapping_fragment>
@@ -196,6 +196,8 @@ export function createProps({ scene, parts = null, door, calm = () => false, pla
     /** Licht im Treppenhaus: geht mit einem Klick an und aus, ohne Überblenden */
     light(yes) { if (!!lamp === yes) return; lamp = yes ? 1 : 0; uni.uOn.value = lamp; play('stairswitch', { at: strip.position, level: 1 }); },
     get on() { return !!lamp; },
+    /** Schein auf dem Parkett: Stärke und Reichweite, 1 = vom Tisch aus gesehen (im Film ist das Zimmer dunkler) */
+    glow(k = 1, reach = 1) { uni.uGlow.value = k; uni.uReach.value = reach; },
     /** Zwei Schatten im Spalt: { x, w } in m (x von der Türmitte, positiv = im Bild links; w = halbe Breite) oder null = weg */
     shadows(a = null, b = null, snap = false) {
       [a, b].forEach((s, i) => {

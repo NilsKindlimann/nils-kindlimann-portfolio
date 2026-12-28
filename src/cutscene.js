@@ -1,5 +1,5 @@
 // Kleine Regie für die Filme von «Nach neun» (src/story-scenes.js). Ein Film ist ein Objekt:
-//   { id, max, later, *run(s), finish(), drop() }
+//   { id, max, later, out, *run(s), finish(), drop() }
 // run zeigt nur (Kamera, Geräusche, Bewegungen) und gibt mit «yield» an, wie lange gewartet wird: eine Zahl in
 // Sekunden oder eine Funktion, die true liefert (s.until(t): bis zur Sekunde t des Films). finish stellt her, was nicht
 // schon aus dem Stand der Geschichte folgt, und läuft genau einmal, ob zu Ende geschaut oder übersprungen: danach ist
@@ -58,7 +58,7 @@ export function createDirector({ live, view = () => {}, boxes = () => [], reduce
     run = null; // zuerst, damit finish keine zweite Runde auslösen kann
     say('');
     try { if (why === 'later') r.scene.drop?.(); else r.scene.finish?.(); } catch (e) { console.error('[szene]', e); }
-    aim(live, why !== 'end' ? TRAVEL.skip : TRAVEL.out, pace ?? undefined);
+    aim(live, why !== 'end' ? TRAVEL.skip : r.scene.out ?? TRAVEL.out, pace ?? undefined);
     onEnd(r.scene, why);
   }
   function step(dt) {
@@ -83,7 +83,7 @@ export function createDirector({ live, view = () => {}, boxes = () => [], reduce
     get time() { return run?.t ?? 0; },
     play(scene) {
       end('end'); // läuft noch einer, wird er zuerst sauber beendet
-      const r = { scene, t: 0, wait: 0, each: [], shots: 0, max: (scene.max ?? FILM_MAX) - TRAVEL.out };
+      const r = { scene, t: 0, wait: 0, each: [], shots: 0, max: (scene.max ?? FILM_MAX) - (scene.out ?? TRAVEL.out) };
       if (!track.on) { watch(0); track.start(live(), pace); track.go(live, 0.001); }
       try { solid = boxes(); } catch { solid = []; }
       const cam = (fn, { travel } = {}) => {

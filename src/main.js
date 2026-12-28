@@ -713,7 +713,7 @@ const tale = createStoryWire({
     live: rig.view,
     fade: holdStill,
     light: (on) => setLamp(on),
-    dim: (k) => roomDetail.dim(k), // Tageslicht im Raum und Aussicht, 1 = wie immer
+    dim: roomDetail.dim, // (Tageslicht, Raumlampen), 1 = wie immer
   },
 });
 const { story, tap, scenes } = tale;

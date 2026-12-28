@@ -23,14 +23,15 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
   scene.getObjectByName('room').traverse(shell);
   scene.children.forEach(shell); // Boden, Fensterwand
   loadRoomLight();
-  let dim = 1; // Zwischenszene am Balkon: Tageslicht im Raum etwas zurücknehmen
+  let dim = 1; // Filme: Tageslicht im Raum etwas zurücknehmen
+  let lampDim = 1; // … und die Raumlampen
   /** level: Helligkeit der Lampen, 0 bis 1 */
   const light = (level) => {
-    ROOM_U.uRoomK.value = level;
+    ROOM_U.uRoomK.value = level * lampDim;
     fill.intensity = 1.8 * level;
     if (daylight) ROOM_U.uRoomDay.value.copy(daylight.color).multiplyScalar(daylight.intensity * DAY * dim);
   };
-  if (!decor) return { update() { light(Math.min(1, lampLight.intensity / 1.6)); }, dim(k) { dim = k; }, door: null };
+  if (!decor) return { update() { light(Math.min(1, lampLight.intensity / 1.6)); }, dim(k, lamps = 1) { dim = k; lampDim = lamps; }, door: null };
 
   // ---------- Regal ----------
   const shelfDecor = createShelfDecor();
@@ -293,7 +294,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     update,
     /** Balkontür für createDoor: { leaf, handle, meshes }, Vorhang im Zug, neuer weicher Schatten: blob() → set(Matrix, halbeBreite, halbeTiefe, Weichheit, Deckkraft) */
     door: { room: decor.room, cut: props.leaf, draught: props.draught, blob },
-    /** Tageslicht im Raum und Aussicht vor der Tür zusammen dämpfen (1 = wie immer) */
-    dim(k) { dim = k; props.outside(k); },
+    /** Tageslicht im Raum und Aussicht vor der Tür zusammen dämpfen (1 = wie immer); lamps: die Raumlampen */
+    dim(k, lamps = 1) { dim = k; lampDim = lamps; props.outside(k); },
   };
 }

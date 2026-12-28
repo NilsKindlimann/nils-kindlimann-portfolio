@@ -15,15 +15,29 @@ export function createScenes({ hope, door, paper, props, stair, sound, objects, 
     onSkip: () => film.skip(),
     onLater() { if (film.time >= ASK || !film.canLater) return false; film.later(); return true; },
   });
+  // Dunkler werden im Film und danach zurück: weich, damit die Rückfahrt nicht springt. [Tageslicht und Aussicht, Raumlampen]
+  const shade = { now: [1, 1], goal: [1, 1], speed: 1 };
+  function shadeTo(day = 1, lamps = day, sec = 1.5) {
+    shade.goal = [day, lamps];
+    shade.speed = 1 / Math.max(sec, 0.01);
+    if (reduced()) tone(1e3);
+  }
+  function tone(dt) {
+    const { now, goal, speed } = shade;
+    if (now[0] === goal[0] && now[1] === goal[1]) return;
+    shade.now = now.map((v, i) => v + Math.sign(goal[i] - v) * Math.min(Math.abs(goal[i] - v), dt * speed));
+    dim(...shade.now);
+  }
   const film = createDirector({
     live, view: camera, reduced, fade,
     say: box.say,
     onStart: (f) => { box.show(); onStart(f.id); },
-    onEnd: (f, why) => { sound.stop(); box.close(why !== 'end'); onEnd(f.id, why); },
+    onEnd: (f, why) => { shadeTo(); sound.stop(why !== 'end'); box.close(why !== 'end'); onEnd(f.id, why); },
     onFree: end,
   });
-  const stage = { hope, door, paper, props, stair, sound, objects, dim, portrait, line: (id) => tr(`story.${id}`) };
+  const stage = { hope, door, paper, props, stair, sound, objects, dim, shade: shadeTo, portrait, line: (id) => tr(`story.${id}`) };
   return {
+    stage, // zum Ausprobieren in der Konsole
     /** wahr, bis die Kamera wieder steht und die Balken weg sind */
     get active() { return film.active || film.moving || box.busy; },
     get moving() { return film.moving; },
@@ -35,6 +49,6 @@ export function createScenes({ hope, door, paper, props, stair, sound, objects, 
     },
     /** sofort zu Ende, zählt nicht als Überspringen (Zurück im Browser, Handy gedreht) */
     cut: () => film.cut(),
-    tick: (dt) => film.tick(dt),
+    tick(dt) { tone(dt); film.tick(dt); },
   };
 }
