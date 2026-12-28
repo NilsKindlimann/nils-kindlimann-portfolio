@@ -12,6 +12,8 @@ const G = 7.6; // etwas weniger als echte Schwerkraft, damit man den Sprung lese
 export const PAWS = ['FL', 'FR', 'HL', 'HR'];
 // Wo die Pfoten im Sitzen stehen (aus der Sitz-Animation gemessen). Alle Bewegungen beginnen und enden genau dort.
 export const SIT = { front: 0.091, hind: 0.017, fx: 0.024, hx: 0.036 };
+// Liegend, Kopf oben: Vorderpfoten vor der Brust, Hinterpfoten unter den Flanken
+const LIE = { front: 0.18, hind: -0.055, fx: 0.018, hx: 0.05 };
 const WALK = { front: 0.13, hind: -0.095, fx: 0.022, hx: 0.027 };
 // Rumpfmitte (Knochen spine002) über dem Standpunkt: [Höhe, nach vorn]
 const READY = [0.13, 0.012];
@@ -203,6 +205,25 @@ function turnPhase(from, to, low) {
   };
 }
 
+// ---------- Hinlegen: sie steht, wartet, lässt sich hinten zuerst nieder. Die Pfoten bleiben, wo sie sind ----------
+const DOWN = 1.7;
+/** Ruhige Haltung zwischen Stehen (u = 0) und Liegen (u = 1) am Ort o, jede Pfote auf der Höhe ihres Bodens */
+export function lying(o, ground = FLAT_FLOOR, u = 1) {
+  const feet = stance(o, LIE).map((p) => ({ p: [p[0], ground(p[0], p[2]) ?? p[1], p[2]], tip: 0, down: true }));
+  const y = feet.reduce((a, f) => a + f.p[1], 0) / 4;
+  const step = Math.atan2(feet[0].p[1] - feet[2].p[1], (LIE.front - LIE.hind) * o.k); // auf einer Stufe liegt sie leicht schräg
+  const a = smooth(u);
+  const rear = Math.sin(Math.PI * smooth(u * 1.05)) * 0.13; // die Hüfte sinkt vor den Schultern
+  return {
+    k: o.k, yaw: o.yaw, w: 1, feet, m: place([o.p[0], y, o.p[2]], o.yaw, o.k, [0, mix(STAND[0], 0.066, a), mix(STAND[1], 0.002, a)]),
+    pitch: mix(0, 0.05, a) + rear + step * 0.8, arch: mix(0.04, 0.24, a), neck: mix(-0.12, 0.16, a) - rear * 0.5, head: 0, headYaw: mix(0, -0.4, a), // schaut halb zurück ins Zimmer: ihr Gesicht bleibt von innen lesbar
+    tail: { base: mix(1, 0.55, a), curl: mix(-0.12, 0.05, a), sway: mix(0, -0.2, a) },
+  };
+}
+function liePhase(o, ground, wait) {
+  return { T: wait + DOWN, end: 'lie', sample: (t) => lying(o, ground, clamp((t - wait) / DOWN)) };
+}
+
 // ---------- Gehen: jede Pfote steht rund zwei Drittel der Zeit fest auf ihrem Platz ----------
 const BEAT = [0.25, 0.75, 0, 0.5]; // Reihenfolge der Pfoten: hinten links, vorn links, hinten rechts, vorn rechts
 const swingAt = (v) => clamp(0.34 + (v - 0.34) * 0.3, 0.34, 0.42); // Anteil des Schritts in der Luft
@@ -254,8 +275,8 @@ export function pace(D, v, T0 = 0.45, T1 = 0.5) {
   return { T, at: (t) => { const x = clamp(t, 0, T); return x < a ? (v * x * x) / (2 * a) : x > T - b ? D - (v * (T - x) ** 2) / (2 * b) : v * (x - a / 2); } };
 }
 
-/** opts: speed (m/s), via [[x, z], …], ground(x, z) → Höhe oder null, stand: kommt schon im Gang ins Bild */
-function walkPhase(from, to, { speed = 0.34, via = [], ground = FLAT_FLOOR, stand = false } = {}) {
+/** opts: speed (m/s), via [[x, z], …], ground(x, z) → Höhe oder null, stand: kommt schon im Gang ins Bild, stay: bleibt am Ende stehen */
+function walkPhase(from, to, { stay = false, speed = 0.34, via = [], ground = FLAT_FLOOR, stand = false } = {}) {
   const k = from.k;
   const path = makePath([[from.p[0], from.p[2]], ...via, [to.p[0], to.p[2]]], 0.34 * k, 0.09 * k);
   const { D } = path;
@@ -276,7 +297,7 @@ function walkPhase(from, to, { speed = 0.34, via = [], ground = FLAT_FLOOR, stan
   const spread = (s) => {
     const q = smooth((s - (D - stride * 0.8)) / (stride * 0.8));
     const u = stand ? 1 : smooth(s / (stride * 0.8));
-    const o = Object.fromEntries(Object.keys(SIT).map((x) => [x, mix(mix(SIT[x], WALK[x], u), SIT[x], q)]));
+    const o = Object.fromEntries(Object.keys(SIT).map((x) => [x, mix(mix(SIT[x], WALK[x], u), (stay ? LIE : SIT)[x], q)]));
     // aus dem Sitz: die Hinterpfoten bleiben stehen, bis der Körper über sie hinweg ist, statt rückwärts zu treten
     if (!stand && q === 0) o.hind = Math.max(WALK.hind, SIT.hind - s / k);
     return o;
@@ -307,7 +328,7 @@ function walkPhase(from, to, { speed = 0.34, via = [], ground = FLAT_FLOOR, stan
       const o = at(s);
       const { y, tilt } = lie(s);
       o.p[1] = y;
-      const sit = Math.max(smooth((s - (D - stride * 1.6)) / (stride * 1.6)), stand ? 0 : 1 - smooth(s / (stride * 0.9)));
+      const sit = Math.max(stay ? 0 : smooth((s - (D - stride * 1.6)) / (stride * 1.6)), stand ? 0 : 1 - smooth(s / (stride * 0.9)));
       const feet = PAWS.map((_, i) => {
         const ph = t / cyc - BEAT[i];
         const n = Math.floor(ph);
@@ -338,7 +359,7 @@ function walkPhase(from, to, { speed = 0.34, via = [], ground = FLAT_FLOOR, stan
 
 // ---------- Zeitplan ----------
 /**
- * start { p, yaw, k }, steps [{ type: 'hop', to: {p, k}, apex } | { type: 'turn', yaw } | { type: 'walk', to: {p}, speed, via, ground }]
+ * start { p, yaw, k }, steps [{ type: 'hop', to: {p, k}, apex } | { type: 'turn', yaw } | { type: 'walk', to: {p}, speed, via, ground, stay } | { type: 'lie', wait } (nur zuletzt)]
  * stand: Hope steht schon (kommt aus dem Bild gelaufen), kein Aufstehen am Anfang
  * Ergebnis { T, sample(t), marks: [{ t, type: 'leave' | 'land', i }], end: { p, yaw, k } }
  */
@@ -364,6 +385,7 @@ export function buildMoves(start, steps, { stand = false } = {}) {
   if (!stand) still(0.24, 0, 1);
   steps.forEach((s, i) => {
     if (s.type === 'turn') return turnTo(s.yaw);
+    if (s.type === 'lie') return add(liePhase({ ...at }, floor ?? FLAT_FLOOR, s.wait ?? 1));
     const via = s.type === 'walk' ? s.via ?? [] : [];
     turnTo(via.length ? Math.atan2(via[0][0] - at.p[0], via[0][1] - at.p[2]) : yawTo(at.p, s.to.p));
     const to = { p: s.to.p, yaw: at.yaw, k: s.to.k ?? at.k };
@@ -382,7 +404,7 @@ export function buildMoves(start, steps, { stand = false } = {}) {
     }
     at = to;
   });
-  still(0.38, 1, 0);
+  if (steps.at(-1)?.type !== 'lie') still(0.38, 1, 0);
   const last = parts.at(-1);
   // Übergänge zwischen den Teilen weich machen: Haltung (nicht die Pfoten) über 70 ms überblenden
   const SOFT = 0.07;

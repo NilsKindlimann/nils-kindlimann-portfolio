@@ -4,19 +4,19 @@
 //   hope-collar.js (Halsband) · hope-mat.js (Haare auf der Matte) · models/cat-life.js (Ohren, Blick, Atem)
 import * as THREE from 'three';
 import { createRig } from './hope-rig.js';
-import { buildMoves, place as offset, smooth, clamp } from './hope-moves.js';
+import { buildMoves, lying, place as offset, smooth, clamp } from './hope-moves.js';
 import { PLACES, route, ground, leanFor } from './hope-ways.js';
 import { createCollar } from './hope-collar.js';
 import { createMatTrace } from './hope-mat.js';
 import { createContacts } from './models/contact-shadows.js';
-import { CAT_U } from './models/scene-fx.js';
+import { CAT_U, thinFur } from './models/scene-fx.js';
 import { ROOM_U } from './models/room-light.js';
 
 // Weg → Platz, an dem er endet
 const ENDS = { out: 'out', in: 'gap', gap: 'gap', door: 'door', sill: 'sill', desk: 'mat', leap: 'out' };
-const LYING = 13; // Grad: so weit steht der Flügel offen, der an ihrer Seite lehnt, wenn sie auf der Schwelle liegt
+const GUST = 66; // Grad: so weit drückt der Wind den Flügel auf, bevor sie sich in den Spalt legt; danach fällt er an ihre Seite
+const TOUCH = 0.05; // so nah liegt der Flügel an ihr: er drückt das Fell flach
 const TRIM = 0.66; // Felllänge unterwegs und an der Tür, wo die Kamera nah ist
-const SLEEPY = 1.2; // Sekunden: so lange sitzt sie auf der Schwelle, bevor sie sich hinlegt
 
 /**
  * camera: für das linke Ohr unter dem Finger · onSound(art, { at, on }): 'land' | 'step', on: 'wood' | 'stone' | 'desk'
@@ -31,12 +31,12 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   const act = cat.userData;
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const UP = V(0, 1, 0);
-  const SIDE = V(1, 0, 0);
   const noRay = () => {};
   const rays = new Map([proxy, mat].filter(Boolean).map((m) => [m, m.raycast]));
   const v = V();
   const q = new THREE.Quaternion();
   const turnQ = new THREE.Quaternion();
+  const turnV = V();
 
   let skin = null;
   body.traverse((m) => { if (m.isSkinnedMesh && m.material.name === 'cat body') skin = m; });
@@ -61,10 +61,14 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   scene.add(shade.mesh);
 
   // ---------- Stand ----------
-  const pose = { p: V(), yaw: 0, k: 1, tilt: 0 }; // Welt; k = wirkliche Grösse (1 = wie auf der Matte am Desktop)
+  const pose = { p: V(), yaw: 0, k: 1 }; // Welt; k = wirkliche Grösse (1 = wie auf der Matte am Desktop)
   let at = 'mat'; // Platz, unterwegs das Ziel
   let move = null; // { plan, t, now, onMark, done, wide, … }
-  let settle = 0; // Sekunden bis zum Hinlegen auf der Schwelle
+  let rest = null; // liegt auf der Schwelle: Haltung für hope-rig.js, sie bleibt darin
+  let shy = 0; // Sekunden, die der Kopf der Hand noch ausweicht
+  let away = 0;
+  let twitch = []; // Sekunden bis zu jedem Zucken des linken Ohrs
+  let since = 0;
   let lean = 0;
   let gaze; // undefined: folgt dem Besucher (nur auf der Matte), null: schaut geradeaus, Vector3: dorthin
 
@@ -82,7 +86,7 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   function applyPose() {
     cat.updateMatrixWorld(true);
     body.position.copy(cat.worldToLocal(v.copy(pose.p)));
-    body.quaternion.copy(cat.getWorldQuaternion(q).invert()).multiply(turnQ.setFromAxisAngle(UP, pose.yaw)).multiply(turnQ.setFromAxisAngle(SIDE, -pose.tilt));
+    body.quaternion.copy(cat.getWorldQuaternion(q).invert()).multiply(turnQ.setFromAxisAngle(UP, pose.yaw));
     body.scale.copy(home.s).multiplyScalar(pose.k / cat.scale.x);
   }
   function applyHome() {
@@ -100,7 +104,7 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
     const p = PLACES[id];
     if (!p) throw new Error(`Platz «${id}» gibt es nicht`);
     move = null;
-    settle = 0;
+    rest = null;
     rig?.apply(null);
     act.setLeap?.(0);
     at = id;
@@ -109,17 +113,34 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
       pose.p.set(...p.p);
       pose.yaw = p.yaw;
       pose.k = 1;
-      pose.tilt = p.tilt ?? 0;
+      if (p.rest === 'lie') lieAt(lying({ p: p.p, yaw: p.yaw, k: 1 }, ground));
       applyPose();
-      act.pin?.(p.rest === 'lie' ? 'lie' : 'sit', 0.01);
+      act.pin?.('sit', 0.01);
     }
     gaze = mine ? undefined : null;
-    act.softEyes?.(mine ? 0 : 0.2);
+    act.softEyes?.(mine ? 0 : rest ? 0.42 : 0.2);
     body.visible = !p.hidden;
     trace.show(!mine);
     touchable(mine ? 'mat' : p.hidden ? 'none' : 'floor');
-    lean = id === 'sill' ? LYING : 0;
+    lean = rest ? leanFor(rest, TOUCH, false) : 0;
     ground4();
+  }
+  function lieAt(s) {
+    rest = s;
+    since = 0;
+    pose.p.set(...offset(s.m, s.yaw, s.k, [0, -0.13, -0.012]));
+    pose.yaw = s.yaw;
+  }
+  /** Sie liegt still: nur der Kopf wandert ein wenig, die Schwanzspitze, selten ein Ohr. Der Atem ist im Fell (scene-fx.js) */
+  function restNow(dt) {
+    if (!rest || move) return null;
+    shy -= dt;
+    away += ((shy > 0 ? 1 : 0) - away) * (1 - Math.exp(-dt * 6));
+    if (!reduced()) since += dt;
+    twitch = twitch.map((t) => t - dt).filter((t) => t > -0.24);
+    const ear = twitch.reduce((a, t) => (t < 0 ? a + Math.sin((-t / 0.24) * Math.PI) : a), 0);
+    const drift = smooth(since / 3) * (Math.sin(since * 0.23) * 0.6 + Math.sin(since * 0.11 + 1) * 0.4) * 0.1;
+    return { ...rest, headYaw: rest.headYaw + drift - away * 0.35, head: rest.head - away * 0.1, neck: rest.neck + Math.sin(since * 0.9) * 0.008, ears: [ear * -0.5, 0], tail: { ...rest.tail, sway: rest.tail.sway + smooth(since / 3) * Math.sin(since * 0.5) * 0.03 } };
   }
 
   // ---------- Unterwegs ----------
@@ -145,7 +166,7 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
     touchable('none');
     gaze = null;
     act.softEyes?.(0.12);
-    settle = 0;
+    rest = null;
     move = { plan, free: name === 'door', /* der Flügel ist dann schon zu */ t: 0, now: plan.sample(0), onMark, done, wide, end: ENDS[name], down: [true, true, true, true], sill: false, leaf: 0, quiet: false };
     at = ENDS[name];
     step(0);
@@ -163,7 +184,6 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
     pose.p.set(...offset(s.m, s.yaw, s.k, [0, -0.13, -0.012]));
     pose.yaw = s.yaw;
     pose.k = s.k;
-    pose.tilt = mv.end === 'sill' ? PLACES.sill.tilt * smooth((mv.t - plan.T + 0.38) / 0.38) : 0; // beim Hinsetzen über der Stufe
     act.setLeap?.(s.w * (s.air ? 1 : 0.8)); // unterwegs weht das Fell weniger nach
     if (!mv.quiet) applyPose();
     const mark = (m) => { mv.onMark?.(m); };
@@ -177,7 +197,8 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
       }
       mv.down[i] = f.down;
     });
-    lean = mv.free ? 0 : leanFor(s);
+    const fall = smooth((mv.t - plan.T + 1.1) / 1.1); // am Ende fällt der Flügel an ihre Seite
+    lean = mv.free ? 0 : mv.end === 'sill' ? Math.max(leanFor(s) * (1 - fall) + leanFor(s, TOUCH, false) * fall, GUST * smooth(mv.t / 1.3) * (1 - fall)) : leanFor(s);
     if (!mv.wide) {
       if (lean > 11 && !mv.leaf) { mv.leaf = 1; mark({ type: 'leaf' }); }
       if (lean < 9 && mv.leaf === 1) { mv.leaf = 2; mark({ type: 'clear' }); }
@@ -188,24 +209,14 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
     move = null;
     act.setLeap?.(0);
     const end = mv.end;
-    if (end === 'sill') {
-      pose.p.set(...PLACES.sill.p);
-      pose.tilt = PLACES.sill.tilt; // sitzt erst einen Moment, die Vorderpfoten auf dem Stein, dann legt sie sich hin
-      touchable('floor');
-      act.pin?.('sit');
-      settle = SLEEPY;
-      if (mv.quiet) place('sill');
-    } else {
-      place(end);
-      if (end === 'mat') act.doze?.();
-    }
+    place(end);
+    if (end === 'mat') act.doze?.();
     mv.done?.();
   }
   /** Laufenden Weg sofort beenden: gleicher Endzustand, gleiche Marken, nichts zu hören */
   function finish() {
     const mv = move;
     if (mv) { mv.quiet = true; while (move === mv) step(1 / 30); }
-    if (settle > 0) place('sill');
   }
 
   // Nach Animation und Leben der Katze: Knochen des Wegs, dann das Halsband
@@ -214,7 +225,7 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   const fwd = V();
   act.tick = (...a) => {
     animate?.(...a);
-    rig?.apply(move?.now ?? null);
+    rig?.apply(move?.now ?? restNow(a[0]));
     if (!collar) return;
     body.updateMatrixWorld(true);
     fwd.set(0, 0, 1).transformDirection(skin.matrixWorld);
@@ -233,21 +244,33 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   function ground4() {
     const on = at !== 'mat' || !!move;
     shade.mesh.visible = on && body.visible;
+    body.userData.ownShade = on;
     if (!shade.mesh.visible) return;
-    const s = move?.now;
+    const s = move?.now ?? rest;
     const { yaw, k } = pose;
-    const [x, , z] = s?.m ?? offset(pose.p.toArray(), yaw, k, [0, 0, 0.03]);
+    let [x, , z] = s?.m ?? offset(pose.p.toArray(), yaw, k, [0, 0, 0.03]);
     const onDesk = (s ? s.m[1] : pose.p.y) > -0.12;
     const y = onDesk ? 0.004 : ground(x);
     const high = s ? clamp((s.m[1] - y) / k - 0.17, 0, 1) : 0; // im Sprung wird er weit und schwach
-    const lying = !s && at === 'sill' && settle <= 0;
-    blob(0, x, z, yaw, (lying ? 0.07 : 0.045) * k, (lying ? 0.15 : 0.1) * k, (0.09 + high * 0.2) * k, 0.62 * (1 - smooth(high * 2.4)), y);
+    const low = s && !onDesk ? 1 - smooth(((s.m[1] - y) / k - 0.07) / 0.06) : 0; // liegt
+    if (at === 'sill') x = Math.max(x, -4.7); // quer über der Stufe: ihr Schatten bleibt auf dem Holz, der Stein deckt den Rest
+    blob(0, x, z, yaw, (0.045 + 0.02 * low) * k, (0.1 - 0.02 * low) * k, (0.09 + high * 0.2) * k, 0.62 * (1 - smooth(high * 2.4)), onDesk ? y : ground(x));
     for (let i = 0; i < 4; i++) {
       const f = s?.feet[i];
       const p = f ? f.p : offset(pose.p.toArray(), yaw, k, [(i % 2 ? -1 : 1) * (i < 2 ? 0.024 : 0.036), 0, i < 2 ? 0.091 : 0.017]);
       const h = clamp((p[1] - (p[1] > -0.12 ? 0 : ground(p[0]))) / 0.05);
-      blob(i + 1, p[0], p[2], yaw, 0.01 * k, 0.016 * k, 0.016 * k, lying ? 0 : 0.55 * (1 - h), p[1] > -0.12 ? 0.004 : ground(p[0]));
+      const wide = low > 0 && i < 2 ? low * 0.03 : 0; // Brust auf dem Stein
+      blob(i + 1, p[0] - Math.sin(yaw) * wide * 1.4, p[2] - Math.cos(yaw) * wide * 1.4, yaw, (0.01 + wide * 0.6) * k, (0.016 + wide) * k, (0.016 + wide * 0.5) * k, 0.55 * (1 - h), p[1] > -0.12 ? 0.004 : ground(p[0]));
     }
+  }
+  /** Wie gross sie im Bild ist: von nah zeichnet das Fell feine, spitze Haare (scene-fx.js), von weitem bleibt es billig */
+  function closeness() {
+    camera.getWorldPosition(v);
+    const c = move ? move.now.m : at === 'mat' ? cat.getWorldPosition(turnV).toArray() : pose.p.toArray();
+    const far = Math.hypot(v.x - c[0], v.y - c[1] - 0.12, v.z - c[2]) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const max = at === 'mat' && !move ? 0.32 : 0.62; // auf der Matte bleibt der Blick vom Stuhl beim einfachen Fell
+    CAT_U.uFurNear.value = 1 - smooth(clamp((far - max) / 0.12));
+    thinFur(far < 0.07);
   }
   /** An der Balkontür kommt kein Licht des Tischs an: das Material hellt sich dort auf (kein neues Licht) */
   function brighten(dt) {
@@ -263,13 +286,13 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   // ---------- Pro Bild ----------
   function tick(dt) {
     step(dt);
-    if (settle > 0 && (settle -= dt) <= 0) { act.pin?.('lie', 1.6); lean = LYING; }
     if (!move && at !== 'mat') applyPose(); // die Gruppe der Katze gehört zum Tisch und kann sich bewegen
     if (follow && gaze !== undefined) follow(gaze);
     box.position.copy(cat.worldToLocal(v.copy(pose.p).setY(pose.p.y + 0.15)));
     box.scale.setScalar(1 / cat.scale.x);
     ground4();
     brighten(dt);
+    closeness();
   }
 
   // ---------- Hand und Ohr ----------
@@ -296,8 +319,9 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
     return act.pet0?.() === false ? 'busy' : 'ok';
   }
   act.pet0 = act.pet; // main.js legt später seinen eigenen Umschlag um pet
-  const flick = (side = 'left', n = 2) => act.flick?.(side, n);
-  const turnAway = () => act.avert?.('left', 1.5);
+  // auf der Schwelle hält das Skelett die Haltung (restNow), sonst cat-life.js
+  const flick = (side = 'left', n = 2) => { if (rest) twitch = Array.from({ length: n }, (_, j) => 0.12 + j * 0.3); else act.flick?.(side, n); };
+  const turnAway = () => { if (rest) shy = 1.5; else act.avert?.('left', 1.5); };
 
   return {
     place, walk, finish, tick, pet, flick, turnAway, onLeftEar,
