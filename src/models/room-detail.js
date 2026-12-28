@@ -272,7 +272,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     // Hope: Schatten nur, wo sie sichtbar und ruhig sitzt (nicht im Sprung oder als Augenpaar im Dunkeln)
     if (cat) {
       cat.getWorldPosition(cp);
-      const still = cat.visible && catY && cp.distanceToSquared(catY) < 1e-8;
+      const still = cat.visible && !cat.userData.ownShade /* unterwegs: hope-home.js */ && catY && cp.distanceToSquared(catY) < 1e-8;
       catOp += ((still ? 0.75 : 0) - catOp) * (1 - Math.exp(-dt * 6));
       if (!catY || !still) { (catY ??= new THREE.Vector3()).copy(cp); catOp = Math.min(catOp, 0.2); }
       if (Math.abs(catOp - 0.75) > 0.01 || !cat.userData.shadowSet) {
