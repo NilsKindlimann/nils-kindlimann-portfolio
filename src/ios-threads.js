@@ -64,7 +64,12 @@ export function createThreads({ node, visible, spread = [], onSend = () => {} })
       box.setAttribute('role', 'img');
       box.setAttribute('aria-label', alt);
     }
-    src.forEach((s, i) => box.append(Object.assign(new Image(), { src: s, alt: i ? '' : alt, draggable: false })));
+    // Ein Bild hat erst nach dem Laden seine Höhe: wer unten war, bleibt unten
+    const settle = () => {
+      const log = box.closest('.chat-log');
+      if (log && log.scrollHeight - log.scrollTop - log.clientHeight < box.offsetHeight + 90) log.scrollTop = log.scrollHeight;
+    };
+    src.forEach((s, i) => box.append(Object.assign(new Image(), { onload: settle, src: s, alt: i ? '' : alt, draggable: false })));
     return box;
   }
   function bubble(r) {
