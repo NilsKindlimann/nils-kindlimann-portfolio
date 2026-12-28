@@ -84,6 +84,7 @@ export const CAT_U = {
   uCatLift: { value: new THREE.Vector3() }, // Aufhellung an der Balkontür (hope-home.js): dorthin reicht kein Licht des Tischs
   uFurLag: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, // Kopf, Rumpf, Schwanz
   uFurTrim: { value: 1 }, // Länge des ganzen Fells: aus der Nähe und im Gehen kürzer, sonst zerfallen lange Haare in Punkte (hope-home.js)
+  uFurNear: { value: 0 }, // 1 = Kamera ganz nah: feine, spitze, liegende Haare statt grober Zylinder (furStrand)
   uFurTime: { value: 0 },
   uFurPet: { value: -1 },   // Streichel-Welle: 0 (Kopf) … 1 (Schwanz), −1 = aus
   uWhiskLag: { value: new THREE.Vector3() },
@@ -281,26 +282,28 @@ function dimmable(sh) {
       #include <opaque_fragment>`);
 }
 // Material so ändern, dass es die Fellfarbe trägt; layer > 0 macht daraus eine Fellschale.
-function furPatch(mat, { layer, len, density, key, eye }) {
+function furPatch(mat, { layer, step = 0, len, density, key, eye }) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uEyeC = { value: eye.c };
     sh.uniforms.uEyeA = { value: eye.a };
     sh.uniforms.uEyeB = { value: eye.b };
     sh.uniforms.uEyeSize = { value: eye.size };
     sh.uniforms.uLayer = { value: layer };
+    sh.uniforms.uStep = { value: step };
     sh.uniforms.uLen = { value: len };
     sh.uniforms.uDensity = { value: density };
     for (const k of ['uBlink', 'uGaze', 'uPupil', 'uBreath']) sh.uniforms[k] = CAT_U[k];
     sh.uniforms.uFurLag = CAT_U.uFurLag;
     sh.uniforms.uFurTime = CAT_U.uFurTime;
     sh.uniforms.uFurTrim = CAT_U.uFurTrim;
+    sh.uniforms.uFurNear = CAT_U.uFurNear;
     sh.uniforms.uFurPet = CAT_U.uFurPet;
     dimmable(sh);
     Object.assign(sh.uniforms, THROUGH);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', /* glsl */ `uniform float uLayer, uLen, uFurTime, uFurPet, uFurTrim;
+      .replace('void main() {', /* glsl */ `uniform float uLayer, uStep, uLen, uFurTime, uFurPet, uFurTrim, uFurNear;
         uniform vec3 uFurLag[3];
-        varying vec3 vBind; varying vec3 vBindN; varying vec3 vFurCol; varying float vFurL;
+        varying vec3 vBind; varying vec3 vBindN; varying vec3 vFurCol; varying float vFurL; varying vec4 vFurA, vFurB;
         ${FUR_COMMON}
         void main() {`)
       .replace('#include <begin_vertex>', /* glsl */ `
@@ -333,8 +336,18 @@ function furPatch(mat, { layer, len, density, key, eye }) {
           vec3 air = vec3(sin(uFurTime * 1.1 + position.z * 5.0 + position.y * 3.0), 0.0, sin(uFurTime * 0.8 + position.x * 6.0 + 1.7)) * 0.045;
           float flex = uLen * ws * vFurL * uLayer * uLayer * smoothstep(0.25, 0.9, vFurL); // kurzes Fell bleibt steif
           vec3 furMove = vec3(0.0, -1.0, 0.0) * droop + (lag + air) * flex;
-          mvPosition.xyz += (viewMatrix * vec4(furMove, 0.0)).xyz;
+          vec3 furBend = (viewMatrix * vec4(furMove, 0.0)).xyz;
+          vec3 furUp = normalize(transformedNormal) * uLen * ws * vFurL * furTuft;
+          if (uFurNear > 0.0) { // Strich: von nah liegen die Haare am Körper, nach hinten und unten gekämmt
+            vec3 comb = normalize((modelViewMatrix * skinMatrix * vec4(0.0, -0.5, -0.86, 0.0)).xyz);
+            comb -= normalize(transformedNormal) * dot(comb, normalize(transformedNormal));
+            furBend += comb * uLen * ws * vFurL * uLayer * uLayer * uFurNear * mix(0.42, 0.25, furHead);
+          }
+          mvPosition.xyz += furBend;
           gl_Position = projectionMatrix * mvPosition;
+          // Wo dasselbe Haar eine Schale tiefer liegt: daraus schliesst der Bildpunkt die Lücke dazwischen
+          vFurA = gl_Position;
+          vFurB = projectionMatrix * vec4(mvPosition.xyz - (furUp + furBend * 2.0 / max(uLayer, 0.01)) * uStep, 1.0);
         }`);
     sh.fragmentShader = sh.fragmentShader
       // Ohren sind dünn: Licht von hinten scheint rötlich durch
@@ -348,11 +361,23 @@ function furPatch(mat, { layer, len, density, key, eye }) {
           }
         }
         outgoingLight *= uCatDim;`)
-      .replace('void main() {', /* glsl */ `uniform vec3 uSunTo, uSunCol, uLampAtW, uLampColW; uniform float uLayer, uDensity;
-        varying vec3 vBind; varying vec3 vBindN; varying vec3 vFurCol; varying float vFurL;
+      .replace('void main() {', /* glsl */ `uniform vec3 uSunTo, uSunCol, uLampAtW, uLampColW; uniform float uLayer, uStep, uDensity, uFurNear;
+        varying vec3 vBind; varying vec3 vBindN; varying vec3 vFurCol; varying float vFurL; varying vec4 vFurA, vFurB;
         float furEye;
         vec3 furEyeColor;
         ${FUR_COMMON}
+        // Ein Haar von nah: läuft zur eigenen Spitze hin zu. Gemessen wird nicht am Punkt, sondern an der Strecke bis zur
+        // Schale darunter (a → b, in Haarzellen), sonst zerfällt es schräg gesehen in Scheiben. → Deckung, Zufall, Höhe
+        vec3 furStrand(vec2 a, vec2 b, float px, float tall) {
+          vec2 id = floor((a + b) * 0.5);
+          float h = furHash(id);
+          vec2 c = id + 0.5 + (vec2(furHash(id + 1.3), furHash(id + 2.1)) - 0.5) * 0.5;
+          float up = uLayer / (tall * (0.5 + 0.5 * h));
+          float rad = 0.5 * sqrt(max(0.0, 1.0 - up));
+          float e = max(px * 0.7, 0.06);
+          // dünner als ein Bildpunkt: blasser statt gröber
+          return vec3((1.0 - smoothstep(rad - e, rad + e, furSeg(c, a, b))) * min(1.0, rad * 2.0 / max(px, 0.12)) * step(up, 1.0), h, up);
+        }
         void main() {`)
       // Augen glänzen feucht: ein Teil der Farbe leuchtet unabhängig vom Licht, sonst wirken sie im Schatten tot
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
@@ -369,50 +394,82 @@ function furPatch(mat, { layer, len, density, key, eye }) {
           float furShade = 1.0;
           if (uLayer > 0.0) {
             if (skin) discard;
-            // Haare wachsen nicht gerade: sie neigen sich zur Spitze hin in Strähnen (Verschiebung wächst mit der Höhe)
-            vec2 lean = (vec2(furNoise(vMapUv * 11.0), furNoise(vMapUv * 11.0 + 17.3)) - 0.5) * uLayer * uLayer * 0.007 * smoothstep(0.3, 1.0, vFurL);
-            // Deckhaare: wenige, lang, in Büscheln (Mitte je Zelle leicht verschoben, Büschel unterschiedlich dicht)
-            vec2 cell = (vMapUv + lean) * uDensity;
-            vec2 id = floor(cell);
-            float h = furHash(id);                       // Länge dieses Haars
-            vec2 c = fract(cell) - 0.5 - (vec2(furHash(id + 1.3), furHash(id + 2.1)) - 0.5) * 0.5;
-            float r = length(c) * 2.0;
-            float clump = 0.75 + 0.5 * furNoise(vMapUv * uDensity * 0.12);
-            // Unterwolle: feineres, dichtes Raster, reicht nur etwa bis zur halben Höhe
-            vec2 cell2 = (vMapUv + lean * 0.4) * uDensity * 2.3 + 31.7;
-            vec2 id2 = floor(cell2);
-            float h2 = furHash(id2);
-            vec2 c2 = fract(cell2) - 0.5 - (vec2(furHash(id2 + 5.1), furHash(id2 + 7.9)) - 0.5) * 0.4;
+            if (diffuseColor.a < 0.5) discard;
+            float cover = 0.0;
+            if (uFurNear < 1.0) {
+              // Haare wachsen nicht gerade: sie neigen sich zur Spitze hin in Strähnen (Verschiebung wächst mit der Höhe)
+              vec2 lean = (vec2(furNoise(vMapUv * 11.0), furNoise(vMapUv * 11.0 + 17.3)) - 0.5) * uLayer * uLayer * 0.007 * smoothstep(0.3, 1.0, vFurL);
+              // Deckhaare: wenige, lang, in Büscheln (Mitte je Zelle leicht verschoben, Büschel unterschiedlich dicht)
+              vec2 cell = (vMapUv + lean) * uDensity;
+              vec2 id = floor(cell);
+              float h = furHash(id);                       // Länge dieses Haars
+              vec2 c = fract(cell) - 0.5 - (vec2(furHash(id + 1.3), furHash(id + 2.1)) - 0.5) * 0.5;
+              float r = length(c) * 2.0;
+              float clump = 0.75 + 0.5 * furNoise(vMapUv * uDensity * 0.12);
+              // Unterwolle: feineres, dichtes Raster, reicht nur etwa bis zur halben Höhe
+              vec2 cell2 = (vMapUv + lean * 0.4) * uDensity * 2.3 + 31.7;
+              vec2 id2 = floor(cell2);
+              float h2 = furHash(id2);
+              vec2 c2 = fract(cell2) - 0.5 - (vec2(furHash(id2 + 5.1), furHash(id2 + 7.9)) - 0.5) * 0.4;
             #ifndef FUR_SOFT
-            // Handy: harte Haare, billig und auch im kleinen Foto sauber
-            bool guard = !(sqrt(h) * clump < uLayer * 0.95 || r > 1.3 - uLayer * 0.6);
-            bool wool = uLayer < 0.45 + 0.35 * h2 && length(c2) * 2.0 < 1.3 - uLayer * 0.8;
-            if (!guard && !wool) discard;
-            furShade = guard
-              ? mix(0.58, 1.06, uLayer) * (0.87 + 0.26 * furHash(id + 3.7))
-              : mix(0.62, 0.95, uLayer * 1.6) * (0.94 + 0.12 * h2);
+              // Handy: harte Haare, billig und auch im kleinen Foto sauber
+              bool guard = !(sqrt(h) * clump < uLayer * 0.95 || r > 1.3 - uLayer * 0.6);
+              bool wool = uLayer < 0.45 + 0.35 * h2 && length(c2) * 2.0 < 1.3 - uLayer * 0.8;
+              cover = guard || wool ? 1.0 : 0.0;
+              furShade = guard
+                ? mix(0.58, 1.06, uLayer) * (0.87 + 0.26 * furHash(id + 3.7))
+                : mix(0.62, 0.95, uLayer * 1.6) * (0.94 + 0.12 * h2);
             #else
-            // Weiches Fell statt Körner: Deckung je Haar mit weichem Rand (alphaToCoverage). Sind die Haare kleiner als
-            // ein Bildpunkt, zählt ihre mittlere Deckung, sonst flimmert der Umriss wie Staub.
-            float px = max(length(dFdx(vMapUv)), length(dFdy(vMapUv))) * uDensity; // Haarzellen je Bildpunkt
-            float R = 1.3 - uLayer * 0.6;
-            float e = clamp(px, 0.1, 0.8);
-            float hair = smoothstep(-0.08, 0.08, sqrt(h) * clump - uLayer * 0.95) * (1.0 - smoothstep(R - e, R + e, r));
-            float far = smoothstep(0.45, 1.3, px);
-            float meanG = clamp(1.0 - uLayer * uLayer * 0.9 / (clump * clump), 0.0, 1.0) * min(1.0, 0.785 * R * R);
-            float guard = mix(hair, meanG, far);
-            float R2 = 1.3 - uLayer * 0.8;
-            float e2 = clamp(px * 2.3, 0.1, 0.8);
-            float fluff = smoothstep(-0.05, 0.05, 0.45 + 0.35 * h2 - uLayer) * (1.0 - smoothstep(R2 - e2, R2 + e2, length(c2) * 2.0));
-            float far2 = smoothstep(0.25, 0.8, px * 2.3);
-            float wool = mix(fluff, (1.0 - smoothstep(0.45, 0.8, uLayer)) * min(1.0, 0.785 * R2 * R2), far2);
-            float cover = 1.0 - (1.0 - guard) * (1.0 - wool);
-            if (cover < 0.15 || diffuseColor.a < 0.5) discard;
-            // unten dunkler (Eigenschatten), Spitzen heller, jedes Haar nur wenig anders; Unterwolle heller und matter
-            furShade = mix(mix(0.6, 0.95, min(1.0, uLayer * 1.6)) * (0.92 + 0.16 * mix(h2, 0.5, far2 * 0.75)),
-              mix(0.55, 1.06, uLayer) * (0.84 + 0.32 * mix(furHash(id + 3.7), 0.5, far * 0.75)), guard / (guard + wool + 0.001));
-            diffuseColor.a = smoothstep(0.08, 0.65, cover);
+              // Weiches Fell statt Körner: Deckung je Haar mit weichem Rand (alphaToCoverage). Sind die Haare kleiner als
+              // ein Bildpunkt, zählt ihre mittlere Deckung, sonst flimmert der Umriss wie Staub.
+              float px = max(length(dFdx(vMapUv)), length(dFdy(vMapUv))) * uDensity; // Haarzellen je Bildpunkt
+              float R = 1.3 - uLayer * 0.6;
+              float e = clamp(px, 0.1, 0.8);
+              float hair = smoothstep(-0.08, 0.08, sqrt(h) * clump - uLayer * 0.95) * (1.0 - smoothstep(R - e, R + e, r));
+              float far = smoothstep(0.45, 1.3, px);
+              float meanG = clamp(1.0 - uLayer * uLayer * 0.9 / (clump * clump), 0.0, 1.0) * min(1.0, 0.785 * R * R);
+              float guard = mix(hair, meanG, far);
+              float R2 = 1.3 - uLayer * 0.8;
+              float e2 = clamp(px * 2.3, 0.1, 0.8);
+              float fluff = smoothstep(-0.05, 0.05, 0.45 + 0.35 * h2 - uLayer) * (1.0 - smoothstep(R2 - e2, R2 + e2, length(c2) * 2.0));
+              float far2 = smoothstep(0.25, 0.8, px * 2.3);
+              float wool = mix(fluff, (1.0 - smoothstep(0.45, 0.8, uLayer)) * min(1.0, 0.785 * R2 * R2), far2);
+              cover = 1.0 - (1.0 - guard) * (1.0 - wool);
+              // unten dunkler (Eigenschatten), Spitzen heller, jedes Haar nur wenig anders; Unterwolle heller und matter
+              furShade = mix(mix(0.6, 0.95, min(1.0, uLayer * 1.6)) * (0.92 + 0.16 * mix(h2, 0.5, far2 * 0.75)),
+                mix(0.55, 1.06, uLayer) * (0.84 + 0.32 * mix(furHash(id + 3.7), 0.5, far * 0.75)), guard / (guard + wool + 0.001));
             #endif
+            }
+            if (uFurNear > 0.0) {
+              vec2 lean = (vec2(furNoise(vMapUv * 11.0), furNoise(vMapUv * 11.0 + 17.3)) - 0.5) * 0.006
+                + (vec2(furNoise(vMapUv * 70.0), furNoise(vMapUv * 70.0 + 9.1)) - 0.5) * 0.006; // Strähnen
+              vec2 dx = dFdx(vMapUv), dy = dFdy(vMapUv);
+              vec2 sa = vFurA.xy / vFurA.w, sb = vFurB.xy / vFurB.w;
+              vec2 px2 = (sa - sb) / vec2(dFdx(sa.x), dFdy(sa.y)); // so viele Bildpunkte liegt die Schale darunter daneben
+              float dens = uDensity * 2.4;
+              float low = max(0.0, uLayer - uStep);
+              vec2 a = (vMapUv + lean * uLayer * uLayer) * dens;
+              vec2 ab = (dx * px2.x + dy * px2.y + lean * (low * low - uLayer * uLayer)) * dens;
+              ab *= min(1.0, 5.0 / max(length(ab), 0.001));
+              float px = max(length(dx), length(dy)) * dens;
+              float lock = furNoise(vMapUv * uDensity * 0.34 + 5.0) * 0.65 + furNoise(vMapUv * uDensity * 0.11) * 0.35; // Büschel: ungleich hoch
+              float tall = 0.45 + 0.9 * lock;
+              vec3 s = vec3(0.0);
+              for (int i = 0; i < 4; i++) {
+                vec3 one = furStrand(a + ab * float(i) * 0.25, a + ab * float(i + 1) * 0.25, px, tall);
+                if (one.x > s.x) s = one;
+              }
+              // streifend gesehen sind die Zellen kleiner als ein Bildpunkt: mittlere Deckung statt zufälliger Punkte
+              float mean = 0.85 * sqrt(max(0.0, 1.0 - uLayer / (tall * 0.92)));
+              s.x = mix(s.x, mean, smoothstep(0.6, 1.6, px));
+              float base = 1.0 - smoothstep(-0.06, 0.06, uLayer - 0.2 - 0.16 * furNoise(vMapUv * dens)); // Unterwolle, dicht
+              float near = max(s.x, base);
+              float tone = mix(0.5, 1.0, smoothstep(0.05, 0.8, uLayer)) * mix(1.0, 0.76 + 0.36 * s.y, s.x * (1.0 - smoothstep(0.6, 2.0, px) * 0.7));
+              furShade = mix(furShade, tone, uFurNear);
+              cover = mix(cover, near, uFurNear);
+            }
+            if (cover < 0.12) discard;
+            diffuseColor.a = smoothstep(0.08, 0.65, cover);
           }
           // Die feine Gesichtszeichnung braucht jeden Bildpunkt; am Körper reicht die Farbe aus den Eckpunkten
           if (!skin) diffuseColor.rgb *= vBind.z > 0.6 ? furColor(vBind, vBindN) : vFurCol;
@@ -512,12 +569,15 @@ export function addFur(skinned, { shells = 36, length = 0.044, density = 230, so
     const mat = THREE.Material.prototype.clone.call(skinned.material);
     mat.name = `fur-${i}`;
     plain(mat);
+    mat.side = THREE.FrontSide; // von hinten gesehen drehte three die Normale um: helle Splitter an Umriss und Falten
     if (soft) {
       mat.defines = { ...mat.defines, FUR_SOFT: '' };
-      mat.alphaTest = 0; // der Shader entscheidet selbst
-      mat.alphaToCoverage = true; // weiche Haarränder über die Kantenglättung, ohne Sortieren
+    } else { // das Handy zeichnet direkt auf die Seite: deren Deckkraft darf das Fell nicht ändern
+      Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     }
-    furPatch(mat, { layer: i / shells, len, density, key: 'cat-fur', eye }); // ein Programm für alle Schalen: die Schicht ist ein Uniform
+    mat.alphaTest = 0; // der Shader entscheidet selbst
+    mat.alphaToCoverage = true; // weiche Haarränder über die Kantenglättung, ohne Sortieren
+    furPatch(mat, { layer: i / shells, step: 1 / shells, len, density, key: 'cat-fur', eye }); // ein Programm für alle Schalen: die Schicht ist ein Uniform
     const shell = new THREE.SkinnedMesh(geo, mat);
     shell.bind(skinned.skeleton, skinned.bindMatrix);
     shell.position.copy(skinned.position);

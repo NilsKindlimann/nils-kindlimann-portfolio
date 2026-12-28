@@ -37,6 +37,7 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   const v = V();
   const q = new THREE.Quaternion();
   const turnQ = new THREE.Quaternion();
+  const turnV = V();
 
   let skin = null;
   body.traverse((m) => { if (m.isSkinnedMesh && m.material.name === 'cat body') skin = m; });
@@ -249,6 +250,13 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
       blob(i + 1, p[0], p[2], yaw, 0.01 * k, 0.016 * k, 0.016 * k, lying ? 0 : 0.55 * (1 - h), p[1] > -0.12 ? 0.004 : ground(p[0]));
     }
   }
+  /** Wie gross sie im Bild ist: von nah zeichnet das Fell feine, spitze Haare (scene-fx.js), von weitem bleibt es billig */
+  function closeness() {
+    camera.getWorldPosition(v);
+    const c = move ? move.now.m : at === 'mat' ? cat.getWorldPosition(turnV).toArray() : pose.p.toArray();
+    const far = Math.hypot(v.x - c[0], v.y - c[1] - 0.12, v.z - c[2]) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    CAT_U.uFurNear.value = 1 - smooth(clamp((far - 0.32) / 0.12));
+  }
   /** An der Balkontür kommt kein Licht des Tischs an: das Material hellt sich dort auf (kein neues Licht) */
   function brighten(dt) {
     const k = at === 'mat' && !move ? 0 : smooth((-1.7 - (move?.now.m[0] ?? pose.p.x)) / 1.6);
@@ -270,6 +278,7 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
     box.scale.setScalar(1 / cat.scale.x);
     ground4();
     brighten(dt);
+    closeness();
   }
 
   // ---------- Hand und Ohr ----------
