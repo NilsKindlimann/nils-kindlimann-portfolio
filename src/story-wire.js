@@ -33,7 +33,7 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   const story = createStory(store, { shortStart: () => touch && !wake?.supported });
   wake = createWakeLock({ wanted: () => story.running && active() });
   const tempo = tempoOf(query);
-  const sound = createSound();
+  const sound = createSound({ camera });
   const calm = createCalm();
   const free = () => deskFree(state());
   // Mitteilungen und Knöpfe brauchen nur die Übersicht: ein Finger auf dem Bild oder ein drehender Stuhl nimmt sie nicht weg
@@ -95,11 +95,14 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   const putAway = () => (paper.view ? paper.putDown() : back());
   let pointing = false; // L. hat geschrieben, dass die Tür offen steht
   let titleDue = false;
+  let onStairs = 0; // ganz am Schluss: so lange brennt im Treppenhaus noch einmal Licht (s)
   const HANDLERS = {
     restore() {
       notice.clear();
       title.hide();
       titleDue = false;
+      onStairs = 0;
+      stair.light(false);
       pointing = story.log.some((id) => id.startsWith('l.wide'));
       apply(true);
       lockScreen();
@@ -143,7 +146,7 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   }
   let wakeT = 0;
   return {
-    story, tap, scenes, hope, door, props, paper, notice, tempo,
+    story, tap, scenes, hope, door, props, paper, notice, tempo, sound,
     /** Drehstuhl und Handy-Blick stehen still, wo der Türflügel liegt; dazu eine Raststelle vor der Tür */
     veto: (x, y) => door.held || door.hit(x, y, 4),
     rest: () => (story.can('door') ? turn.yaw() : null),
@@ -158,7 +161,8 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
       if (!preview) story.tick(t, { open, story: paper.view === 'letter' ? 'letter' : w.story, free: ok, calm: calm.t, visible: active(), leafHeld: door.held, doorInView: !open && door.inView(camera) });
       if (notice.hinting && !open) notice.hint(null);
       notice.tick(t, atDesk());
-      if (titleDue && ok && !notice.busy) { titleDue = false; sound.play('shutter', { level: 1 }); title.show(); }
+      if (titleDue && ok && !notice.busy) { titleDue = false; sound.play('shutter', { level: 1 }); title.show(); stair.light(true); onStairs = 9.7; /* wie im Film «Unter der Tür» */ }
+      if (onStairs > 0 && (onStairs -= t) <= 0) stair.light(false);
       title.tick(t);
       point();
       tap.tick();

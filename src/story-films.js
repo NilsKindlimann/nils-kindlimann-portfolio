@@ -304,7 +304,7 @@ function across(stage) {
       if (s.reduced) yield () => false;
       let down = false;
       sound.play('rattle', { at: leaf, level: 0.8 });
-      hope.walk('sill', { speed: 0.56, onMark: pads(s, stage), done() { down = true; } });
+      hope.walk('sill', { speed: 0.56, onMark: pads(s, stage), done() { down = true; door.set({ leaf: 'side', wedge: 'loose' }); } }); // er lehnt an ihr und klappert nicht mehr
       yield () => down;
       sound.play('breath', { at: hope.center(), level: 0.7 });
       yield () => false;

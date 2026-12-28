@@ -49,6 +49,6 @@ export function createScenes({ hope, door, paper, props, stair, sound, objects, 
     },
     /** sofort zu Ende, zählt nicht als Überspringen (Zurück im Browser, Handy gedreht) */
     cut: () => film.cut(),
-    tick(dt) { tone(dt); film.tick(dt); },
+    tick(dt) { tone(dt); film.tick(dt); sound.tick(door.angle); },
   };
 }
