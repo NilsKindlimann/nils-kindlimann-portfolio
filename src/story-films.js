@@ -139,8 +139,9 @@ function knock({ paper, stair, sound, shade, portrait, line }, v) {
 }
 
 // Pfoten unterwegs: jede hörbar aufgesetzte Pfote kommt aus dem Gang selbst, darum passen Bild und Ton immer
-const pads = (s, { hope, sound }, more = {}) => (m) => {
-  if (s.reduced) return; // dort kommen alle Marken auf einmal
+// [von, bis]: nur in dieser Zeit des Films hörbar
+const pads = (s, { hope, sound }, more = {}, [from, to] = [0, Infinity]) => (m) => {
+  if (s.reduced || s.t < from || s.t > to) return; // reduziert kommen alle Marken auf einmal
   if (m.type === 'step') sound.play('paw', { at: hope.center(), level: m.on === 'stone' ? 0.45 : 0.7, on: m.on });
   if (m.type === 'land') sound.play('land', { at: hope.center(), level: 0.8 });
   more[m.type]?.(m);
@@ -202,7 +203,7 @@ function ret(stage) {
 
 /**
  * S4 «Der Spalt». Danach weiss man: beide Enden sind lange dasselbe Bild. Der Unterschied ist, ob drüben jemand eine Tür aufmacht.
- * Eine einzige Einstellung. Von 4.6 bis 8.5 ist niemand im Bild, und niemand sagt etwas.
+ * Eine einzige Einstellung. Von 4.6 bis 8.5 ist niemand im Bild, und nichts ist zu hören ausser der Stadt.
  */
 function s4(stage, v) {
   const { hope, door, sound, shade, portrait, line } = stage;
@@ -213,6 +214,7 @@ function s4(stage, v) {
     out: 1.95,
     * run(s) {
       door.set(open ? { leaf: 'wide', wedge: 'floor' } : { leaf: 'gap', wedge: 'loose' });
+      door.hush(15); // in der leeren Tür klappert nichts
       hope.place('gap');
       hope.dot(true);
       s.shot(at, at, 1, { travel: 2 });
@@ -223,10 +225,10 @@ function s4(stage, v) {
       yield s.until(2.05);
       sound.play('spoon', { at: plate, level: 0.65 });
       yield s.until(s.reduced ? 3.6 : 2.3);
-      hope.walk('out', { wide: open, speed: 0.78, onMark: pads(s, stage) });
-      if (!s.reduced) cues(s, ladder(sound, 5.0, false));
+      hope.walk('out', { wide: open, speed: open ? 0.78 : 0.9, onMark: pads(s, stage, {}, [0, 4.1]) });
+      if (!s.reduced) cues(s, ladder(sound, 3.95, false, 5, 0.14));
       if (s.reduced) s.shot(at); // das leere Bild blendet weich herein
-      yield s.until(4.9);
+      yield s.until(4.6);
       s.say('');
       yield s.until(6);
       shade(0.6, 0.75, 2.2); // einmal, langsam: Zeit ist vergangen, und nichts wurde geschnitten
@@ -238,9 +240,12 @@ function s4(stage, v) {
         s.say('');
         yield () => false;
       }
-      yield s.until(7.2);
+      yield s.until(7.6);
       hope.dot(false);
-      if (!s.reduced) hope.walk('desk', { wide: true, speed: 0.72, onMark: pads(s, stage) }); // zu sehen ist sie erst um neun
+      if (!s.reduced) { // zu sehen und zu hören ist sie erst nach neun
+        cues(s, ladder(sound, 8.75, true, 4, 0.13));
+        hope.walk('desk', { wide: true, speed: 0.82, onMark: pads(s, stage, {}, [9.1, Infinity]) });
+      }
       yield s.until(8.5);
       s.say(line('l.letout'), { head: line('ui.l') });
       if (s.reduced) {

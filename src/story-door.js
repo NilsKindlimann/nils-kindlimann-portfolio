@@ -132,6 +132,8 @@ export function createSwing({ calm = () => false, movable = () => false, on = ()
       on('tried');
     },
     rattle(level = 1) { if (pose === 'gap') hum(level); },
+    /** Windstille: so lange klappert der lose Keil nicht von selbst (s) */
+    hush(sec) { gust = Math.max(gust, sec); puff = 0; },
     handle() { dip = 1; on('handle', 1); },
     tick(dt) {
       time += dt;
@@ -299,7 +301,7 @@ export function createDoor({ parts = null, camera, movable, calm = () => false, 
     get progress() { return swing.progress; },
     get latched() { return swing.latched; },
     set: (state, snap) => { swing.set(state, snap); if (snap) apply(swing.angle); },
-    push: swing.push, grab: swing.grab, rattle: swing.rattle, handle: swing.handle, go: swing.go, knock: swing.knock, yieldTo: swing.yieldTo,
+    push: swing.push, grab: swing.grab, rattle: swing.rattle, hush: swing.hush, handle: swing.handle, go: swing.go, knock: swing.knock, yieldTo: swing.yieldTo,
     tick(dt) { apply(swing.tick(dt)); },
   };
 }

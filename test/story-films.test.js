@@ -38,7 +38,7 @@ function stage(layout, { sway = () => 0, reduced = false } = {}) {
     clip: () => 3, flick() {}, hear() {}, dot(on) { now.dot = on; }, look(p) { now.look = p; },
     homePose: () => ({ p: V(DATA[layout].places.mat), k: 1, yaw: 0.35 }), headAt: at, tagAt: at, center: at, get lean() { return 0; },
   };
-  const door = { angle: 10, set(s) { Object.assign(now, typeof s === 'string' ? { leaf: s } : s); }, rattle() {}, onLeaf: () => V([-4.8, 0, 1.2]) };
+  const door = { angle: 10, set(s) { Object.assign(now, typeof s === 'string' ? { leaf: s } : s); }, rattle() {}, hush() {}, onLeaf: () => V([-4.8, 0, 1.2]) };
   const line = (id) => id;
   const sound = { play(name, o) { played.push(name); assert.ok(o === undefined || !o.at || o.at.length === 3 || o.at.x !== undefined, name); }, city(k) { now.city = k; }, stop() {} };
   const live = () => { // Maus oder Handy bewegen die Übersicht auch während des Films weiter
@@ -133,7 +133,7 @@ for (const layout of ['desktop', 'mobile']) for (const [id, v] of CASES) {
     const jumps = pics.slice(1).filter((x, i) => Math.hypot(...x.pos.map((q, k) => q - pics[i].pos[k])) > 0.05).length;
     assert.ok(jumps <= 4, `stille Bilder statt einer Fahrt (${jumps} Wechsel)`);
     assert.ok(calm.views.filter((x) => x === 'fade').length >= 2);
-    assert.ok(Math.abs(n / 60 - nodeOf(id).sec) < 2.4, 'gleich lang');
+    assert.ok(Math.abs(n / 60 - nodeOf(id).sec) < 0.2, 'gleich lang');
   });
 
   test(`${name}: «nicht jetzt» räumt auf`, () => {

@@ -83,7 +83,7 @@ export function createDirector({ live, view = () => {}, boxes = () => [], reduce
     get time() { return run?.t ?? 0; },
     play(scene) {
       end('end'); // läuft noch einer, wird er zuerst sauber beendet
-      const r = { scene, t: 0, wait: 0, each: [], shots: 0, max: (scene.max ?? FILM_MAX) - (scene.out ?? TRAVEL.out) };
+      const r = { scene, t: 0, wait: 0, each: [], shots: 0, max: (scene.max ?? FILM_MAX) - (reduced() ? 0 : scene.out ?? TRAVEL.out) };
       if (!track.on) { watch(0); track.start(live(), pace); track.go(live, 0.001); }
       try { solid = boxes(); } catch { solid = []; }
       const cam = (fn, { travel } = {}) => {
