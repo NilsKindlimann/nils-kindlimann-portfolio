@@ -312,6 +312,7 @@ export function createPaper({ story, tap, scene, camera, objects, renderer = nul
       },
     });
   }
+  let soon = 0; // der geholte Umschlag geht auf, sobald er auf dem Tisch liegt
   function fetch() {
     if (!story.can('fetchEnvelope')) return false;
     story.act('fetchEnvelope');
@@ -329,7 +330,7 @@ export function createPaper({ story, tap, scene, camera, objects, renderer = nul
   tap.add({ id: 'note', at: at(note), radius: 0.075, button: 'notes.zettel', enabled: () => lies(note), onTap: openNote });
   tap.add({
     id: 'envelope', at: at(env), radius: 0.11, button: 'story.ui.umschlag', enabled: () => alive() && lies(env),
-    onTap: () => { if (state.env === 'floor') fetch(); else openLetter(); },
+    onTap: () => { if (state.env === 'floor') { fetch(); soon = 4; } else openLetter(); }, // vom Boden: holen und gleich öffnen
   });
   tap.add({ id: 'letter', at: at(letter), radius: 0.09, enabled: () => alive() && lies(letter), onTap: openLetter });
   tap.add({ id: 'money', at: at(money), radius: 0.045, label: 'story.ui.zuruecklegen', enabled: () => lies(money) && story.can('returnMoney'), onTap: () => story.act('returnMoney') });
@@ -416,6 +417,10 @@ export function createPaper({ story, tap, scene, camera, objects, renderer = nul
       keysOnly('print', true);
       pageBar(dt);
       print.tick(dt);
+      if (soon > 0) {
+        soon -= dt;
+        if (state.env === 'desk' && lies(env) && !blocked() && !reader.view) { soon = 0; openLetter(); }
+      }
     },
   };
 }

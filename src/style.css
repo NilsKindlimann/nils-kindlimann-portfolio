@@ -236,6 +236,8 @@ body.is-focused:not(.layout-mobile) .objnav { left: calc((100% - min(420px, 42vw
 .fb-mid strong { font-size: .88rem; white-space: nowrap; }
 .fb-mid span { font-size: .7rem; opacity: .7; white-space: nowrap; }
 .fb-mid span:empty { display: none; }
+.layout-mobile .fb-mid span { white-space: normal; line-height: 1.2; text-wrap: balance; }
+.layout-mobile .focusbar > button { min-width: 2.75rem; height: 2.75rem; }
 .focusbar .dot { width: 6px; height: 6px; background: rgba(244, 239, 230, .35); }
 .focusbar .dot[aria-current='true'] { width: 16px; background: #f4efe6; }
 /* fokussiert: Bereichs-Chips weg, Info-Panel nur auf Wunsch */
@@ -290,7 +292,7 @@ body.is-focused .objnav { opacity: 0; pointer-events: none; }
 .ios-chat .chat-log:has(~ .choosing) { padding-bottom: 40px; }
 /* Vorschläge zum Antippen */
 .chat-chips { flex: none; display: flex; flex-wrap: wrap; gap: .4rem; padding: .3rem 0 .2rem; animation: bubble-in .22s ease-out; }
-.chat-log .chat-chips > :is(button, a) { width: auto; height: auto; border: 1px solid #2a8cff; border-radius: 16px; background: none; padding: .4rem .75rem; font: inherit; font-size: .88em; line-height: 1.25; color: #0a6fe0; text-decoration: none; text-align: left; cursor: var(--cur-hand, pointer); }
+.chat-log .chat-chips > :is(button, a) { width: auto; height: auto; border: 1px solid #2a8cff; border-radius: 18px; background: none; padding: .55rem .85rem; font: inherit; font-size: .88em; line-height: 1.25; color: #0a6fe0; text-decoration: none; text-align: left; cursor: var(--cur-hand, pointer); }
 .chat-log .chat-chips > :is(button, a):is(:hover, :focus-visible) { background: #2a8cff; color: #fff; }
 .ios.dark .chat-chips > :is(button, a), .fos.dark-mode .chat-chips > :is(button, a) { color: #6db3ff; }
 .chat-log .chat-chips > .own { border-style: dashed; }

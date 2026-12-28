@@ -18,7 +18,7 @@ export const STORY = {
 
   hint: 6, // ein Film wartet hinter einem Ding der Geschichte: Hinweis
   sceneWait: 25, // … und danach gilt er ohne Bild
-  putDown: 12, // nur `knock`: danach legt sich das Handy selbst weg, der Film läuft immer
+  putDown: 12, // nur `knock` und `ret`: danach legt sich das Handy selbst weg, der Film läuft immer
   afterBeep: 12, // vom piepsenden Halsband bis `knock`
   afterHaggle: 4, // nach «Es sind 640.» geht die Uhr weiter
   reply: 6, // so lange sind «Ja.» und «Noch nicht.» im offenen Chat mindestens zu sehen

@@ -24,6 +24,7 @@ export function createNoticeQueue({ show, hide }) {
     tick(dt, free) {
       blocked = !free;
       if (now) {
+        if (now.over?.()) return close(); // beantwortet
         if (!free) return close(); // der Besucher hat etwas geöffnet: die Zeile steht im Chat
         t -= dt;
         if (t > 1e-6 || (now.stay?.() && !wait.length)) return undefined;

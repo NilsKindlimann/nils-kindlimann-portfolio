@@ -281,7 +281,7 @@ test('5 `knock` hinter einem offenen Chat: Hinweis nach 6 s, Handy weg nach 12, 
 test('andere Filme gelten hinter einem Ding der Geschichte nach 25 s ohne Bild', () => {
   const o = drive();
   o.s.jump('ret');
-  o.at = L;
+  o.at = inside('macbook', 'find');
   o.run(() => o.s.node === 'door');
   near(o.time, STORY.sceneWait, 0.2);
   assert.deepEqual(o.films(), ['(ret)']);
@@ -516,4 +516,13 @@ test('Miras Hinweis zur Tür kommt auch, wenn der Umschlag schon geholt ist', ()
   o.s.act('fetchEnvelope');
   o.to('door').run(18);
   assert.ok(o.has('mira.rattle'));
+});
+
+test('Hopes Rückkehr läuft auch, wenn ein Chat offen ist: nach zwölf Sekunden legt sich das Handy weg', () => {
+  const o = drive();
+  o.s.jump('ret');
+  o.at = L;
+  o.run(() => o.s.node === 'door');
+  near(o.of('putDown')[0].time, 12, 0.1);
+  assert.deepEqual(o.films(), ['ret']);
 });

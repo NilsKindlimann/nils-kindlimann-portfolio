@@ -1288,6 +1288,7 @@ let glowDone = false;
 let glowT = 0;
 function stopPulse() { glowDone = true; glow.visible = false; } // erstes Antippen: Einladung vorbei
 function updatePulse(dt) {
+  if (!focused && HINTS[ghint.key]) ghint.hide(); // der Hinweis gehört zu einem Ding, das nicht mehr offen ist
   const show = !glowDone && !focused && !scenes.active && !lookMode.gliding && !opening.active && isMobileLayout() && !rig.busy && !motionPending;
   if (!show) { glow.visible = false; overviewHint(null); if (ghint.key === 'look') ghint.hide(); return; }
   // Zuerst zeigen, wie man sich umschaut, danach «Antippen» beim leuchtenden Gegenstand

@@ -150,7 +150,7 @@ export default {
   'ui.entfernt': 'Jetzt: 34 m entfernt',
   'ui.zuhause': 'Jetzt: zu Hause',
   'ui.ton': 'Ton abspielen',
-  'ui.weiter': 'Am Tisch geht es weiter, wann du magst.',
+  'ui.weiter': 'Am Tisch geht es weiter, wenn du magst.',
   'ui.skip': 'Überspringen',
   'ui.titel': 'Nach neun',
   'ui.nachricht': 'Lieber eine Nachricht?',

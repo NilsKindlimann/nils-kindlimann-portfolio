@@ -40,10 +40,12 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
   const tap = createTap({ camera, free: atDesk, covered });
   const title = createTitle();
   const turn = createDoorTurn({ ...view, mobile, calm: reduced }); // chair und lookMode als Funktionen: main.js baut sie erst nach der Geschichte
+  let turningT = 0; // der Blick dreht gerade zur Tür: die Zeit wartet schon
+  const toDoor = () => { turningT = 4; return turn.turn(); };
   const door = createDoor({
     parts, camera, movable: () => story.can('door'), calm: reduced, play: sound.play,
     on: { tried: () => story.act('doorTried'), closed: () => story.act('doorClosed'), opened: () => story.act('doorOpened') },
-    turn: () => turn.turn(), needsTurn: () => mobile() || pointing, // am Desktop erst, wenn L. nach der Tür gefragt hat
+    turn: () => toDoor(), needsTurn: () => mobile() || pointing, // am Desktop erst, wenn L. nach der Tür gefragt hat
   });
   const props = createProps({ scene, parts, door, calm: reduced, play: sound.play, on: { flatDoor: () => paper.fetch() } });
   const { stair } = props;
@@ -98,13 +100,13 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
   const ASKS = [
     { id: /^l\.offer2/, act: 'antworten', open: () => story.can('reply', 'self') },
     { id: /^l\.write/, act: 'antworten', open: () => story.can('sold') }, // das Geld liegt draussen
-    { id: /^l\.wide/, act: 'zurTuer', open: () => story.can('door') && !door.glimpse(), onAct: () => turn.turn() },
+    { id: /^l\.wide/, act: 'zurTuer', open: () => story.can('door') && !door.glimpse(), once: () => door.glimpse(), onAct: () => toDoor() },
   ];
   /** Ist diese Zeile eine offene Frage? Dann stellen */
   function ask(id) {
     const q = ASKS.find((o) => o.id.test(id));
     if (!q?.open()) return false;
-    notice.push({ thread: 'l', text: text(id), act: tr(`story.ui.${q.act}`), onAct: q.onAct, stay: q.open });
+    notice.push({ thread: 'l', text: text(id), act: tr(`story.ui.${q.act}`), onAct: q.onAct, stay: q.open, over: q.once ?? (() => !q.open()) });
     return true;
   }
   let asked = 0;
@@ -191,7 +193,7 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
       const open = paper.view ?? w.open;
       calm.tick(t, state());
       const ok = free();
-      if (!preview) story.tick(t, { open, story: paper.view === 'letter' ? 'letter' : w.story, free: ok, calm: calm.t, visible: active(), leafHeld: door.held, doorInView: !open && door.glimpse() });
+      if (!preview) story.tick(t, { open, story: paper.view === 'letter' ? 'letter' : w.story, free: ok, calm: calm.t, visible: active(), leafHeld: door.held || door.busy, doorInView: !open && (door.glimpse() || (turningT = Math.max(0, turningT - t)) > 0) });
       if (notice.hinting && !open) notice.hint(null);
       notice.tick(t, atDesk());
       remind(t);

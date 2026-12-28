@@ -189,7 +189,7 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
       r.wait += dt;
       s.holds.story = Math.min(STORY.hold, s.holds.story + dt);
       if (r.wait >= STORY.hint && !r.hinted) { r.hinted = true; emit('hint', { id: 'desk', scene: s.node }); }
-      if (s.node === 'knock' && PHONE.includes(w.story)) { // nie ohne Film, nur weil ein Chat offen ist
+      if (['knock', 'ret'].includes(s.node) && PHONE.includes(w.story)) { // Hopes Rückkehr und das Klopfen: nie ohne Film, nur weil ein Chat offen ist
         if (r.wait >= STORY.putDown && !r.putDown) { r.putDown = true; emit('putDown', { id: 'phone' }); }
         return undefined;
       }
