@@ -480,6 +480,7 @@ function furPatch(mat, { layer, step = 0, len, density, key, eye }) {
             diffuseColor = vec4(eyeColor(vBind, diffuseColor.rgb), 1.0);
             furEye = 1.0;
           }
+          if (uLayer == 0.0 && !skin) furShade = mix(1.0, 0.6, uFurNear); // die Haut darunter liegt von nah im Schatten der Haare
           diffuseColor.rgb *= furShade;
         }`);
   };

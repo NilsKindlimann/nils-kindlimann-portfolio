@@ -22,8 +22,9 @@ export const PLACES = {
   out: { p: [-5.36, SLAB, 0.45], yaw: Math.PI, hidden: true }, // hinter dem festen Flügel, dort beginnt die Leiter
   gap: { p: [-4.47, FLOOR, 0.98], yaw: 1.75, rest: 'sit' }, // innen neben dem Spalt, Blick in den Raum
   door: { p: [-4.56, FLOOR, 1.2], yaw: -Math.PI / 2, rest: 'sit' }, // vor dem lackierten Holz, genau vor der Fuge
-  // im Spalt, Vorderpfoten auf dem Stein, der Rest noch auf dem Holz: darum leicht nach vorn angehoben (tilt)
-  sill: { p: [-4.757, FLOOR + 0.0125, 1.155], yaw: -0.85, tilt: 0.124, rest: 'lie' },
+  // quer über der Schwelle: Kopf und Vorderpfoten draussen auf dem Stein, Hinterpfoten auf dem Holz. Leicht zum festen Flügel
+  // gedreht: so liegt der bewegliche an ihrer Hüfte, und Kopf und Schulter bleiben von innen und vom Stuhl aus sichtbar
+  sill: { p: [-4.8, FLOOR, 1.5], yaw: -2.15, rest: 'lie' },
 };
 // Durch den Spalt geht es schräg: der offene Schlitz liegt zwischen der Kante des festen Flügels und der des beweglichen
 const SLOT = { in: [-4.6, 0.93], mid: [-4.79, 1.225], out: [-5.03, 1.6] };
@@ -40,7 +41,7 @@ export function route(name, { from, wide = false, mat, speed } = {}) {
     case 'out': return [walk(wide ? [[-4.78, 1.6], [-5.3, 1.62], [-5.38, 1.0]] : [SLOT.in, SLOT.mid, SLOT.out, [-5.36, 1.72], [-5.4, 1.2]], spot('out').p, 0.42)];
     case 'in': return [walk(wide ? [[-5.38, 1.0], [-5.3, 1.55], [-4.78, 1.5]] : [[-5.4, 1.2], [-5.36, 1.72], SLOT.out, SLOT.mid, SLOT.in], spot('gap').p, 0.42), { type: 'turn', yaw: spot('gap').yaw }];
     case 'gap': case 'door': return [walk([], spot(name).p, 0.3), { type: 'turn', yaw: spot(name).yaw }];
-    case 'sill': return [walk([[-4.607, 1.023]], spot(name).p, 0.26)]; // kommt gerade in seine Richtung an
+    case 'sill': return [{ ...walk([[-4.33, 1.3], [-4.5, 1.695]], spot(name).p, 0.36), stay: true }, { type: 'lie', wait: 0.7 }]; // kommt gerade in seine Richtung an, steht, legt sich hin
     case 'desk': {
       const x = mat.edge - 0.35;
       const run = { p: [x, FLOOR, mat.p[2] + 0.05], k: 1 };
@@ -55,11 +56,11 @@ export function route(name, { from, wide = false, mat, speed } = {}) {
 
 /**
  * So weit (Grad) muss der Flügel offen stehen, damit Hope in dieser Haltung neben ihm Platz hat. 0 = berührt ihn nicht.
- * pose: Sample aus hope-moves.js oder { m, yaw, k }
+ * pose: Sample aus hope-moves.js oder { m, yaw, k } · tail: false = der Schwanz liegt auf der anderen Seite
  */
-export function leanFor({ m, yaw, k }, side = SIDE) {
+export function leanFor({ m, yaw, k }, side = SIDE, tail = true) {
   let need = 0;
-  for (let i = -4; i <= 10; i++) {
+  for (let i = tail ? -4 : 0; i <= 10; i++) {
     const [x, , z] = place(m, yaw, k, [0, 0, -0.17 + i * 0.037]); // vom Schwanz (i < 0) über die Hüfte bis zur Nase
     const dx = x - LEAF.x;
     const dz = LEAF.z - z;
