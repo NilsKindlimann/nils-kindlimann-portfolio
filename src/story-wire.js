@@ -147,6 +147,8 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
   }
   let onStairs = 0; // ganz am Schluss: so lange brennt im Treppenhaus noch einmal Licht (s)
   const HANDLERS = {
+    // neue Runde: die Herzen für hof.hinten gehören zur Geschichte und gehen mit
+    reset() { try { const k = 'nk-reel-likes'; localStorage.setItem(k, JSON.stringify((JSON.parse(localStorage.getItem(k)) ?? []).filter((id) => !String(id).startsWith('hof-')))); } catch { /* kein Speicher */ } },
     restore() {
       notice.clear();
       title.hide();

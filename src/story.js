@@ -528,7 +528,7 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
       emit('node', { id: s.node, prev: null });
       return true;
     },
-    reset() { s = fresh(); r = runtime(); this.restore(); emit('node', { id: s.node, prev: null }); },
+    reset() { s = fresh(); r = runtime(); emit('reset', {}); this.restore(); emit('node', { id: s.node, prev: null }); },
   };
 }
 
