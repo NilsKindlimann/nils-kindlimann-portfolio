@@ -8,6 +8,7 @@ import { createEaseGame } from './ease.js';
 import { ease } from './ease-core.js';
 import { smooth, drawSnake } from './snake-art.js';
 import { C, PW, PH, calm, device, text, box, diamond, createButtons, bestOf } from './ui.js';
+import { tr } from '../i18n.js';
 
 const light = new URLSearchParams(location.search).has('lite') || matchMedia('(pointer: coarse)').matches;
 const SCALE = light ? 0.7 : 1; // Handy: kleinere Textur, der Bildschirm ist dort nur gut 700 Pixel breit
@@ -34,8 +35,8 @@ export function createArcade(screen, rect, onChange) {
   const exit = () => { game = null; onChange(); };
   const games = [createSnakeGame({ onExit: exit, onChange }), createEaseGame({ onExit: exit, onChange })];
   const INFO = {
-    snake: { line: 'Keyframes sammeln, länger werden.', go: 'Spielen' },
-    ease: { line: 'Bewegungen mit der Kurve nachbauen.', go: 'Spielen' },
+    snake: { line: tr('games.snakeLine'), go: tr('games.play') },
+    ease: { line: tr('games.easeLine'), go: tr('games.play') },
   };
   let game = null; // null = Startseite
   let live = false;
@@ -128,7 +129,7 @@ export function createArcade(screen, rect, onChange) {
     ctx.fillRect(0, 0, PW, PH);
     const y0 = big ? 78 : 84;
     text(ctx, 'Arcade', 64, y0, { size: big ? 84 : 64, weight: 780 });
-    text(ctx, 'Zwei kleine Spiele für zwischendurch', PW - 64, y0 + 6, { size: big ? 38 : 25, color: C.dim, align: 'right' });
+    text(ctx, tr('games.tagline'), PW - 64, y0 + 6, { size: big ? 38 : 25, color: C.dim, align: 'right' });
     const w = 692;
     const y = big ? 154 : 158;
     const h = big ? 562 : 540;
@@ -147,11 +148,11 @@ export function createArcade(screen, rect, onChange) {
       text(ctx, g.title, x + 36, ty, { size: big ? 60 : 42, weight: 740 });
       const best = bestOf(g.id);
       if (!big) text(ctx, INFO[g.id].line, x + 36, ty + 44, { size: 23, color: C.dim });
-      text(ctx, g.held ? 'Angefangen' : best ? `Rekord ${best}` : big ? 'Noch kein Rekord' : device.touch ? 'Noch kein Rekord' : `Taste ${i + 1}`, x + 36, ty + (big ? 82 : 92), { size: big ? 40 : 21, weight: 500, color: g.held ? C.soft : C.dim });
+      text(ctx, g.held ? tr('games.started') : best ? tr('games.best', { n: best }) : big ? tr('games.noBest') : device.touch ? tr('games.noBest') : tr('games.key', { n: i + 1 }), x + 36, ty + (big ? 82 : 92), { size: big ? 40 : 21, weight: 500, color: g.held ? C.soft : C.dim });
       const bw = big ? 226 : 168;
       const bh = big ? 92 : 56;
       box(ctx, x + w - 36 - bw, y + h - 36 - bh, bw, bh, bh / 2, l > 0.4 ? C.orange : 'rgba(255,255,255,.1)');
-      text(ctx, g.held ? 'Weiter' : INFO[g.id].go, x + w - 36 - bw / 2, y + h - 35 - bh / 2, { size: big ? 42 : 25, weight: 650, align: 'center', color: l > 0.4 ? '#1b0a05' : C.text });
+      text(ctx, g.held ? tr('games.resume') : INFO[g.id].go, x + w - 36 - bw / 2, y + h - 35 - bh / 2, { size: big ? 42 : 25, weight: 650, align: 'center', color: l > 0.4 ? '#1b0a05' : C.text });
       ctx.restore();
       btn.area(id, x, y, w, h, () => open(i));
     });

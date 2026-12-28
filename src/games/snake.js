@@ -2,6 +2,7 @@
 import { createSnake, autopilot, DIRS } from './snake-core.js';
 import { smooth, drawSnake } from './snake-art.js';
 import { C, PW, PH, calm, device, clamp, mix, text, box, diamond, spring, createButtons, header, bestOf, saveBest } from './ui.js';
+import { tr } from '../i18n.js';
 
 const KEYS = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 const GRACE = 0.1; // so lange vor dem Aufprall zählt eine späte Kurve noch
@@ -251,7 +252,7 @@ export function createSnakeGame({ onExit, onChange }) {
     const live = mode === 'play' || mode === 'count' || mode === 'pause';
     const pw = big ? 84 : 50;
     const px = grid.x + grid.cols * grid.cell - pw / 2;
-    const y = header(ctx, btn, { big, onBack: exit, left: grid.x, right: best ? `Rekord ${Math.max(best, live ? s.score - (bite?.n ?? 0) : 0)}` : '', rightEnd: live ? px - pw / 2 - (big ? 30 : 20) : px + pw / 2 });
+    const y = header(ctx, btn, { big, onBack: exit, left: grid.x, right: best ? tr('games.best', { n: Math.max(best, live ? s.score - (bite?.n ?? 0) : 0) }) : '', rightEnd: live ? px - pw / 2 - (big ? 30 : 20) : px + pw / 2 });
     if (!live) return;
     ctx.save();
     ctx.translate(PW / 2, y + 2);
@@ -290,18 +291,18 @@ export function createSnakeGame({ onExit, onChange }) {
     const buttons = [];
     if (mode === 'ready') {
       row('Snake', big ? -86 : -104, { size: big ? 92 : 104, weight: 780 });
-      row(big ? 'Sammle Keyframes' : 'Sammle Keyframes. Der goldene zählt dreifach.', big ? -18 : -22, { size: 27, color: '#d3d0cb' });
-      buttons.push(['play', 0, big ? 64 : 60, 230, 'Spielen', () => start(), true]);
-      row(device.touch ? 'Wischen startet und steuert, Tippen pausiert' : 'Pfeiltasten oder WASD, P für Pause', big ? 140 : 142, { size: big ? 25 : 21, color: C.dim });
+      row(big ? tr('games.snakeShort') : tr('games.snakeHow'), big ? -18 : -22, { size: 27, color: '#d3d0cb' });
+      buttons.push(['play', 0, big ? 64 : 60, 230, tr('games.play'), () => start(), true]);
+      row(device.touch ? tr('games.snakeTouch') : tr('games.snakeKeys'), big ? 140 : 142, { size: big ? 25 : 21, color: C.dim });
     } else if (mode === 'pause') {
-      row('Pause', -74, { size: 84, weight: 780 });
-      buttons.push(['go', -118, 44, 212, 'Weiter', resume, true], ['new', 118, 44, 212, 'Neu starten', () => start()]);
-      if (!big && !device.touch) row('Leertaste: weiter', 122, { size: 21, color: C.dim });
+      row(tr('games.pause'), -74, { size: 84, weight: 780 });
+      buttons.push(['go', -118, 44, 212, tr('games.resume'), resume, true], ['new', 118, 44, 212, tr('games.restart'), () => start()]);
+      if (!big && !device.touch) row(tr('games.spaceGo'), 122, { size: 21, color: C.dim });
     } else {
-      row(s.won ? 'Alles gefressen' : record ? 'Neuer Rekord' : 'Vorbei', -136, { size: 34, weight: 650, color: record || s.won ? C.soft : '#d3d0cb' });
+      row(s.won ? tr('games.snakeWon') : record ? tr('games.record') : tr('games.over'), -136, { size: 34, weight: 650, color: record || s.won ? C.soft : '#d3d0cb' });
       row(String(s.score), -48, { size: 132, weight: 780 });
-      buttons.push(['again', -118, 74, 212, 'Nochmal', () => start(), true], ['list', 118, 74, 212, 'Spiele', exit]);
-      if (!big && !device.touch) row('Leertaste: nochmal', 152, { size: 21, color: C.dim });
+      buttons.push(['again', -118, 74, 212, tr('games.again'), () => start(), true], ['list', 118, 74, 212, tr('games.list'), exit]);
+      if (!big && !device.touch) row(tr('games.spaceAgain'), 152, { size: 21, color: C.dim });
     }
     ctx.restore();
     const ready = mode !== 'over' || since > 0.75 || calm;

@@ -2,8 +2,9 @@
 // Jedes Modell kann userData.tick(dt, t, { focused, hovered }) für Animationen anbieten.
 import * as THREE from 'three';
 import { std, rbox, slab, lathe, canvasTex, screenMat, damp, rng, rr, wrapText } from './util.js';
-import { SITES, VIDEOS } from '../content.js';
+import { SITES, VIDEOS, videoText } from '../content.js';
 import { createArcade } from '../games/arcade.js';
+import { lang, tr } from '../i18n.js';
 
 const alu = () => std('#b9bcc2', { metalness: 0.55, roughness: 0.35 });
 
@@ -119,7 +120,8 @@ export function monitor() {
   };
   // Videos aus der Datenbank übernehmen (main.js lädt sie über die API)
   g.userData.setVideos = (list) => {
-    VIDEOS.splice(0, VIDEOS.length, ...list);
+    // Texte aus der Datenbank sind deutsch: in anderen Sprachen gilt die Übersetzung zum gleichen Titel
+    VIDEOS.splice(0, VIDEOS.length, ...(lang === 'de' ? list : list.map((v) => ({ ...v, ...videoText(v.title) }))));
     posters = VIDEOS.map((v) => load(v.img));
     featured = 0;
     playing = -1;
@@ -139,7 +141,7 @@ export function monitor() {
       ctx.fillStyle = '#8f8f97';
       ctx.font = font(26);
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText(`▶  ${VIDEOS[playing].title} lädt …`, 48, y0 + ph / 2);
+      ctx.fillText(tr('monitor.loading', { title: VIDEOS[playing].title }), 48, y0 + ph / 2);
       return;
     }
     // Hero: Poster rechts, nach links und unten ausgeblendet
@@ -163,7 +165,7 @@ export function monitor() {
     ctx.fillText('NK STUDIOS', 48, y0 + 58);
     ctx.fillStyle = '#d7d7dc';
     ctx.font = font(19);
-    ctx.fillText('Start      Motion      3D      Kampagnen', 300, y0 + 55);
+    ctx.fillText(tr('monitor.nav'), 300, y0 + 55);
     // Text zum Projekt
     ctx.fillStyle = '#ff8a70';
     ctx.font = font(18, 700);
@@ -180,7 +182,7 @@ export function monitor() {
     ctx.fill();
     ctx.fillStyle = '#0b0b0d';
     ctx.font = font(22, 700);
-    ctx.fillText('▶  Ansehen', 80, by + 35);
+    ctx.fillText(tr('monitor.watch'), lang === 'de' ? 80 : 153 - ctx.measureText(tr('monitor.watch')).width / 2, by + 35); // andere Sprachen: mittig im Knopf
     ctx.fillStyle = '#8f8f97';
     ctx.font = font(18);
     ctx.fillText(`${featured + 1} / ${VIDEOS.length}`, 284, by + 34);
@@ -190,7 +192,7 @@ export function monitor() {
     const ry = y0 + 520;
     ctx.fillStyle = '#ffffff';
     ctx.font = font(22, 700);
-    ctx.fillText('Alle Projekte', 48, ry - 18);
+    ctx.fillText(tr('monitor.all'), 48, ry - 18);
     VIDEOS.forEach((c, i) => {
       const x = 48 + i * (CARD_W + 20);
       const on = i === featured;
@@ -234,7 +236,7 @@ export function monitor() {
   };
 
   const tabW = () => Math.min(TAB_W, Math.floor((W - TAB_X - 90) / Math.max(1, tabs.length)));
-  const NEW_TAB = { title: 'Neuer Tab', sub: 'Lesezeichen', host: 'Suchen oder Adresse eingeben', dot: '#9aa0a6', kind: 'newtab' };
+  const NEW_TAB = { title: tr('monitor.newTab'), sub: tr('monitor.bookmarks'), host: tr('monitor.search'), dot: '#9aa0a6', kind: 'newtab' };
 
   // Neuer Tab: Lesezeichen für alle Seiten (auch geschlossene)
   function drawNewTab(y0, ph) {
@@ -249,7 +251,7 @@ export function monitor() {
     ctx.fillText('NK', W / 2, y0 + 170);
     ctx.fillStyle = '#9aa0a6';
     ctx.font = font(22);
-    ctx.fillText('Lesezeichen', W / 2, y0 + 220);
+    ctx.fillText(tr('monitor.bookmarks'), W / 2, y0 + 220);
     const n = SITES.length;
     const tw = 230;
     const gap = 40;
@@ -279,7 +281,7 @@ export function monitor() {
       if (open) {
         ctx.fillStyle = '#8ab4f8';
         ctx.font = font(14, 600);
-        ctx.fillText('offen', x + tw / 2, ty + 214);
+        ctx.fillText(tr('monitor.open'), x + tw / 2, ty + 214);
       }
       hits.push({ x, y: ty, w: tw, h: 190, act: () => openSite(i) });
     });
@@ -334,7 +336,7 @@ export function monitor() {
     ctx.font = font(26);
     const back = site.kind === 'watch' && playing >= 0;
     if (back) ctx.fillStyle = '#ffffff';
-    ctx.fillText(back ? '←  Übersicht' : '←   →   ↻', 26, TAB_H + BAR_H / 2);
+    ctx.fillText(back ? tr('monitor.overview') : '←   →   ↻', 26, TAB_H + BAR_H / 2);
     ctx.fillStyle = '#202124';
     rr(ctx, 190, TAB_H + 7, W - 290, BAR_H - 14, 17);
     ctx.fill();
@@ -459,7 +461,7 @@ export function monitor() {
   g.userData.nextTab = () => setTab((active + 1) % tabs.length);
   g.userData.tabInfo = () => {
     const site = siteOf();
-    if (!site) return { ...NEW_TAB, hint: 'Neuer Tab · Lesezeichen' };
+    if (!site) return { ...NEW_TAB, hint: tr('monitor.newTabHint') };
     if (site.kind === 'arcade') return { ...site, hint: arcade.hint };
     if (site.kind === 'watch' && playing >= 0) {
       const v = VIDEOS[playing];

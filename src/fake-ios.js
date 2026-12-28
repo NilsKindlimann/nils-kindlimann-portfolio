@@ -12,6 +12,8 @@ import { QUEST_TEXT } from './quest.js';
 import { createSpring, createPan, createScroller, clamp, rubber } from './ios-motion.js';
 import { createIsland, createControls, createViewer, createStopwatch, UI } from './ios-panels.js';
 import { WALLS, wallCss } from './ios-walls.js';
+import { tr, num, locale, lang, LIVE } from './i18n.js';
+import { nameOf, switchLang } from './lang-choice.js';
 import './ios.css';
 
 const W = 390; // logische iPhone-Punkte
@@ -43,20 +45,20 @@ const CAM_ICON = UI.camera;
 
 // Apps: bg = Verlauf des Icons
 const APPS = {
-  messages: { name: 'Nachrichten', bg: 'linear-gradient(180deg,#6ff07c,#1fba38)' },
+  messages: { name: tr('phone.messages'), bg: 'linear-gradient(180deg,#6ff07c,#1fba38)' },
   reels: { name: 'NK Reels', bg: 'linear-gradient(160deg,#ff7a45,#ff2d55 55%,#7b2ff7)' },
   insta: { name: 'Instagram', bg: 'radial-gradient(circle at 30% 110%,#fdf497 0,#fd5949 40%,#d6249f 62%,#285aeb 95%)' },
   linkedin: { name: 'LinkedIn', bg: 'linear-gradient(180deg,#2f8de4,#0a66c2)' },
   github: { name: 'GitHub', bg: 'linear-gradient(180deg,#3a3a40,#111114)' },
-  photos: { name: 'Fotos', bg: '#fff' },
-  weather: { name: 'Wetter', bg: 'linear-gradient(180deg,#56b6ff,#1f6fe0)' },
-  notes: { name: 'Notizen', bg: 'linear-gradient(180deg,#fff,#f2f0ea)' },
-  contacts: { name: 'Kontakte', bg: 'linear-gradient(180deg,#b9bcc4,#8a8e98)' },
+  photos: { name: tr('phone.photos'), bg: '#fff' },
+  weather: { name: tr('phone.weather'), bg: 'linear-gradient(180deg,#56b6ff,#1f6fe0)' },
+  notes: { name: tr('phone.notes'), bg: 'linear-gradient(180deg,#fff,#f2f0ea)' },
+  contacts: { name: tr('phone.contacts'), bg: 'linear-gradient(180deg,#b9bcc4,#8a8e98)' },
   cat: { name: 'Hope', bg: 'linear-gradient(180deg,#ffbe7d,#f0803c)' },
-  camera: { name: 'Kamera', bg: 'linear-gradient(180deg,#e8e8ed,#b4b4bc)' },
+  camera: { name: tr('phone.camera'), bg: 'linear-gradient(180deg,#e8e8ed,#b4b4bc)' },
   safari: { name: 'Safari', bg: 'linear-gradient(180deg,#5ac8fa,#1a7cf5)' },
-  clock: { name: 'Uhr', bg: 'linear-gradient(180deg,#2c2c30,#0b0b0d)' },
-  settings: { name: 'Einstellungen', bg: 'linear-gradient(180deg,#a2a2a8,#6c6c72)' },
+  clock: { name: tr('phone.clock'), bg: 'linear-gradient(180deg,#2c2c30,#0b0b0d)' },
+  settings: { name: tr('phone.settings'), bg: 'linear-gradient(180deg,#a2a2a8,#6c6c72)' },
 };
 const PAGE1 = ['insta', 'linkedin', 'github', 'photos', 'weather', 'notes', 'contacts', 'cat'];
 const PAGE2 = ['clock', 'settings'];
@@ -66,7 +68,7 @@ const DOCK = ['messages', 'reels', 'safari', 'camera'];
 const SKETCHES = SKETCH_BOOKS.flatMap((b) => b.spreads.filter((s) => !s.clue).flatMap((s) => [s.left, s.right, s.wide].filter(Boolean).map((v) => v.src ?? v)));
 const CAT = SECTIONS.cat;
 // bleibt bis zum Neuladen: abgehakte Notizen und Fotos aus der Kamera-App
-const TODO = [{ text: 'Portfolio bauen', done: true }, { text: 'Hope füttern 🐈' }, { text: 'Vorhang aufziehen' }, { text: '↑ ↑ ↓ ↓ ← → ← → B A' }];
+const TODO = [...tr('phone.todo').map((text, i) => ({ text, done: i === 0 })), { text: '↑ ↑ ↓ ↓ ← → ← → B A' }];
 const roll = [];
 // Widget «Projekt»: echte Tage bis zur Abgabe statt eines erfundenen Fortschritts
 const daysLeft = () => Math.ceil((new Date('2027-01-08T00:00:00+01:00') - Date.now()) / 864e5);
@@ -91,21 +93,21 @@ const APP_VIEWS = {
   // und ab Quest-Stufe 1 die Unterhaltung mit Mira (nur Fotos senden, keine Texteingabe)
   messages: () => `
     <div class="ios-msgs">
-      <div class="ios-mpane ios-mlist" data-pane="list">${navBar('Nachrichten', { big: true })}
-        <div class="ios-scroll"><h1 class="ios-large">Nachrichten</h1><div class="ios-mrows"></div></div></div>
+      <div class="ios-mpane ios-mlist" data-pane="list">${navBar(tr('phone.messages'), { big: true })}
+        <div class="ios-scroll"><h1 class="ios-large">${tr('phone.messages')}</h1><div class="ios-mrows"></div></div></div>
       <div class="ios-chat ios-mpane" data-pane="nils">
-        <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="Alle Nachrichten">‹<span class="ios-mback-n"></span></button>
-          <span class="ios-chat-av">NK</span><b>Assistent von Nils</b><small>Chatbot · antwortet automatisch</small></header>
-        <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
+        <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="${tr('phone.allMessages')}">‹<span class="ios-mback-n"></span></button>
+          <span class="ios-chat-av">NK</span><b>${tr('phone.bot')}</b><small>${tr('phone.botSub')}</small></header>
+        <div class="chat-log" role="log" aria-live="polite" aria-label="${tr('phone.chat')}"></div>
         <form class="chat-input" novalidate>
           <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-          <textarea name="text" rows="1" aria-label="Nachricht" placeholder="Nachricht"></textarea>
-          <button type="submit" aria-label="Senden">↑</button>
+          <textarea name="text" rows="1" aria-label="${tr('phone.message')}" placeholder="${tr('phone.message')}"></textarea>
+          <button type="submit" aria-label="${tr('phone.send')}">↑</button>
         </form>
-        <div class="ios-again"><button type="button" class="ios-pill" data-again>Neue Nachricht schreiben</button></div>
+        <div class="ios-again"><button type="button" class="ios-pill" data-again>${tr('phone.newMessage')}</button></div>
       </div>
       <div class="ios-chat ios-mpane ios-qchat" data-pane="quest">
-        <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="Alle Nachrichten">‹</button>
+        <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="${tr('phone.allMessages')}">‹</button>
           <span class="ios-chat-av q">${glyph('contacts')}</span><b>${esc(QUEST_TEXT.sender)}</b><small>${esc(QUEST_TEXT.role)}</small></header>
         <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung mit ${esc(QUEST_TEXT.sender)}"></div>
         <div class="ios-qbar"><button type="button" class="ios-qphoto" data-qcam>${CAM_ICON}Foto senden</button></div>
@@ -119,14 +121,14 @@ const APP_VIEWS = {
           ${r.src ? `<video class="reel-video" data-src="${BASE}${r.src}" muted loop playsinline preload="none" poster="${BASE}${r.poster}"></video>` : ''}
           <div class="reel-shade"></div>
           <div class="reel-side">
-            <button type="button" class="reel-btn" data-like aria-label="Gefällt mir" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.6 13.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 7.4 6.7z"/></svg><span data-likes></span></button>
-            ${r.src && !r.silent ? '<button type="button" class="reel-btn" data-sound aria-label="Ton an/aus"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke-width="1.8"/></svg></button>' : ''}
+            <button type="button" class="reel-btn" data-like aria-label="${tr('phone.like')}" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.6 13.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 7.4 6.7z"/></svg><span data-likes></span></button>
+            ${r.src && !r.silent ? `<button type="button" class="reel-btn" data-sound aria-label="${tr('phone.sound')}"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke-width="1.8"/></svg></button>` : ''}
           </div>
           <div class="reel-cap">
             <div class="reel-feed" aria-hidden="true"></div>
             <div class="reel-by"><img src="${BASE}${PROFILE.instagram.avatar}" alt=""><b>${esc(PROFILE.instagram.user)}</b></div>
             <p><b>${esc(r.title)}</b> ${esc(r.text)}</p><small>${esc(r.tag)}</small></div>
-          ${i === 0 ? '<div class="reel-tip" hidden>Doppelt tippen für ♥</div>' : ''}
+          ${i === 0 ? `<div class="reel-tip" hidden>${tr('phone.doubleTap')}</div>` : ''}
           <div class="reel-heart" aria-hidden="true"></div>
         </article>`).join('')}
     </div>
@@ -138,8 +140,8 @@ const APP_VIEWS = {
         <div class="ig-top"><span class="ig-ring"><img src="${BASE}${ig.avatar}" alt=""></span>
           ${ig.stats.map(([n, l]) => `<div><b>${esc(n)}</b><small>${esc(l)}</small></div>`).join('')}</div>
         <p class="ig-name"><b>${esc(ig.name)}</b><br>${esc(ig.bio)}</p>
-        <div class="ig-btns"><button type="button" data-open="reels">Reels ansehen</button><button type="button" data-open="messages">Nachricht</button></div>
-        <div class="ig-grid">${ig.posts.map((src, i) => `<button type="button" class="ig-post" data-post="${i}"><img src="${BASE}${src}" alt="Beitrag ${i + 1}" loading="lazy"></button>`).join('')}</div>
+        <div class="ig-btns"><button type="button" data-open="reels">${tr('phone.watchReels')}</button><button type="button" data-open="messages">${tr('phone.message')}</button></div>
+        <div class="ig-grid">${ig.posts.map((src, i) => `<button type="button" class="ig-post" data-post="${i}"><img src="${BASE}${src}" alt="${tr('phone.postN', { n: i + 1 })}" loading="lazy"></button>`).join('')}</div>
       </div>`;
   },
   linkedin: () => {
@@ -150,73 +152,73 @@ const APP_VIEWS = {
           <img class="li-av" src="${BASE}${li.avatar}" alt="">
           <h2>${esc(li.name)}</h2><p>${esc(li.headline)}</p><small>${esc(li.place)}</small><small>🎓 ${esc(li.school)}</small>
           <span class="li-con">${esc(li.contacts)}</span>
-          <div class="ig-btns"><button type="button" class="li-pri" data-open="messages">Nachricht</button><button type="button" data-open="contacts">Kontaktinfo</button></div></div>
-        <div class="li-card"><h3>Info</h3><p>${esc(li.about)}</p></div>
-        <div class="li-card"><h3>Erfahrung</h3>${CV.work.map((e) => `<div class="li-row"><b>${esc(e.what)}</b><span>${esc(e.where)}${e.when ? ` · ${esc(e.when)}` : ''}</span></div>`).join('')}</div>
-        <div class="li-card"><h3>Ausbildung</h3>${CV.education.map((e) => `<div class="li-row"><b>${esc(e.what)}</b><span>${esc(e.where)}${e.when ? ` · ${esc(e.when)}` : ''}</span></div>`).join('')}</div>
+          <div class="ig-btns"><button type="button" class="li-pri" data-open="messages">${tr('phone.message')}</button><button type="button" data-open="contacts">${tr('phone.contactInfo')}</button></div></div>
+        <div class="li-card"><h3>${tr('phone.about')}</h3><p>${esc(li.about)}</p></div>
+        <div class="li-card"><h3>${tr('phone.experience')}</h3>${CV.work.map((e) => `<div class="li-row"><b>${esc(e.what)}</b><span>${esc(e.where)}${e.when ? ` · ${esc(e.when)}` : ''}</span></div>`).join('')}</div>
+        <div class="li-card"><h3>${tr('phone.education')}</h3>${CV.education.map((e) => `<div class="li-row"><b>${esc(e.what)}</b><span>${esc(e.where)}${e.when ? ` · ${esc(e.when)}` : ''}</span></div>`).join('')}</div>
       </div>`;
   },
   github: () => `${navBar('GitHub', { dark: true })}
     <div class="ios-scroll gh">
       <div class="gh-me"><span class="gh-av">NK</span><div><b>NilsKindlimann</b><small>${esc(CV.role)} · ${esc(CV.place)}</small></div></div>
       ${[
-        ['nils-kindlimann-portfolio', 'Dieses Portfolio: three.js, Blender, Node.js + PostgreSQL.', 'JavaScript', '#f1e05a', 'Public'],
-        ['gefunden-game', '3D-Browsergame «Gefunden!» aus Visualisieren V.', 'JavaScript', '#f1e05a', 'Private'],
+        ['nils-kindlimann-portfolio', tr('phone.repoPortfolio'), 'JavaScript', '#f1e05a', 'Public'],
+        ['gefunden-game', tr('phone.repoGame'), 'JavaScript', '#f1e05a', 'Private'],
       ].map(([n, d, l, c, vis]) => `<div class="gh-repo"><b>📦 ${n}</b><p>${d}</p><small><i style="background:${c}"></i>${l} · ${vis}</small></div>`).join('')}
     </div>`,
-  photos: () => `${navBar('Fotos', { big: true })}
-    <div class="ios-scroll ph"><h1 class="ios-large">Fotos</h1>
-      ${roll.length ? `<h2 class="ph-h">Kamera</h2><p class="ios-sub">${roll.length === 1 ? '1 Foto' : `${roll.length} Fotos`} von diesem Besuch</p>
-      <div class="ph-grid">${roll.map((src, i) => `<button type="button" class="ph-cell" data-photo="${i}"><img src="${src}" alt="Foto ${i + 1} vom Schreibtisch"></button>`).join('')}</div>` : ''}
-      <h2 class="ph-h">Skizzen</h2><p class="ios-sub">${SKETCHES.length} Seiten · ${SKETCH_BOOKS.length} Skizzenbücher</p>
-      <div class="ph-grid">${SKETCHES.map((src, i) => `<button type="button" class="ph-cell" data-photo="${roll.length + i}"><img src="${BASE}${src}" alt="Skizze ${i + 1}" loading="lazy"></button>`).join('')}</div></div>`,
-  weather: () => `<div class="wx">${navBar('Wetter', { dark: true })}<div class="wx-body"></div></div>`,
-  notes: () => `${navBar('Notizen', { big: true })}
+  photos: () => `${navBar(tr('phone.photos'), { big: true })}
+    <div class="ios-scroll ph"><h1 class="ios-large">${tr('phone.photos')}</h1>
+      ${roll.length ? `<h2 class="ph-h">${tr('phone.camera')}</h2><p class="ios-sub">${tr('phone.photosN', { n: roll.length })}</p>
+      <div class="ph-grid">${roll.map((src, i) => `<button type="button" class="ph-cell" data-photo="${i}"><img src="${src}" alt="${tr('phone.photoN', { n: i + 1 })}"></button>`).join('')}</div>` : ''}
+      <h2 class="ph-h">${tr('phone.sketches')}</h2><p class="ios-sub">${tr('phone.sketchLine', { pages: SKETCHES.length, books: SKETCH_BOOKS.length })}</p>
+      <div class="ph-grid">${SKETCHES.map((src, i) => `<button type="button" class="ph-cell" data-photo="${roll.length + i}"><img src="${BASE}${src}" alt="${tr('phone.sketchN', { n: i + 1 })}" loading="lazy"></button>`).join('')}</div></div>`,
+  weather: () => `<div class="wx">${navBar(tr('phone.weather'), { dark: true })}<div class="wx-body"></div></div>`,
+  notes: () => `${navBar(tr('phone.notes'), { big: true })}
     <div class="ios-scroll nt"><h1 class="ios-large">To-do</h1>
       ${TODO.map((t, i) => `<label><input type="checkbox" data-todo="${i}"${t.done ? ' checked' : ''}><i></i><span>${t.text}</span></label>`).join('')}
-      <p class="nt-p">Psst: Das Letzte funktioniert wirklich. Auf der Tastatur ausprobieren.</p></div>`,
-  contacts: () => `${navBar('Kontakte')}
+      <p class="nt-p">${tr('phone.todoHint')}</p></div>`,
+  contacts: () => `${navBar(tr('phone.contacts'))}
     <div class="ios-scroll ct"><span class="ct-av">NK</span><h2>Nils Kindlimann</h2><p>${esc(CV.role)} · ${esc(CV.place)}</p>
       <div class="ct-acts">
-        <button type="button" data-open="messages"><span>${glyph('messages')}</span>Nachricht</button>
+        <button type="button" data-open="messages"><span>${glyph('messages')}</span>${tr('phone.message')}</button>
         <button type="button" data-open="insta"><span>${glyph('insta')}</span>Instagram</button>
         <button type="button" data-open="linkedin"><span>${glyph('linkedin')}</span>LinkedIn</button>
         <button type="button" data-open="github"><span>${glyph('github')}</span>GitHub</button></div>
-      <div class="ios-group"><button type="button" class="ios-linkrow" data-open="safari"><small>Website</small><b>nkstudios.ch</b></button><div><small>Ort</small><b>${esc(CV.place)}</b></div>
+      <div class="ios-group"><button type="button" class="ios-linkrow" data-open="safari"><small>Website</small><b>nkstudios.ch</b></button><div><small>${tr('phone.place')}</small><b>${esc(CV.place)}</b></div>
         <div><small>Skills</small><b>${esc(SKILLS.flatMap((g) => g.items).slice(0, 6).join(', '))}</b></div></div>
-      <div class="ios-group"><div><small>Notiz</small><b>Am liebsten per Nachricht – ich antworte persönlich.</b></div></div></div>`,
+      <div class="ios-group"><div><small>${tr('phone.note')}</small><b>${tr('phone.perMessage')}</b></div></div></div>`,
   cat: () => `${navBar(CAT.name, { big: true })}
     <div class="ios-scroll cat">
       <div class="cat-hero"><span>🐈</span></div>
       <h1 class="ios-large">${esc(CAT.name)}</h1><p class="ios-sub">${esc(CAT.breed)}</p>
-      <div class="ios-group"><div><small>Gestreichelt (alle Besucher)</small><b class="cat-count">…</b></div>
-        <div><small>Fell</small><b>dreilagig, wasserabweisend, Halskrause</b></div>
-        <div><small>Lieblingsplatz</small><b>die Schneidematte auf dem Schreibtisch</b></div></div>
-      <button type="button" class="ios-pill cat-pet">Hope streicheln</button><p class="cat-msg" role="status"></p></div>`,
+      <div class="ios-group"><div><small>${tr('phone.petted')}</small><b class="cat-count">…</b></div>
+        <div><small>${tr('phone.fur')}</small><b>${tr('phone.furText')}</b></div>
+        <div><small>${tr('phone.spot')}</small><b>${tr('phone.spotText')}</b></div></div>
+      <button type="button" class="ios-pill cat-pet">${tr('phone.petHope')}</button><p class="cat-msg" role="status"></p></div>`,
   camera: () => `
-    <div class="cam"><div class="cam-view"><img class="cam-shot" alt="" draggable="false"><div class="cam-grid"></div><div class="cam-zoom" role="group" aria-label="Zoom"><button type="button" data-zoom="1" aria-pressed="true">1×</button><button type="button" data-zoom="2" aria-pressed="false">2×</button></div><span class="cam-hint">↔ Wischen zum Schwenken</span></div>
-      <div class="cam-modes"><b>FOTO</b></div>
+    <div class="cam"><div class="cam-view"><img class="cam-shot" alt="" draggable="false"><div class="cam-grid"></div><div class="cam-zoom" role="group" aria-label="Zoom"><button type="button" data-zoom="1" aria-pressed="true">1×</button><button type="button" data-zoom="2" aria-pressed="false">2×</button></div><span class="cam-hint">${tr('phone.pan')}</span></div>
+      <div class="cam-modes"><b>${tr('phone.photoMode')}</b></div>
       <button type="button" class="ios-cam-send" hidden>An ${esc(QUEST_TEXT.sender)} senden</button>
-      <div class="cam-bar"><button type="button" class="cam-thumb" aria-label="Letztes Foto" disabled></button><button type="button" class="cam-shutter" aria-label="Foto aufnehmen"></button><button type="button" class="ios-back light cam-close" data-home aria-label="Zurück">✕</button></div>
+      <div class="cam-bar"><button type="button" class="cam-thumb" aria-label="${tr('phone.lastPhoto')}" disabled></button><button type="button" class="cam-shutter" aria-label="${tr('phone.shoot')}"></button><button type="button" class="ios-back light cam-close" data-home aria-label="${tr('phone.back')}">✕</button></div>
       <div class="cam-flash"></div>
-      <div class="cam-review" hidden><img alt="Foto vom Schreibtisch"><div class="cam-rbar"><button type="button" data-close-view>Fertig</button><button type="button" class="cam-save">Sichern</button></div></div></div>`,
+      <div class="cam-review" hidden><img alt="${tr('phone.photoAlt')}"><div class="cam-rbar"><button type="button" data-close-view>${tr('phone.done')}</button><button type="button" class="cam-save">${tr('phone.save')}</button></div></div></div>`,
   safari: () => `
     <div class="sf"><div class="sf-page">
-      <h1>Du bist schon da 👋</h1><p>Dieses Portfolio läuft auf meinem eigenen Server: <b>nkstudios.ch</b>. Alles, was du suchst, liegt auf diesem Schreibtisch.</p>
-      <div class="sf-fav"><b>Favoriten</b>${['reels', 'insta', 'linkedin', 'github'].map((id) => `<button type="button" data-open="${id}"><span class="ios-sq" style="background:${APPS[id].bg}">${glyph(id)}</span><small>${APPS[id].name}</small></button>`).join('')}</div></div>
-      <div class="sf-bar"><button type="button" class="ios-back" data-home>‹</button><span class="sf-url">${UI.lock}nkstudios.ch</span><button type="button" class="sf-copy" data-copy aria-label="Link kopieren">${UI.link}</button></div></div>`,
-  clock: () => `${navBar('Uhr', { dark: true })}<div class="ios-scroll ck"><div class="ck-now"><b class="ck-t"></b><span>Zürich</span></div><h2>Stoppuhr</h2><div class="ck-sw"></div></div>`,
-  settings: () => `${navBar('Einstellungen', { big: true })}
-    <div class="ios-scroll st"><h1 class="ios-large">Einstellungen</h1>
-      <div class="ios-group"><div class="st-row"><span id="ios-dk">Dunkelmodus</span><label class="ios-switch"><input type="checkbox" role="switch" aria-labelledby="ios-dk" data-dark><i></i></label></div></div>
-      <p class="st-h">Hintergrund</p>
+      <h1>${tr('phone.sfHead')}</h1><p>${tr('phone.sfText')}</p>
+      <div class="sf-fav"><b>${tr('phone.favourites')}</b>${['reels', 'insta', 'linkedin', 'github'].map((id) => `<button type="button" data-open="${id}"><span class="ios-sq" style="background:${APPS[id].bg}">${glyph(id)}</span><small>${APPS[id].name}</small></button>`).join('')}</div></div>
+      <div class="sf-bar"><button type="button" class="ios-back" data-home>‹</button><span class="sf-url">${UI.lock}nkstudios.ch</span><button type="button" class="sf-copy" data-copy aria-label="${tr('phone.copyLink')}">${UI.link}</button></div></div>`,
+  clock: () => `${navBar(tr('phone.clock'), { dark: true })}<div class="ios-scroll ck"><div class="ck-now"><b class="ck-t"></b><span>${tr('phone.zurich')}</span></div><h2>${tr('phone.stopwatch')}</h2><div class="ck-sw"></div></div>`,
+  settings: () => `${navBar(tr('phone.settings'), { big: true })}
+    <div class="ios-scroll st"><h1 class="ios-large">${tr('phone.settings')}</h1>
+      <div class="ios-group"><div class="st-row"><span id="ios-dk">${tr('phone.darkMode')}</span><label class="ios-switch"><input type="checkbox" role="switch" aria-labelledby="ios-dk" data-dark><i></i></label></div></div>
+      <p class="st-h">${tr('phone.language')}</p>
+      <div class="ios-group st-langs" role="radiogroup" aria-label="${tr('phone.language')}">${LIVE.map((l) => `<button type="button" class="st-row" role="radio" aria-checked="${l === lang}" data-lang="${l}" lang="${l}"><span>${nameOf(l)}</span><b aria-hidden="true">${l === lang ? '✓' : ''}</b></button>`).join('')}</div>
+      <p class="ios-sub st-note">${tr('phone.languageNote')}</p>
+      <p class="st-h">${tr('phone.wall')}</p>
       <div class="ios-group st-walls">${WALLS.map((w) => `<button type="button" data-wall="${w.id}" aria-pressed="false"><i style="background:${wallCss(w)}"></i><small>${w.name}</small></button>`).join('')}</div>
-      <p class="st-h">Info</p>
-      <div class="ios-group">${[
-        ['Name', 'iPhone von Nils'], ['Softwareversion', 'PortfolioOS 26.12'], ['Modell', 'three.js r187'],
-        ['Szene', 'Blender, gebacken'], ['Backend', 'Node.js + PostgreSQL'], ['Katzenfell', '36 Schalen'],
-      ].map(([k, v]) => `<div class="st-row"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
-      <p class="ios-sub">Gebaut im Modul Interaktive Medien V, FHGR.</p></div>`,
+      <p class="st-h">${tr('phone.infoHead')}</p>
+      <div class="ios-group">${tr('phone.info').map(([k, v]) => `<div class="st-row"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+      <p class="ios-sub">${tr('phone.madeIn')}</p></div>`,
 };
 
 export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, quest, hopeInShot, onHopePhoto, lamp } = {}) {
@@ -234,43 +236,43 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     <div class="ios-status"><span class="ios-time"></span><span class="ios-sys">${STATUS}</span></div>
     <div class="ios-edge" aria-hidden="true"></div>
     <button type="button" class="ios-island"></button>
-    <section class="ios-home" tabindex="-1" aria-label="Home-Bildschirm">
+    <section class="ios-home" tabindex="-1" aria-label="${tr('phone.home')}">
       <div class="ios-pages">
         <div class="ios-page">
-          <button type="button" class="wd wd-clock" data-app="clock" aria-label="Uhr Zürich"><svg viewBox="-50 -50 100 100" class="wd-face">
+          <button type="button" class="wd wd-clock" data-app="clock" aria-label="${tr('phone.clockZurich')}"><svg viewBox="-50 -50 100 100" class="wd-face">
             ${Array.from({ length: 12 }, (_, i) => `<text transform="rotate(${i * 30}) translate(0 -38) rotate(${-i * 30})" text-anchor="middle" dominant-baseline="central">${i || 12}</text>`).join('')}
-            <line class="h" y2="-22"/><line class="m" y2="-33"/><line class="s" y1="8" y2="-36"/><circle r="2.6"/></svg><small>ZÜRICH</small></button>
+            <line class="h" y2="-22"/><line class="m" y2="-33"/><line class="s" y1="8" y2="-36"/><circle r="2.6"/></svg><small>${tr('phone.zurichCaps')}</small></button>
           <button type="button" class="wd wd-reel" data-app="reels" style="background-image:url(${BASE}${widgetReel.poster})"><span class="wd-tag">NK REELS</span><b>${esc(widgetReel.title)}</b><small>${esc(widgetReel.tag)}</small></button>
-          <span class="wd-lbl">Uhr</span><span class="wd-lbl">NK Reels</span>
+          <span class="wd-lbl">${tr('phone.clock')}</span><span class="wd-lbl">NK Reels</span>
           <div class="ios-grid">${PAGE1.map((id) => icon(id)).join('')}</div>
         </div>
         <div class="ios-page">
-          <button type="button" class="wd wd-wide wd-cat" data-app="cat"><span class="wd-cat-pic">🐈</span><div><span class="wd-tag">HOPE</span><b>${esc(CAT.breed)}</b><small class="wd-cat-n">Streichel mich auf dem Tisch</small></div></button>
+          <button type="button" class="wd wd-wide wd-cat" data-app="cat"><span class="wd-cat-pic">🐈</span><div><span class="wd-tag">HOPE</span><b>${esc(CAT.breed)}</b><small class="wd-cat-n">${tr('phone.petOnDesk')}</small></div></button>
           <span class="wd-lbl wide">Hope</span>
-          <button type="button" class="wd wd-wx" data-app="weather"><small>Zürich</small><b class="wd-wx-t">–°</b><span class="wd-wx-d"></span></button>
-          <button type="button" class="wd wd-now" data-app="github"><span class="wd-tag">IN ARBEIT</span><b>Desk Portfolio</b><small>Abgabe 08.01.${daysLeft() > 0 ? `<br>noch ${daysLeft() === 1 ? '1 Tag' : `${daysLeft()} Tage`}` : ''}</small></button>
-          <span class="wd-lbl">Wetter</span><span class="wd-lbl">Projekt</span>
+          <button type="button" class="wd wd-wx" data-app="weather"><small>${tr('phone.zurich')}</small><b class="wd-wx-t">–°</b><span class="wd-wx-d"></span></button>
+          <button type="button" class="wd wd-now" data-app="github"><span class="wd-tag">${tr('phone.inWork')}</span><b>Desk Portfolio</b><small>${tr('phone.due')}${daysLeft() > 0 ? `<br>${tr('phone.daysLeft', { n: daysLeft() })}` : ''}</small></button>
+          <span class="wd-lbl">${tr('phone.weather')}</span><span class="wd-lbl">${tr('phone.project')}</span>
           <div class="ios-grid">${PAGE2.map((id) => icon(id)).join('')}</div>
         </div>
       </div>
       <div class="ios-dots"><i class="on"></i><i></i></div>
       <nav class="ios-dock">${DOCK.map((id) => icon(id, false)).join('')}</nav>
     </section>
-    <section class="ios-lock" tabindex="-1" aria-label="Sperrbildschirm">
+    <section class="ios-lock" tabindex="-1" aria-label="${tr('phone.lock')}">
       <div class="ios-lock-top"><svg class="ios-padlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path class="shackle" d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
         <p class="ios-date"></p><p class="ios-clock"></p></div>
       <div class="ios-notifs">
         <button type="button" class="ios-notif ios-qnotif" data-unlock-to="messages" data-thread="quest" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
-          <span><b>${esc(QUEST_TEXT.sender)}</b><small>jetzt</small><em></em></span></button>
+          <span><b>${esc(QUEST_TEXT.sender)}</b><small>${tr('phone.now')}</small><em></em></span></button>
         <button type="button" class="ios-notif" data-unlock-to="messages" data-thread="nils"><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
-          <span><b>Assistent von Nils</b><small>jetzt</small><em>Hallo 👋 Wollen wir kurz plaudern?</em></span></button>
+          <span><b>${tr('phone.bot')}</b><small>${tr('phone.now')}</small><em>${tr('phone.hello')}</em></span></button>
       </div>
-      <div class="ios-lock-btns"><button type="button" data-lamp aria-label="Schreibtischlampe">${UI.lamp}</button><button type="button" data-unlock-to="camera" aria-label="Kamera">${UI.camera}</button></div>
-      <button type="button" class="ios-unlock-hint" data-unlock><span class="chev">⌃</span>Zum Entsperren nach oben wischen</button>
+      <div class="ios-lock-btns"><button type="button" data-lamp aria-label="${tr('phone.lamp')}">${UI.lamp}</button><button type="button" data-unlock-to="camera" aria-label="${tr('phone.camera')}">${UI.camera}</button></div>
+      <button type="button" class="ios-unlock-hint" data-unlock><span class="chev">⌃</span>${tr('phone.unlock')}</button>
     </section>
-    <button type="button" class="ios-banner" data-thread="quest" aria-label="Neue Nachricht öffnen" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
-      <span><b>${esc(QUEST_TEXT.sender)}</b><small>jetzt</small><em></em></span></button>
-    <button type="button" class="ios-homebar" aria-label="Zum Home-Bildschirm"></button>
+    <button type="button" class="ios-banner" data-thread="quest" aria-label="${tr('phone.openNew')}" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
+      <span><b>${esc(QUEST_TEXT.sender)}</b><small>${tr('phone.now')}</small><em></em></span></button>
+    <button type="button" class="ios-homebar" aria-label="${tr('phone.toHome')}"></button>
     <div class="ios-touch" aria-hidden="true"></div>`;
   document.body.append(root);
 
@@ -294,8 +296,8 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
 
   // ---------- Uhrzeit ----------
   const tz = { timeZone: 'Europe/Zurich' };
-  const fmtTime = new Intl.DateTimeFormat('de-CH', { ...tz, hour: '2-digit', minute: '2-digit', hour12: false });
-  const fmtDate = new Intl.DateTimeFormat('de-CH', { ...tz, weekday: 'long', day: 'numeric', month: 'long' });
+  const fmtTime = new Intl.DateTimeFormat(locale, { ...tz, hour: '2-digit', minute: '2-digit', hour12: false });
+  const fmtDate = new Intl.DateTimeFormat(locale, { ...tz, weekday: 'long', day: 'numeric', month: 'long' });
   function tickClock() {
     const now = new Date();
     const t = fmtTime.format(now);
@@ -723,9 +725,11 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (t.closest('[data-home]')) return closeApp();
     if (t.closest('[data-again]')) return chat.open();
     if (t.closest('[data-copy]')) {
-      navigator.clipboard?.writeText('https://nkstudios.ch').then(() => toast('Link kopiert', UI.link), () => toast('Kopieren nicht erlaubt', UI.link));
+      navigator.clipboard?.writeText('https://nkstudios.ch').then(() => toast(tr('phone.copied'), UI.link), () => toast(tr('phone.copyNo'), UI.link));
       return;
     }
+    const la = t.closest('[data-lang]');
+    if (la) return la.dataset.lang !== lang ? switchLang(la.dataset.lang) : undefined; // lädt die Seite neu
     const mv = t.closest('[data-mview]');
     if (mv) return openApp('messages', mv.dataset.mview, { slide: -1 });
     if (t.closest('[data-qcam]')) { if (qBusy || !photoOpen()) return; camFor = 'quest'; return openApp('camera'); }
@@ -923,11 +927,11 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       });
       box.focus({ preventScroll: true });
     },
-    insta(el) { gallery(el, 'Beiträge', PROFILE.instagram.posts.map((src, i) => ({ src: BASE + src, alt: `Beitrag ${i + 1}` })), 'post'); },
+    insta(el) { gallery(el, tr('phone.posts'), PROFILE.instagram.posts.map((src, i) => ({ src: BASE + src, alt: tr('phone.postN', { n: i + 1 }) })), 'post'); },
     photos(el) {
-      gallery(el, 'Fotos', [
-        ...roll.map((src, i) => ({ src, alt: `Foto ${i + 1} vom Schreibtisch` })),
-        ...SKETCHES.map((src, i) => ({ src: BASE + src, alt: `Skizze ${i + 1}` })),
+      gallery(el, tr('phone.photos'), [
+        ...roll.map((src, i) => ({ src, alt: tr('phone.photoN', { n: i + 1 }) })),
+        ...SKETCHES.map((src, i) => ({ src: BASE + src, alt: tr('phone.sketchN', { n: i + 1 }) })),
       ], 'photo');
     },
     notes(el) { el.addEventListener('change', (e) => { const i = e.target.dataset.todo; if (i) { TODO[i].done = e.target.checked; haptic(); } }); },
@@ -936,12 +940,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     cat(el) {
       const n = el.querySelector('.cat-count');
       const msg = el.querySelector('.cat-msg');
-      n.textContent = catCount == null ? '–' : catCount.toLocaleString('de-CH');
-      getCatCount().then((c) => { if (c != null) { catCount = c; n.textContent = c.toLocaleString('de-CH'); } });
+      n.textContent = catCount == null ? '–' : num(catCount);
+      getCatCount().then((c) => { if (c != null) { catCount = c; n.textContent = num(c); } });
       el.querySelector('.cat-pet').addEventListener('click', async () => {
         const r = await onPet?.();
-        if (r === false) { msg.textContent = 'Hope ist gerade beschäftigt … gleich nochmal.'; return; }
-        msg.textContent = 'Purrr … schau mal auf den Tisch.';
+        if (r === false) { msg.textContent = tr('phone.petBusy'); return; }
+        msg.textContent = tr('phone.petDone');
         haptic();
         const hero = el.querySelector('.cat-hero');
         for (let k = 0; k < 5; k++) {
@@ -1025,9 +1029,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         if (!url) return;
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'nils-schreibtisch.jpg';
+        a.download = tr('phone.fileName');
         a.click();
-        toast('In Downloads gesichert');
+        toast(tr('phone.saved'));
       });
     },
     settings(el) {
@@ -1085,7 +1089,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         <span class="ios-chat-av${pane === 'quest' ? ' q' : ''}">${av}</span>
         <span class="ios-mtxt"><b>${esc(name)}</b><small>${esc(time)} ›</small><em>${esc(prev)}</em></span></button>`;
     rows.innerHTML = (ql ? row('quest', glyph('contacts'), QUEST_TEXT.sender, ql.img ? 'Foto' : ql.text, qTime, qUnreadN > 0) : '')
-      + row('nils', 'NK', 'Assistent von Nils', nb?.textContent ?? 'Hallo 👋 Wollen wir kurz plaudern?', nilsTime, false);
+      + row('nils', 'NK', tr('phone.bot'), nb?.textContent ?? tr('phone.hello'), nilsTime, false);
   }
 
   // ---------- Quest «Wo ist Hope?»: Unterhaltung mit Mira ----------
@@ -1309,19 +1313,19 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     const [a, b] = wxColors();
     box.style.background = `linear-gradient(180deg,${a},${b})`;
     const body = box.querySelector('.wx-body');
-    if (!weather?.ok) { body.innerHTML = '<p class="wx-city">Zürich</p><p class="wx-text">Gerade keine Live-Daten</p>'; return; }
+    if (!weather?.ok) { body.innerHTML = `<p class="wx-city">${tr('phone.zurich')}</p><p class="wx-text">${tr('phone.noLive')}</p>`; return; }
     body.innerHTML = `
-      <p class="wx-city">Zürich</p><p class="wx-temp">${weather.temp}°</p><p class="wx-text">${esc(weather.text)}</p>
-      <div class="wx-card"><div><small>GEFÜHLT</small><b>${weather.feels}°</b></div><div><small>WIND</small><b>${weather.wind} km/h</b></div>
-        <div><small>SONNENAUFGANG</small><b>${esc(weather.sunriseText)}</b></div><div><small>SONNENUNTERGANG</small><b>${esc(weather.sunsetText)}</b></div></div>
-      <p class="wx-src">Daten: Open-Meteo.com (CC BY 4.0)</p>`;
+      <p class="wx-city">${tr('phone.zurich')}</p><p class="wx-temp">${weather.temp}°</p><p class="wx-text">${esc(weather.text)}</p>
+      <div class="wx-card"><div><small>${tr('phone.feels')}</small><b>${weather.feels}°</b></div><div><small>${tr('phone.wind')}</small><b>${weather.wind} km/h</b></div>
+        <div><small>${tr('phone.sunrise')}</small><b>${esc(weather.sunriseText)}</b></div><div><small>${tr('phone.sunset')}</small><b>${esc(weather.sunsetText)}</b></div></div>
+      <p class="wx-src">${tr('phone.wxSource')}</p>`;
   }
   function renderWeatherWidget() {
     const [a, b] = wxColors();
     const w = $('.wd-wx');
     w.style.background = `linear-gradient(180deg,${a},${b})`;
     $('.wd-wx-t').textContent = weather?.ok ? `${weather.temp}°` : '–°';
-    $('.wd-wx-d').textContent = weather?.ok ? weather.text : 'keine Live-Daten';
+    $('.wd-wx-d').textContent = weather?.ok ? weather.text : tr('phone.noLiveShort');
   }
 
   // ---------- Touch-Anzeige statt Mauszeiger (nur mit Maus) ----------

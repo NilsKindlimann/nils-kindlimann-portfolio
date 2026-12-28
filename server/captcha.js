@@ -17,17 +17,17 @@ export function createCaptcha({ secret = process.env.CAPTCHA_SECRET || randomByt
   }
 
   function verify(token, answer) {
-    if (typeof token !== 'string' || !token.includes('.')) return { ok: false, error: 'Bitte die Rechenaufgabe lösen.' };
+    if (typeof token !== 'string' || !token.includes('.')) return { ok: false, code: 'sumMissing', error: 'Bitte die Rechenaufgabe lösen.' };
     const n = typeof answer === 'number' ? answer : Number(String(answer ?? '').trim());
-    if (!Number.isInteger(n)) return { ok: false, error: 'Bitte eine Zahl eingeben.' };
+    if (!Number.isInteger(n)) return { ok: false, code: 'sumNumber', error: 'Bitte eine Zahl eingeben.' };
     const [p, s] = token.split('.');
-    if (!p || !s || !same(sign(p), s)) return { ok: false, error: 'Die Aufgabe ist ungültig. Bitte eine neue lösen.' };
+    if (!p || !s || !same(sign(p), s)) return { ok: false, code: 'sumInvalid', error: 'Die Aufgabe ist ungültig. Bitte eine neue lösen.' };
     let d;
-    try { d = JSON.parse(Buffer.from(p, 'base64url').toString('utf8')); } catch { return { ok: false, error: 'Die Aufgabe ist ungültig. Bitte eine neue lösen.' }; }
+    try { d = JSON.parse(Buffer.from(p, 'base64url').toString('utf8')); } catch { return { ok: false, code: 'sumInvalid', error: 'Die Aufgabe ist ungültig. Bitte eine neue lösen.' }; }
     const t = now();
-    if (t > d.exp) return { ok: false, error: 'Die Aufgabe ist abgelaufen. Bitte eine neue lösen.' };
-    if (used.has(token)) return { ok: false, error: 'Diese Aufgabe wurde schon benutzt. Bitte eine neue lösen.' };
-    if (n !== d.a + d.b) return { ok: false, error: 'Das stimmt leider nicht.' };
+    if (t > d.exp) return { ok: false, code: 'sumExpired', error: 'Die Aufgabe ist abgelaufen. Bitte eine neue lösen.' };
+    if (used.has(token)) return { ok: false, code: 'sumUsed', error: 'Diese Aufgabe wurde schon benutzt. Bitte eine neue lösen.' };
+    if (n !== d.a + d.b) return { ok: false, code: 'sumWrong', error: 'Das stimmt leider nicht.' };
     used.set(token, d.exp);
     if (used.size > 2000) for (const [k, e] of used) if (e < t) used.delete(k);
     return { ok: true };

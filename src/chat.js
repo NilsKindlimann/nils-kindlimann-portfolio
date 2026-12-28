@@ -2,17 +2,19 @@
 // nimmt dann eine Nachricht auf. Danach fehlen noch Name, E-Mail und eine kurze Prüfung gegen Spam, dann geht alles an POST /api/contact.
 // Prüfung: Hope fängt drei Fische (Snake in ASCII, chat-game.js, überspringbar), danach Add Captcha. Ist das nicht eingerichtet, eine Rechenaufgabe.
 // Der Server speichert die Nachricht, schickt Nils eine Mail und der Person eine Bestätigung.
-import { sendContact, getCaptcha } from './api.js';
+import { sendContact, getCaptcha, reason } from './api.js';
 import { playCaptchaGame } from './chat-game.js';
 import { createAssistant, fixEmail, readName } from './assistant.js';
+import { tr, lang } from './i18n.js';
+import { switchLang } from './lang-choice.js';
 
 // Persönlicher Schluss je nach Thema
 const NEXT = {
-  project: 'Er schaut sich dein Projekt an und antwortet dir per E-Mail.',
-  job: 'Er liest deine Anfrage selbst und antwortet dir per E-Mail.',
-  collab: 'Er meldet sich per E-Mail, wenn es für euch beide passt.',
-  feedback: 'Solche Hinweise machen die Seite besser.',
-  hello: 'Er freut sich bestimmt darüber.',
+  project: tr('chat.nextProject'),
+  job: tr('chat.nextJob'),
+  collab: tr('chat.nextCollab'),
+  feedback: tr('chat.nextFeedback'),
+  hello: tr('chat.nextHello'),
 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -57,7 +59,7 @@ export function createChat(root, { isOpen } = {}) {
   async function say(text, delay = Math.min(1500, 450 + text.length * 7)) {
     const mine = round;
     const dots = bubble('', 'them', 'typing');
-    dots.setAttribute('aria-label', 'Der Assistent schreibt …');
+    dots.setAttribute('aria-label', tr('chat.typing'));
     await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : delay));
     dots.remove();
     if (mine === round) bubble(text, 'them');
@@ -70,12 +72,13 @@ export function createChat(root, { isOpen } = {}) {
     const row = document.createElement('div');
     row.className = 'chat-chips';
     row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', 'Vorschläge');
+    row.setAttribute('aria-label', tr('chat.suggestions'));
     for (const c of list) {
       const el = document.createElement(c.href ? 'a' : 'button');
       el.textContent = c.href ? `${c.label} ↗` : c.label;
       if (c.href) Object.assign(el, { href: c.href, target: '_blank', rel: 'noopener' });
       else if (c.id === 'type') { el.type = 'button'; el.className = 'own'; el.addEventListener('click', () => { el.remove(); typing(true, true); }); }
+      else if (c.id.startsWith('lang:')) { el.type = 'button'; el.addEventListener('click', () => switchLang(c.id.slice(5))); } // Seite in der anderen Sprache
       else { el.type = 'button'; el.addEventListener('click', () => post(c.label, c)); }
       row.append(el);
     }
@@ -101,13 +104,13 @@ export function createChat(root, { isOpen } = {}) {
   function retry() {
     typing(false);
     step = 'retry';
-    showChips([{ label: 'Nochmal versuchen', id: 'retry' }]);
+    showChips([{ label: tr('chat.retry'), id: 'retry' }]);
   }
   // Was fehlt noch bis zum Abschicken?
   async function missing() {
     if (!data.name || !data.email) typing(true, true);
-    if (!data.name) { await say('Fast geschafft. Wie heisst du, damit Nils weiss, wer schreibt?'); return ask('name', 'Dein Name'); }
-    if (!data.email) { await say(`Danke, ${firstName()}. An welche E-Mail-Adresse soll Nils dir antworten? Dorthin schicke ich dir auch gleich eine Bestätigung.`); return ask('email', 'E-Mail', 'email'); }
+    if (!data.name) { await say(tr('chat.askName')); return ask('name', tr('chat.yourName')); }
+    if (!data.email) { await say(tr('chat.askMail', { name: firstName() })); return ask('email', tr('chat.email'), 'email'); }
     return askCaptcha();
   }
   const firstName = () => data.name.split(/\s+/)[0];
@@ -136,34 +139,34 @@ export function createChat(root, { isOpen } = {}) {
     input.disabled = true;
   }
 
-  async function askCaptcha(intro = 'Kurzer Check, dass du kein Bot bist:') {
+  async function askCaptcha(intro = tr('chat.check')) {
     const mine = round;
     if (!played) {
-      lock('Erst kurz spielen …');
-      await say('Letzter Schritt: Zeig mir, dass du kein Bot bist. Hilf Hope, drei Fische zu fangen 🐟');
+      lock(tr('chat.playFirst'));
+      await say(tr('chat.game'));
       if (mine !== round) return;
       const how = await playCaptchaGame(log, { focus: visible() && matchMedia('(hover: hover)').matches });
       if (mine !== round || how === 'gone') return;
       played = true;
-      intro = how === 'won' ? 'Hope mag dich. Jetzt noch kurz bestätigen:' : 'Kein Problem. Dann nur kurz bestätigen:';
+      intro = how === 'won' ? tr('chat.afterWin') : tr('chat.afterSkip');
     }
     const r = await getCaptcha();
     if (mine !== round) return;
     input.disabled = false;
     if (!r) {
-      await say('Der Server ist gerade nicht erreichbar. Deine Nachricht ist noch da: Versuch es gleich nochmal oder schreib Nils auf LinkedIn.');
+      await say(tr('chat.offline'));
       return retry();
     }
     captcha = r;
     if (r.type === 'cap') return askCap(intro);
-    await say(`${intro} Was gibt ${r.prompt}?`);
-    ask('captcha', 'Zahl', 'number');
+    await say(tr('chat.sum', { intro, sum: r.prompt }));
+    ask('captcha', tr('chat.number'), 'number');
   }
 
   // Add Captcha (Cap, selbst gehostet): Widget als eigene Blase. Bestätigt → die Nachricht geht von selbst raus.
   async function askCap(intro) {
     const mine = round;
-    lock('Kurz bestätigen …');
+    lock(tr('chat.confirm'));
     await say(intro);
     const origin = new URL(captcha.endpoint).origin;
     window.CAP_CUSTOM_WASM_URL = `${origin}/assets/cap_wasm_bg.wasm`; // Löser vom eigenen Server statt CDN
@@ -172,21 +175,21 @@ export function createChat(root, { isOpen } = {}) {
       await import('cap-widget');
     } catch {
       input.disabled = false;
-      await say('Die Prüfung lädt gerade nicht. Deine Nachricht ist noch da.');
+      await say(tr('chat.capBroken'));
       return retry();
     }
     if (mine !== round) return;
     const box = document.createElement('div');
     box.className = 'bubble them cap-box';
     const w = document.createElement('cap-widget');
-    const attrs = { 'api-endpoint': captcha.endpoint, lang: 'de', 'i18n-initial-state': 'Ich bin ein Mensch', 'i18n-verifying-label': 'Wird geprüft …', 'i18n-solved-label': 'Bestätigt', 'i18n-error-label': 'Fehler – nochmal tippen' };
+    const attrs = { 'api-endpoint': captcha.endpoint, lang, 'i18n-initial-state': tr('chat.capStart'), 'i18n-verifying-label': tr('chat.capCheck'), 'i18n-solved-label': tr('chat.capOk'), 'i18n-error-label': tr('chat.capError') };
     for (const [k, v] of Object.entries(attrs)) w.setAttribute(`data-cap-${k}`, v);
     const badge = document.createElement('a');
     badge.className = 'cap-badge';
     badge.href = 'https://add-use.ch/?ref=add-captcha';
     badge.target = '_blank';
     badge.rel = 'noopener';
-    badge.innerHTML = '<span class="cap-mark" aria-hidden="true"></span>Geschützt durch <strong>Add Captcha</strong>';
+    badge.innerHTML = `<span class="cap-mark" aria-hidden="true"></span>${tr('chat.capBy')} <strong>Add Captcha</strong>`;
     box.append(w, badge);
     log.append(box);
     scroll();
@@ -199,43 +202,43 @@ export function createChat(root, { isOpen } = {}) {
 
   async function submit() {
     busy = true;
-    const r = await sendContact({ ...data, website: form.elements.website.value, captchaToken: captcha?.token, captchaAnswer: data.captchaAnswer, capToken: data.capToken });
+    const r = await sendContact({ ...data, lang, website: form.elements.website.value, captchaToken: captcha?.token, captchaAnswer: data.captchaAnswer, capToken: data.capToken });
     data.capToken = undefined; // gilt nur einmal
     input.disabled = false;
     busy = false;
     const mine = log.querySelectorAll('.bubble.me');
     if (r.ok) {
-      note('Zugestellt');
+      note(tr('chat.delivered'));
       await say(r.data.confirmation === false
-        ? `Danke ${firstName()}, deine Nachricht ist bei Nils angekommen! ${NEXT[data.topic] ?? NEXT.hello}`
-        : `Danke ${firstName()}, deine Nachricht ist bei Nils angekommen! ${NEXT[data.topic] ?? NEXT.hello} Eine Bestätigung mit einer Kopie ist unterwegs an ${data.email} (schau sonst im Spam nach).`);
+        ? tr('chat.sent', { name: firstName(), next: NEXT[data.topic] ?? NEXT.hello })
+        : tr('chat.sentMail', { name: firstName(), next: NEXT[data.topic] ?? NEXT.hello, mail: data.email }));
       step = 'done';
       typing(false);
-      input.placeholder = 'Nachricht gesendet';
+      input.placeholder = tr('chat.sentHint');
       return;
     }
     mine[mine.length - 1]?.classList.add('failed');
     const f = r.data.fields ?? {};
-    if (f.captcha) return askCaptcha(`${f.captcha} Neue Aufgabe:`);
-    if (f.email) { await say(f.email); return ask('email', 'E-Mail', 'email'); }
-    if (f.name) { await say(f.name); return ask('name', 'Dein Name'); }
-    if (f.message) { await say(f.message); return ask('message', 'Deine Nachricht an Nils'); }
+    if (f.captcha) return askCaptcha(tr('chat.newSum', { why: reason(r, 'captcha') }));
+    if (f.email) { await say(reason(r, 'email')); return ask('email', tr('chat.email'), 'email'); }
+    if (f.name) { await say(reason(r, 'name')); return ask('name', tr('chat.yourName')); }
+    if (f.message) { await say(reason(r, 'message')); return ask('message', tr('chat.yourMessage')); }
     // Netzfehler, zu viele Anfragen oder Serverfehler: nichts geht verloren, ein neuer Versuch ist möglich
-    await say(`${r.data.error ?? 'Das hat nicht geklappt.'} Deine Nachricht ist noch da.`);
+    await say(tr('chat.stillThere', { why: reason(r) }));
     retry();
   }
 
   async function handle(text, chip) {
     // Nach einem Fehler: egal was kommt, es ist ein neuer Versuch (die Rechenaufgabe gilt nur einmal)
-    if (step === 'retry') return askCaptcha('Zweiter Versuch.');
+    if (step === 'retry') return askCaptcha(tr('chat.second'));
     if (step === 'talk') return show(bot.reply(text, chip?.id));
     if (step === 'message') { // nur, wenn der Server die Nachricht abgelehnt hat
-      if (text.length < 10) return say('Ein bisschen mehr braucht Nils schon (mindestens 10 Zeichen) 🙂');
+      if (text.length < 10) return say(tr('chat.tooShort'));
       data.message = text;
       return missing();
     }
     if (step === 'name') {
-      if (text.length < 2 || text.length > 80) return say('Wie darf ich dich nennen? (2–80 Zeichen)');
+      if (text.length < 2 || text.length > 80) return say(tr('chat.callYou'));
       data.name = readName(text) ?? text;
       return missing();
     }
@@ -243,18 +246,18 @@ export function createChat(root, { isOpen } = {}) {
       if (chip?.id === 'mail:fix') { data.email = suggested; return missing(); }
       if (chip?.id === 'mail:keep') return missing();
       const mail = text.match(/[^\s<>,;]+@[^\s<>,;]+/)?.[0].toLowerCase() ?? '';
-      if (!EMAIL.test(mail) || mail.length > 160) return say('Das sieht nicht nach einer E-Mail-Adresse aus. Nochmal?');
+      if (!EMAIL.test(mail) || mail.length > 160) return say(tr('chat.badMail'));
       data.email = mail;
       suggested = fixEmail(mail);
       if (suggested) {
         typing(false);
-        await say(`Kurz nachgefragt: Meinst du vielleicht ${suggested}?`);
-        return showChips([{ label: `Ja, ${suggested}`, id: 'mail:fix' }, { label: 'Nein, stimmt so', id: 'mail:keep' }]);
+        await say(tr('chat.didYouMean', { mail: suggested }));
+        return showChips([{ label: tr('chat.yesMail', { mail: suggested }), id: 'mail:fix' }, { label: tr('chat.noMail'), id: 'mail:keep' }]);
       }
       return missing();
     }
     if (step === 'captcha') {
-      if (!/^-?\d+$/.test(text)) return say('Bitte nur die Zahl 🙂');
+      if (!/^-?\d+$/.test(text)) return say(tr('chat.onlyNumber'));
       data.captchaAnswer = text;
       return submit();
     }
@@ -266,7 +269,7 @@ export function createChat(root, { isOpen } = {}) {
     bubble(text, 'me');
     send.disabled = true;
     try { await handle(text, chip); }
-    catch (err) { console.warn('[chat]', err); bubble('Da ist etwas schiefgelaufen. Schick deine Nachricht bitte nochmal.', 'them'); }
+    catch (err) { console.warn('[chat]', err); bubble(tr('chat.broken'), 'them'); }
     finally { busy = false; send.disabled = false; }
     return true;
   }

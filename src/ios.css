@@ -172,6 +172,9 @@
 .ios .cat-hero i { position: absolute; bottom: 60px; font-style: normal; font-size: 26px; opacity: 0; animation: ios-heart 1.2s ease-out both; }
 @keyframes ios-heart { 0% { opacity: 0; transform: scale(.3); } 20% { opacity: 1; transform: translateY(-20px) scale(1.1); } 100% { opacity: 0; transform: translate(var(--dx), -130px) scale(.9); } }
 .ios .st-h { margin: 20px 16px -8px; font-size: 13px; text-transform: uppercase; color: var(--label2); }
+.ios .st-langs .st-row { width: 100%; padding: 11px 16px; border-bottom: .5px solid var(--sep); text-align: left; } .ios .st-langs .st-row:last-child { border-bottom: 0; }
+.ios .st-langs b { color: var(--blue); }
+.ios .st-note { margin-top: 8px; }
 .ios .st-walls { display: grid; grid-template-columns: repeat(3, 1fr); padding: 14px 8px 12px; }
 .ios .st-walls button { display: grid; justify-items: center; gap: 7px; text-align: center; }
 .ios .st-walls i { width: 62px; height: 110px; border-radius: 13px; box-shadow: 0 0 0 .5px var(--sep); transition: box-shadow .2s, scale .38s cubic-bezier(.3, 1.7, .5, 1); }

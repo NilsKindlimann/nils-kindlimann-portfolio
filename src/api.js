@@ -1,5 +1,7 @@
 // Verbindung zum eigenen Node.js-Server (/api). Ist der Server nicht erreichbar,
 // läuft das Portfolio mit den Daten aus content.js weiter.
+import { tr, lang, area } from './i18n.js';
+
 async function request(path, { method = 'GET', body, timeout = 6000 } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
@@ -13,10 +15,18 @@ async function request(path, { method = 'GET', body, timeout = 6000 } = {}) {
     const data = await res.json().catch(() => ({}));
     return { ok: res.ok, status: res.status, data };
   } catch {
-    return { ok: false, status: 0, data: { error: 'Server nicht erreichbar.' } };
+    return { ok: false, status: 0, data: { code: 'offline' } };
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Warum es nicht klappte, in der Sprache der Seite. Der Server schickt dafür einen Code mit; sein deutscher Text
+// («error», «fields») gilt nur noch, wenn der Code unbekannt ist. field = Feld des Formulars
+export function reason(r, field) {
+  const code = field && field !== 'captcha' ? field : r.data.code;
+  if (code && Object.hasOwn(area('errors'), code)) return tr(`errors.${code}`);
+  return (lang === 'de' && (r.data.fields?.[field] ?? r.data.error)) || tr('errors.failed');
 }
 
 // Video-Projekte aus der Datenbank (null = Server nicht erreichbar)

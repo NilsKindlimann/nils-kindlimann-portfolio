@@ -3,6 +3,7 @@
 // ohne das Portfolio zu verlassen. Geht nur bei Seiten, die das Einbetten erlauben.
 import * as THREE from 'three';
 import { homography, cssMatrix, screenCorners } from './homography.js';
+import { tr } from './i18n.js';
 
 export function createLiveSite(camera, monitor) {
   const screen = monitor.getObjectByName('screen');
@@ -16,7 +17,7 @@ export function createLiveSite(camera, monitor) {
     if (!f) {
       f = document.createElement('iframe');
       f.className = 'live-site';
-      f.title = `Website ${url}`;
+      f.title = tr('desk.siteTitle', { url });
       f.loading = 'eager';
       f.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube verlangt einen Referrer
       f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';

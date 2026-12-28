@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { std, slab, canvasTex, screenMat, damp, zurichTime, rr } from './util.js';
 import { WALLS, paintWall } from '../ios-walls.js';
+import { tr, locale } from '../i18n.js';
 
 const W = 360;
 const H = 780;
@@ -47,7 +48,7 @@ export function createPhone() {
   // Gezeichnet in denselben Punkten (390 × 844) wie das HTML, damit der Übergang nicht springt.
   let wall = WALLS[0];
   let lampOn = true;
-  const dateFmt = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long' });
+  const dateFmt = new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long' });
   const UI = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif';
   const text = (t, x, y, font, align = 'center') => {
     ctx.font = `${font} ${UI}`;
@@ -82,9 +83,9 @@ export function createPhone() {
     ctx.ellipse(45, 452, 11, 9, 0, 0, 7);
     ctx.fill();
     text(notice?.title ?? 'Nils Kindlimann', 76, 444, '700 15px', 'left');
-    text(notice?.text ?? 'Hey 👋 Schön, dass du da bist.', 76, 463, '15px', 'left');
+    text(notice?.text ?? tr('phone.hey'), 76, 463, '15px', 'left');
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    text('jetzt', 364, 444, '13px', 'right');
+    text(tr('phone.now'), 364, 444, '13px', 'right');
     for (const x of [72, 318]) { ctx.fillStyle = x === 72 && lampOn ? '#fff' : 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.arc(x, 764, 26, 0, 7); ctx.fill(); }
     box(125, 831, 140, 5, 2.5, 'rgba(255,255,255,0.9)');
     ctx.restore();

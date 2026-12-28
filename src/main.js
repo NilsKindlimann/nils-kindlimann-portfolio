@@ -19,8 +19,11 @@ import { createScreenCursor } from './screen-cursor.js';
 import { createArcadeInput } from './games/input.js';
 import { installCursors } from './cursor-art.js';
 import { loadModels } from './models/gltf.js';
-import { loadBlenderScene } from './models/blender-scene.js';
-import { loadRoomDecor } from './models/room-decor.js';
+import { sceneFiles, onStatus, query, lite } from './scene-files.js'; // lädt schon seit boot.js
+import { showList } from './list-view.js';
+import { choice, cardGone } from './welcome.js';
+import { rememberLook, store } from './lang-choice.js';
+import { tr, num } from './i18n.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
 import { createChair, findSeat } from './chair.js';
@@ -29,12 +32,11 @@ import { createLamp } from './lamp.js';
 import { createDeskLife } from './desk-life.js';
 import { createGestureHint } from './gesture-hint.js';
 import { createChat } from './chat.js';
-import { track, settle, loaderOff } from './loader.js';
 import { createIntro } from './intro.js';
 import { createLookMode } from './look-mode.js';
 import { createLayouter, layoutName, LAYOUTS, MOBILE_BLENDER, DESKTOP_TWEAKS } from './layout.js';
 import { createPageDrag } from './page-drag.js';
-import { SECTIONS, SKETCH_BOOKS, CV, LINKS } from './content.js';
+import { SECTIONS, SKETCH_BOOKS } from './content.js';
 import { createGuestbook } from './models/notes.js';
 import './notes.css';
 import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
@@ -59,49 +61,13 @@ const label = $('#label');
 const nav = $('#objnav');
 const hint = $('#hint');
 
-// ---------- Ansicht ohne 3D (kein WebGL, WebGL-Start scheitert oder ?liste) ----------
-function hasWebGL() {
-  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
-}
-// Alle Inhalte als normale, scrollbare Seite; der Kontakt-Chat funktioniert auch hier.
-function showFallback(why) {
-  const fb = $('#fallback');
-  // intro = false: der erste Absatz erklärt nur das 3D-Gerät («Tabs auf dem Monitor …») und fällt hier weg
-  const part = (id, intro = true) => `<section><h2>${SECTIONS[id].title}</h2>${intro ? SECTIONS[id].html : SECTIONS[id].html.replace(/<p>.*?<\/p>/s, '')}</section>`;
-  fb.innerHTML = `
-    <header class="fb-head">
-      <h1>${CV.name}</h1>
-      <p class="fb-role">${CV.role} · ${CV.place}</p>
-      <p class="fb-why">${why}</p>
-    </header>
-    <section><h2>Über mich</h2><p>${CV.about}</p>${SECTIONS.card.html}</section>
-    ${part('monitor', false)}
-    ${part('macbook', false)}
-    ${part('phone')}
-    <footer><p><a href="${LINKS.github}/nils-kindlimann-portfolio" target="_blank" rel="noopener">Code auf GitHub</a></p></footer>`;
-  fb.hidden = false;
-  document.body.classList.add('no-webgl');
-  loaderOff();
-  const dlg = $('#contact');
-  const chat = createChat(dlg);
-  fb.addEventListener('click', (e) => { if (e.target.closest('[data-contact]')) chat.open(); });
-  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
-}
-const wantsList = new URLSearchParams(location.search).has('liste');
-if (wantsList || !hasWebGL()) {
-  showFallback(wantsList
-    ? 'Das ist die Ansicht ohne 3D. <a href="./">Zum 3D-Schreibtisch</a>'
-    : 'Dein Browser unterstützt kein WebGL, darum siehst du die Inhalte hier als Seite statt als 3D-Schreibtisch.');
-  throw new Error('Ansicht ohne 3D aktiv');
-}
-
 // ---------- Renderer & Szene ----------
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 } catch (err) {
   // WebGL ist da, lässt sich aber nicht starten (Treiber, gesperrte Grafikkarte)
-  showFallback('Die 3D-Ansicht lässt sich auf diesem Gerät nicht starten, darum siehst du die Inhalte hier als Seite.');
+  showList(tr('page.whyBroken'));
   throw err;
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -132,7 +98,6 @@ scene.add(hemi, sun);
 
 // Blender-Modelle zuerst laden (klein, parallel); was fehlt, bleibt gecodet
 // Neue Szene aus Blender (gebackene Texturen). Fehlt sie, bleibt alles gecodet (+ Lampe als Einzelmodell).
-const query = new URLSearchParams(location.search);
 // ?debug: kleine Statuszeile (auch am Handy sichtbar), z. B. ob die Blender-Szene geladen wurde
 const debugBox = query.has('debug') ? document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'debug-box' })) : null;
 if (debugBox) debugBox.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99;margin:0;max-width:92vw;padding:6px 8px;font:11px/1.35 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.72);border-radius:6px;white-space:pre-wrap;pointer-events:none';
@@ -140,14 +105,9 @@ const debug = (msg) => { if (debugBox) debugBox.textContent += `${msg}\n`; };
 addEventListener('error', (e) => debug(`Fehler: ${e.message}`));
 addEventListener('unhandledrejection', (e) => debug(`Fehler: ${e.reason?.message ?? e.reason}`));
 canvas.addEventListener('webglcontextlost', () => debug('WebGL-Kontext verloren (zu wenig Grafikspeicher?)'));
-// Touch-Geräte bekommen die leichte Szene (kleinere Texturen)
-const lite = query.has('lite') || (!query.has('full') && (matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700));
 debug(`Gerät: ${lite ? 'leicht (Touch)' : 'voll'} · max. Textur ${renderer.capabilities.maxTextureSize}px · DPR ${devicePixelRatio}`);
-const [blender, decorFile] = query.has('alt') ? [null, null]
-  : await Promise.all([
-    loadBlenderScene({ lite, onStatus: debug, onProgress: track('scene', lite ? 5.6e6 : 6.4e6) }).finally(() => settle('scene')),
-    loadRoomDecor({ lite, onStatus: debug, onProgress: track('decor', 0.95e6) }).finally(() => settle('decor')),
-  ]);
+onStatus(debug);
+const [blender, decorFile] = await sceneFiles;
 const decor = blender ? decorFile : null; // Deko gehört zur Blender-Szene
 if (lite) sun.shadow.mapSize.set(1024, 1024);
 // Bildqualität: Stufen und einzelne Effekte (src/quality.js)
@@ -498,7 +458,7 @@ function sketchHint(info) {
   // Wurde inzwischen weitergeblättert, meldet sich die neue Seite selbst. Hopes Seite bleibt frei: dort steht der Hinweistext.
   if (info.key !== objects.sketchbook.userData.pageInfo().key || onCluePage(info)) return;
   sketchHintsShown.add(info.next);
-  const label = info.next === 'book' ? `${touchWord}: nächstes Buch` : `${touchWord}: nächste Doppelseite`;
+  const label = info.next === 'book' ? tr('desk.nextBook', { how: touchWord }) : tr('desk.nextSpread', { how: touchWord });
   ghint.show('sketch-next', 'swipe', label, atScreen(0.5, 0.76));
   setTimeout(() => { if (ghint.key === 'sketch-next') ghint.hide(); }, 3200);
 }
@@ -519,7 +479,7 @@ const screenCursor = createScreenCursor(monitorScreen);
 const { arcade } = objects.monitor.userData;
 createArcadeInput({ canvas, camera, monitor: objects.monitor, enabled: () => focused === objects.monitor && !rig.busy, onUse: () => hintTouched('monitor') });
 // Quest «Wo ist Hope?» (src/quest.js): Module melden Ereignisse, die Quest schaltet Stufen weiter
-const quest = createQuest();
+const quest = createQuest(store); // null, wenn der Browser den Speicher sperrt
 {
   const j = new URLSearchParams(location.search).get('quest');
   if (j === 'reset') quest.reset();
@@ -686,7 +646,7 @@ objects.cat.userData.pet = () => {
   popPurr();
   quest.emit('pet');
   const { name, breed } = SECTIONS.cat;
-  petCat().then((n) => toast(n ? `🐾 ${name} (${breed}) · schon ${n.toLocaleString('de-CH')}× gestreichelt` : `🐾 ${name} · ${breed}`));
+  petCat().then((n) => toast(n ? tr('desk.petted', { name, breed, count: num(n) }) : `🐾 ${name} · ${breed}`));
   return true;
 };
 
@@ -701,7 +661,7 @@ const guestbook = createGuestbook({
   onBack: () => back(),
   onWall: () => activate(objects.notewall),
   onWrite: () => activate(objects.notes),
-  onStuck: (p) => pop('puff', { at: p, text: 'PAPP!', near: true }),
+  onStuck: (p) => pop('puff', { at: p, text: tr('desk.popStick'), near: true }),
 });
 canvas.addEventListener('pointerdown', (e) => {
   if (!focused || rig.busy || !guestbook.down(e)) return;
@@ -739,7 +699,7 @@ function takePhoto() {
     if (!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'nils-schreibtisch.png';
+    a.download = tr('desk.photoFile');
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
@@ -1013,13 +973,13 @@ function updateBar(id) {
 function updateSub() {
   let sub = '';
   if (focused === objects.sketchbook) {
-    const { label, n, book, books } = objects.sketchbook.userData.pageInfo();
-    const pages = isMobileLayout() ? label.replace(/^Seiten? /, 'S. ') : `${label} / ${n}`; // Handy: schmale Leiste
-    sub = `${books > 1 ? `Buch ${book + 1}/${books} · ` : ''}${pages}`;
-  } else if (focused === objects.phone) sub = 'Wischen und Apps antippen';
+    const { label, short, n, book, books } = objects.sketchbook.userData.pageInfo();
+    const pages = isMobileLayout() ? short : `${label} / ${n}`; // Handy: schmale Leiste
+    sub = `${books > 1 ? tr('desk.subBook', { a: book + 1, b: books }) : ''}${pages}`;
+  } else if (focused === objects.phone) sub = tr('desk.subPhone');
   else if (focused === objects.monitor) sub = objects.monitor.userData.tabInfo().hint;
-  else if (focused === objects.macbook) sub = 'Fenster ziehen, Dock antippen';
-  else if (focused === objects.notewall) sub = `${guestbook.count} ${guestbook.count === 1 ? 'Notiz' : 'Notizen'}`;
+  else if (focused === objects.macbook) sub = tr('desk.subMac');
+  else if (focused === objects.notewall) sub = tr('desk.subNotes', { n: guestbook.count });
   if ($('#fb-sub').textContent !== sub) $('#fb-sub').textContent = sub; // gleicher Text neu gesetzt würde einen laufenden Klick darauf schlucken
   // Monitor: Zeile ist ein Knopf zum Tab-Wechsel (auf dem Handy sind die Tabs zu klein zum Antippen)
   $('#fb-sub').classList.toggle('tabs', focused === objects.monitor);
@@ -1075,7 +1035,7 @@ async function activate(obj) {
   // Handy: keine Karte über der Szene, das Fenster öffnet/schliesst direkt den Vorhang (Wetter gibt es oben im Knopf)
   if (id === 'window') return isMobileLayout() ? animateCurtain(objects.window.userData.getCurtain() > 0.5 ? 0 : 1) : toggleWeatherCard();
   if (id === 'cat') return obj.userData.pet();
-  if (focused === obj) return id === 'card' ? spin.flip() && pop('flip', { at: obj, up: 0.1, text: 'WUSCH', near: true }) : undefined; // Antippen oder Enter wendet die Karte
+  if (focused === obj) return id === 'card' ? spin.flip() && pop('flip', { at: obj, up: 0.1, text: tr('desk.popFlip'), near: true }) : undefined; // Antippen oder Enter wendet die Karte
   stopPulse();
   pageDrag.drop();
   focused = obj;
@@ -1120,7 +1080,7 @@ async function back() {
   lookMode.reset(); // zurück am Tisch: Blick wieder nach vorn (Gyro nimmt die aktuelle Haltung als Mitte)
   document.body.classList.remove('is-focused');
   delete document.body.dataset.focus;
-  hint.textContent = 'Klick auf einen Gegenstand auf dem Tisch';
+  hint.textContent = tr('desk.hint');
   nav.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
   await rig.fly(overview(), 0.9);
 }
@@ -1147,7 +1107,7 @@ const lamp = createLamp({ object: objects.lamp, light: lampLight, isOn: () => la
 function toggleLamp(press = true) {
   if (press) lamp.press();
   setLamp(!lampOn);
-  if (press) pop('click', { at: objects.lamp, up: 0.24, text: lampOn ? 'KLICK' : 'KLACK' });
+  if (press) pop('click', { at: objects.lamp, up: 0.24, text: lampOn ? tr('desk.popOn') : tr('desk.popOff') });
   if (!vanish.pending) quest.emit('lamp', { on: lampOn }); // nur der Besucher zählt, nicht die Automatik bei Tag
 }
 function setLamp(on) {
@@ -1383,15 +1343,15 @@ function renderWeatherCard() {
   const open = objects.window.userData.getCurtain() > 0.5;
   const rows = w.ok
     ? `<p class="wc-temp">${w.temp}°<span>${esc(w.text)}</span></p>
-       <p class="wc-meta">Gefühlt ${w.feels}° · Wind ${w.wind} km/h · Bewölkung ${Math.round(w.cloud * 100)} %</p>
+       <p class="wc-meta">${tr('desk.wxLine', { feels: w.feels, wind: w.wind, cloud: Math.round(w.cloud * 100) })}</p>
        <p class="wc-meta">☀ ${esc(w.sunriseText)} – ${esc(w.sunsetText)}</p>`
-    : '<p class="wc-meta">Gerade keine Live-Daten – Himmel und Licht folgen der Zürcher Uhrzeit.</p>';
+    : `<p class="wc-meta">${tr('desk.wxNone')}</p>`;
   card.innerHTML = `
-    <button type="button" class="wc-close" aria-label="Schliessen">×</button>
-    <p class="wc-place">📍 Zürich</p>
+    <button type="button" class="wc-close" aria-label="${tr('desk.close')}">×</button>
+    <p class="wc-place">${tr('desk.zurich')}</p>
     ${rows}
-    <button type="button" class="wc-curtain">${open ? 'Vorhang schliessen' : 'Vorhang öffnen'}</button>
-    <p class="credit">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>`;
+    <button type="button" class="wc-curtain">${open ? tr('desk.curtainClose') : tr('desk.curtainOpen')}</button>
+    <p class="credit">${tr('desk.wxSource')} <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>`;
 }
 function toggleWeatherCard(force) {
   const show = force ?? card.hidden;
@@ -1407,7 +1367,7 @@ card.addEventListener('click', (e) => {
 });
 $('#weather-btn').addEventListener('click', () => toggleWeatherCard());
 function updateWeatherChip() {
-  $('#weather-btn').textContent = weather.ok ? `📍 Zürich ${weather.temp}°` : '📍 Zürich';
+  $('#weather-btn').textContent = weather.ok ? tr('desk.zurichTemp', { temp: weather.temp }) : tr('desk.zurich');
 }
 
 async function loadWeather() {
@@ -1459,9 +1419,9 @@ const deskLife = createDeskLife({
   isFree: () => !focused && !rig.busy && !drag && !hope.holding,
   catHome: () => hope.state === 'home',
   onTap: (obj, p) => {
-    if (obj === objects.mug) pop('puff', { at: obj, up: 0.15, text: 'SCHLÜRF' });
-    else if (obj === objects.plant) pop('puff', { at: p, text: 'RASCHEL' });
-    else pop('click', { at: p, up: 0.03, text: obj === objects.keyboard ? 'TIPP' : 'KLICK' });
+    if (obj === objects.mug) pop('puff', { at: obj, up: 0.15, text: tr('desk.popSlurp') });
+    else if (obj === objects.plant) pop('puff', { at: p, text: tr('desk.popRustle') });
+    else pop('click', { at: p, up: 0.03, text: obj === objects.keyboard ? tr('desk.popTap') : tr('desk.popOn') });
   },
 });
 
@@ -1500,7 +1460,7 @@ function updatePulse(dt) {
   if (!lookHintDone) {
     lookHintT += dt;
     const gyro = lookMode.mode === 'gyro';
-    if (ghint.key !== 'look') ghint.show('look', gyro ? 'tilt' : 'swipe', gyro ? 'Handy drehen zum Umschauen' : 'Wischen zum Umschauen', atScreen(0.5, 0.42));
+    if (ghint.key !== 'look') ghint.show('look', gyro ? 'tilt' : 'swipe', gyro ? tr('desk.lookGyro') : tr('desk.lookDrag'), atScreen(0.5, 0.42));
     if (lookHintT > 4.5) { lookHintDone = true; ghint.hide(); }
   }
   if (!glowObj) glowObj = byId(GLOW_IDS[Math.floor(Math.random() * GLOW_IDS.length)]);
@@ -1518,8 +1478,8 @@ function updatePulse(dt) {
 // ---------- Gesten-Hinweise: zeigen neben dem Objekt, was man tun kann ----------
 // Einmal pro Objekt und Besuch; verschwindet, sobald man das Objekt berührt.
 const ghint = createGestureHint();
-const touchWord = canHover ? 'Ziehen' : 'Wischen';
-const tapWord = canHover ? 'anklicken' : 'antippen';
+const touchWord = canHover ? tr('desk.drag') : tr('desk.swipe');
+const tapWord = canHover ? tr('desk.clickTab') : tr('desk.tapTab');
 const hintDone = new Set();
 const atScreen = (fx, fy) => () => ({ x: innerWidth * fx, y: innerHeight * fy });
 const nearEl = (sel, dy) => () => {
@@ -1527,14 +1487,14 @@ const nearEl = (sel, dy) => () => {
   return r && r.width ? { x: r.left + r.width / 2, y: r.top + dy } : null;
 };
 const HINTS = {
-  card: () => ['swipe', `${touchWord} zum Drehen`, atScreen(0.5, 0.7)],
-  sketchbook: () => ['swipe', `${touchWord}: weiter`, atScreen(0.5, 0.76)],
+  card: () => ['swipe', tr('desk.turnCard', { how: touchWord }), atScreen(0.5, 0.7)],
+  sketchbook: () => ['swipe', tr('desk.turnPage', { how: touchWord }), atScreen(0.5, 0.76)],
   // Handy: kein eigener Hinweis, der Sperrbildschirm zeigt «nach oben wischen» (src/fake-ios.js)
-  macbook: () => ['drag', 'Fenster ziehen', atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
+  macbook: () => ['drag', tr('desk.dragWindow'), atScreen(0.5, isMobileLayout() ? 0.4 : 0.45)],
   // Handy: Tabs sind zu klein, gewechselt wird über die Zeile in der Leiste unten
-  notes: () => ['drag', canHover ? 'Ziehen zum Zeichnen' : 'Mit dem Finger zeichnen', atScreen(0.5, 0.42)],
-  notewall: () => ['drag', 'Ziehen: Zettel umhängen', guestbook.wallHint],
-  monitor: () => (isMobileLayout() ? ['tap', 'Tab wechseln', nearEl('#fb-sub', -54)] : ['tap', `Tab ${tapWord}`, atScreen(0.5, 0.3)]),
+  notes: () => ['drag', canHover ? tr('desk.drawMouse') : tr('desk.drawTouch'), atScreen(0.5, 0.42)],
+  notewall: () => ['drag', tr('desk.moveNote'), guestbook.wallHint],
+  monitor: () => (isMobileLayout() ? ['tap', tr('desk.switchTab'), nearEl('#fb-sub', -54)] : ['tap', tapWord, atScreen(0.5, 0.3)]),
 };
 function showHint(obj) {
   const id = obj.userData.id;
@@ -1570,7 +1530,7 @@ function nudge(dt) {
 function overviewHint(obj) {
   if (!obj) { if (ghint.key === 'overview') ghint.hide(); return; }
   if (ghint.key === 'overview') return;
-  ghint.show('overview', 'tap', 'Antippen', () => {
+  ghint.show('overview', 'tap', tr('desk.tap'), () => {
     const { center, size } = focusInfo(obj);
     const p = center.clone().setY(center.y + size.y * 0.6).project(camera);
     return p.z < 1 ? { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight } : null;
@@ -1595,34 +1555,13 @@ const lookMode = createLookMode({
 // Ohne Bewegungssensor (Maus, Desktop-Browser) direkt mit Ziehen starten
 if (canHover || typeof window.DeviceOrientationEvent === 'undefined') lookMode.setMode('drag');
 
-// iPhone: beim Start fragen, ob der Blick der Handy-Bewegung folgen darf.
+// iPhone: gefragt hat schon die Karte am Anfang (src/welcome.js), dort läuft die Anfrage nach dem Bewegungssensor.
 // Erlaubt → Handy bewegen; abgelehnt oder «Lieber wischen» → sofort Wischen (wird gemerkt).
-const motionAsk = $('#motion-ask');
 let motionPending = false;
-const LOOK_KEY = 'nk-look';
-function closeMotionAsk(mode) {
-  motionAsk.hidden = true;
-  motionPending = false;
-  lookMode.setMode(mode);
-  try { localStorage.setItem(LOOK_KEY, mode); } catch { /* privat: egal */ }
-}
-if (!canHover && lookMode.needsPermission) {
-  let saved = null;
-  try { saved = localStorage.getItem(LOOK_KEY); } catch { /* privat */ }
-  if (saved === 'drag') lookMode.setMode('drag');
-  else {
-    motionPending = true;
-    opening.done.then(() => { // erst nach dem Einstieg, nicht mitten im Kameraflug
-      motionAsk.hidden = false;
-      motionAsk.querySelector('.motion-yes').focus({ preventScroll: true });
-    });
-  }
-}
-motionAsk.querySelector('.motion-yes').addEventListener('click', async () => {
-  const r = await lookMode.request();
-  closeMotionAsk(r === 'granted' ? 'gyro' : 'drag');
-});
-motionAsk.querySelector('.motion-no').addEventListener('click', () => closeMotionAsk('drag'));
+if (choice.asked) {
+  motionPending = true;
+  lookMode.request(choice.asked).then((r) => { motionPending = false; rememberLook(r === 'granted' ? 'gyro' : 'drag'); });
+} else if (!canHover && lookMode.needsPermission) lookMode.setMode('drag');
 lookToggle.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-mode]');
   if (b) lookMode.setMode(b.dataset.mode);
@@ -1637,7 +1576,7 @@ const chair = createChair({
   onTurn() { setHover(null); lookAt(null); label.classList.remove('show'); screenCursor.hide(); canvas.style.cursor = ''; },
   onRest() { if (lastMove?.pointerType === 'mouse' && !focused && !films.active) onMove(lastMove); },
   onDragged() { swiped = true; setTimeout(() => { swiped = false; }, 0); },
-  hint: { show: () => ghint.show('chair', 'swipe', `${touchWord}, um dich umzudrehen`, atScreen(0.5, 0.3)), hide: () => { if (ghint.key === 'chair') ghint.hide(); } },
+  hint: { show: () => ghint.show('chair', 'swipe', tr('desk.turnAround', { how: touchWord }), atScreen(0.5, 0.3)), hide: () => { if (ghint.key === 'chair') ghint.hide(); } },
 });
 
 // ---------- Resize & Loop ----------
@@ -1756,7 +1695,7 @@ function debugStats() {
 
 // ---------- Loader ----------
 // Die Szene steht: vom Bildschirmschoner auf dem MacBook hinaus zum Schreibtisch (src/intro.js)
-firstLook.then(() => opening.run());
+Promise.all([firstLook, cardGone]).then(() => opening.run());
 
 // Test-Hook für Entwicklung
 // Quest: alle Module sind verdrahtet, jetzt den gespeicherten Stand einmal an alle melden

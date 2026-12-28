@@ -5,6 +5,7 @@ import { std, slab, rbox, canvasTex, damp, rng } from './util.js';
 import { SKETCH_BOOKS } from '../content.js';
 import { makeFold, spring, settles, rubber, smooth, travel, FLICK } from './page-fold.js';
 import { shade, shadeUniforms } from './page-shade.js';
+import { tr } from '../i18n.js';
 
 // Doppelseiten → Seitenliste: Seite 0 rechts am Anfang, danach je links/rechts.
 // Eine breite Skizze wird auf die linke und rechte Hälfte verteilt.
@@ -21,9 +22,9 @@ function pagesOf(spreads) {
 // Zum Ausprobieren ohne Scans: ?buecher füllt leere Bücher mit gezeichneten Platzhaltern
 const DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('buecher');
 const DEMO_SPREADS = [
-  { right: { doodle: 'cube', caption: 'Platzhalter' } },
-  { left: { doodle: 'phone', caption: 'Scans folgen' }, right: { doodle: 'cat', caption: 'Scans folgen' } },
-  { left: { doodle: 'lamp', caption: 'Scans folgen' }, right: { doodle: 'cube', caption: 'Scans folgen' } },
+  { right: { doodle: 'cube', caption: tr('book.demo') } },
+  { left: { doodle: 'phone', caption: tr('book.demoSoon') }, right: { doodle: 'cat', caption: tr('book.demoSoon') } },
+  { left: { doodle: 'lamp', caption: tr('book.demoSoon') }, right: { doodle: 'cube', caption: tr('book.demoSoon') } },
 ];
 
 const BW = 0.2; // Buchbreite
@@ -710,9 +711,10 @@ export function createSketchbook() {
   g.userData.pageInfo = () => {
     const b = cur();
     const left = 2 * b.step; // Seitennummern der Doppelseite d: links 2d, rechts 2d+1; am Anfang nur rechts Seite 1
-    const label = b.step === 0 ? 'Seite 1' : left + 1 > b.N ? `Seite ${left}` : `Seiten ${left}–${left + 1}`;
+    const pages = b.step === 0 ? '1' : left + 1 > b.N ? `${left}` : `${left}–${left + 1}`;
+    const label = tr(pages.includes('–') ? 'book.pages' : 'book.page', { p: pages });
     const next = b.step < b.spreads - 1 ? 'spread' : neighbour(1) ? 'book' : null;
-    return { book: readable.indexOf(b), books: readable.length, step: b.step, steps: b.spreads, n: b.N, label, next, key: `${b.idx}:${b.step}` };
+    return { book: readable.indexOf(b), books: readable.length, step: b.step, steps: b.spreads, n: b.N, label, short: tr('book.short', { p: pages }), next, key: `${b.idx}:${b.step}` };
   };
   // Klick aufs offene Buch: rechte Seite = weiter, linke = zurück
   g.userData.hitPage = (raycaster) => {

@@ -65,77 +65,66 @@
         <p class="loader-name">Nils Kindlimann <span class="loader-role">Media Engineer</span></p>
         <div class="loader-bar" role="progressbar" aria-label="Szene lädt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loader-progress" aria-hidden="true">0 %</span></div>
         <p class="loader-msg" id="loader-msg" hidden></p>
-        <noscript><p class="loader-msg">Dieses Portfolio braucht JavaScript. Kontakt: <a href="https://www.linkedin.com/in/nils-kindliman-8751021b9/">LinkedIn</a></p></noscript>
+        <noscript><p class="loader-msg">Dieses Portfolio braucht JavaScript. <span lang="en">This portfolio needs JavaScript.</span> Kontakt / <span lang="en">Contact</span>: <a href="https://www.linkedin.com/in/nils-kindliman-8751021b9/">LinkedIn</a></p></noscript>
       </div>
     </div>
 
     <!-- Header -->
     <header class="topbar">
-      <button class="brand" id="home-btn" type="button" aria-label="Zurück zur Übersicht">
+      <button class="brand" id="home-btn" type="button" aria-label="Zurück zur Übersicht" data-t-aria="home">
         <strong>Nils Kindlimann</strong><span>Media Engineer</span>
       </button>
-      <p class="hint" id="hint">Klick auf einen Gegenstand auf dem Tisch</p>
-      <button class="weather-btn" id="weather-btn" type="button" aria-label="Wetter in Zürich">📍 Zürich</button>
-      <button class="light-btn" id="light-btn" type="button" aria-label="Licht an/aus" aria-pressed="true">💡</button>
+      <p class="hint" id="hint" data-t="hint">Klick auf einen Gegenstand auf dem Tisch</p>
+      <button class="weather-btn" id="weather-btn" type="button" aria-label="Wetter in Zürich" data-t="city" data-t-aria="weather">📍 Zürich</button>
+      <button class="light-btn" id="light-btn" type="button" aria-label="Licht an/aus" data-t-aria="light" aria-pressed="true">💡</button>
     </header>
 
     <!-- Navigation (Tastatur, Screenreader, Mobile-Chips) -->
-    <div class="weather-card" id="weather-card" role="dialog" aria-label="Wetter in Zürich" hidden></div>
-    <nav class="objnav" id="objnav" aria-label="Bereiche"></nav>
+    <div class="weather-card" id="weather-card" role="dialog" aria-label="Wetter in Zürich" data-t-aria="weather" hidden></div>
+    <nav class="objnav" id="objnav" aria-label="Bereiche" data-t-aria="areas"></nav>
 
     <!-- Kontakt als Chat im Stil der Nachrichten-App (POST /api/contact: speichert und schickt Mails) -->
     <dialog class="chat" id="contact" aria-labelledby="chat-title">
       <header class="chat-head">
-        <button type="button" class="chat-close" data-close aria-label="Schliessen">×</button>
+        <button type="button" class="chat-close" data-close aria-label="Schliessen" data-t-aria="close">×</button>
         <span class="chat-avatar" aria-hidden="true">NK</span>
-        <h2 id="chat-title">Assistent von Nils</h2>
-        <span class="chat-sub">Chatbot · antwortet automatisch</span>
+        <h2 id="chat-title" data-t="chatTitle">Assistent von Nils</h2>
+        <span class="chat-sub" data-t="chatSub">Chatbot · antwortet automatisch</span>
       </header>
-      <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung"></div>
+      <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung" data-t-aria="chatLog"></div>
       <form class="chat-input" novalidate>
         <!-- Honigtopf gegen Spam-Bots: für Menschen unsichtbar -->
         <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-        <textarea name="text" rows="1" aria-label="Nachricht" placeholder="Nachricht"></textarea>
-        <button type="submit" aria-label="Senden">↑</button>
+        <textarea name="text" rows="1" aria-label="Nachricht" placeholder="Nachricht" data-t-aria="message" data-t-hint="message"></textarea>
+        <button type="submit" aria-label="Senden" data-t-aria="send">↑</button>
       </form>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-    <!-- Handy (iOS): zuerst fragen, ob der Blick der Handy-Bewegung folgen darf -->
-    <div class="motion-ask" id="motion-ask" role="dialog" aria-modal="true" aria-labelledby="motion-ask-title" hidden>
-      <div class="motion-card">
-        <span class="motion-icon" aria-hidden="true"></span>
-        <h2 id="motion-ask-title">Schau dich um</h2>
-        <p>Erlaube den Bewegungssensor, dann folgt der Blick deinem Handy, rundherum durch den Raum.</p>
-        <button type="button" class="motion-yes">Bewegung erlauben</button>
-        <button type="button" class="motion-no">Lieber wischen</button>
-      </div>
-    </div>
-
     <!-- Handy: Umschauen per Handy-Bewegung (360°) oder Wischen -->
-    <div class="look-toggle" id="look-toggle" role="group" aria-label="Umschauen">
-      <button type="button" data-mode="gyro" aria-pressed="true"><span aria-hidden="true">🧭</span> Handy bewegen</button>
-      <button type="button" data-mode="drag" aria-pressed="false"><span aria-hidden="true">✋</span> Wischen</button>
+    <div class="look-toggle" id="look-toggle" role="group" aria-label="Umschauen" data-t-aria="look">
+      <button type="button" data-mode="gyro" aria-pressed="true"><span aria-hidden="true">🧭</span> <span data-t="lookGyro">Handy bewegen</span></button>
+      <button type="button" data-mode="drag" aria-pressed="false"><span aria-hidden="true">✋</span> <span data-t="lookDrag">Wischen</span></button>
     </div>
 
     <!-- Mobile: Einladung zum Antippen (ein Gegenstand leuchtet dazu) -->
     <div class="tour-start" id="tour-start">
-      <p>Tippe auf einen Gegenstand</p>
+      <p data-t="tap">Tippe auf einen Gegenstand</p>
     </div>
 
     <!-- Handy: Griff wie die iPhone-Home-Leiste; nach oben wischen = zurück zum Tisch -->
-    <div class="swipe-home" aria-hidden="true"><span></span><small>Nach oben wischen</small></div>
+    <div class="swipe-home" aria-hidden="true"><span></span><small data-t="swipeUp">Nach oben wischen</small></div>
 
     <!-- Schmale Leiste beim fokussierten Objekt: Tour, Titel, Info, Schliessen -->
     <div class="focusbar" id="focusbar" hidden>
-      <button type="button" data-step="-1" aria-label="Vorheriges Objekt">←</button>
+      <button type="button" data-step="-1" aria-label="Vorheriges Objekt" data-t-aria="prev">←</button>
       <div class="fb-mid">
         <strong id="fb-title"></strong><span id="fb-sub"></span>
         <div class="dots" id="fb-dots"></div>
       </div>
-      <button type="button" data-step="1" id="fb-next" aria-label="Nächstes Objekt">→</button>
-      <button type="button" id="fb-info" aria-label="Mehr Infos" aria-expanded="false">i</button>
-      <button type="button" id="fb-close" class="fb-back">← Zurück zum Tisch</button>
+      <button type="button" data-step="1" id="fb-next" aria-label="Nächstes Objekt" data-t-aria="next">→</button>
+      <button type="button" id="fb-info" aria-label="Mehr Infos" data-t-aria="info" aria-expanded="false">i</button>
+      <button type="button" id="fb-close" class="fb-back" data-t="back">← Zurück zum Tisch</button>
     </div>
 
     <!-- Hover-Label -->
@@ -143,8 +132,8 @@
 
     <!-- Inhalts-Panel -->
     <aside id="panel" class="panel" aria-hidden="true" aria-labelledby="panel-title" tabindex="-1">
-      <button class="sheet-handle" id="sheet-handle" type="button" aria-label="Inhalt vergrössern"></button>
-      <button class="panel-back" id="panel-back" type="button">← Zurück zum Tisch <kbd>Esc</kbd></button>
+      <button class="sheet-handle" id="sheet-handle" type="button" aria-label="Inhalt vergrössern" data-t-aria="bigger"></button>
+      <button class="panel-back" id="panel-back" type="button"><span data-t="back">← Zurück zum Tisch</span> <kbd>Esc</kbd></button>
       <div class="panel-body" id="panel-body"></div>
     </aside>
 
@@ -158,9 +147,16 @@
         var m = document.getElementById('loader-msg');
         if (!l || l.dataset.alive || !m) return;
         m.hidden = false;
-        m.innerHTML = 'Das Laden klappt gerade nicht. <a href="">Neu laden</a>';
+        // Sprachdateien fehlen hier noch; die gemerkte Wahl geht vor (src/lang-choice.js)
+        var c;
+        try { c = localStorage.getItem('nk-lang'); } catch (e) { /* gesperrter Speicher */ }
+        m.innerHTML = {
+          de: 'Das Laden klappt gerade nicht. <a href="">Neu laden</a>',
+          fr: 'Le chargement ne fonctionne pas pour le moment. <a href="">Recharger</a>',
+          it: 'Il caricamento al momento non funziona. <a href="">Ricarica</a>'
+        }[(c || navigator.language || '').slice(0, 2).toLowerCase()] || 'Loading isn’t working right now. <a href="">Reload</a>';
       }, 20000);
     </script>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/boot.js"></script>
   </body>
 </html>

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { daylight, nowMinutes } from './weather.js';
 import { windowUniforms, lightMask } from './models/window-life.js';
 import { DETAIL } from './models/surfaces.js';
+import { tr } from './i18n.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const W = 768;
@@ -222,7 +223,7 @@ export function createWindow() {
     dctx.fillStyle = '#7fd1ff';
     dctx.font = '600 20px system-ui, sans-serif';
     dctx.textBaseline = 'top';
-    dctx.fillText('ZÜRICH', 14, 12);
+    dctx.fillText(tr('weather.caps'), 14, 12);
     const m = Math.floor(nowMinutes(weather));
     const hhmm = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     dctx.textAlign = 'right';

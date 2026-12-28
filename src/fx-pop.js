@@ -10,6 +10,7 @@
 // near = auch in der Nahansicht zeigen (sonst stört dort nichts den Inhalt).
 import * as THREE from 'three';
 import { calmMotion } from './spring.js';
+import { tr } from './i18n.js';
 
 const INK = '#1b1714';
 const CREAM = '#f4efe6';
@@ -82,7 +83,7 @@ const CLOUD = 'M8 26C-1 25 0 14 8 15C8 5 21 4 23 12C31 9 36 18 30 23C28 27 20 25
 
 // ---------- Zeichnungen ----------
 const DRAW = {
-  click(text = 'KLICK') {
+  click(text = tr('desk.popOn')) {
     const t = word(text);
     const w = t.w;
     return svg(-24, -30, w + 48, 76, t.svg + rays([`M${w * 0.18} -13L${w * 0.13} -21`, `M${w * 0.5} -15L${w * 0.51} -24`, `M${w * 0.84} -18L${w * 0.92} -25`]));
@@ -92,11 +93,11 @@ const DRAW = {
     const w = t.w;
     return svg(-26, -14, w + 54, 58, t.svg + rays(['M-9 4C-14 11 -14 17 -9 24', 'M-17 8C-20 12 -20 16 -17 20', `M${w + 9} 4C${w + 14} 11 ${w + 14} 17 ${w + 9} 24`, `M${w + 17} 8C${w + 20} 12 ${w + 20} 16 ${w + 17} 20`]));
   },
-  purr(text = 'PRRR…') {
+  purr(text = tr('desk.popPurr')) {
     const t = word(text, { grow: -0.07, wave: 4, seed: 5, w: 5.4 });
     return svg(-14, -16, t.w + 30, 62, t.svg);
   },
-  flip(text = 'FLIPP') {
+  flip(text = tr('desk.popFlipp')) {
     const t = word(text, { grow: 0.07, seed: 11 });
     const w = t.w;
     // Luftzug der Seite

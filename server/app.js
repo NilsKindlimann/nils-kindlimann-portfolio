@@ -1,4 +1,5 @@
 // Express-App: JSON-API unter /api und (in Produktion) die gebaute Website aus dist/.
+// Fehler, die Besucher sehen, tragen einen `code`: der Browser übersetzt ihn (src/lang/<code>/errors.js), `error` bleibt deutsch.
 import express from 'express';
 import { existsSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
@@ -22,7 +23,7 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
   const notesLimit = rateLimiter({ max: notesMax, windowMs: 10 * 60_000 });
   const fail = (res, e) => {
     log.error(e);
-    res.status(503).json({ error: 'Datenbank gerade nicht erreichbar.' });
+    res.status(503).json({ error: 'Datenbank gerade nicht erreichbar.', code: 'db' });
   };
   // Admin-Endpunkte nur mit ADMIN_TOKEN (Authorization: Bearer …). Ohne Token gibt es sie nicht (404).
   const isAdmin = (req) => {
@@ -52,23 +53,23 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
 
   // Captcha fürs Kontaktformular: Add Captcha (Cap), wenn eingerichtet, sonst die signierte Rechenaufgabe
   app.get('/api/captcha', (req, res) => {
-    if (!captchaLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Anfragen. Bitte später nochmal.' });
+    if (!captchaLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Anfragen. Bitte später nochmal.', code: 'many' });
     res.set('Cache-Control', 'no-store');
     res.json(cap ? { type: 'cap', endpoint: cap.endpoint } : { type: 'math', ...captcha.issue() });
   });
 
   app.post('/api/contact', async (req, res) => {
-    if (!contactLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Nachrichten. Bitte später nochmal.' });
+    if (!contactLimit(req.ip)) return res.status(429).json({ error: 'Zu viele Nachrichten. Bitte später nochmal.', code: 'manyMessages' });
     const r = validateContact(req.body);
-    if (!r.ok) return res.status(400).json({ error: 'Bitte die markierten Felder prüfen.', fields: r.errors });
+    if (!r.ok) return res.status(400).json({ error: 'Bitte die markierten Felder prüfen.', code: 'fields', fields: r.errors });
     if (r.bot) return res.status(201).json({ ok: true }); // Bots bekommen eine Erfolgsmeldung, gespeichert wird nichts
     if (cap) {
       const v = await cap.verify(req.body.capToken);
-      if (v === 'unavailable') return res.status(503).json({ error: 'Die Prüfung ist gerade nicht erreichbar. Bitte später nochmal.' });
-      if (v !== 'passed') return res.status(400).json({ error: 'Die Prüfung hat nicht geklappt.', fields: { captcha: 'Die Prüfung hat nicht geklappt.' } });
+      if (v === 'unavailable') return res.status(503).json({ error: 'Die Prüfung ist gerade nicht erreichbar. Bitte später nochmal.', code: 'capDown' });
+      if (v !== 'passed') return res.status(400).json({ error: 'Die Prüfung hat nicht geklappt.', code: 'capFailed', fields: { captcha: 'Die Prüfung hat nicht geklappt.' } });
     } else {
       const c = captcha.verify(req.body.captchaToken, req.body.captchaAnswer);
-      if (!c.ok) return res.status(400).json({ error: c.error, fields: { captcha: c.error } });
+      if (!c.ok) return res.status(400).json({ error: c.error, code: c.code, fields: { captcha: c.error } });
     }
     // Speichern und Mail an Nils: es reicht, wenn eins davon klappt
     let stored = false;
@@ -77,7 +78,7 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
     if (mailer) {
       try { await mailer.notify(r.value); notified = true; } catch (e) { log.error(e); }
     }
-    if (!stored && !notified) return res.status(503).json({ error: 'Gerade nicht erreichbar. Bitte später nochmal.' });
+    if (!stored && !notified) return res.status(503).json({ error: 'Gerade nicht erreichbar. Bitte später nochmal.', code: 'down' });
     let confirmed = false;
     if (mailer) {
       try { await mailer.confirm(r.value); confirmed = true; } catch (e) { log.error(e); }
@@ -224,10 +225,10 @@ export function createApp({ db, distDir, adminToken = process.env.ADMIN_TOKEN, l
 
   // Ungültiges JSON und andere Fehler
   app.use((err, req, res, next) => {
-    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Ungültiges JSON.' });
-    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Anfrage zu gross.' });
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Ungültiges JSON.', code: 'server' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Anfrage zu gross.', code: 'large' });
     log.error(err);
-    res.status(500).json({ error: 'Serverfehler.' });
+    res.status(500).json({ error: 'Serverfehler.', code: 'server' });
   });
   return app;
 }

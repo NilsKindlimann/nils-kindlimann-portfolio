@@ -1,6 +1,7 @@
 // Gemeinsames für die Spiele auf dem Monitor: Farben, Schrift, Federn, Knöpfe, Rekorde.
 // Gezeichnet wird in einem festen Raster von PW × PH, egal wie fein die Textur ist.
 import { rr } from '../models/util.js';
+import { tr } from '../i18n.js';
 
 export const PW = 1536;
 export const PH = 756;
@@ -95,7 +96,7 @@ export function header(ctx, btn, { big, onBack, right, left = 48, rightEnd = PW 
   const y = big ? 58 : 54;
   const h = big ? 80 : 50;
   const w = big ? 220 : 142;
-  btn.pill(ctx, 'back', left + w / 2, y, w, h, '‹  Spiele', onBack, { size: big ? 42 : 23, pad: big ? 18 : 8 });
+  btn.pill(ctx, 'back', left + w / 2, y, w, h, tr('games.toList'), onBack, { size: big ? 42 : 23, pad: big ? 18 : 8 });
   if (right) text(ctx, right, rightEnd, y + 1, { size: big ? 42 : 23, weight: 500, color: C.dim, align: 'right' });
   return y;
 }

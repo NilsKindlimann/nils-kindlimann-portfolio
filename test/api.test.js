@@ -17,7 +17,7 @@ const db = {
 };
 const quiet = { error() {} };
 const sent = [];
-const mailer = { notify: async (m) => sent.push(['notify', m.email]), confirm: async (m) => sent.push(['confirm', m.email]) };
+const mailer = { notify: async (m) => sent.push(['notify', m.email]), confirm: async (m) => sent.push(['confirm', m.email, ...(m.lang ? [m.lang] : [])]) };
 // Rechenaufgabe holen und richtig lösen
 async function solved() {
   const { token, prompt } = await (await fetch(`${base}/api/captcha`)).json();
@@ -46,6 +46,14 @@ test('videos kommen aus der Datenbank', async () => {
   const r = await fetch(`${base}/api/videos`);
   assert.equal(r.status, 200);
   assert.equal((await r.json())[0].title, 'Test');
+});
+
+test('kontakt: Sprache der Seite kommt bis zur Bestätigung, Unbekanntes nicht', async () => {
+  for (const [lang, want] of [['en', ['en']], ['xx', []]]) {
+    sent.length = 0;
+    await post('/api/contact', { name: 'Anna', email: 'anna@example.ch', message: 'Hello Nils, nice portfolio!', lang, ...(await solved()) });
+    assert.deepEqual(sent.at(-1), ['confirm', 'anna@example.ch', ...want]);
+  }
 });
 
 test('kontakt speichert gültige Nachrichten und schickt beide Mails', async () => {

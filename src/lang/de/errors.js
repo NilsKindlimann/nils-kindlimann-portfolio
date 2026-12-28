@@ -1,0 +1,23 @@
+// Meldungen des Servers im Kontakt-Chat (Codes aus server/app.js, captcha.js, validate.js)
+export default {
+  failed: 'Das hat nicht geklappt.',
+  offline: 'Server nicht erreichbar.',
+  db: 'Datenbank gerade nicht erreichbar.',
+  down: 'Gerade nicht erreichbar. Bitte später nochmal.',
+  server: 'Serverfehler.',
+  large: 'Anfrage zu gross.',
+  many: 'Zu viele Anfragen. Bitte später nochmal.',
+  manyMessages: 'Zu viele Nachrichten. Bitte später nochmal.',
+  fields: 'Bitte die markierten Felder prüfen.',
+  name: 'Bitte deinen Namen angeben (2–80 Zeichen).',
+  email: 'Bitte eine gültige E-Mail-Adresse angeben.',
+  message: 'Die Nachricht braucht 10 bis 4000 Zeichen.',
+  capDown: 'Die Prüfung ist gerade nicht erreichbar. Bitte später nochmal.',
+  capFailed: 'Die Prüfung hat nicht geklappt.',
+  sumMissing: 'Bitte die Rechenaufgabe lösen.',
+  sumNumber: 'Bitte eine Zahl eingeben.',
+  sumInvalid: 'Die Aufgabe ist ungültig. Bitte eine neue lösen.',
+  sumExpired: 'Die Aufgabe ist abgelaufen. Bitte eine neue lösen.',
+  sumUsed: 'Diese Aufgabe wurde schon benutzt. Bitte eine neue lösen.',
+  sumWrong: 'Das stimmt leider nicht.',
+};

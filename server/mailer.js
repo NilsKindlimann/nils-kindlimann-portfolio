@@ -1,17 +1,12 @@
 // Mails zum Kontaktformular über SMTP (Zugangsdaten nur als Umgebungsvariablen in Coolify, nie im Code):
 //  1) Benachrichtigung an CONTACT_TO, «Antworten» geht direkt an die Person
-//  2) Bestätigung an die Person
+//  2) Bestätigung an die Person, in der Sprache der Seite (server/lang/)
 // Ohne SMTP-Variablen ist der Versand aus; die Nachricht landet trotzdem in der Datenbank.
 import nodemailer from 'nodemailer';
+import { MAIL } from './lang/index.js';
 
-// Thema aus dem Chat: Betreff für Nils und persönlicher Satz in der Bestätigung
-const TOPIC = {
-  project: ['Projekt', 'Danke für deine Projektanfrage. Ich schaue sie mir an und antworte dir auf diese Adresse.'],
-  job: ['Job', 'Danke für deine Anfrage und dein Interesse an meiner Arbeit. Ich lese sie selbst und antworte dir auf diese Adresse.'],
-  collab: ['Zusammenarbeit', 'Danke für deine Idee. Ich lese sie selbst und melde mich, wenn es für uns beide passt.'],
-  feedback: ['Feedback', 'Danke, dass du dir Zeit für Feedback genommen hast. Solche Hinweise machen mein Portfolio besser.'],
-  hello: ['Gruss', 'Danke für deinen Gruss, das freut mich.'],
-};
+// Thema aus dem Chat: Betreff für Nils
+const TOPIC = { project: 'Projekt', job: 'Job', collab: 'Zusammenarbeit', feedback: 'Feedback', hello: 'Gruss' };
 
 export function createMailer(env = process.env, { transport } = {}) {
   const { SMTP_HOST, SMTP_USER, SMTP_PASS, CONTACT_TO } = env;
@@ -31,7 +26,7 @@ export function createMailer(env = process.env, { transport } = {}) {
         from: `"Portfolio nkstudios.ch" <${from}>`,
         to: CONTACT_TO,
         replyTo: `"${name.replace(/"/g, '')}" <${email}>`,
-        subject: `${TOPIC[topic] ? `${TOPIC[topic][0]}: ` : ''}Neue Nachricht von ${name}`,
+        subject: `${TOPIC[topic] ? `${TOPIC[topic]}: ` : ''}Neue Nachricht von ${name}`,
         text: [`Neue Nachricht über ${site}`, '', `Name: ${name}`, `E-Mail: ${email}`, '', message, '', '— Mit «Antworten» geht die Mail direkt an die Person.'].join('\n'),
       });
     },
@@ -44,18 +39,19 @@ export function createMailer(env = process.env, { transport } = {}) {
         text: [`Jemand hat auf ${site} eine Notiz gezeichnet (Nr. ${id}).`, '', `Freigeben oder ablehnen: ${site.replace(/\/$/, '')}/admin.html`].join('\n'),
       });
     },
-    async confirm({ name, email, message, topic }) {
+    async confirm({ name, email, message, topic, lang }) {
+      const m = Object.hasOwn(MAIL, lang ?? '') ? MAIL[lang] : MAIL.de;
       const first = name.split(/\s+/)[0] || name;
       await tx.sendMail({
         from: `"Nils Kindlimann" <${from}>`,
         to: email,
-        subject: 'Deine Nachricht ist angekommen',
+        subject: m.subject,
         text: [
-          `Hallo ${first}`, '',
-          'Deine Nachricht über mein Portfolio ist bei mir angekommen.',
-          TOPIC[topic]?.[1] ?? 'Ich lese alles selbst und melde mich, wenn es passt.', '',
-          'Deine Nachricht:', ...message.split('\n').map((l) => `> ${l}`), '',
-          'Liebe Grüsse', 'Nils Kindlimann', 'Media Engineer', site,
+          m.hello.replace('{name}', () => first), '',
+          m.arrived,
+          m[topic === 'hello' ? 'greeting' : Object.hasOwn(TOPIC, topic ?? '') ? topic : 'other'], '',
+          m.yours, ...message.split('\n').map((l) => `> ${l}`), '',
+          m.bye, 'Nils Kindlimann', 'Media Engineer', site,
         ].join('\n'),
       });
     },

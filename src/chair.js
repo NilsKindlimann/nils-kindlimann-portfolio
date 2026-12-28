@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createSwivel } from './swivel.js';
 import './chair.css';
+import { tr } from './i18n.js';
 
 const SEEN = 'nk-stuhl'; // Hinweis schon gesehen
 
@@ -19,9 +20,9 @@ export function createChair({ canvas, rig, usable, empty, calm, onTurn, onRest, 
   const ui = document.createElement('div');
   ui.className = 'chair-ui';
   ui.innerHTML = `
-    <button type="button" class="chair-edge left" aria-label="Nach links drehen" aria-keyshortcuts="A Q" title="Nach links drehen (A)"><span aria-hidden="true">‹</span></button>
-    <button type="button" class="chair-home" hidden>← Zurück zum Tisch</button>
-    <button type="button" class="chair-edge right" aria-label="Nach rechts drehen" aria-keyshortcuts="D E" title="Nach rechts drehen (D)"><span aria-hidden="true">›</span></button>`;
+    <button type="button" class="chair-edge left" aria-label="${tr('desk.turnLeft')}" aria-keyshortcuts="A Q" title="${tr('desk.turnLeft')} (A)"><span aria-hidden="true">‹</span></button>
+    <button type="button" class="chair-home" hidden>${tr('desk.backToDesk')}</button>
+    <button type="button" class="chair-edge right" aria-label="${tr('desk.turnRight')}" aria-keyshortcuts="D E" title="${tr('desk.turnRight')} (D)"><span aria-hidden="true">›</span></button>`;
   document.body.append(ui);
   const [left, home, right] = ui.children;
   const step = (dir) => { if (usable()) { used(); sw.step(dir); } };
