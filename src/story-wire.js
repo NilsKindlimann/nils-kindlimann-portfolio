@@ -9,7 +9,7 @@ import { createNotice } from './notice.js';
 import { createTitle } from './story-title.js';
 import { createWakeLock } from './wake-lock.js';
 import { createDoor, createDoorTurn, DOOR_AT } from './stub/door.js'; // Paket 4: './story-door.js'
-import { createStair } from './stub/stair.js'; // Paket 4: createProps(…).stair aus './story-props.js'
+import { createProps } from './stub/props.js'; // Paket 4: './story-props.js'
 import { createHopeHome } from './stub/hope.js'; // Paket 5: './hope-home.js'
 import { createPaper } from './stub/paper.js'; // Paket 3: './story-paper.js'
 import { createScenes } from './stub/scenes.js'; // Paket 6: './story-scenes.js'
@@ -25,9 +25,9 @@ const JUMP = ['who', 'read', 'page', 'told', 'lamp', 'money', 'mat', 'beep', 'en
  * blockers()  → Felder von deskFree (story-clock.js) · active(): Tab sichtbar, Besucher da, Einstieg vorbei
  * phone       { focused(), open(thread), buzz(), notice({ title, text } | null) } · back(): Offenes weglegen
  * film        { begin(), end(), camera(v), live(), fade(), light(an) } für die Szenen
- * view        { rig, chair(), lookMode(), overview, seat() } für den Blick zur Tür
+ * view        { rig, chair(), lookMode(), overview, seat() } für den Blick zur Tür · parts: roomDetail.door
  */
-export function createStoryWire({ query, store, scene, camera, objects, mobile, reduced, where, blockers, active, phone, back, film, view, covered }) {
+export function createStoryWire({ query, store, scene, camera, objects, mobile, reduced, where, blockers, active, phone, back, film, view, parts, covered }) {
   const touch = matchMedia('(pointer: coarse)').matches;
   let wake = null;
   const story = createStory(store, { shortStart: () => touch && !wake?.supported });
@@ -40,23 +40,24 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   const atDesk = () => { const s = state(); return !['focus', 'dialog', 'film', 'intro', 'hidden'].some((k) => s[k]) && !paper.view; };
   const tap = createTap({ camera, free: atDesk, covered });
   const title = createTitle();
-  const turn = createDoorTurn({ rig: view.rig, chair: view.chair, lookMode: view.lookMode, overview: view.overview, seat: view.seat, mobile, calm: reduced });
+  const turn = createDoorTurn({ ...view, mobile, calm: reduced }); // chair und lookMode als Funktionen: main.js baut sie erst nach der Geschichte
   const door = createDoor({
-    camera, movable: () => story.can('door'), calm: reduced, play: sound.play,
+    parts, camera, movable: () => story.can('door'), calm: reduced, play: sound.play,
     on: { tried: () => story.act('doorTried'), closed: () => story.act('doorClosed'), opened: () => story.act('doorOpened') },
     turn: () => turn.turn(), needsTurn: mobile,
   });
-  const stair = createStair({ scene });
+  const props = createProps({ scene, parts, door, calm: reduced, play: sound.play, on: {} });
+  const { stair } = props;
   const hope = createHopeHome({ scene, camera, objects, reduced });
   const paper = createPaper({ story, tap, scene, camera, objects });
-  door.taps?.forEach(tap.add);
+  [...door.taps, ...props.taps].forEach(tap.add);
   const notice = createNotice({ onOpen: (thread) => phone.open(thread), onLit: (on) => objects.phone.userData.setLit?.(on) });
   const arrow = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'story-arrow', ariaHidden: 'true' }));
 
   // ---------- Filme ----------
   let preview = false; // ?cut: nur ansehen, die Geschichte erfährt nichts davon
   const scenes = createScenes({
-    hope, door, paper, stair, sound, objects, camera, ...film, reduced, portrait: mobile,
+    hope, door, paper, props, stair, sound, objects, camera, ...film, reduced, portrait: mobile,
     onStart: () => film.begin(),
     onEnd(id, why) {
       film.end();
@@ -141,7 +142,10 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   }
   let wakeT = 0;
   return {
-    story, tap, scenes, hope, door, paper, notice, tempo,
+    story, tap, scenes, hope, door, props, paper, notice, tempo,
+    /** Drehstuhl und Handy-Blick stehen still, wo der Türflügel liegt; dazu eine Raststelle vor der Tür */
+    veto: (x, y) => door.held || door.hit(x, y, 4),
+    rest: () => (story.can('door') ? turn.yaw() : null),
     /** Hope liegt auf ihrer Matte: streicheln, schnurren, schlafen */
     get home() { return story.room().hope === 'mat' && !scenes.active; },
     update(dt) {
@@ -158,6 +162,7 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
       point();
       tap.tick();
       door.tick(dt);
+      props.tick(dt);
       hope.tick(dt);
       if ((wakeT += dt) > 5) { wakeT = 0; wake.sync(); }
     },

@@ -43,20 +43,20 @@ story.jump(node, flags), story.reset(), story.restore()
 
 ```js
 door:   createDoor({ parts, camera, movable, calm, play, on: { tried, closed, opened }, turn, needsTurn })
-        → { taps, set(leaf | { leaf, wedge }, snap), angle, push, grab, rattle, handle, latched, held, inView(camera), tick(dt) }
-turn:   createDoorTurn({ rig, chair(), lookMode(), overview, seat(), mobile, calm }) → { turn(), home() }
+        → { taps, set(leaf | { leaf, wedge }, snap), angle, push, grab, rattle, handle, latched, held, hit(x, y, tol), inView(camera), tick(dt) }
+turn:   createDoorTurn({ rig, chair(), lookMode(), overview, seat(), mobile, calm }) → { turn(), home(), yaw() }
 hope:   createHopeHome({ scene, camera, objects, onSound, reduced })
         → { place(id), walk(route, { speed, onMark }), clip(name, { from, speed }), flick, turnAway, dot(on), headAt(), relayout(), tick(dt) }
 paper:  createPaper({ story, tap, scene, camera, objects })
         → { show({ env, letter, money, note, end }), envelope.slide(k), cue(), chip(), view, putDown() }
-stair:  { light(on), shadows(a, b) }
+props:  createProps({ scene, parts, door, calm, play, on }) → { taps, stair: { light(on), shadows(a, b) }, curtain: { swing() }, tick(dt) }
 sound:  { play(name, { at, level }), city(level), stop() }
-scenes: createScenes({ hope, door, paper, stair, sound, …Kamera, onStart(id), onEnd(id, grund) })
+scenes: createScenes({ hope, door, paper, props, stair, sound, …Kamera, onStart(id), onEnd(id, grund) })
         → { play({ id, variant, max, later }), cut(), tick(dt), active, id }
 tap.add({ id, at(), radius, hit, label, enabled(), onTap(), drag: { start, move, end }, button }) → { remove() }
 ```
 
-`chair` und `lookMode` kommen als Funktionen herein, weil es sie beim Aufbau der Geschichte noch nicht gibt. `paper.view` ist `null` oder der Name der offenen Nahansicht; bei `'letter'` zählt das Lesen als Teil der Geschichte.
+`parts` ist `roomDetail.door`. `chair` und `lookMode` kommen als Funktionen herein, weil `main.js` sie erst nach der Geschichte baut. `scenes.active` bleibt wahr, bis die Kamera wieder steht und die Balken weg sind: Daran hängen die Mitteilungen. Die Szenen laden `film.css` selbst. `paper.view` ist `null` oder der Name der offenen Nahansicht; bei `'letter'` zählt das Lesen als Teil der Geschichte.
 
 ## Regeln
 
@@ -81,6 +81,6 @@ tap.add({ id, at(), radius, hit, label, enabled(), onTap(), drag: { start, move,
 | --- | --- |
 | 2 Handy und Mac | `fake-ios.js` kennt nur Liste und Kontakt: Chats von L. und Mira, Antworten, Punkte, Banner und Marken fehlen. `where()` gibt noch nicht `l` und `mira` zurück, `openMessages(thread)` öffnet dafür die Liste. In `fake-os.js` und `mac-shell.js` stehen noch Pfote, Nummernfeld, Terminalbefehle und das gesperrte Hope-Bild; «Ton abspielen» meldet schon `beep`, sagt aber noch die alten Sätze. Die Karte «Anzeigen» muss `story.act('tracker')` melden |
 | 3 Papier | Zettel, Umschlag, Brief, Geld, Foto. Bis dahin holt und öffnet ein Knopf «Umschlag» den Brief ohne Bild. Die Doppelseite mit `clue: true` in `content.js` ist noch die mit dem Anhänger. Miras Bild kommt in `PICTURES` (`story-wire.js`) |
-| 4 Zimmer | `src/stub/door.js` und `src/stub/stair.js` ersetzen; `door.held` und `door.hit` als Sperre in `chair.js` und `look-mode.js` |
+| 4 Zimmer | `src/stub/door.js` und `src/stub/props.js` ersetzen (nur die Importe in `story-wire.js`). `main.js` reicht `veto` und `extra` schon an `chair.js` und `look-mode.js`; dort fehlen sie noch |
 | 5 Hope | `src/stub/hope.js` ersetzen. `hope-trail.js`, `hope-clues.js`, `hope-den.js`, `hope-paws.js`, `hope-trail.css` lädt die Seite nicht mehr, sie können weg |
 | 6 Film und Ton | `src/stub/scenes.js` und `src/stub/sound.js` ersetzen. `cutscene.js` beendet eine Szene noch bei jedem Klick. Danach können `hope-scenes.js`, `hope-sound.js` und `quest.js` weg, sobald sie auch in den Tests niemand mehr braucht |

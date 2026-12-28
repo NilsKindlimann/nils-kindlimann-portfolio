@@ -8,6 +8,8 @@ const REST = { gap: 10, shut: 0, wide: 80, side: 13 }; // Grad
 export function createDoorTurn({ rig, lookMode, overview, mobile, calm }) {
   let cut = false; // «Bewegung reduzieren»: ein Schnitt statt der Drehung
   return {
+    /** Raststelle des Drehstuhls (rad), null = keine */
+    yaw: () => null,
     async turn() {
       if (!mobile()) return;
       const o = overview();
@@ -52,6 +54,8 @@ export function createDoor({ camera, movable, on = {}, turn = null, needsTurn = 
     rattle() {},
     handle() {},
     get latched() { return leaf === 'shut'; },
+    /** liegt der Bildpunkt auf dem Flügel? (Sperre für Stuhl und Blick) */
+    hit: () => false,
     /** die Hand hält den Flügel */
     get held() { return false; },
     tick() {},

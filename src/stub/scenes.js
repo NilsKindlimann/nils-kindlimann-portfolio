@@ -16,6 +16,7 @@ export function createScenes({ onStart = () => {}, onEnd = () => {} }) {
   const button = el.querySelector('button');
   const text = el.querySelector('p');
   let run = null;
+  let closing = false; // Balken fahren noch weg: bis dahin keine Mitteilung
   let hideT = 0;
   function end(why) {
     if (!run) return;
@@ -24,7 +25,8 @@ export function createScenes({ onStart = () => {}, onEnd = () => {} }) {
     el.classList.remove('on');
     document.body.classList.remove('in-film');
     button.classList.remove('ask');
-    hideT = setTimeout(() => { el.hidden = true; document.body.classList.remove('film-ui'); }, 1050);
+    closing = true;
+    hideT = setTimeout(() => { closing = false; el.hidden = true; document.body.classList.remove('film-ui'); }, 1050);
     onEnd(id, why);
   }
   button.addEventListener('click', (e) => { e.stopPropagation(); end('skip'); });
@@ -40,13 +42,14 @@ export function createScenes({ onStart = () => {}, onEnd = () => {} }) {
     e.stopImmediatePropagation();
   }, true);
   return {
-    get active() { return !!run; },
+    get active() { return !!run || closing; },
     get moving() { return !!run; },
     get id() { return run?.id ?? null; },
     /** later: ein Klick in der ersten Sekunde darf den Film verschieben */
     play({ id, variant = null, max = 9, later = false }) {
       end('end');
       clearTimeout(hideT);
+      closing = false;
       run = { id, max, later, t: 0, caps: CAPTIONS[id]?.(variant) ?? [] };
       el.hidden = false;
       text.textContent = '';

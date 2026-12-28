@@ -548,7 +548,7 @@ objects.phone.userData.onAction = (type, v) => {
 // Videos für den Monitor kommen aus der Datenbank; ohne Server bleiben die aus content.js.
 loadVideos().then((list) => list && objects.monitor.userData.setVideos(list));
 
-// Katze: jedes Streicheln wird gezählt, die Gesamtzahl aller Besucher erscheint kurz oben
+// Kurze Meldung oben
 const toastEl = $('#toast');
 let toastTimer = 0;
 function toast(text) {
@@ -566,15 +566,6 @@ function popPurr() {
   pop('purr', { at: p, up: 0.1 });
   setTimeout(() => pop('heart', { at: p, up: 0.15 }), 450);
 }
-const petLocal = objects.cat.userData.pet;
-objects.cat.userData.pet = () => {
-  if (!tale.home) return false; // draussen oder an der Tür: gezählt wird nur auf der Matte
-  if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
-  popPurr();
-  const { name, breed } = SECTIONS.cat;
-  petCat().then((n) => toast(n ? tr('desk.petted', { name, breed, count: num(n) }) : `🐾 ${name} · ${breed}`));
-  return true;
-};
 
 // ---------- Gästebuch: auf den obersten Zettel zeichnen, ankleben, Notizwand (src/models/notes.js) ----------
 const guestbook = createGuestbook({
@@ -709,6 +700,7 @@ const tale = createStoryWire({
     buzz: buzzPhone,
     notice: (n) => objects.phone.userData.setNotice?.(n),
   },
+  parts: roomDetail.door ?? null,
   view: { rig, chair: () => chair, lookMode: () => lookMode, overview, seat: () => seat },
   film: { // solange eine Szene läuft, gehört ihr die Kamera; die Übersicht lebt im Stellvertreter weiter
     begin() { rig.lend(true); setHover(null); lookAt(null); label.classList.remove('show'); toggleWeatherCard(false); toggleInfo(false); if (ghint.key) ghint.hide(); lookMode.glideTo(null); },
@@ -726,6 +718,18 @@ const tale = createStoryWire({
   },
 });
 const { story, tap, scenes } = tale;
+
+// Katze: jedes Streicheln wird gezählt, die Gesamtzahl aller Besucher erscheint kurz oben.
+// Erst hier: Hope (hope-home.js) braucht vorher das unverpackte pet
+const petLocal = objects.cat.userData.pet;
+objects.cat.userData.pet = () => {
+  if (!tale.home) return false; // draussen oder an der Tür: gezählt wird nur auf der Matte
+  if (petLocal() === false) return false; // Katze ist noch beschäftigt: nicht zählen
+  popPurr();
+  const { name, breed } = SECTIONS.cat;
+  petCat().then((n) => toast(n ? tr('desk.petted', { name, breed, count: num(n) }) : `🐾 ${name} · ${breed}`));
+  return true;
+};
 
 // ---------- Mobile: Wisch-Tour ----------
 // Reihenfolge der Tour. Die Lampe ist kein Inhalt, sie hat oben einen eigenen Button.
@@ -1379,6 +1383,7 @@ const lookMode = createLookMode({
     lookHintT = 0;
   },
   onDragged: () => { swiped = true; setTimeout(() => { swiped = false; }, 0); lookHintDone = true; },
+  veto: (x, y) => tale.veto(x, y),
 });
 // Ohne Bewegungssensor (Maus, Desktop-Browser) direkt mit Ziehen starten
 if (canHover || typeof window.DeviceOrientationEvent === 'undefined') lookMode.setMode('drag');
@@ -1404,6 +1409,8 @@ const chair = createChair({
   onTurn() { setHover(null); lookAt(null); label.classList.remove('show'); screenCursor.hide(); canvas.style.cursor = ''; },
   onRest() { if (lastMove?.pointerType === 'mouse' && !focused && !scenes.active) onMove(lastMove); },
   onDragged() { swiped = true; setTimeout(() => { swiped = false; }, 0); },
+  extra: () => tale.rest(),
+  veto: (x, y) => tale.veto(x, y),
   hint: { show: () => ghint.show('chair', 'swipe', tr('desk.turnAround', { how: touchWord }), atScreen(0.5, 0.3)), hide: () => { if (ghint.key === 'chair') ghint.hide(); } },
 });
 
