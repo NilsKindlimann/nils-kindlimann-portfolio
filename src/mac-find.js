@@ -93,12 +93,13 @@ export function createFind(root, { onPing } = {}) {
     b.classList.remove('on');
     void b.offsetWidth;
     b.classList.add('on');
+    clearTimeout(b.off);
+    b.off = setTimeout(() => b.classList.remove('on'), 2200);
   }
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-wo-show]')) show();
     if (e.target.closest('[data-wo-ping]')) ping();
   });
-  $('.wo-ping').addEventListener('animationend', (e) => { if (e.target.classList.contains('w2')) $('.wo-ping').classList.remove('on'); });
   return {
     render, ping, now,
     connect(s) {

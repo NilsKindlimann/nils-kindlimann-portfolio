@@ -120,6 +120,7 @@ export default {
   now: 'jetzt',
   // Chats der Geschichte (src/ios-threads.js)
   photo: 'Foto',
+  typing: '{name} schreibt …',
   replies: 'Antworten',
   chatWith: 'Unterhaltung mit {name}',
   unread: { one: '{n} ungelesene Nachricht', other: '{n} ungelesene Nachrichten' },

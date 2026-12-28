@@ -79,10 +79,10 @@ export function createThreads({ node, visible, spread = [], onSend = () => {} })
     b.row = r;
     return b;
   }
-  function dots() {
+  function dots(th) {
     const d = el('p', 'bubble them st-dots tail');
     d.innerHTML = '<i></i><i></i><i></i>';
-    d.setAttribute('aria-label', tr('chat.typing'));
+    d.setAttribute('aria-label', tr('phone.typing', { name: nameOfThread(th) }));
     return d;
   }
 
@@ -102,6 +102,14 @@ export function createThreads({ node, visible, spread = [], onSend = () => {} })
     if (Math.abs(d) < 1) return;
     for (const c of old) if (c.isConnected) c.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22, .9, .3, 1)', composite: 'add' });
   }
+  /** Ecken und Abstände der Gruppen neu, wenn eine Zeile kommt oder geht */
+  function corners(th) {
+    const rows = layoutThread(story.thread(th));
+    for (const b of logOf(th).children) {
+      const now = b.row && rows.find((x) => x.id === b.row.id && x.img === b.row.img);
+      if (now && b.row.from !== 'sys') { b.classList.toggle('tail', now.tail); b.classList.toggle('first', now.first); }
+    }
+  }
   function dropDots(th) {
     const d = logOf(th)?.querySelector('.st-dots');
     if (!d) return;
@@ -113,7 +121,7 @@ export function createThreads({ node, visible, spread = [], onSend = () => {} })
     if (!log) return;
     const rows = story ? layoutThread(story.thread(th)) : [];
     log.replaceChildren(...(rows.length ? [el('p', 'st-day', dayStamp(story))] : []), ...rows.map(bubble));
-    if (typing === th) log.append(dots());
+    if (typing === th) log.append(dots(th));
     log.scrollTop = log.scrollHeight;
     renderReplies(th);
   }
@@ -128,10 +136,10 @@ export function createThreads({ node, visible, spread = [], onSend = () => {} })
     const fresh = rows.filter((r) => r.id === id).map(bubble);
     if (from === 'me') log.scrollTop = log.scrollHeight; // wer antwortet, sieht seine Antwort
     shift(th, () => {
-      dropDots(th);
-      const last = [...log.children].findLast((x) => x.row && !x.leaving);
-      if (last && last.row.from === from) last.classList.remove('tail');
+      if (from === th) dropDots(th);
       log.append(...fresh);
+      if (from === 'me') { const d = log.querySelector('.st-dots'); if (d) log.append(d); } // sie tippt weiter: Punkte bleiben unten
+      corners(th);
     });
     if (!moves(th)) return;
     for (const b of fresh) {
@@ -149,7 +157,7 @@ export function createThreads({ node, visible, spread = [], onSend = () => {} })
     const now = log.querySelector('.st-dots');
     if (on) {
       if (now) { clearTimeout(now.off); now.getAnimations().forEach((a) => a.cancel()); return; }
-      const d = dots();
+      const d = dots(th);
       shift(th, () => log.append(d));
       if (moves(th)) d.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2, 1.3, .4, 1)' });
     } else if (now) { // kommt gleich eine Zeile, ersetzt sie die Punkte (add). Sonst hat es sich die Person anders überlegt.
@@ -165,7 +173,7 @@ export function createThreads({ node, visible, spread = [], onSend = () => {} })
     const b = [...(logOf(th)?.children ?? [])].find((x) => x.row?.id === id);
     if (!b) return;
     b.leaving = true;
-    const gone = () => shift(th, () => b.remove());
+    const gone = () => shift(th, () => { b.remove(); corners(th); });
     if (!moves(th)) return gone();
     b.animate([{ opacity: 1, filter: 'blur(0)', transform: 'none' }, { opacity: 0, filter: 'blur(7px)', transform: 'scale(1.06)' }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).onfinish = gone;
   }

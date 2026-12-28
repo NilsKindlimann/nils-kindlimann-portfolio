@@ -1238,7 +1238,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
     if (active !== wasActive) {
       wasActive = active;
       if (!active) relock();
-      else if (unlockedOnce) setTimeout(() => { if (wasActive && locked) { handsOff = !lock.contains(document.activeElement); unlock(); handsOff = false; } }, 1600); // schon einmal entsperrt: entsperrt sich (wie Face ID)
+      else if (unlockedOnce) setTimeout(() => { if (wasActive && locked && !unreadAll()) { handsOff = !lock.contains(document.activeElement); unlock(); handsOff = false; } }, 1600); // nicht, solange eine Nachricht wartet: sie glitte unter dem Finger weg · schon einmal entsperrt: entsperrt sich (wie Face ID)
     }
     shownFor = active ? shownFor + dt : 0;
     const show = active && shownFor > 1.0; // erst nach dem Anheben des Handys
