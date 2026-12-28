@@ -457,6 +457,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp
     end: ({ dy, vy }) => {
       const go = dy < -H * 0.22 ? vy < 250 : vy < -450;
       if (cover) return setCover(!go, vy);
+      if (!locked) return lockSpring.to({ y: -H }, { velocity: { y: Math.min(vy, -300) }, damping: 1, done: () => { if (!locked && !cover) lock.hidden = true; } }); // hat sich unter dem Finger selbst entsperrt
       if (go) unlock(null, vy);
       else lockSpring.to({ y: 0 }, { velocity: { y: vy }, damping: 0.72 });
     },

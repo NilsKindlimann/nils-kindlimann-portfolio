@@ -1,7 +1,7 @@
 // Verdrahtung von «Nach neun»: übersetzt, was die Geschichte meldet (story.js), in Tür, Hope, Papier, Filme und Mitteilungen,
 // und sagt ihr in jedem Bild, wo der Besucher gerade ist. main.js reicht nur Kamera, Handy und Lampe herein.
 import { nodeOf } from './story-graph.js';
-import { createStory } from './story.js';
+import { createStory, KEY } from './story.js';
 import { STORY, tempoOf, createCalm, deskFree } from './story-clock.js';
 import { createTap } from './story-tap.js';
 import { createNotice } from './notice.js';
@@ -97,6 +97,7 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
   // und kommt wieder, wenn er zwischendurch etwas anderes angesehen hat.
   const ASKS = [
     { id: /^l\.offer2/, act: 'antworten', open: () => story.can('reply', 'self') },
+    { id: /^l\.write/, act: 'antworten', open: () => story.can('sold') }, // das Geld liegt draussen
     { id: /^l\.wide/, act: 'zurTuer', open: () => story.can('door') && !door.glimpse(), onAct: () => turn.turn() },
   ];
   /** Ist diese Zeile eine offene Frage? Dann stellen */
@@ -140,7 +141,7 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
       lockScreen();
       if (phone.focused()) return; // dort zeigt iOS die Zeile selbst
       buzz();
-      if (plot && !ask(id)) notice.push({ thread, text: text(id), img: PICTURES[img] ?? null });
+      if (!ask(id) && plot) notice.push({ thread, text: text(id), img: PICTURES[img] ?? null });
     },
     read: lockScreen,
     paper: () => apply(),
@@ -167,6 +168,15 @@ export function createStoryWire({ query, store, renderer, scene, camera, objects
     arrow.classList.toggle('right', side > 0);
     arrow.textContent = side > 0 ? '›' : '‹';
   }
+  // Zweiter Tab: ging es dort weiter, während dieser verdeckt war, gilt der neuere Stand
+  let stale = false;
+  addEventListener('storage', (e) => { if (e.key === KEY && e.newValue && document.hidden) stale = true; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !stale) return;
+    stale = false;
+    scenes.cut();
+    story.reload();
+  });
   let wakeT = 0;
   return {
     story, tap, scenes, hope, door, props, paper, notice, tempo, sound, pictures: PICTURES,

@@ -251,3 +251,21 @@ test('neuer Bau (blender/room) bringt den Flügel als eigene Gruppe, mit demselb
   assert.equal(room.getObjectByName('room-leaf-lacquer-joinery'), undefined);
   sits(cut);
 });
+
+test('An Hope gelehnt lässt sich der Flügel nicht durch sie hindurch ziehen', () => {
+  const s = createSwing({});
+  const run = (sec) => { for (let t = 0; t < sec; t += 1 / 60) s.tick(1 / 60); };
+  s.set({ leaf: 'side', wedge: 'loose' }); s.yieldTo(39); run(3);
+  s.grab(true); s.push(0); run(1);
+  assert.ok(s.angle > 38, `${s.angle}`);
+});
+
+test('Loslassen entscheidet nur, wenn er fast ganz offen steht, sonst fällt der Flügel zurück', () => {
+  for (const [to, pose] of [[80, 'wide'], [40, 'gap'], [0, 'gap']]) {
+    const s = createSwing({ movable: () => true });
+    const run = (sec) => { for (let t = 0; t < sec; t += 1 / 60) s.tick(1 / 60); };
+    s.set({ leaf: 'gap', wedge: 'loose' });
+    s.grab(true); s.push(to); run(0.6); s.grab(false); run(3);
+    assert.equal(s.pose, pose);
+  }
+});

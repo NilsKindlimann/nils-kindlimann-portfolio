@@ -139,6 +139,7 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
     const prev = s.node;
     s.node = exit.to;
     if (!nodeOf(s.node).keeps) s.t = scene() ? 0 : rest;
+    if (s.node === 'door') r.touched = false; // Miras Hinweis zählt ab hier neu
     Object.assign(r, { head: null, waited: 0, inNode: 0, due: 0, desk: 0, wait: 0, hinted: false, putDown: false });
     emit('node', { id: s.node, prev });
     save();
@@ -504,6 +505,8 @@ export function createStory(store = null, { hour = zurichHour, now = Date.now, s
     },
     /** Nach dem Verdrahten: alle zeigen den gespeicherten Stand */
     restore() { r.chips = ''; emit('restore', {}); settle(); save(); },
+    /** In einem anderen Tab ging es weiter: dessen Stand gilt */
+    reload() { s = load(); r = runtime(); this.restore(); emit('node', { id: s.node, prev: null }); },
     /** Zum Testen an eine Stelle springen, mit allem, was bis dahin geschrieben steht. flags: { who, read, page, told, lamp, money, mat, beep, end } */
     jump(node, flags = {}) {
       if (!nodeOf(node)) return false;

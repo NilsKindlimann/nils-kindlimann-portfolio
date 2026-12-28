@@ -51,7 +51,7 @@ export function createSwing({ calm = () => false, movable = () => false, on = ()
   function reach(h) {
     if (pose === 'shut') return give(Math.max(0, h), 0.45);
     if (pose === 'wide') return h > 80 ? 80 + give(h - 80, 1.2) : 80 - give(80 - h, 5);
-    if (pose === 'side') return DOOR.rest.side + give(h - DOOR.rest.side, 0.5);
+    if (pose === 'side') return rest() + give(h - rest(), 0.5); // er lehnt an Hope: weiter zu geht er nicht
     if (!free()) return DOOR.rest.gap + give(h - DOOR.rest.gap, DOOR.give);
     // Aufstossen: zuerst hält der lose Keil noch dagegen, dann rutscht er weg
     if (wedge === 'loose' && h > 10) return h < 17 ? 10 + (h - 10) * 0.3 : h;
@@ -97,8 +97,10 @@ export function createSwing({ calm = () => false, movable = () => false, on = ()
       if (yes) { if (auto) return false; hand = a; told = false; if (pose === 'shut') { dip = 1; on('handle', 1); } return true; }
       if (hand === null) return false;
       const far = Math.abs(a - rest());
+      const wide = free() && a > 66;
       hand = null;
       held = 0;
+      if (wide) return this.go('wide'); // fast ganz auf losgelassen ist entschieden. Zu geht er nur gehalten: das wäre sonst ein Versehen
       if (pose === 'gap' && far > 0.4 && far < 3) on('rattle', 0.6);
       if (calm()) { a = rest(); v = 0; }
       return true;
@@ -271,11 +273,13 @@ export function createDoor({ parts = null, camera, movable, calm = () => false, 
   const drag = {
     start(e) {
       if (!swing.grab(true)) return false;
-      grab = { x: e.clientX, y: e.clientY, a: swing.angle, k: (DOOR.drag * 145) / width() };
+      const k = (DOOR.drag * 145) / width();
+      // steht die Tür am linken Bildrand, reicht der Platz sonst nicht bis ganz auf
+      grab = { x: e.clientX, y: e.clientY, a: swing.angle, k, open: Math.max(k, (84 - swing.angle) / Math.max(60, e.clientX - 16)) };
       return true;
     },
     // nach links und zu sich her = auf. Der Griff liegt rechts, die Angel links
-    move(e) { if (grab && swing.held) swing.push(grab.a + (grab.x - e.clientX + (e.clientY - grab.y) * 0.35) * grab.k); },
+    move(e) { if (!grab || !swing.held) return; const d = grab.x - e.clientX + (e.clientY - grab.y) * 0.35; swing.push(grab.a + d * (d > 0 ? grab.open : grab.k)); },
     end() { grab = null; swing.grab(false); },
   };
 

@@ -500,3 +500,20 @@ test('wer vor der Balkontür steht, hat Zeit: die Uhr wartet 35 Sekunden, danach
   p.run();
   assert.equal(p.s.flags.end, 'across');
 });
+
+test('zweiter Tab: nach reload gilt der Stand aus dem Speicher', () => {
+  const store = memory();
+  const a = drive({ store }).to('letter').run(2);
+  const b = drive({ store }).to('door').run(3);
+  assert.equal(a.s.node, 'letter');
+  a.s.reload();
+  assert.equal(a.s.node, 'door');
+  assert.deepEqual(a.s.log, b.s.log);
+});
+
+test('Miras Hinweis zur Tür kommt auch, wenn der Umschlag schon geholt ist', () => {
+  const o = drive().to('letter').run(3);
+  o.s.act('fetchEnvelope');
+  o.to('door').run(18);
+  assert.ok(o.has('mira.rattle'));
+});
