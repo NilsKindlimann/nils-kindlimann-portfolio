@@ -130,9 +130,15 @@ export function createReader({ reduced = () => false }) {
     area.replaceChildren();
     document.body.classList.remove('has-reader');
     if (history.state?.paper) history.replaceState({ paper: 0 }, '');
-    const to = opener?.isConnected && opener !== document.body && opener.offsetParent ? opener : null;
-    if (to) to.focus({ preventScroll: true }); else document.activeElement?.blur?.();
+    document.activeElement?.blur?.();
+    if (opener && opener !== document.body) giveBack(opener, 20);
     o.done?.();
+  }
+  /** Fokus zurück zum Knopf, der das Blatt geöffnet hat; er erscheint erst wieder, wenn das Ding auf dem Tisch liegt */
+  function giveBack(to, tries) {
+    if (now || !to.isConnected || document.activeElement !== document.body) return;
+    to.focus({ preventScroll: true });
+    if (document.activeElement !== to && tries) setTimeout(giveBack, 100, to, tries - 1);
   }
   let wait = 0;
   /** at: Platz auf dem Bildschirm, an den das Blatt geht · turnFirst: es wendet sich noch auf dem Weg */
@@ -246,7 +252,7 @@ export function createReader({ reduced = () => false }) {
       sheet.append(front, rear);
       const env = el('div', 'rd-env');
       env.setAttribute('aria-hidden', 'true');
-      env.innerHTML = '<i class="rd-flap"></i><i class="rd-money"><b></b><b></b></i><i class="rd-pocket"></i>';
+      env.innerHTML = '<i class="rd-money"><b></b><b></b></i><i class="rd-pocket"></i>';
       const holder = el('div', 'rd-holder');
       holder.append(env, sheet);
       const flip = button('story.ui.rueckseite', 'rd-flip', () => turn(1));

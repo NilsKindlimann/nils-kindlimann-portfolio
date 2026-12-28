@@ -18,11 +18,11 @@ const KEY = 'nk-story-paper-v1'; // welche Zettel schon gelesen sind: der Knopf 
 // Plätze [x, y, z, Drehung, Grösse]. Der Umschlag liegt zwischen Block und rotem Buch, der Zettel neben dem iPhone
 const AT = {
   desktop: {
-    note: [-0.44, 0.001, 0.235, 0.13, 1.25], env: [0.445, 0.0015, 0.36, 0.08, 1], letter: [0.44, 0.004, 0.425, -0.05, 0.86],
-    lamp: [-0.1, 0.0012, -0.235, 0.24, 1], money: [-0.135, 0.001, 0.12, -0.5, 1], print: [-0.115, 0, -0.4, 0.2, 1],
+    note: [-0.44, 0.001, 0.235, 0.13, 1.25], env: [0.445, 0.0015, 0.36, 0.08, 1], letter: [0.435, 0.004, 0.385, -0.06, 0.86],
+    lamp: [-0.175, 0.0012, -0.2, 0.16, 1], money: [-0.135, 0.001, 0.12, -0.5, 1], print: [-0.115, 0, -0.4, 0.2, 1],
   },
   mobile: {
-    note: [-0.215, 0.001, 0.44, 0.2, 0.86], env: [0.2, 0.0015, 0.385, 0.14, 0.86], letter: [0.205, 0.004, 0.43, -0.04, 0.68],
+    note: [-0.178, 0.001, 0.462, 0.1, 0.84], env: [0.2, 0.0015, 0.385, 0.14, 0.86], letter: [0.2, 0.004, 0.41, -0.04, 0.68],
     lamp: [-0.27, 0.0012, -0.085, 0.3, 0.62], money: [0.105, 0.001, 0.29, 0.5, 0.8], print: [-0.24, 0, -0.32, 0.12, 0.8],
   },
 };
@@ -134,8 +134,8 @@ export function createPaper({ story, tap, scene, camera, objects, renderer = nul
     sheet(ctx, c.width, c.height, '#e2d7bf', 7);
     ctx.fillStyle = '#262c42';
     ctx.textAlign = 'center';
-    ctx.font = `400 ${who.length > 14 ? 40 : 50}px ${SERIF}`;
-    wrapText(ctx, who.replace('. ', '.\n'), c.width / 2, who.length > 14 ? 220 : 245, 520, 58);
+    ctx.font = `400 ${who.length > 14 ? 56 : 78}px ${SERIF}`;
+    wrapText(ctx, who.replace('. ', '.\n'), c.width / 2, who.length > 14 ? 215 : 252, 560, 72);
     ctx.textAlign = 'left';
     tex.needsUpdate = true;
   }

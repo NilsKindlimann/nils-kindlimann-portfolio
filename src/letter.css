@@ -27,7 +27,7 @@
 .rd-sheet { position: relative; outline: none; will-change: transform; -webkit-user-select: none; user-select: none; --turn: 0; }
 
 /* ---------- Brief ---------- */
-.rd-holder { position: relative; width: min(29.5rem, 100%); padding-bottom: 3.6rem; transform-style: preserve-3d; }
+.rd-holder { position: relative; width: min(29.5rem, 100%); padding-bottom: 4.9rem; perspective: 1500px; }
 .rd-letter { display: grid; transform-style: preserve-3d; touch-action: pan-y; cursor: grab; }
 .rd-letter:active { cursor: grabbing; }
 .rd-face { grid-area: 1 / 1; position: relative; padding: 2.7rem 2.9rem 2.5rem; backface-visibility: hidden; -webkit-backface-visibility: hidden; color: #262c42; border-radius: 1px 2px 2px 1px; box-shadow: 0 1.4rem 3.4rem rgba(0, 0, 0, .5), 0 .15rem .4rem rgba(0, 0, 0, .35);
@@ -48,18 +48,24 @@
 .rd-face.back .rd-first { margin-bottom: 1.5em; }
 .rd-ghost { position: absolute; inset: 2.7rem 2.9rem 2.5rem; overflow: hidden; transform: scaleX(-1); opacity: .045; filter: blur(.4px); pointer-events: none; }
 
-/* Der offene Umschlag steckt hinter dem Brief hervor, darin die gefaltete Kante der Noten */
-.rd-env { position: absolute; left: 50%; bottom: 0; width: 72%; height: 8rem; transform: translateX(-50%); opacity: clamp(0, calc(var(--k) * 4 - 3), 1); }
+/* Der Umschlag liegt hinter dem Brief, die Öffnung zum Besucher: unten schaut die gefaltete Kante der Noten heraus.
+   Kein erkennbares Bild. --hold 0…1 zieht sie weiter heraus */
+.rd-env { position: absolute; left: 50%; bottom: 1.2rem; width: 74%; height: 9rem; transform: translateX(-50%); opacity: clamp(0, calc(var(--k) * 4 - 3), 1); }
 .rd-env i, .rd-env b { position: absolute; display: block; }
-.rd-pocket { inset: 4.2rem 0 0; background: linear-gradient(176deg, #ded1b8, #c9b998); box-shadow: 0 .6rem 1.6rem rgba(0, 0, 0, .4); border-radius: 0 0 2px 2px; }
-.rd-pocket::before { content: ''; position: absolute; inset: 0; background: linear-gradient(172deg, transparent 49.4%, rgba(90, 66, 36, .28) 50%, transparent 51%), linear-gradient(8deg, transparent 49.4%, rgba(90, 66, 36, .2) 50%, transparent 51%); }
-.rd-flap { display: none !important; }
-.rd-money { right: 7%; top: 4.6rem; width: 34%; height: 3.4rem; touch-action: none; cursor: var(--cur-hand, pointer); z-index: 1; clip-path: inset(-8rem -1rem 1.9rem -1rem); -webkit-touch-callout: none; }
+.rd-pocket { inset: 0 0 1.35rem; pointer-events: none; border-radius: 0 0 2px 2px; box-shadow: 0 .5rem 1.2rem rgba(0, 0, 0, .42), 0 1px 2px rgba(0, 0, 0, .4);
+  background: linear-gradient(174deg, transparent 72%, rgba(90, 66, 36, .16) 72.4%, transparent 74%), linear-gradient(186deg, transparent 72%, rgba(90, 66, 36, .13) 72.4%, transparent 74%), linear-gradient(176deg, #dccfb4, #c6b695); }
+.rd-money { right: 12%; bottom: -.95rem; width: 9.5rem; max-width: 50%; height: 4.6rem; touch-action: none; cursor: var(--cur-hand, pointer); -webkit-touch-callout: none; }
+.rd-money b { left: 0; right: 4%; bottom: 1rem; height: 4.4rem; border-radius: 0 0 5px 5px; box-shadow: 0 2px 5px rgba(0, 0, 0, .35), inset 0 -1px 0 rgba(255, 255, 255, .22); transform: translateY(calc(var(--hold) * 1.05rem)) rotate(-1.1deg); transition: transform .28s ease-out, opacity .3s;
+  background: linear-gradient(180deg, transparent 88%, rgba(40, 36, 28, .16)), linear-gradient(90deg, #a39783, #b1a690 40%, #a0947f); }
+.rd-money b + b { left: 5%; right: 0; bottom: 1.32rem; transform: translateY(calc(var(--hold) * .8rem)) rotate(.9deg); background: linear-gradient(180deg, transparent 88%, rgba(40, 36, 28, .16)), linear-gradient(90deg, #96a08e, #a4ad99 55%, #939c89); }
+.holding .rd-money b { transition: none; }
+.rd-env.empty .rd-money { pointer-events: none; }
+.rd-env.empty .rd-money b { opacity: 0; transform: translateY(2.4rem); }
 
 /* ---------- Zettel ---------- */
 .rd-note { width: min(33rem, 100%); padding: 1.5rem 1.8rem 1.55rem 3rem; color: #45433f; --q: .82rem; background-color: #f3f0e4; border-radius: 1px; box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, .5), 0 .1rem .3rem rgba(0, 0, 0, .35);
   background-image:
-    linear-gradient(90deg, transparent calc(50% - 7px), rgba(255, 255, 255, .6) calc(50% - 1px), rgba(70, 60, 44, .2) 50%, transparent calc(50% + 11px)),
+    linear-gradient(90deg, transparent calc(50% - 7px), rgba(255, 255, 255, .4) calc(50% - 1px), rgba(70, 60, 44, .11) 50%, transparent calc(50% + 12px)),
     radial-gradient(130% 120% at 15% 0%, rgba(255, 246, 222, .7), rgba(150, 118, 76, .14) 100%),
     linear-gradient(rgba(112, 138, 168, .3) 1px, transparent 1px), linear-gradient(90deg, rgba(112, 138, 168, .3) 1px, transparent 1px);
   background-size: auto, auto, var(--q) var(--q), var(--q) var(--q); background-position: 0 0, 0 0, 0 .35rem, .35rem 0; }
@@ -90,6 +96,9 @@ body[data-page='von-hinten'].layout-mobile .swipe-home { display: none !importan
 
 /* Knöpfe, die nur noch die Tastatur braucht: das Ding liegt sichtbar auf dem Tisch */
 .story-bar button.keys-only:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+/* was sonst auf dem Bildschirm steht, tritt mit dem Zimmer zurück */
+:is(.topbar, .objnav, .look-toggle, .toast, .ghint, .swipe-home) { transition: opacity .3s; }
+.has-reader :is(.topbar, .objnav, .look-toggle, .toast, .ghint, .swipe-home) { opacity: 0 !important; }
 .has-reader .story-bar { visibility: hidden; }
 
 .layout-mobile .rd-face { padding: 1.55rem 1.5rem 1.5rem; }
@@ -104,9 +113,3 @@ body[data-page='von-hinten'].layout-mobile .swipe-home { display: none !importan
   .layout-mobile .rd-letter .rd-line { font-size: .97rem; line-height: 1.42; }
 }
 @media (prefers-reduced-motion: reduce) { .page-bar { animation: none; } }
-
-/* Noten: gefaltete Kanten ohne erkennbares Bild. --hold 0…1 zieht sie heraus */
-.rd-money b { left: 4%; right: 6%; top: 0; height: 3.6rem; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #a9b7a2, #8c9d8c 30%, #94a08a); box-shadow: 0 -1px 0 rgba(255, 255, 255, .35) inset, 0 -1px 3px rgba(0, 0, 0, .25); transform: translateY(calc(var(--hold) * -2.1rem)) rotate(-1.2deg); transition: transform .28s ease-out; }
-.rd-money b + b { left: 9%; right: 1%; top: .22rem; background: linear-gradient(180deg, #b9a3a0, #a58f8c 30%); transform: translateY(calc(var(--hold) * -1.6rem)) rotate(1.1deg); }
-.holding .rd-money b { transition: none; }
-.rd-env.empty .rd-money b { transform: translateY(3.8rem); transition: transform .4s ease-in; }
