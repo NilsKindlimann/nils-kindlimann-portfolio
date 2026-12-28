@@ -139,6 +139,19 @@ test('face dreht auf dem kürzeren Weg und bleibt dort', () => {
   near(s.yaw, 170 * RAD, 1e-6);
 });
 
+test('Zustände der Geschichte: mit und ohne Keil, Unbekanntes ändert nichts', () => {
+  const { s } = door();
+  s.set({ leaf: 'side', wedge: 'loose' }, true);
+  assert.deepEqual([s.pose, s.wedge, s.angle], ['side', 'loose', DOOR.rest.side]);
+  s.set('shut', true);
+  assert.deepEqual([s.pose, s.wedge, s.latched], ['shut', 'floor', true]);
+  const warn = console.warn;
+  console.warn = () => {};
+  s.set('offen', true);
+  console.warn = warn;
+  assert.equal(s.pose, 'shut');
+});
+
 // ---------- Der Schnitt ----------
 /** Holz und Messing der Einrichtung aus der ausgelieferten Datei, ohne Lader und ohne Browser */
 async function shipped() {

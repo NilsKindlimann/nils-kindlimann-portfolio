@@ -18,7 +18,7 @@ export function deviceForward(alpha, beta, gamma, screenAngle) {
   return new THREE.Vector3(0, 0, -1).applyQuaternion(q);
 }
 
-// veto(x, y): der Finger hält etwas anderes (den Flügel der Balkontür), der Blick bleibt stehen
+// veto(x, y): beim Drücken liegt dort etwas zum Ziehen (der Flügel der Balkontür), der Blick bleibt stehen
 export function createLookMode({ canvas, onLook, onMode, active, onDragged, veto = () => false }) {
   let mode = 'gyro';
   let yaw = 0;
@@ -135,7 +135,6 @@ export function createLookMode({ canvas, onLook, onMode, active, onDragged, veto
   });
   window.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    if (veto(e.clientX, e.clientY)) { drag = null; vel = { x: 0, y: 0 }; return; }
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     const now = performance.now();

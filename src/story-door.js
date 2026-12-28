@@ -81,8 +81,9 @@ export function createSwing({ calm = () => false, movable = () => false, on = ()
     get grip() { return grip; },
     get latched() { return pose === 'shut'; },
     /** Grundzustand aus der Geschichte. Während die Hand zieht oder ein Knopf läuft, gewinnt der neue Zustand */
-    set({ leaf = pose, wedge: w = wedge } = {}, snap = false) {
-      if (!POSES.includes(leaf)) return;
+    set(state = {}, snap = false) {
+      const { leaf = pose, wedge: w = wedge } = typeof state === 'string' ? { leaf: state, ...(['shut', 'wide'].includes(state) && { wedge: 'floor' }) } : state;
+      if (!POSES.includes(leaf)) { console.warn(`[tür] unbekannter Zustand «${leaf}»`); return; }
       const moved = leaf !== pose;
       pose = leaf;
       wedge = w;
@@ -176,7 +177,7 @@ export function lookTo(point, from, to, eye = from) {
 export const DOOR_AT = [-W, FLOOR + 1.12, HOLE.z]; // Mitte der Tür, etwas unter der halben Höhe: Klinke und Boden sind im Bild
 /**
  * Blick zur Balkontür und zurück, in beiden Layouts. Alles wird gereicht, nichts importiert, was ein DOM braucht:
- * rig (camera.js), chair (chair.js), lookMode (look-mode.js), overview() (camera.js), seat() = Augenpunkt im Stuhl,
+ * rig (camera.js), chair() (chair.js), lookMode() (look-mode.js), overview() (camera.js), seat() = Augenpunkt im Stuhl,
  * mobile(), calm()
  */
 export function createDoorTurn({ rig, chair, lookMode, overview, seat, mobile, calm }) {
@@ -190,8 +191,8 @@ export function createDoorTurn({ rig, chair, lookMode, overview, seat, mobile, c
     yaw: () => goal().yaw,
     async turn() {
       const g = goal();
-      if (!mobile()) return chair.face(g.yaw, g.phi - SWIVEL.phi);
-      if (!calm()) return lookMode.turnTo(g);
+      if (!mobile()) return chair().face(g.yaw, g.phi - SWIVEL.phi);
+      if (!calm()) return lookMode().turnTo(g);
       const o = overview();
       cut = true;
       rig.set({ ...o, target: new THREE.Vector3(...DOOR_AT) });
@@ -199,9 +200,9 @@ export function createDoorTurn({ rig, chair, lookMode, overview, seat, mobile, c
     },
     /** wieder nach vorn zum Tisch */
     async home() {
-      if (!mobile()) return chair.home();
+      if (!mobile()) return chair().home();
       if (cut) { cut = false; return rig.set(overview()); }
-      return calm() ? undefined : lookMode.turnTo({ yaw: 0, pitch: 0 });
+      return calm() ? undefined : lookMode().turnTo({ yaw: 0, pitch: 0 });
     },
   };
 }
@@ -294,7 +295,7 @@ export function createDoor({ parts = null, camera, movable, calm = () => false, 
     get busy() { return swing.busy; },
     get progress() { return swing.progress; },
     get latched() { return swing.latched; },
-    set: (state, snap) => { swing.set(typeof state === 'string' ? { leaf: state } : state, snap); if (snap) apply(swing.angle); },
+    set: (state, snap) => { swing.set(state, snap); if (snap) apply(swing.angle); },
     push: swing.push, grab: swing.grab, rattle: swing.rattle, handle: swing.handle, go: swing.go, knock: swing.knock,
     tick(dt) { apply(swing.tick(dt)); },
   };

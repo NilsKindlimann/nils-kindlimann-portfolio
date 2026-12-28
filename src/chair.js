@@ -11,7 +11,7 @@ const SEEN = 'nk-stuhl'; // Hinweis schon gesehen
  * usable(): Übersicht am Desktop, nichts anderes läuft · empty(x, y): dort liegt nichts zum Anklicken
  * onTurn(): Drehung beginnt · onRest(): steht wieder · onDragged(): der folgende Klick zählt nicht
  * hint: { show(), hide() } einmaliger Hinweis
- * extra(): zusätzliche Raststelle in rad oder null · veto(x, y): die Hand hält etwas anderes (den Türflügel), der Stuhl bleibt stehen
+ * extra(): zusätzliche Raststelle in rad oder null · veto(x, y): beim Drücken liegt dort etwas zum Ziehen (der Türflügel), der Stuhl bleibt stehen
  */
 export function createChair({ canvas, rig, usable, empty, calm, onTurn, onRest, onDragged, hint, extra, veto = () => false }) {
   const sw = createSwivel({ calm, extra });
@@ -44,7 +44,6 @@ export function createChair({ canvas, rig, usable, empty, calm, onTurn, onRest, 
     if (e.pointerId !== grab?.id) return;
     if (e.pointerType === 'mouse' && !e.buttons) return drop(e); // ausserhalb des Fensters losgelassen
     if (!usable()) return drop(e);
-    if (veto(e.clientX, e.clientY)) { grab = null; if (sw.held) sw.release(1); document.body.classList.remove('chair-drag'); return; }
     const dx = e.clientX - grab.x;
     const dy = e.clientY - grab.y;
     if (grab.thing) { grab.far ||= Math.hypot(dx, dy) > 14; return; }
