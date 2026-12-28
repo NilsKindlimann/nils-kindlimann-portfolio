@@ -4,6 +4,59 @@ const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 -
 /** Ansichten je Bildformat: quer und hoch sind zwei verschiedene Bilder */
 const lens = (portrait, wide, tall) => { const [pos, target, fov] = portrait ? tall : wide; return { pos, target, fov }; };
 
+const add = (a, b) => a.map((v, i) => v + b[i]);
+/** Geräusche nacheinander: [[Sekunde, fn], …], aufgerufen über s.each */
+const cues = (s, list) => { const left = [...list]; s.each(() => { while (left.length && s.t >= left[0][0]) left.shift()[1](); }); };
+// Die Balkontür schräg von der Fensterwand her: nur von hier aus sieht man, dass sie eine Handbreit offen steht
+const GAP = [[[-3.1, 0.5, 0.1], [-4.83, -0.38, 1.35], 30], [[-3.1, 0.5, 0.1], [-4.83, -0.3, 1.3], 36]];
+
+/**
+ * S1 «Sie kennt den Weg». Danach weiss man: sie läuft nicht weg. Sie hat etwas vor. Wohin, bleibt offen.
+ * Sie gähnt, streckt sich, geht. Die Kamera wartet eine halbe Sekunde zu lang vor der leeren Matte und findet dann die Tür.
+ */
+function s1({ hope, props, sound, portrait }) {
+  const { p, k } = hope.homePose();
+  const mat = [p.x, 0, p.z];
+  const at = lens(portrait(),
+    [add(mat, [0.47 * k, 0.12, 0.53 * k]), add(mat, [-0.02, 0.115 * k, 0]), 36],
+    [add(mat, [0.065 * k, 0.2, 0.79 * k]), add(mat, [0.02, 0.165 * k, 0]), 46]);
+  const near = { ...at, pos: at.pos.map((v, i) => v + (at.target[i] - v) * 0.05) };
+  const gap = lens(portrait(), ...GAP);
+  const paw = (x, z, level, on = 'wood') => () => sound.play('paw', { at: [x, -0.73, z], level, on });
+  const walk = []; // unter dem Bild vorbei zur Tür, immer schneller, dann über Stein und Holz die Leiter hinunter
+  for (let i = 0, t = 4.15; i < 9; i++, t += 0.17 - i * 0.007) walk.push([t, paw(-1.3 - i * 0.4, 0.3 + i * 0.09, 0.8 - i * 0.03)]);
+  walk.push([5.75, paw(-4.9, 1.3, 0.6, 'stone')], [5.95, paw(-5.1, 1.3, 0.5, 'stone')]);
+  for (let i = 0; i < 6; i++) walk.push([6.25 + i * 0.16, () => sound.play('claw', { at: [-5.3, -0.9 - i * 0.3, -0.2 - i * 0.3], level: 0.6 - i * 0.09 })]);
+  const end = () => { sound.city(0); hope.look(); };
+  return {
+    out: 1.8,
+    * run(s) {
+      hope.place('mat');
+      cues(s, walk);
+      s.shot(at, near, 4);
+      if (s.reduced) {
+        yield s.until(2.6);
+        hope.place('out');
+        s.shot(at);
+        yield s.until(4.4);
+      } else {
+        yield s.until(0.5);
+        hope.clip('yawn', { from: 1.7, speed: 1.3, fade: 0.5 });
+        yield s.until(2.75);
+        hope.walk('leap', { onMark: (m) => { if (m.type === 'land') { sound.play('land', { at: [-1.3, -0.74, 0.2], level: 0.9 }); } } });
+        yield s.until(4.4); // so lange war sie schon weg
+      }
+      sound.city(0.35);
+      s.shot(gap, gap, 1, { travel: 1.85 });
+      yield s.until(5.75);
+      props.curtain.swing(1);
+      yield () => false;
+    },
+    finish: end,
+    drop() { end(); hope.place('mat'); },
+  };
+}
+
 /**
  * S2 «Unter der Tür». Danach weiss man: L. ist kein Text. L. steht drei Meter weiter und zögert.
  * Eine Einstellung, die kaum merklich näher kommt. Alles geschieht in einem zwölf Millimeter hohen Spalt.
@@ -99,7 +152,7 @@ const still = (caps = () => []) => (stage, v) => ({
 });
 
 export const FILMS = {
-  s1: still(),
+  s1,
   knock,
   ret: still(),
   s4: still((v) => [[1.7, 'cap.plate', 4.6], ...(v === 'sold' ? [[10, 'cap.fall', 12.4]] : [])]),

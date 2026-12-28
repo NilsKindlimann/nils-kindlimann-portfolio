@@ -82,7 +82,8 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   function buzz() { // mehrere Blasen auf einmal: das Handy brummt einmal
     if (performance.now() - buzzed < 900) return;
     buzzed = performance.now();
-    phone.buzz();
+    // nach einem Film erst, wenn der Tisch wieder ins Bild kommt
+    setTimeout(() => { phone.buzz(); sound.play('buzz', { at: objects.phone.position, level: 1 }); }, scenes.active ? 800 : 0);
   }
   const clip = (s) => (s.length > 34 ? `${s.slice(0, 33).trimEnd()}…` : s); // eine Zeile auf dem kleinen Bildschirm
   /** Sperrbildschirm des iPhones auf dem Tisch: die letzte ungelesene Zeile */
