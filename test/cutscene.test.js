@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDirector, mixView, once, RUN_MAX, TRAVEL } from '../src/cutscene.js';
-import { sees, vantage } from '../src/hope-scenes.js';
 
 const V = (x) => ({ pos: [x, 0, 0], target: [0, 0, 0], fov: 40 });
 // Szene mit Kamerafahrt, einem Ereignis mitten drin (auch in finish) und einem Endzustand
@@ -84,13 +83,4 @@ test('nach dem Überspringen gilt der Endzustand sofort, die Kamera gleitet noch
   film.play({ id: 9, * run() { yield 5; }, finish() {} });
   film.cut(); // Layoutwechsel: keine Rückfahrt
   assert.equal(film.moving, false);
-});
-
-test('Kameraplatz weicht aus, wenn etwas im Weg steht', () => {
-  const box = { min: [-0.1, 0, 0.2], max: [0.1, 1, 0.4] };
-  const target = [0, 0.1, 0];
-  assert.equal(sees([0, 0.3, 0.8], target, [box]), false);
-  const p = vantage(target, { dist: 0.8, height: 0.2 }, [box]);
-  assert.ok(sees(p, target, [box]));
-  assert.ok(Math.abs(p[0]) > 0.1);
 });

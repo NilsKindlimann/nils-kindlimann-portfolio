@@ -4,7 +4,7 @@
 //
 // Bleibt absichtlich leer:
 //   Fach links über Brett 0.269 (direkt neben dem Monitor)     → reserviert für die Jukebox
-//   Fach links über Brett 0.537 rechts der Bücher               → Hopes Versteck in der Quest (hope-trail.js)
+//   Fach links über Brett 0.537 rechts der Bücher               → bleibt frei
 //   Fach rechts über Brett 0.537 links des Globus               → dort glänzen vorher ihre Augen im Dunkeln
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

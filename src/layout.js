@@ -86,7 +86,7 @@ export const MOBILE_BLENDER = {
   card: { p: [-0.1, 0, 0.395], r: 0.12, s: 1.05 },
   keyboard: { p: [0.02, 0, -0.18], s: 0 },
   plant: { p: [-0.95, -0.75, -0.55], r: 0.3, s: 1 },
-  // an der Wand wie am Desktop, nur weiter rechts. Die linke Kante (x = 0.79) bestimmt Hopes Versteck (hope-trail.js)
+  // an der Wand wie am Desktop, nur weiter rechts.
   shelf: { p: [1.651, -0.639, -0.721], r: -Math.PI / 2, s: 1 },
 };
 
