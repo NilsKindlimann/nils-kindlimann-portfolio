@@ -80,8 +80,8 @@ tap.add({ id, at(), radius, hit, label, enabled(), onTap(), drag: { start, move,
 
 | Paket | Was noch der Platzhalter oder die alte Suche ist |
 | --- | --- |
-| 2 Handy und Mac | `fake-ios.js` kennt nur Liste und Kontakt: Chats von L. und Mira, Antworten, Punkte, Banner und Marken fehlen. `where()` gibt noch nicht `l` und `mira` zurück, `openMessages(thread)` öffnet dafür die Liste. In `fake-os.js` und `mac-shell.js` stehen noch Pfote, Nummernfeld, Terminalbefehle und das gesperrte Hope-Bild; «Ton abspielen» meldet schon `beep`, sagt aber noch die alten Sätze. Die Karte «Anzeigen» muss `story.act('tracker')` melden |
+| 2 Handy und Mac | Fertig: `ios-threads.js` (Chats von L. und Mira) und `mac-find.js` («Wo ist?»), angeschlossen mit `fakeIos.connect(story, pictures)` und `fakeOs.connect(story)` vor `tale.start()`. Bilder nimmt der Chat aus `PICTURES` (`mira-lamp`, `page`); ohne `page` zeigt er die Doppelseite mit `clue: true` |
 | 3 Papier | Zettel, Umschlag, Brief, Geld, Foto. Bis dahin holt und öffnet ein Knopf «Umschlag» den Brief ohne Bild. Die Doppelseite mit `clue: true` in `content.js` ist noch die mit dem Anhänger. Miras Bild kommt in `PICTURES` (`story-wire.js`) |
 | 4 Zimmer | `src/stub/door.js` und `src/stub/props.js` ersetzen (nur die Importe in `story-wire.js`). `main.js` reicht `veto` und `extra` schon an `chair.js` und `look-mode.js`; dort fehlen sie noch |
 | 5 Hope | `src/stub/hope.js` ersetzen. `hope-clues.js` braucht nur noch ein Test |
-| 6 Film und Ton | Fertig. `story-films.js` zeigt den Umschlag über `paper.envelope.slide(k, licht)`: 0 = draussen, 0.5 = halb durch, 1 = liegt drinnen, licht 1 = der helle Türspalt fällt darauf. Bis Paket 3 da ist, liegt dort ein einfacher Umschlag aus `src/stub/paper.js` |
+| 6 Film und Ton | Fertig. `story-films.js` zeigt den Umschlag über `paper.envelope.slide(k, licht)`: 0 = draussen, 0.5 = halb durch, 1 = liegt drinnen, licht 1 = der helle Türspalt fällt darauf. |

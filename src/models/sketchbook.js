@@ -260,6 +260,19 @@ function edgeTexture() {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
+// Bleistift zwischen den Seiten: sechskantig, Spitze nach -Z, Ursprung in der Mitte
+const PENCIL = 0.172;
+function makePencil() {
+  const g = new THREE.Group();
+  g.name = 'story-pencil';
+  const part = (geo, m, z) => { const o = new THREE.Mesh(geo.rotateX(-Math.PI / 2), m); o.position.z = z; o.userData.fx = true; g.add(o); return o; };
+  part(new THREE.CylinderGeometry(0.0034, 0.0034, 0.15, 6), std('#274a3c', { roughness: 0.42, flatShading: true }), 0.007);
+  part(new THREE.CylinderGeometry(0.0011, 0.0034, 0.014, 12), std('#c79f6c', { roughness: 0.9 }), -0.075);
+  part(new THREE.CylinderGeometry(0.0002, 0.0011, 0.0045, 8), std('#2f2d2b', { roughness: 0.6 }), -0.08425);
+  part(new THREE.CylinderGeometry(0.0034, 0.0034, 0.004, 6), std('#c9c2b2', { roughness: 0.6, flatShading: true }), 0.084);
+  g.traverse((m) => { if (m.isMesh) m.raycast = () => {}; });
+  return g;
+}
 const PILE_ROT = [0.14, 0.08, -0.1];
 // Ablage neben dem Stapel: erstes Buch links, zweites rechts [x, z, Drehung]
 const ASIDE = [[-0.24, 0.012, 0.1], [0.228, -0.01, -0.08]];
@@ -447,6 +460,72 @@ function makeBook(def, idx) {
     s2.set(0.72 * smooth(high, 0, 0.022), high, leaf.i);
   }
 
+  // ---------- «Von hinten»: Bleistift und Luftzug (Geschichte «Nach neun») ----------
+  const mark = spreads.findIndex((s) => s.clue); // Doppelseite, an der der Bleistift steckt
+  const pencil = mark >= 0 ? makePencil() : null;
+  const gust = { t: -1, sheets: [] };
+  if (pencil) {
+    book.add(pencil);
+    for (let i = 0; i < 3; i++) { // drei Blätter, die der Luftzug anhebt; sonst unsichtbar
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.002, pd - 0.004, 16, 1).rotateX(-Math.PI / 2).translate(pw / 2, 0, 0), std('#efe8d8', { side: THREE.DoubleSide, roughness: 0.95 }));
+      m.position.set(-BW / 2 + 0.002, pivotY + thick, 0);
+      m.userData.noShadow = m.userData.fx = true;
+      m.userData.flat = m.geometry.attributes.position.array.slice();
+      m.raycast = () => {};
+      m.visible = false;
+      gust.sheets.push(m);
+      book.add(m);
+    }
+  }
+  const PUFF = 2.1;
+  /** Höhe über der Zeit: ein Zug hebt die Kanten, sie flattern einmal nach und fallen */
+  const puff = (t) => (t <= 0 || t >= 1 ? 0 : reduced.matches ? smooth(t, 0, 0.12) * (1 - smooth(t, 0.8, 1)) * 0.6 : smooth(t, 0, 0.2) * (1 - smooth(t, 0.42, 1)) * (1 + 0.24 * Math.sin(t * 26) * (1 - t)));
+  /** Ergebnis: so weit hebt sich der Deckel dabei (rad) */
+  function blow(dt, shut) {
+    if (gust.t < 0) return 0;
+    gust.t += dt / PUFF;
+    const on = shut && gust.t < 1.2;
+    if (!on) gust.t = -1;
+    gust.sheets.forEach((m, i) => {
+      m.visible = on;
+      if (!on) return;
+      const h = puff(gust.t - i * 0.055);
+      const src = m.userData.flat;
+      const { position: p } = m.geometry.attributes;
+      for (let n = 0; n < p.count; n++) {
+        const x = src[n * 3] / pw;
+        const z = src[n * 3 + 2];
+        const near = 0.72 + 0.28 * (z / pd + 0.5); // vorne, wo der Stift herausschaut, hebt es sie am meisten
+        const a = h * (0.26 - i * 0.05) * near;
+        p.setY(n, Math.sin(a) * pw * x * x + 0.0004 * (3 - i));
+        p.setX(n, src[n * 3] * (1 - a * a * 0.3));
+      }
+      p.needsUpdate = true;
+      m.geometry.computeVertexNormals();
+    });
+    return on ? puff(gust.t + 0.02) * 0.3 : 0;
+  }
+  let away = 0; // Bleistift: 0 liegt in der Falz, 1 weggesteckt
+  /** Zu: schaut vorne heraus. Offen: liegt in der Falz seiner Doppelseite; beim Weiterblättern rutscht er oben hinaus. */
+  function stick(dt, k, lift) {
+    const here = b.step === mark && !b.leaves.some(flying);
+    const goal = k > 0.5 && !here ? 1 : 0;
+    away = reduced.matches ? goal : damp(away, goal, goal ? 16 : 7, dt);
+    const o = smooth(b.coverA, 0.5, 2.9);
+    pencil.visible = away < 0.97;
+    pencil.position.set(-BW / 2 + 0.002 + (1 - o) * 0.118 + o * 0.0015, pivotY + thick + 0.0018 + o * 0.0046 + Math.sin(lift * 0.5) * 0.1 * (1 - o), (1 - o) * (BD / 2 - PENCIL / 2 + 0.047) + o * 0.018 - away * 0.12);
+    pencil.rotation.set(0, (1 - o) * -0.16 + o * 0.02, 0);
+    pencil.scale.setScalar(Math.max(0.001, 1 - smooth(away, 0.45, 1)));
+  }
+  /** Beim nächsten Besuch stehen die Antworten in Nils' Seite: 0 keine, 1 «Waschmaschine.», 2 auch «Hof, …» */
+  let answers = 0;
+  function answer(n) {
+    if (mark < 0 || n === answers) return;
+    answers = n;
+    pages[2 * mark] = pageDef(spreads[mark].right.replace(/\.webp$/, n ? `-${n}.webp` : '.webp'));
+    if (textures) { unload(); load(); }
+  }
+
   const vec = new THREE.Vector3();
   // Bildschirm-x (NDC) der Aussenkante auf Griffhöhe, wenn das Blatt beim Fortschritt q wäre
   function edgeX(leaf, q, camera) {
@@ -485,6 +564,8 @@ function makeBook(def, idx) {
     nudge: 0, // Widerstand am Anfang/Ende: das ganze Buch gibt ein wenig nach
     nudgeV: 0,
     nudgeTo: 0,
+    mark, answer,
+    draught() { if (pencil && b.k < 0.05) gust.t = 0; },
     rest: null, // Ruhelage {x, y, z, rot}, läuft dem Ziel nach
     update(dt, { isOpen, target, r, hover, preload }) {
       if (isOpen || preload) load();
@@ -504,6 +585,12 @@ function makeBook(def, idx) {
       const shut = b.coverA < 0.004;
       filler.visible = shut;
       if (shut && !isOpen && !preload) unload();
+      if (pencil) {
+        if (shut && !isOpen && k < 0.02) b.step = mark; // der Bleistift hält die Seite: dort geht das Buch auf
+        const lift = blow(dt, shut);
+        if (lift) coverPivot.rotation.z = b.coverA + lift;
+        stick(dt, k, lift);
+      }
       b.ready = open && b.coverA > 3.05;
       if (reduced.matches) b.nudge = b.nudgeTo;
       else {
@@ -597,6 +684,10 @@ export function createSketchbook() {
     return { x: 0, y, z: 0, rot: PILE_ROT[b.idx % PILE_ROT.length] };
   }
   const cur = () => books[active];
+  const red = books.find((b) => b.mark >= 0);
+  /** Der Luftzug von der Balkontür hebt einmal die Kanten der Seiten, wo der Bleistift steckt */
+  g.userData.draught = () => red?.draught();
+  g.userData.setPencil = ({ washing = false, yard = false } = {}) => red?.answer(yard ? 2 : washing ? 1 : 0);
   const neighbour = (dir) => readable[readable.indexOf(cur()) + dir];
 
   // Blättern: am Ende eines Buchs weiter zum nächsten, am Anfang zurück ins vorherige
@@ -727,7 +818,7 @@ export function createSketchbook() {
     const hit = raycaster.intersectObject(g, true)[0];
     const b = hit && readable.find((o) => { let m = hit.object; while (m && m !== o.root) m = m.parent; return !!m; });
     if (!b) return;
-    if (b.idx !== active && b.step === b.spreads - 1) b.step = 0; // ein fertig gelesenes Buch beginnt wieder vorn
+    if (b.idx !== active && b.step === b.spreads - 1 && b.mark < 0) b.step = 0; // ein fertig gelesenes Buch beginnt wieder vorn
     active = b.idx;
   };
   g.userData.tick = (dt, t, s) => {

@@ -12,7 +12,6 @@ export const UI = {
   camera: svg('<path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.6l1.5-2h5.8l1.5 2H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" fill="currentColor"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="var(--hole, #555)" stroke-width="1.8"/>'),
   lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/>'),
   open: svg('<rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V7.4a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
-  paw: svg('<ellipse cx="12" cy="15.6" rx="4.6" ry="3.8" fill="currentColor"/><ellipse cx="5.6" cy="11" rx="1.9" ry="2.5" fill="currentColor"/><ellipse cx="9.6" cy="7" rx="1.9" ry="2.6" fill="currentColor"/><ellipse cx="14.4" cy="7" rx="1.9" ry="2.6" fill="currentColor"/><ellipse cx="18.4" cy="11" rx="1.9" ry="2.5" fill="currentColor"/>'),
   check: svg('<path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'),
   watch: svg('<circle cx="12" cy="13.5" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 13.5V9.6M9.8 3.4h4.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
   link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),

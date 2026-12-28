@@ -323,8 +323,15 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   const flick = (side = 'left', n = 2) => { if (rest) twitch = Array.from({ length: n }, (_, j) => 0.12 + j * 0.3); else act.flick?.(side, n); };
   const turnAway = () => { if (rest) shy = 1.5; else act.avert?.('left', 1.5); };
 
+  /** Fürs Foto: sofort und fertig in der Haltung (kein Übergang), at { p, yaw } = an einem anderen Ort */
+  function still(id, spot = null) {
+    place(id);
+    if (spot) { pose.p.set(...spot.p); pose.yaw = spot.yaw; applyPose(); }
+    for (let i = 0; i < 6; i++) act.tick?.(0.05, 0, {});
+  }
+
   return {
-    place, walk, finish, tick, pet, flick, turnAway, onLeftEar,
+    still, place, walk, finish, tick, pet, flick, turnAway, onLeftEar,
     /** 'yawn' | 'wash' | 'sleep' ab Sekunde from, speed-mal so schnell. Ergebnis: Restdauer */
     clip: (name, opts) => act.clip?.(name, opts) ?? 0,
     /** Das nähere Ohr dreht sich zu einem Geräusch am Ort p ([x, y, z]) */

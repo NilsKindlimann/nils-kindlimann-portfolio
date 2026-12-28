@@ -11,12 +11,12 @@ import { createWakeLock } from './wake-lock.js';
 import { createDoor, createDoorTurn, DOOR_AT } from './story-door.js';
 import { createProps } from './story-props.js';
 import { createHopeHome } from './hope-home.js';
-import { createPaper } from './stub/paper.js'; // Paket 3: './story-paper.js'
+import { createPaper } from './story-paper.js';
 import { createScenes } from './story-scenes.js';
 import { createSound } from './story-sound.js';
 import { tr } from './i18n.js';
 
-const PICTURES = {}; // Kennung → Adresse, z. B. 'mira-lamp' (Paket 3)
+const PICTURES = { 'mira-lamp': `${import.meta.env.BASE_URL}story/mira-lamp.webp` }; // Kennung → Adresse
 const THREADS = ['l', 'mira'];
 const JUMP = ['who', 'read', 'page', 'told', 'lamp', 'money', 'mat', 'beep', 'end', 'next'];
 
@@ -27,7 +27,7 @@ const JUMP = ['who', 'read', 'page', 'told', 'lamp', 'money', 'mat', 'beep', 'en
  * film        { begin(), end(), camera(v), live(), fade(), light(an), dim(k) } für die Szenen
  * view        { rig, chair(), lookMode(), overview, seat() } für den Blick zur Tür · parts: roomDetail.door
  */
-export function createStoryWire({ query, store, scene, camera, objects, mobile, reduced, where, blockers, active, phone, back, film, view, parts, covered }) {
+export function createStoryWire({ query, store, renderer, scene, camera, objects, mobile, reduced, where, blockers, active, phone, back, film, view, parts, covered }) {
   const touch = matchMedia('(pointer: coarse)').matches;
   let wake = null;
   const story = createStory(store, { shortStart: () => touch && !wake?.supported });
@@ -46,10 +46,10 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
     on: { tried: () => story.act('doorTried'), closed: () => story.act('doorClosed'), opened: () => story.act('doorOpened') },
     turn: () => turn.turn(), needsTurn: mobile,
   });
-  const props = createProps({ scene, parts, door, calm: reduced, play: sound.play, on: {} });
+  const props = createProps({ scene, parts, door, calm: reduced, play: sound.play, on: { flatDoor: () => paper.fetch() } });
   const { stair } = props;
   const hope = createHopeHome({ scene, camera, objects, reduced });
-  const paper = createPaper({ story, tap, scene, camera, objects });
+  const paper = createPaper({ story, tap, scene, camera, objects, renderer, store, reduced, hope, door, play: sound.play, home: () => turn.home(), light: (on) => film.light(on), blocked: () => !free() || !active() });
   [...door.taps, ...props.taps].forEach(tap.add);
   const notice = createNotice({ onOpen: (thread) => phone.open(thread), onLit: (on) => objects.phone.userData.setLit?.(on) });
   const arrow = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'story-arrow', ariaHidden: 'true' }));
@@ -148,7 +148,7 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
   }
   let wakeT = 0;
   return {
-    story, tap, scenes, hope, door, props, paper, notice, tempo, sound,
+    story, tap, scenes, hope, door, props, paper, notice, tempo, sound, pictures: PICTURES,
     /** Drehstuhl und Handy-Blick stehen still, wo der Türflügel liegt; dazu eine Raststelle vor der Tür */
     veto: (x, y) => door.held || door.hit(x, y, 4),
     rest: () => (story.can('door') ? turn.yaw() : null),
@@ -172,11 +172,12 @@ export function createStoryWire({ query, store, scene, camera, objects, mobile, 
       door.yieldTo(hope.lean); // der Flügel weicht ihr aus und lehnt sich an sie
       door.tick(dt);
       props.tick(dt);
+      paper.tick(dt);
       if ((wakeT += dt) > 5) { wakeT = 0; wake.sync(); }
     },
     /** Nach der Kamera des Tisches: die Szene legt sich darüber */
     film: (dt) => scenes.tick(dt * tempo),
-    relayout() { scenes.cut(); hope.relayout(); },
+    relayout() { scenes.cut(); hope.relayout(); paper.relayout(); },
     /** Einmal, wenn alles verdrahtet ist: gespeicherter Stand oder Sprung aus der Adresse (?story=…) */
     start() {
       const to = query.get('story');

@@ -5,8 +5,10 @@ import { tr } from './i18n.js';
 export function createTitle() {
   let el = null;
   let left = 0;
+  let gone = 0;
   return {
     show() {
+      clearTimeout(gone);
       el ??= document.body.appendChild(Object.assign(document.createElement('p'), { className: 'story-title', role: 'status' }));
       el.textContent = tr('story.ui.titel');
       void el.offsetWidth; // Übergang ab dem ersten Bild
@@ -14,7 +16,12 @@ export function createTitle() {
       document.body.classList.add('has-title');
       left = STORY.title;
     },
-    hide() { left = 0; el?.classList.remove('on'); document.body.classList.remove('has-title'); },
+    hide() {
+      left = 0;
+      el?.classList.remove('on');
+      clearTimeout(gone);
+      gone = setTimeout(() => document.body.classList.remove('has-title'), 850); // die Knöpfe kommen erst wieder, wenn er ganz verblasst ist
+    },
     tick(dt) { if (left > 0 && (left -= dt) <= 0) this.hide(); },
   };
 }

@@ -20,6 +20,8 @@ export const STORY = {
   putDown: 12, // nur `knock`: danach legt sich das Handy selbst weg, der Film läuft immer
   afterBeep: 12, // vom piepsenden Halsband bis `knock`
   afterHaggle: 4, // nach «Es sind 640.» geht die Uhr weiter
+  reply: 6, // so lange sind «Ja.» und «Noch nicht.» im offenen Chat mindestens zu sehen
+  replyMax: 14, // danach schreibt L. so oder so
   soldDown: 1.5, // nach dem Verkauf wird das Handy weggelegt
 
   speaker: 4, // Pause, bevor jemand anderes schreibt

@@ -128,7 +128,7 @@ function knock({ paper, stair, sound, shade, portrait, line }, v) {
       step(0.5, 0.4);
       stair.shadows(null, null, true);
       stair.light(false);
-      show(1);
+      show(1); // liegt im Dunkeln
       yield s.until(11.9);
       step(0.2, 0.25);
       yield () => false;

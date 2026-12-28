@@ -9,13 +9,13 @@
 .ios.panning, .ios.panning * { cursor: grabbing; }
 
 /* Druckzustand: sofort runter, federnd zurück */
-.ios :is(.ios-sq, .wd, .ios-pill, .cc-tile, .ct-acts button, .ig-btns button, .ios-qphoto, .ios-cam-send, .ios-lock-btns button, .sw-b button, .ios-notif, .ios-banner, .reel-btn) { transition: scale .38s cubic-bezier(.3, 1.7, .5, 1), filter .25s, background-color .25s; }
+.ios :is(.ios-sq, .wd, .ios-pill, .cc-tile, .ct-acts button, .ig-btns button, .ios-lock-btns button, .sw-b button, .ios-notif, .ios-banner, .reel-btn) { transition: scale .38s cubic-bezier(.3, 1.7, .5, 1), filter .25s, background-color .25s; }
 .ios .ios-icon.press .ios-sq, .ios .sf-fav .press .ios-sq { scale: .9; filter: brightness(.72); transition-duration: .08s; }
 .ios .wd.press { scale: .965; filter: brightness(.85); transition-duration: .08s; }
-.ios :is(.ios-pill, .ios-qphoto, .ios-cam-send, .ig-btns button, .ct-acts button, .ios-lock-btns button, .sw-b button, .cc-tile, .ios-notif, .ios-banner).press { scale: .96; filter: brightness(.88); transition-duration: .08s; }
+.ios :is(.ios-pill, .ig-btns button, .ct-acts button, .ios-lock-btns button, .sw-b button, .cc-tile, .ios-notif, .ios-banner).press { scale: .96; filter: brightness(.88); transition-duration: .08s; }
 .ios .reel-btn.press { scale: .82; transition-duration: .08s; }
 .ios :is(.ios-back, .iv-nav button, .sf-copy, .cam-rbar button).press { opacity: .35; }
-.ios :is(.ios-mrow, .ios-linkrow).press { background: rgba(120, 120, 128, .18); }
+.ios :is(.ios-mrow, .ios-mpin, .ios-linkrow).press { background: rgba(120, 120, 128, .18); }
 .ios :is(.ph-cell, .ig-post).press img { filter: brightness(.75); }
 
 /* Sperrbildschirm / Mitteilungszentrale */
@@ -29,7 +29,7 @@
 .ios.covered .ios-time, .ios.cover .ios-time { visibility: hidden; }
 .ios.covered .ios-status, .ios.cover .ios-status { color: #fff !important; }
 .ios:is(.covered, .cc-open) .ios-homebar::after { background: #fff !important; }
-.ios .ios-notif > span:last-child, .ios .ios-banner > span:last-child { min-width: 0; line-height: 1.25; row-gap: 1px; }
+.ios .ios-notif > span:last-child, .ios .ios-banner > span:last-of-type { min-width: 0; line-height: 1.25; row-gap: 1px; }
 .ios .ios-notif em { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Statusleiste und Insel */
@@ -94,8 +94,8 @@
 .ios .chat-input:has(textarea:placeholder-shown) button { scale: .4; opacity: 0; pointer-events: none; }
 /* Unterhaltung fertig: statt eines toten Eingabefelds ein klarer nächster Schritt */
 .ios .ios-again { display: none; padding: 8px 16px 38px; background: var(--card); border-top: .5px solid var(--sep); }
-.ios .ios-chat:has(textarea[placeholder='Nachricht gesendet']) .chat-input { display: none; }
-.ios .ios-chat:has(textarea[placeholder='Nachricht gesendet']) .ios-again { display: block; }
+.ios .ios-chat:has(textarea:is([placeholder='Nachricht gesendet'], [placeholder='Message sent'])) .chat-input { display: none; }
+.ios .ios-chat:has(textarea:is([placeholder='Nachricht gesendet'], [placeholder='Message sent'])) .ios-again { display: block; }
 
 /* Kontrollzentrum */
 .ios .ios-cc { position: absolute; inset: 0; z-index: 45; padding: 74px 27px 0; background: rgba(24, 20, 34, .5); backdrop-filter: blur(28px) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5); color: #fff; opacity: 0; }
@@ -196,7 +196,6 @@
 .ios .cam-zoom button { width: 34px; height: 34px; border-radius: 50%; background: rgba(0, 0, 0, .45); font-size: 12px; font-weight: 600; text-align: center; transition: scale .3s cubic-bezier(.3, 1.6, .5, 1), color .2s; }
 .ios .cam-zoom button[aria-pressed=true] { color: #ffd60a; scale: 1.1; }
 .ios .cam-view .cam-hint { bottom: 70px; white-space: nowrap; }
-.ios .ios-cam-send { top: 508px; } /* über dem Zoom, mit Abstand */
 
 /* Safari */
 .ios .sf-url { display: flex; align-items: center; justify-content: center; gap: 5px; } .ios .sf-url svg { width: 14px; height: 14px; opacity: .6; }
@@ -204,4 +203,53 @@
 .ios.dark .sf { background: #1c1c1e; } .ios.dark .sf-page p { color: #c7c7cc; }
 .ios.dark .sf-bar { background: #2c2c2e; }
 /* Dunkel: Nachrichten auf echtem Schwarz wie die anderen Listen */
-.ios.dark :is(.ios-mpane, .ios-mlist .ios-nav, .ios-chat .chat-input, .ios-qbar, .ios-again) { background: #000; }
+.ios.dark :is(.ios-mpane, .ios-mlist .ios-nav, .ios-chat .chat-input, .ios-again) { background: #000; }
+
+/* ---------- Nachrichten der Geschichte (src/ios-threads.js) ---------- */
+/* Kontakt: angepinnt und als eigene Karte, damit er nicht wie ein Chat der Geschichte aussieht */
+.ios .ios-mpin { display: grid; grid-template-columns: 50px 1fr; align-items: center; column-gap: 12px; width: 100%; margin: 6px 0 14px; padding: 10px 14px 10px 12px; border-radius: 18px; background: rgba(120, 120, 128, .12); }
+.ios .ios-mpin .ios-mtxt { padding: 0; }
+.ios .ios-mpin i { color: var(--label2); }
+.ios .ios-mpin em { font-size: 14.5px; }
+.ios .ios-mpin i svg { width: 16px; height: 16px; transform: rotate(35deg); }
+/* Mitteilungen */
+.ios .ios-banner > img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
+.ios .ios-banner > span:last-of-type { display: grid; grid-template-columns: 1fr auto; flex: 1; font-size: 15px; }
+/* Der Verlauf geht unter den Antworten durch: so kann eine Antwort aus dem Knopf in den Verlauf steigen */
+.ios .ios-story .chat-log { padding: 14px 16px 44px; gap: 2px; }
+.ios .ios-story:focus { outline: none; }
+.ios .ios-story .bubble { animation: none; isolation: isolate; padding: 7px 13px 8px; border-radius: 19px; max-width: 74%; transform-origin: 0 100%; position: relative; }
+.ios .ios-story .bubble.me { transform-origin: 100% 100%; }
+.ios .ios-story .bubble.first { margin-top: 9px; }
+.ios .ios-story .bubble.them { border-bottom-left-radius: 19px; }
+.ios .ios-story .bubble.me { border-bottom-right-radius: 19px; }
+/* Schwänzchen der letzten Blase einer Gruppe: weich aus der Ecke heraus, wie auf dem iPhone */
+.ios .ios-story .bubble.tail:not(.img)::after { content: ''; z-index: -1; position: absolute; bottom: 0; width: 22px; height: 19px; background: inherit; }
+.ios .ios-story .bubble.them.tail:not(.img)::after { left: -6px; clip-path: path('M6 0 V7 C6 13 4 16.5 .3 18.3 C-.2 18.6 0 19 .6 19 C5 19.2 9 18 12 15.6 L22 19 V0 Z'); }
+.ios .ios-story .bubble.me.tail:not(.img)::after { right: -6px; clip-path: path('M16 0 V7 C16 13 18 16.5 21.7 18.3 C22.2 18.6 22 19 21.4 19 C17 19.2 13 18 10 15.6 L0 19 V0 Z'); }
+.ios .ios-story .bubble.img { width: 232px; max-width: none; padding: 0; background: none; }
+.ios-story .st-day { margin: 0 0 6px; text-align: center; font-size: 12px; font-weight: 600; color: var(--label2); }
+.ios-story .st-sys { margin: 8px 24px; text-align: center; font-size: 12px; color: var(--label2); }
+.st-pic { display: flex; width: 100%; overflow: hidden; border-radius: 17px; background: #e4e0d8; }
+.ios .st-pic img { display: block; width: 100%; min-width: 0; }
+.ios .ios-story .st-pic.two img { width: 50%; flex: none; }
+.st-pic.none { aspect-ratio: 4 / 3; place-items: center; justify-content: center; align-items: center; color: #9a958b; background: #e9e6df; }
+.ios.dark .st-pic.none { background: #2c2b2f; color: #8d8b92; }
+.st-pic.none svg { width: 44px; height: 44px; }
+/* Tippen: drei Punkte, die nacheinander heller werden */
+.ios .ios-story .bubble.st-dots { display: flex; gap: 5px; align-items: center; height: 37px; padding: 0 14px; margin-top: 9px; }
+.st-dots i { width: 8.5px; height: 8.5px; border-radius: 50%; background: #8e8e93; opacity: .45; animation: st-dot 1.35s ease-in-out infinite; }
+.st-dots i:nth-child(2) { animation-delay: .2s; }
+.st-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes st-dot { 0%, 60%, 100% { opacity: .38; } 28% { opacity: 1; } }
+/* Antworten: ungesendete eigene Nachrichten, rechts unten */
+.ios-replies { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 22px 16px 42px; pointer-events: none; background: linear-gradient(transparent, var(--card) 20px); }
+.ios .st-reply { pointer-events: auto; max-width: 84%; min-height: 50px; padding: 12px 18px; border-radius: 25px; border: 1.5px solid var(--blue); background: var(--card); color: var(--blue); font-size: 17px; line-height: 1.25; text-align: left; transition: scale .18s, background .15s, color .15s; }
+.ios .st-reply.press { scale: .97; background: var(--blue); color: #fff; }
+.ios .st-reply:focus-visible { outline: 3px solid rgba(0, 122, 255, .4); outline-offset: 2px; }
+@media (hover: hover) { .ios .st-reply:hover { background: rgba(0, 122, 255, .1); } }
+.ios .st-reply.pic { display: flex; align-items: center; gap: 12px; padding: 7px 16px 7px 7px; }
+.st-reply .st-pic { width: 84px; flex: none; border-radius: 14px; }
+.ios.dark { --blue: #0a84ff; }
+.ios.dark .st-reply { color: #6db3ff; }
+@media (prefers-reduced-motion: reduce) { .ios .st-dots i { animation: none; opacity: .7; } .ios .st-reply { transition: none; } }

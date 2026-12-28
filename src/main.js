@@ -669,7 +669,7 @@ function holdStill() {
 }
 let seat = null; // Augenpunkt im Drehstuhl
 const tale = createStoryWire({
-  query, store, scene, camera, objects,
+  query, store, renderer, scene, camera, objects,
   mobile: isMobileLayout,
   reduced: () => calmMotion.matches,
   active: () => visitorActive() && !loading(),
@@ -717,6 +717,8 @@ const tale = createStoryWire({
   },
 });
 const { story, tap, scenes } = tale;
+fakeIos.connect(story, tale.pictures); // vor tale.start()
+fakeOs.connect(story);
 
 // Katze: jedes Streicheln wird gezählt, die Gesamtzahl aller Besucher erscheint kurz oben.
 // Erst hier: Hope (hope-home.js) braucht vorher das unverpackte pet
