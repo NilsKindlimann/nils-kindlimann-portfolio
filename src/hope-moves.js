@@ -215,7 +215,7 @@ export function lying(o, ground = FLAT_FLOOR, u = 1) {
   const a = smooth(u);
   const rear = Math.sin(Math.PI * smooth(u * 1.05)) * 0.13; // die Hüfte sinkt vor den Schultern
   return {
-    k: o.k, yaw: o.yaw, w: 1, feet, m: place([o.p[0], y, o.p[2]], o.yaw, o.k, [0, mix(STAND[0], 0.066, a), mix(STAND[1], 0.002, a)]),
+    lie: a, k: o.k, yaw: o.yaw, w: 1, feet, m: place([o.p[0], y, o.p[2]], o.yaw, o.k, [0, mix(STAND[0], 0.066, a), mix(STAND[1], 0.002, a)]),
     pitch: mix(0, 0.05, a) + rear + step * 0.8, arch: mix(0.04, 0.24, a), neck: mix(-0.12, 0.16, a) - rear * 0.5, head: 0, headYaw: mix(0, -0.4, a), // schaut halb zurück ins Zimmer: ihr Gesicht bleibt von innen lesbar
     tail: { base: mix(1, 0.55, a), curl: mix(-0.12, 0.05, a), sway: mix(0, -0.2, a) },
   };

@@ -86,6 +86,7 @@ export const CAT_U = {
   uFurTrim: { value: 1 }, // Länge des ganzen Fells: aus der Nähe und im Gehen kürzer, sonst zerfallen lange Haare in Punkte (hope-home.js)
   uFurNear: { value: 0 }, // 1 = Kamera ganz nah: feine, spitze, liegende Haare statt grober Zylinder (furStrand)
   uFurSkip: { value: 1 }, // 2 = nur jede zweite Schale (thinFur)
+  uCatLie: { value: 0 }, // 1 = sie liegt mit angewinkelten Vorderbeinen (hope-home.js)
   uFurTime: { value: 0 },
   uFurPet: { value: -1 },   // Streichel-Welle: 0 (Kopf) … 1 (Schwanz), −1 = aus
   uWhiskLag: { value: new THREE.Vector3() },
@@ -150,9 +151,16 @@ const FUR_COMMON = /* glsl */ `
     l = mix(l, 1.5, (1.0 - smoothstep(-0.34, -0.2, p.z)) * smoothstep(-0.36, -0.26, p.y) * (1.0 - smoothstep(0.0, 0.14, p.y)));
     l = mix(l, 0.3, 1.0 - smoothstep(-0.46, -0.36, p.y));            // Pfoten, mit Büscheln zwischen den Zehen
     l = mix(l, 1.75, 1.0 - smoothstep(-0.72, -0.56, p.z));           // Schwanz
-    // Halsband (hope-collar.js): es drückt das Fell in einem schmalen Ring flach
-    float band = dot(p - vec3(0.0, 0.303, 0.663), vec3(0.0, 0.48, 0.877)) / 0.036;
-    l *= 1.0 - 0.8 * exp(-band * band) * step(0.5, p.z);
+    // Halsband (hope-collar.js): an der Kehle liegt es frei, der Anhänger drückt das Fell darunter flach.
+    // Seitlich und im Nacken fallen die Haare büschelweise darüber
+    vec3 cq = p - vec3(0.0, 0.289, 0.637);
+    float along = dot(cq, vec3(0.0, 0.48, 0.877));
+    float low = dot(cq, vec3(0.0, -0.877, 0.48));
+    low /= max(length(vec2(cq.x, low)), 0.001);
+    float throat = smoothstep(0.35, 0.9, low);
+    float band = along / mix(0.052, 0.042, throat);
+    l *= 1.0 - mix(0.78 + 0.2 * furNoise(p.xy * 26.0), 0.92, throat) * exp(-band * band) * step(0.5, p.z);
+    l *= 1.0 - 0.6 * smoothstep(0.86, 0.98, low) * smoothstep(-0.17, -0.09, along) * (1.0 - smoothstep(-0.02, 0.02, along));
     // Gesicht bleibt so kurz wie vor der Verlängerung des ganzen Fells, damit Augen und Zeichnung frei bleiben
     l *= 1.0 - 0.24 * smoothstep(0.84, 0.9, p.z) * (1.0 - smoothstep(0.11, 0.14, ax)) * smoothstep(0.2, 0.24, p.y);
     return l;
@@ -308,6 +316,7 @@ function furPatch(mat, { layer, step = 0, len, density, key, eye }) {
     sh.uniforms.uFurLag = CAT_U.uFurLag;
     sh.uniforms.uFurTime = CAT_U.uFurTime;
     sh.uniforms.uFurTrim = CAT_U.uFurTrim;
+    sh.uniforms.uCatLie = CAT_U.uCatLie;
     sh.uniforms.uFurNear = CAT_U.uFurNear;
     sh.uniforms.uFurSkip = CAT_U.uFurSkip;
     sh.uniforms.uRnd = { value: RND };
@@ -315,14 +324,16 @@ function furPatch(mat, { layer, step = 0, len, density, key, eye }) {
     dimmable(sh);
     Object.assign(sh.uniforms, THROUGH);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', /* glsl */ `uniform float uLayer, uStep, uLen, uFurTime, uFurPet, uFurTrim, uFurNear, uFurSkip;
+      .replace('void main() {', /* glsl */ `uniform float uLayer, uStep, uLen, uFurTime, uFurPet, uFurTrim, uFurNear, uFurSkip, uCatLie;
         uniform vec3 uFurLag[3];
         varying vec3 vBind; varying vec3 vBindN; varying vec3 vFurCol; varying float vFurL; varying vec4 vFurA, vFurB;
         ${FUR_COMMON}
         void main() {`)
       .replace('#include <begin_vertex>', /* glsl */ `
         vBind = position; vBindN = normalize(normal); vFurL = furLength(position) * uFurTrim;
-        vFurCol = furColor(position, vBindN); // Körperfarbe je Eckpunkt (billig); nur der Kopf wird je Bildpunkt gerechnet
+        // Im Liegen steckt der Ellbogen in der Flanke: er nimmt deren Farbe an, sonst steht dort ein heller Fleck
+        float furElbow = uCatLie * smoothstep(-0.26, -0.12, position.y) * smoothstep(0.22, 0.32, position.z) * (1.0 - smoothstep(0.5, 0.58, position.z));
+        vFurCol = furColor(position + vec3(0.0, 0.24 * furElbow * (1.0 - smoothstep(0.0, 0.2, position.y)), 0.0), vBindN); // Körperfarbe je Eckpunkt (billig); nur der Kopf wird je Bildpunkt gerechnet
         // Büschel: lange Stellen sind ungleich lang, damit der Umriss zottig wird statt glatt
         float furTuft = mix(1.0, 0.8 + 0.4 * furNoise(position.zy * 16.0 + position.x * 11.0), smoothstep(0.5, 1.0, vFurL));
         float furReach = uLen * uLayer * vFurL * furTuft;

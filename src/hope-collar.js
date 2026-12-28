@@ -1,6 +1,7 @@
 // Hopes Halsband: ein schmales Band, ein runder Anhänger mit einer Telefonnummer und (nach «ret») ein gelber Punkt.
-// Auf dem Anhänger steht nur die Nummer, nie ein Name. Das Band folgt dem Halsknochen, der Anhänger hängt an einem
-// kleinen Pendel davor: immer vor dem Fell, nie darin.
+// Auf dem Anhänger steht nur die Nummer, nie ein Name. Das Band ist aus der Haut des Halses gemessen und bewegt sich mit
+// deren Knochen (jeder Punkt mit seinen Gewichten): es sitzt in jeder Haltung an, das Fell (scene-fx.js) deckt es seitlich
+// und im Nacken halb zu. Der Anhänger pendelt an seinem Ring unter der Kehle.
 import * as THREE from 'three';
 import { std, canvasTex } from './models/util.js';
 import { CAT_U } from './models/scene-fx.js';
@@ -8,10 +9,63 @@ import { CAT_U } from './models/scene-fx.js';
 // Erfunden: nach der Vorwahl beginnt in der Schweiz keine Nummer mit 0
 export const TAG_PHONE = '079 012 34 56';
 const TAG = 0.0125; // Radius in Metern
-const FUR = [0.011, 0.038]; // so weit steht er vor der Haut: bei kurzem und bei ganzem Fell
-const AT = new THREE.Vector3(0, 0.303, 0.663); // Mitte des Bands in der Grundhaltung des Modells (wie die Rille im Fell, scene-fx.js)
+const LINK = 0.0036; // Radius des Rings, an dem er hängt
+const L = TAG + 0.0036 + LINK * 2; // Bügel bis Mitte des Anhängers
+const AT = new THREE.Vector3(0, 0.289, 0.637); // Mitte des Bands in der Grundhaltung des Modells (wie die Rille im Fell, scene-fx.js)
 const N = new THREE.Vector3(0, 0.48, 0.877); // seine Richtung: Hals entlang zum Kopf
 const LOW = new THREE.Vector3(0, -0.877, 0.48); // vom Hals zur Kehle
+const TURN = -1.1; // im Liegen dreht sich der Anhänger ihr nach rechts: von dort schaut man ihr zu
+const SEG = 48;
+const [WIDE, THICK, OFF] = [0.027, 0.008, 0.003]; // Breite, Dicke, Abstand von der Haut (Masse des Modells)
+const CHEST = 0.085; // so weit unter dem Band liegt der Anhänger auf der Brust auf
+// Querschnitt: flaches Band mit gerundeten Kanten [quer, nach aussen, Normale quer, Normale aussen]
+const CUT = [[-0.5, 0.25, -1, -0.2], [-0.5, 0.7, -0.9, 0.45], [-0.36, 1, -0.3, 0.95], [0.36, 1, 0.3, 0.95], [0.5, 0.7, 0.9, 0.45], [0.5, 0.25, 1, -0.2], [0, 0, 0, -1]];
+
+/** Umriss der Haut in der Ebene quer zum Hals, s vor (+) oder hinter (−) dem Band: je Richtung Radius und Knochengewichte */
+function neckLine(skin, s) {
+  const { position: P, skinIndex: I, skinWeight: W } = skin.geometry.attributes;
+  const ix = skin.geometry.index;
+  const at = AT.clone().addScaledVector(N, s);
+  const [p, q] = [new THREE.Vector3(), new THREE.Vector3()];
+  const cuts = [];
+  for (let t = 0; t < (ix ?? P).count; t += 3) {
+    for (let j = 0; j < 3; j++) {
+      const [a, b] = [t + j, t + ((j + 1) % 3)].map((n) => (ix ? ix.getX(n) : n));
+      const d = p.fromBufferAttribute(P, a).sub(at).dot(N);
+      const e = q.fromBufferAttribute(P, b).sub(at).dot(N);
+      if (d * e >= 0) continue;
+      const u = d / (d - e);
+      p.lerp(q, u);
+      const y = p.dot(LOW);
+      const r = Math.hypot(p.x, y);
+      if (r < 0.25) cuts.push({ a: Math.atan2(p.x, y), r, from: [[a, 1 - u], [b, u]] });
+    }
+  }
+  const raw = Array.from({ length: SEG }, (_, k) => {
+    const a = (k / SEG) * Math.PI * 2;
+    const off = (c) => Math.abs(Math.atan2(Math.sin(c.a - a), Math.cos(c.a - a)));
+    const near = cuts.filter((c) => off(c) < 0.14);
+    const best = (near.length ? near : cuts).reduce((x, c) => ((near.length ? c.r > x.r : off(c) < off(x)) ? c : x));
+    const w = new Map();
+    for (const [n, f] of best.from) for (let c = 0; c < 4; c++) { const b = I.getComponent(n, c); w.set(b, (w.get(b) ?? 0) + W.getComponent(n, c) * f); }
+    return { r: best.r, w };
+  });
+  // über die Nachbarn geglättet: ein Band knickt nicht
+  return raw.map((_, k) => {
+    let r = 0;
+    const w = new Map();
+    for (let d = -3; d <= 3; d++) {
+      const o = raw[(k + d + SEG) % SEG];
+      const f = (4 - Math.abs(d)) / 16;
+      r += o.r * f;
+      for (const [b, x] of o.w) w.set(b, (w.get(b) ?? 0) + x * f);
+    }
+    const sum = [...w.values()].reduce((x, y) => x + y, 0);
+    const a = (k / SEG) * Math.PI * 2;
+    const out = new THREE.Vector3(Math.sin(a), 0, 0).addScaledVector(LOW, Math.cos(a));
+    return { p: at.clone().addScaledVector(out, r), out, w: [...w].map(([b, x]) => [b, x / sum]).filter(([, x]) => x > 0.004) };
+  });
+}
 
 function tagFace(text) {
   const { ctx, tex } = canvasTex(256, 256);
@@ -33,35 +87,36 @@ function tagFace(text) {
 /** skin: Körper der Katze (SkinnedMesh) · scene: das Halsband hängt frei in der Szene, damit es nichts von ihr erbt */
 export function createCollar({ skin, scene, phone = TAG_PHONE }) {
   const { bones, boneInverses } = skin.skeleton;
-  const i = bones.findIndex((b) => b.name === 'DEF-spine005');
-  if (i < 0) return null;
-  // Umriss des Halses in der Bandebene, aus dem Mesh gemessen: in 32 Richtungen der äusserste Punkt nahe der Ebene
-  const X = new THREE.Vector3(1, 0, 0);
-  const SEG = 32;
-  const r = Array(SEG).fill(0);
-  const v = new THREE.Vector3();
-  const pos = skin.geometry.attributes.position;
-  for (let k = 0; k < pos.count; k++) {
-    v.fromBufferAttribute(pos, k).sub(AT);
-    if (Math.abs(v.dot(N)) > 0.03) continue;
-    const [x, y] = [v.dot(X), v.dot(LOW)];
-    const d = Math.hypot(x, y);
-    if (d > 0.3) continue;
-    const a = Math.round((Math.atan2(x, y) / (Math.PI * 2)) * SEG + SEG) % SEG;
-    r[a] = Math.max(r[a], d);
-  }
-  const mean = r.filter(Boolean).reduce((a, b) => a + b, 0) / (r.filter(Boolean).length || 1);
-  for (let k = 0; k < SEG; k++) r[k] ||= mean;
-  const round = r.map((_, k) => [-2, -1, 0, 1, 2].reduce((s, d) => s + r[(k + d + SEG) % SEG], 0) / 5 + 0.02);
-  const ring = round.map((q, k) => { const a = (k / SEG) * Math.PI * 2; return AT.clone().addScaledVector(X, Math.sin(a) * q).addScaledVector(LOW, Math.cos(a) * q); });
+  if (!bones.some((b) => b.name === 'DEF-spine005')) return null;
+  const line = neckLine(skin, 0);
+  const below = neckLine(skin, -CHEST);
+  const chest = [below[0], below[2], below[SEG - 2]];
+  const used = [...new Set([...line, ...chest].flatMap(({ w }) => w.map(([b]) => b)))];
+  const pose = new Map(used.map((b) => [b, new THREE.Matrix4()]));
+  const S = new THREE.Matrix4();
+  /** Lage eines Hautpunkts jetzt (Welt): gewichtete Summe seiner Knochen */
+  const at = ({ w }) => {
+    const e = S.elements.fill(0);
+    for (const [b, x] of w) { const m = pose.get(b).elements; for (let c = 0; c < 16; c++) e[c] += m[c] * x; }
+    return S;
+  };
 
   const g = new THREE.Group();
   g.name = 'story-collar';
   const mute = (m) => { m.raycast = () => {}; m.userData.fx = true; m.castShadow = false; m.receiveShadow = true; return m; };
-  // Band: flacher Schlauch entlang des Umrisses
-  const curve = new THREE.CatmullRomCurve3(ring, true);
-  const band = mute(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.016, 8, true), std('#7c2f2a', { roughness: 0.75 })));
-  band.matrixAutoUpdate = false;
+  // Band: jedes Bild neu aus den Hautpunkten gelegt (48 × 7 Ecken, auf der CPU)
+  const R = CUT.length;
+  const geo = new THREE.BufferGeometry();
+  const P = new THREE.BufferAttribute(new Float32Array(SEG * R * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const Q = P.clone();
+  geo.setAttribute('position', P).setAttribute('normal', Q);
+  geo.setIndex(Array.from({ length: SEG * R }, (_, n) => {
+    const [k, j] = [Math.floor(n / R), n % R];
+    const [a, b, c, d] = [n, k * R + ((j + 1) % R), ((k + 1) % SEG) * R + j, ((k + 1) % SEG) * R + ((j + 1) % R)];
+    return [a, b, c, b, d, c];
+  }).flat());
+  const band = mute(new THREE.Mesh(geo, std('#7c2f2a', { roughness: 0.75 })));
+  band.frustumCulled = false;
   g.add(band);
 
   const tag = new THREE.Group();
@@ -71,51 +126,78 @@ export function createCollar({ skin, scene, phone = TAG_PHONE }) {
   face.position.z = 0.0008;
   const eye = mute(new THREE.Mesh(new THREE.TorusGeometry(0.0028, 0.0006, 6, 18), steel));
   eye.position.y = TAG + 0.0018;
+  const split = mute(new THREE.Mesh(new THREE.TorusGeometry(LINK, 0.0006, 6, 24).rotateY(Math.PI / 2), steel)); // Ring durch Öse und Bügel
+  split.position.y = L - LINK;
+  const loop = mute(new THREE.Mesh(new THREE.TorusGeometry(0.0042, 0.0008, 6, 20), steel)); // Bügel am Band
   // 12-mm-Aufkleber, etwas über den Rand geklebt: unter der Nummer, die bleibt lesbar
   const dot = mute(new THREE.Mesh(new THREE.CircleGeometry(0.006, 28), std('#f4c414', { roughness: 0.7 })));
   dot.name = 'story-dot';
   dot.position.set(0.0012, -TAG * 0.56, 0.0013);
   dot.visible = false;
-  tag.add(disc, face, eye, dot);
-  g.add(tag);
+  tag.add(disc, face, eye, split, dot);
+  g.add(tag, loop);
   scene.add(g);
   // Aufhellung an der Tür (wie beim Fell): jedes Material leuchtet in seiner eigenen Farbe mit
   const lit = [band, disc, face, dot].map(({ material: m }) => { m.emissiveMap = m.map; m.emissiveIntensity = 1; return { m, c: m.color.clone(), base: m === dot.material ? 0.08 : 0 }; });
 
   // ---------- Pendel ----------
-  const M = new THREE.Matrix4();
-  const hook = new THREE.Vector3(); // hier hängt der Ring, vor dem Fell
+  const hook = new THREE.Vector3(); // unterster Punkt des Bügels: hier hängt der Ring
   const bob = new THREE.Vector3();
   const vel = new THREE.Vector3();
   const out = new THREE.Vector3();
   const rest = new THREE.Vector3();
   const [bx, by, bz] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  const L = TAG + 0.004; // Ring bis Mitte des Anhängers
   let fresh = true;
-  const low = ring[0].clone().addScaledVector(LOW, 0.012);
+  const [c, o, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let twist = 0;
+  let spin = 0;
+  function wrap() {
+    for (const b of used) pose.get(b).multiplyMatrices(bones[b].matrixWorld, boneInverses[b]).multiply(skin.bindMatrix);
+    line.forEach((l, k) => {
+      const m = at(l);
+      c.copy(l.p).applyMatrix4(m);
+      o.copy(l.out).transformDirection(m);
+      n.copy(N).transformDirection(m);
+      n.addScaledVector(o, -n.dot(o)).normalize();
+      const unit = Math.cbrt(Math.abs(m.determinant()));
+      CUT.forEach(([x, y, nx, ny], j) => {
+        P.setXYZ(k * R + j, ...bx.copy(c).addScaledVector(n, x * WIDE * unit).addScaledVector(o, (OFF + y * THICK) * unit));
+        Q.setXYZ(k * R + j, ...bx.copy(n).multiplyScalar(nx).addScaledVector(o, ny).normalize());
+      });
+      if (k) return;
+      // Bügel: an der unteren Kante des Bands, in dessen Fläche
+      loop.position.copy(c).addScaledVector(n, -0.42 * WIDE * unit).addScaledVector(o, (OFF + THICK) * unit);
+      loop.quaternion.setFromRotationMatrix(S.makeBasis(bx.crossVectors(n, o), n, o));
+      hook.copy(n);
+    });
+    P.needsUpdate = Q.needsUpdate = true;
+  }
   return {
     group: g,
     dot(on) { dot.visible = on; },
     get dotted() { return dot.visible; },
     /** Mitte des Anhängers (Welt) */
     at: () => tag.getWorldPosition(new THREE.Vector3()),
-    /** nach Animation und Skelett: Band und Anhänger nachführen. k = Grösse der Katze, fwd = ihre Blickrichtung, lift = Aufhellung */
-    tick(dt, { visible, k, fwd, lift }) {
+    /** nach Animation und Skelett: Band und Anhänger nachführen. k = Grösse der Katze, fwd = ihre Blickrichtung, lift = Aufhellung,
+     *  lie = sie liegt (0 … 1) */
+    tick(dt, { visible, k, fwd, lift, lie = 0 }) {
+      const turn = TURN * lie;
       g.visible = visible;
       if (!visible) { fresh = true; return; }
       for (const { m, c, base } of lit) m.emissive.setRGB(c.r * (lift.x + base), c.g * (lift.y + base), c.b * (lift.z + base));
-      M.multiplyMatrices(bones[i].matrixWorld, boneInverses[i]).multiply(skin.bindMatrix);
-      band.matrix.copy(M);
-      band.matrixWorldNeedsUpdate = true;
-      hook.copy(low).applyMatrix4(M);
-      // aus dem Fell heraus: im Sitzen nach vorn, im Gehen unter die Kehle
-      out.copy(LOW).transformDirection(M);
-      hook.addScaledVector(out, THREE.MathUtils.mapLinear(CAT_U.uFurTrim.value, 0.66, 1, ...FUR) * k);
-      out.addScaledVector(bx.copy(fwd), 0.6).setY(0).normalize();
-      rest.copy(hook).y -= L * k;
-      if (fresh || bob.distanceTo(rest) > 0.12) { bob.copy(rest); vel.set(0, 0, 0); fresh = false; }
+      wrap();
+      hook.multiplyScalar(-0.0042 * k).add(loop.position);
+      // Richtung weg von der Brust; dort liegt er auf dem Fell auf, im Liegen drückt es ihn weiter nach vorn
+      out.copy(chest[0].out).transformDirection(at(chest[0])).addScaledVector(fwd, 0.6).setY(0).normalize();
+      const fur = (0.02 * CAT_U.uFurTrim.value + 0.014 * lie) * k;
+      const front = Math.max(...chest.map((l) => { const m = at(l); return c.copy(l.p).applyMatrix4(m).addScaledVector(o.copy(l.out).transformDirection(m), fur).sub(hook).dot(out); }));
+      const lean = THREE.MathUtils.clamp(front / (L * k), 0, 0.75);
+      rest.copy(hook).addScaledVector(out, lean * L * k).y -= Math.sqrt(1 - lean * lean) * L * k;
+      if (fresh || bob.distanceTo(rest) > 0.12) { bob.copy(rest); vel.set(0, 0, 0); twist = turn; spin = 0; fresh = false; }
       for (let left = Math.min(dt, 0.05); left > 1e-6; left -= 1 / 240) {
         const h = Math.min(left, 1 / 240);
+        spin = (spin + (turn - twist) * 30 * h) * Math.exp(-2.6 * h); // er dreht sich träger, als er schwingt
+        twist += spin * h;
         vel.addScaledVector(bx.copy(rest).sub(bob), 190 * h).multiplyScalar(Math.exp(-3.4 * h)); // schwingt etwa zweimal pro Sekunde aus
         bob.addScaledVector(vel, h);
         // nicht ins Fell zurück
@@ -129,11 +211,12 @@ export function createCollar({ skin, scene, phone = TAG_PHONE }) {
         vel.multiplyScalar(0.3);
       }
       bz.copy(out).addScaledVector(by, -out.dot(by)).normalize();
+      bz.applyAxisAngle(by, twist);
       bx.crossVectors(by, bz);
-      tag.matrix.makeBasis(bx, by, bz);
-      tag.quaternion.setFromRotationMatrix(tag.matrix);
+      tag.quaternion.setFromRotationMatrix(S.makeBasis(bx, by, bz));
       tag.position.copy(hook).addScaledVector(by, -L * k);
       tag.scale.setScalar(k);
+      loop.scale.setScalar(k);
     },
   };
 }

@@ -225,11 +225,13 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
   const fwd = V();
   act.tick = (...a) => {
     animate?.(...a);
-    rig?.apply(move?.now ?? restNow(a[0]));
+    const now = move?.now ?? restNow(a[0]);
+    rig?.apply(now);
+    CAT_U.uCatLie.value += ((now?.lie ?? 0) - CAT_U.uCatLie.value) * (1 - Math.exp(-a[0] * 6));
     if (!collar) return;
     body.updateMatrixWorld(true);
     fwd.set(0, 0, 1).transformDirection(skin.matrixWorld);
-    collar.tick(a[0], { visible: body.visible && cat.visible, k: move?.now.k ?? (at === 'mat' ? cat.scale.x : pose.k), fwd, lift });
+    collar.tick(a[0], { visible: body.visible && cat.visible, k: move?.now.k ?? (at === 'mat' ? cat.scale.x : pose.k), fwd, lift, lie: now?.lie ?? 0 });
   };
   // Der Tisch lenkt ihren Blick zum Zeiger (desk-life.js). An der Tür hat sie anderes im Sinn
   const follow = act.lookAt;
