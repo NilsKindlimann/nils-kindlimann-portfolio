@@ -9,7 +9,7 @@ import { PLACES, route, ground, leanFor } from './hope-ways.js';
 import { createCollar } from './hope-collar.js';
 import { createMatTrace } from './hope-mat.js';
 import { createContacts } from './models/contact-shadows.js';
-import { CAT_U, thinFur } from './models/scene-fx.js';
+import { CAT_U, furDetail } from './models/scene-fx.js';
 import { ROOM_U } from './models/room-light.js';
 
 // Weg → Platz, an dem er endet
@@ -265,14 +265,11 @@ export function createHopeHome({ scene, camera, objects, onSound = () => {}, red
       blob(i + 1, p[0] - Math.sin(yaw) * wide * 1.4, p[2] - Math.cos(yaw) * wide * 1.4, yaw, (0.01 + wide * 0.6) * k, (0.016 + wide) * k, (0.016 + wide * 0.5) * k, 0.55 * (1 - h), p[1] > -0.12 ? 0.004 : ground(p[0]));
     }
   }
-  /** Wie gross sie im Bild ist: von nah zeichnet das Fell feine, spitze Haare (scene-fx.js), von weitem bleibt es billig */
+  /** Wie gross sie im Bild ist: danach richtet sich, wie das Fell gezeichnet wird (scene-fx.js) */
   function closeness() {
     camera.getWorldPosition(v);
     const c = move ? move.now.m : at === 'mat' ? cat.getWorldPosition(turnV).toArray() : pose.p.toArray();
-    const far = Math.hypot(v.x - c[0], v.y - c[1] - 0.12, v.z - c[2]) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const max = at === 'mat' && !move ? 0.32 : 0.62; // auf der Matte bleibt der Blick vom Stuhl beim einfachen Fell
-    CAT_U.uFurNear.value = 1 - smooth(clamp((far - max) / 0.12));
-    thinFur(far < 0.07);
+    furDetail(Math.hypot(v.x - c[0], v.y - c[1] - 0.12, v.z - c[2]) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   }
   /** An der Balkontür kommt kein Licht des Tischs an: das Material hellt sich dort auf (kein neues Licht) */
   function brighten(dt) {

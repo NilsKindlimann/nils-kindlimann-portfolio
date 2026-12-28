@@ -369,8 +369,8 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {}, onPr
     for (const b of body) if (b.material.name === 'cat body') { // nicht auf die Haar-Karten
       // ?fur=0…36 zum Testen der Leistung (0 = ohne Fell)
       const q = new URLSearchParams(location.search);
-      const shells = q.has('fur') ? Math.max(0, Math.min(36, +q.get('fur') || 0)) : lite ? 14 : 36;
-      if (shells > 0) addFur(b, { shells, soft: !lite });
+      const shells = q.has('fur') ? Math.max(0, Math.min(36, +q.get('fur') || 0)) : lite ? 24 : 36;
+      if (shells > 0) addFur(b, { shells, lite });
       addWhiskers(b);
       // Fell und Schnurrhaare schwingen der Bewegung nach; beim Streicheln läuft eine Welle über den Rücken
       const dyn = makeCatDynamics(b);
