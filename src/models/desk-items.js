@@ -182,7 +182,7 @@ export function monitor() {
     ctx.fill();
     ctx.fillStyle = '#0b0b0d';
     ctx.font = font(22, 700);
-    ctx.fillText(tr('monitor.watch'), 80, by + 35);
+    ctx.fillText(tr('monitor.watch'), 153 - ctx.measureText(tr('monitor.watch')).width / 2, by + 35);
     ctx.fillStyle = '#8f8f97';
     ctx.font = font(18);
     ctx.fillText(`${featured + 1} / ${VIDEOS.length}`, 284, by + 34);

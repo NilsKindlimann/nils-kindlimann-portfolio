@@ -9,7 +9,7 @@ export default {
   subPhone: 'Swipe and tap the apps',
   subMac: 'Drag windows, tap the Dock',
   popFlip: 'WHOOSH',
-  hint: 'Click any object on the desk',
+  hint: 'Click an object on the desk',
   popOn: 'CLICK',
   popOff: 'CLACK',
   wxLine: 'Feels like {feels}° · Wind {wind} km/h · Cloud cover {cloud}%',

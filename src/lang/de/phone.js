@@ -1,5 +1,6 @@
 // iPhone: Sperrbildschirm, Home-Bildschirm und Apps (src/fake-ios.js, ios-panels.js, ios-walls.js, models/phone.js)
 export default {
+  comma: ',', // Stoppuhr: Zeichen vor den Hundertsteln
   todo: ['Portfolio bauen', 'Hope füttern 🐈', 'Vorhang aufziehen'],
   info: [['Name', 'iPhone von Nils'], ['Softwareversion', 'PortfolioOS 26.12'], ['Modell', 'three.js r187'], ['Szene', 'Blender, gebacken'], ['Backend', 'Node.js + PostgreSQL'], ['Katzenfell', '36 Schalen']],
   photosN: { one: '{n} Foto von diesem Besuch', other: '{n} Fotos von diesem Besuch' },

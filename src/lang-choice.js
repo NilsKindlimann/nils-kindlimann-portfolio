@@ -4,6 +4,8 @@ import { LANGS, LIVE } from './i18n.js';
 import FIRST from './lang/first.js';
 
 const KEY = 'nk-lang';
+/** localStorage oder null: schon der Zugriff wirft, wenn der Browser den Speicher sperrt */
+export const store = (() => { try { return localStorage; } catch { return null; } })();
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } }; // gesperrter Speicher
 const write = (k, v) => { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch { return false; } };
 

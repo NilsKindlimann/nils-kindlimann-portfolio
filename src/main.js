@@ -22,7 +22,7 @@ import { loadModels } from './models/gltf.js';
 import { sceneFiles, onStatus, query, lite } from './scene-files.js'; // lädt schon seit boot.js
 import { showList } from './list-view.js';
 import { choice, cardGone } from './welcome.js';
-import { rememberLook } from './lang-choice.js';
+import { rememberLook, store } from './lang-choice.js';
 import { tr, num } from './i18n.js';
 import { createRig, overview, closeup, isMobileLayout } from './camera.js';
 import { createTilt } from './tilt.js';
@@ -479,7 +479,7 @@ const screenCursor = createScreenCursor(monitorScreen);
 const { arcade } = objects.monitor.userData;
 createArcadeInput({ canvas, camera, monitor: objects.monitor, enabled: () => focused === objects.monitor && !rig.busy, onUse: () => hintTouched('monitor') });
 // Quest «Wo ist Hope?» (src/quest.js): Module melden Ereignisse, die Quest schaltet Stufen weiter
-const quest = createQuest();
+const quest = createQuest(store); // null, wenn der Browser den Speicher sperrt
 {
   const j = new URLSearchParams(location.search).get('quest');
   if (j === 'reset') quest.reset();

@@ -243,7 +243,7 @@ export function createStopwatch(island) {
   let shownSec = '';
   const now = () => sum + (t0 ? performance.now() - t0 : 0);
   const two = (n) => String(Math.floor(n)).padStart(2, '0');
-  const fmt = (ms, fine = true) => `${two(ms / 60000)}:${two((ms / 1000) % 60)}${fine ? `,${two((ms % 1000) / 10)}` : ''}`;
+  const fmt = (ms, fine = true) => `${two(ms / 60000)}:${two((ms / 1000) % 60)}${fine ? `${tr('phone.comma')}${two((ms % 1000) / 10)}` : ''}`;
   function draw() {
     if (el?.isConnected) el.querySelector('.sw-t').textContent = fmt(now());
     const sec = t0 ? fmt(now(), false) : '';
@@ -263,7 +263,7 @@ export function createStopwatch(island) {
     el.querySelector('.sw-laps').innerHTML = laps.map((l, i) => `<li><span>${tr('phone.lapN', { n: i + 1 })}</span><b>${fmt(l - (laps[i - 1] ?? 0))}</b></li>`).reverse().join('');
   }
   return {
-    html: '<div class="sw"><p class="sw-t" role="timer">00:00,00</p><div class="sw-b"><button type="button"></button><button type="button"></button></div><ol class="sw-laps"></ol></div>',
+    html: '<div class="sw"><p class="sw-t" role="timer"></p><div class="sw-b"><button type="button"></button><button type="button"></button></div><ol class="sw-laps"></ol></div>',
     mount(box) {
       el = box.querySelector('.sw');
       const [a, b] = el.querySelectorAll('.sw-b button');
