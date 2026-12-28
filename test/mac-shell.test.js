@@ -16,7 +16,7 @@ function setup() {
     act: { open: (id) => log.push(`win:${id}`), link: (l) => log.push(`link:${l}`), dark: (v) => { dark = v; }, isDark: () => dark, walls: () => [{ id: '', word: 'nacht', name: 'Nacht' }, { id: 'autumn', word: 'herbst', name: 'Herbst' }], wall: (id) => log.push(`wall:${id}`), uptime: () => '1 Minute', closeTerm: () => log.push('exit') },
     info: () => [['OS', 'Test']],
     about: { name: 'N', role: 'R', place: 'P' }, skills: [{ label: 'Code', items: ['JS'] }], software: [{ name: 'Blender', kind: '3D' }],
-    hope: { text: () => 'schläft', ping: () => 'PING', number: (t) => `nr ${t}` },
+    hope: { now: () => 'Jetzt: zu Hause', ping: () => 'PING' },
   });
   return { shell, log, isDark: () => dark };
 }
@@ -54,9 +54,11 @@ test('Erscheinungsbild, Hope und unbekannte Befehle', () => {
   assert.match(shell.run('theme lila').out, /gibt es nicht/);
   shell.run('wallpaper Herbst');
   assert.deepEqual(log, ['wall:autumn']);
-  assert.equal(shell.run('hope').out, 'schläft');
+  assert.equal(shell.run('hope').out, 'Jetzt: zu Hause');
   assert.equal(shell.run('ping hope').out, 'PING');
-  assert.equal(shell.run('HOPE-1234').out, 'nr HOPE-1234');
+  assert.match(shell.run('find hope').out, /Wo ist\?/);
+  assert.equal(log.at(-1), 'win:find');
+  assert.match(shell.run('HOPE-1234').out, /command not found/);
   assert.match(shell.run('constructor').out, /command not found/);
   assert.match(shell.run('toString').out, /command not found/);
   assert.equal(shell.run('clear').clear, true);

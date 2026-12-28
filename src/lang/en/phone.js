@@ -24,7 +24,6 @@ export default {
   botSub: 'Chatbot · replies automatically',
   chat: 'Conversation',
   newMessage: 'Write a new message',
-  openNew: 'Open new message',
   perMessage: 'Messages work best – I reply personally.',
   message: 'Message',
   send: 'Send',
@@ -119,4 +118,11 @@ export default {
   wallLamp: 'Lamplight',
   hey: 'Hey 👋 Good to see you here.',
   now: 'now',
+  // Chats der Geschichte (src/ios-threads.js)
+  photo: 'Photo',
+  typing: '{name} is typing …',
+  replies: 'Replies',
+  chatWith: 'Conversation with {name}',
+  unread: { one: '{n} unread message', other: '{n} unread messages' },
+  lampPhoto: 'Photo: a floor lamp in the courtyard between two stacks of removal boxes. Every box has a round yellow sticker, the lamp has none.',
 };

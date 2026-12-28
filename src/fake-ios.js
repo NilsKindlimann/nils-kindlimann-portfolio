@@ -8,7 +8,7 @@ import { homography, cssMatrix, unproject, screenCorners } from './homography.js
 import { PROFILE, REELS, SKETCH_BOOKS, SECTIONS, CV, SKILLS } from './content.js';
 import { createChat } from './chat.js';
 import { getCatCount, getReelLikes, likeReel } from './api.js';
-import { QUEST_TEXT } from './quest.js';
+import { THREADS, createThreads, threadHtml, nameOfThread, preview } from './ios-threads.js';
 import { createSpring, createPan, createScroller, clamp, rubber } from './ios-motion.js';
 import { createIsland, createControls, createViewer, createStopwatch, UI } from './ios-panels.js';
 import { WALLS, wallCss } from './ios-walls.js';
@@ -41,7 +41,6 @@ const G = {
   settings: '<g transform="translate(12 12)" fill="#fff">' + Array.from({ length: 8 }, (_, i) => `<rect x="-1.6" y="-9" width="3.2" height="4" rx="1" transform="rotate(${i * 45})"/>`).join('') + '<circle r="6" /><circle r="2.6" fill="#8e8e93"/></g>',
 };
 const glyph = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${G[id]}</svg>`;
-const CAM_ICON = UI.camera;
 
 // Apps: bg = Verlauf des Icons
 const APPS = {
@@ -64,8 +63,10 @@ const PAGE1 = ['insta', 'linkedin', 'github', 'photos', 'weather', 'notes', 'con
 const PAGE2 = ['clock', 'settings'];
 const DOCK = ['messages', 'reels', 'safari', 'camera'];
 
-// Quest-Doppelseite (Anhänger mit Tracker-Nummer) nicht in Fotos zeigen, sonst ist das Rätsel verraten
+// Die Doppelseite der Geschichte gehört ins rote Skizzenbuch, in Fotos fehlt sie. Als Anhang an L. liegt sie hier.
 const SKETCHES = SKETCH_BOOKS.flatMap((b) => b.spreads.filter((s) => !s.clue).flatMap((s) => [s.left, s.right, s.wide].filter(Boolean).map((v) => v.src ?? v)));
+const CLUE = SKETCH_BOOKS.flatMap((b) => b.spreads).find((s) => s.clue);
+const SPREAD = [CLUE?.left, CLUE?.right].filter(Boolean).map((v) => BASE + (v.src ?? v));
 const CAT = SECTIONS.cat;
 // bleibt bis zum Neuladen: abgehakte Notizen und Fotos aus der Kamera-App
 const TODO = [...tr('phone.todo').map((text, i) => ({ text, done: i === 0 })), { text: '↑ ↑ ↓ ↓ ← → ← → B A' }];
@@ -89,13 +90,13 @@ const navBar = (title, { dark = false, back = 'Home', big = false } = {}) => `
 
 // ---------- Apps (Inhalt als HTML; mount verdrahtet Interaktion) ----------
 const APP_VIEWS = {
-  // Nachrichten: Liste der Unterhaltungen, darüber geschoben der Chat mit Nils (Kontakt, src/chat.js)
-  // und ab Quest-Stufe 1 die Unterhaltung mit Mira (nur Fotos senden, keine Texteingabe)
+  // Nachrichten: Liste der Unterhaltungen, darüber geschoben der Kontakt-Chat (src/chat.js) oder ein Chat der Geschichte
+  // (src/ios-threads.js: L. und Mira, Antworten zum Antippen statt Texteingabe)
   messages: () => `
     <div class="ios-msgs">
-      <div class="ios-mpane ios-mlist" data-pane="list">${navBar(tr('phone.messages'), { big: true })}
+      <div class="ios-mpane ios-mlist" data-pane="list" tabindex="-1">${navBar(tr('phone.messages'), { big: true })}
         <div class="ios-scroll"><h1 class="ios-large">${tr('phone.messages')}</h1><div class="ios-mrows"></div></div></div>
-      <div class="ios-chat ios-mpane" data-pane="nils">
+      <div class="ios-chat ios-mpane" data-pane="nils" tabindex="-1">
         <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="${tr('phone.allMessages')}">‹<span class="ios-mback-n"></span></button>
           <span class="ios-chat-av">NK</span><b>${tr('phone.bot')}</b><small>${tr('phone.botSub')}</small></header>
         <div class="chat-log" role="log" aria-live="polite" aria-label="${tr('phone.chat')}"></div>
@@ -106,12 +107,7 @@ const APP_VIEWS = {
         </form>
         <div class="ios-again"><button type="button" class="ios-pill" data-again>${tr('phone.newMessage')}</button></div>
       </div>
-      <div class="ios-chat ios-mpane ios-qchat" data-pane="quest">
-        <header class="ios-chat-head"><button type="button" class="ios-back" data-mview="list" aria-label="${tr('phone.allMessages')}">‹</button>
-          <span class="ios-chat-av q">${glyph('contacts')}</span><b>${esc(QUEST_TEXT.sender)}</b><small>${esc(QUEST_TEXT.role)}</small></header>
-        <div class="chat-log" role="log" aria-live="polite" aria-label="Unterhaltung mit ${esc(QUEST_TEXT.sender)}"></div>
-        <div class="ios-qbar"><button type="button" class="ios-qphoto" data-qcam>${CAM_ICON}Foto senden</button></div>
-      </div>
+      ${threadHtml('l', glyph('contacts'))}${threadHtml('mira', 'M')}
     </div>`,
   reels: () => `
     <div class="ios-reels" tabindex="-1">
@@ -198,7 +194,6 @@ const APP_VIEWS = {
   camera: () => `
     <div class="cam"><div class="cam-view"><img class="cam-shot" alt="" draggable="false"><div class="cam-grid"></div><div class="cam-zoom" role="group" aria-label="Zoom"><button type="button" data-zoom="1" aria-pressed="true">1×</button><button type="button" data-zoom="2" aria-pressed="false">2×</button></div><span class="cam-hint">${tr('phone.pan')}</span></div>
       <div class="cam-modes"><b>${tr('phone.photoMode')}</b></div>
-      <button type="button" class="ios-cam-send" hidden>An ${esc(QUEST_TEXT.sender)} senden</button>
       <div class="cam-bar"><button type="button" class="cam-thumb" aria-label="${tr('phone.lastPhoto')}" disabled></button><button type="button" class="cam-shutter" aria-label="${tr('phone.shoot')}"></button><button type="button" class="ios-back light cam-close" data-home aria-label="${tr('phone.back')}">✕</button></div>
       <div class="cam-flash"></div>
       <div class="cam-review" hidden><img alt="${tr('phone.photoAlt')}"><div class="cam-rbar"><button type="button" data-close-view>${tr('phone.done')}</button><button type="button" class="cam-save">${tr('phone.save')}</button></div></div></div>`,
@@ -221,7 +216,7 @@ const APP_VIEWS = {
       <p class="ios-sub">${tr('phone.madeIn')}</p></div>`,
 };
 
-export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, quest, hopeInShot, onHopePhoto, lamp } = {}) {
+export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, lamp } = {}) {
   const screen = phone.getObjectByName('screen');
   const rect = phone.userData.pageRect;
   const v = new THREE.Vector3();
@@ -262,16 +257,16 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       <div class="ios-lock-top"><svg class="ios-padlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path class="shackle" d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
         <p class="ios-date"></p><p class="ios-clock"></p></div>
       <div class="ios-notifs">
-        <button type="button" class="ios-notif ios-qnotif" data-unlock-to="messages" data-thread="quest" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
-          <span><b>${esc(QUEST_TEXT.sender)}</b><small>${tr('phone.now')}</small><em></em></span></button>
+        ${THREADS.map((th) => `<button type="button" class="ios-notif" data-unlock-to="messages" data-thread="${th}" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
+          <span><b>${esc(nameOfThread(th))}</b><small>${tr('phone.now')}</small><em></em></span></button>`).join('')}
         <button type="button" class="ios-notif" data-unlock-to="messages" data-thread="nils"><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
           <span><b>${tr('phone.bot')}</b><small>${tr('phone.now')}</small><em>${tr('phone.hello')}</em></span></button>
       </div>
       <div class="ios-lock-btns"><button type="button" data-lamp aria-label="${tr('phone.lamp')}">${UI.lamp}</button><button type="button" data-unlock-to="camera" aria-label="${tr('phone.camera')}">${UI.camera}</button></div>
       <button type="button" class="ios-unlock-hint" data-unlock><span class="chev">⌃</span>${tr('phone.unlock')}</button>
     </section>
-    <button type="button" class="ios-banner" data-thread="quest" aria-label="${tr('phone.openNew')}" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
-      <span><b>${esc(QUEST_TEXT.sender)}</b><small>${tr('phone.now')}</small><em></em></span></button>
+    <button type="button" class="ios-banner" hidden><span class="ios-sq" style="background:${APPS.messages.bg}">${glyph('messages')}</span>
+      <span><b></b><small>${tr('phone.now')}</small><em></em></span><img alt="" hidden></button>
     <button type="button" class="ios-homebar" aria-label="${tr('phone.toHome')}"></button>
     <div class="ios-touch" aria-hidden="true"></div>`;
   document.body.append(root);
@@ -290,9 +285,8 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   let catCount = null;
   let chat = null;
   let msgsNode = null;
-  let mview = 'list'; // sichtbare Ansicht in Nachrichten: list | nils | quest
+  let mview = 'list'; // sichtbare Ansicht in Nachrichten: list | nils | l | mira
   let nextView = null; // Ansicht für das nächste Öffnen (z. B. nach dem Entsperren)
-  let camFor = null; // 'quest': Kamera wurde aus der Unterhaltung mit Mira geöffnet
 
   // ---------- Uhrzeit ----------
   const tz = { timeZone: 'Europe/Zurich' };
@@ -322,7 +316,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   const haptic = () => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8); }; // Android; vor der ersten Eingabe verboten
   const home0 = $('.ios-home');
   let viewer = null; // offener Fotobetrachter der aktuellen App
-  const island = createIsland(root, { onTap: (id) => (id === 'quest' ? openApp('messages', 'quest') : openApp('clock')) });
+  const island = createIsland(root, { onTap: () => openApp('clock') });
   const watch = createStopwatch(island);
   const toast = (text, icon) => island.say(text, icon);
   let dark = false;
@@ -412,13 +406,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     unlockedOnce = true;
     haptic();
     root.classList.remove('locked', 'first');
-    if (!questLive()) island.say('', UI.open, { color: '#fff', ms: 900 }); // Schloss springt auf
+    island.say('', UI.open, { color: '#fff', ms: 900 }); // Schloss springt auf
     lockSpring.to({ y: -H }, { velocity: { y: Math.min(vy, -300) }, damping: 1, done: () => { if (!locked && !cover) lock.hidden = true; } });
     inertness();
     setTimeout(() => {
       if (locked) return;
       if (to) openApp(to, nextView);
-      showBanner();
     }, reduced() ? 0 : 260);
   }
   function relock() {
@@ -598,7 +591,6 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (cover) setCover(false);
     if (cc.open) cc.to(false);
     nextView = null;
-    if (id !== 'camera') camFor = null;
     if (id === current) { inertness(); return id === 'messages' ? setView(view ?? mview) : undefined; }
     const prev = app;
     if (prev) { leaveApp(); prev.src && (prev.src.style.visibility = ''); }
@@ -617,7 +609,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     root.classList.toggle('dark-status', ['reels', 'insta', 'github', 'camera', 'weather', 'clock'].includes(id));
     if (id === 'messages' && !keep) msgsNode = appEl.querySelector('.ios-msgs');
     if (!keep) MOUNT[id]?.(appEl);
-    if (id === 'messages') setView(view ?? (qUnread() ? 'list' : mview), true);
+    if (id === 'messages') setView(view ?? (unreadAll() ? 'list' : mview), true);
     if (prev) { // von App zu App: die neue schiebt sich von der Seite darüber
       app.slide = true;
       const a = app;
@@ -652,7 +644,6 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     current = null;
     app = null;
     appEl = null;
-    camFor = null;
     root.classList.remove('dark-status', 'in-app');
     inertness();
     if (instant) return drop(a);
@@ -720,7 +711,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     }
     if (t.closest('[data-lamp]')) { haptic(); lamp?.toggle(); return; }
     if (t.closest('[data-unlock]')) return cover ? setCover(false) : unlock();
-    if (t.closest('.ios-banner')) { hideBanner(); return openApp('messages', 'quest'); }
+    if (t.closest('.ios-banner')) return openBanner();
     if (t.closest('.ios-homebar')) return locked ? unlock() : cover ? setCover(false) : current ? closeApp() : undefined;
     if (t.closest('[data-home]')) return closeApp();
     if (t.closest('[data-again]')) return chat.open();
@@ -732,10 +723,11 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (la) return la.dataset.lang !== lang ? switchLang(la.dataset.lang) : undefined; // lädt die Seite neu
     const mv = t.closest('[data-mview]');
     if (mv) return openApp('messages', mv.dataset.mview, { slide: -1 });
-    if (t.closest('[data-qcam]')) { if (qBusy || !photoOpen()) return; camFor = 'quest'; return openApp('camera'); }
-    // Symbol im Dock/Home = Liste der Unterhaltungen, «Nachricht»-Knöpfe in Apps = direkt zu Nils
+    const re = t.closest('[data-reply]');
+    if (re) { threads.send(re); return; }
+    // Symbol im Dock/Home = Liste der Unterhaltungen, «Nachricht»-Knöpfe in Apps = direkt zum Kontakt-Chat
     const a = t.closest('[data-app], [data-open]');
-    if (a) { camFor = null; openApp(a.dataset.app ?? a.dataset.open, a.dataset.open === 'messages' ? 'nils' : undefined, { from: a.classList.contains('wd') ? a : a.querySelector('.ios-sq') }); }
+    if (a) { openApp(a.dataset.app ?? a.dataset.open, a.dataset.open === 'messages' ? 'nils' : undefined, { from: a.classList.contains('wd') ? a : a.querySelector('.ios-sq') }); }
   });
   root.addEventListener('keydown', (e) => {
     const eat = () => { e.preventDefault(); e.stopPropagation(); }; // sonst wechselt der Pfeil auch das Objekt auf dem Tisch
@@ -794,11 +786,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         move: (dx) => paneSpring.set({ m: clamp(1 - dx / W) }),
         end: ({ dx, vx }) => setView(vx > 350 || (dx > W * 0.35 && vx > -200) ? 'list' : mview, false, vx),
       });
-      for (const k of ['nils', 'quest']) pane(k).style.transform = 'translateX(100%)';
+      for (const k of CHATS) pane(k).style.transform = 'translateX(100%)';
       // wird der Verlauf niedriger (Feld wächst, Knopf erscheint), bleibt die letzte Nachricht sichtbar
       const keep = new ResizeObserver((list) => list.forEach(({ target }) => { target.scrollTop = target.scrollHeight; }));
-      el.querySelectorAll('.chat-log').forEach((l) => keep.observe(l));
-      renderThread();
+      keep.observe(el.querySelector('[data-pane=nils] .chat-log'));
+      threads.mount();
+      updateBadges();
     },
     reels(el) {
       const box = el.querySelector('.ios-reels');
@@ -963,19 +956,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
       const shot = el.querySelector('.cam-shot');
       const thumb = el.querySelector('.cam-thumb');
       const review = el.querySelector('.cam-review');
-      const sendBtn = el.querySelector('.ios-cam-send');
-      // aus der Unterhaltung geöffnet: ✕ führt dorthin zurück statt zum Home-Bildschirm
-      if (camFor === 'quest') { const x = el.querySelector('.cam-close'); delete x.dataset.home; x.dataset.mview = 'quest'; }
       let url = null;
-      let shotHope = false; // true | 'eyes' (nur die Augen im Dunkeln) | false
-      let shotYaw = 0;
-      let shotLens; // Neigung und Zoom der Aufnahme
-      // Quest: das Foto an Mira schicken (einzige Hauptaktion, erscheint erst nach dem Auslösen)
-      sendBtn.addEventListener('click', () => {
-        if (!url || qBusy || !photoOpen()) return;
-        sendBtn.hidden = true;
-        sendPhoto(url, shotHope, shotYaw, shotLens);
-      });
       // Sucher: Blick auf den Schreibtisch (erst nach dem Öffnen, damit der Klick nicht wartet)
       let yaw = 0; // Schwenk des Suchers: Wischen nach rechts schaut nach links
       let pitch = 0;
@@ -1013,13 +994,9 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
         el.querySelector('.cam-flash').classList.remove('go');
         void el.offsetWidth;
         el.querySelector('.cam-flash').classList.add('go');
-        shotYaw = yaw;
-        shotLens = lens();
-        url = await snapshot?.(shotYaw, shotLens);
-        shotHope = hopeInShot?.(shotYaw, shotLens) ?? false; // was auf dem Foto ist, zählt im Moment der Aufnahme
+        url = await snapshot?.(yaw, lens());
         haptic();
         if (url) { roll.unshift(url); roll.length = Math.min(roll.length, 9); thumb.disabled = false; shot.src = url; thumb.style.backgroundImage = `url(${url})`; thumb.classList.add('has'); }
-        sendBtn.hidden = !url || !photoOpen() || qBusy;
         view.classList.add('snap');
         setTimeout(() => view.classList.remove('snap'), 200);
       });
@@ -1044,7 +1021,7 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
   };
 
   // ---------- Nachrichten: Liste und Ansichten ----------
-  const nilsTime = fmtTime.format(new Date());
+  const CHATS = ['nils', ...THREADS];
   let paneOf = null; // Unterhaltung, die gerade über der Liste liegt
   const pane = (k) => msgsNode?.querySelector(`[data-pane=${k}]`);
   const paneSpring = createSpring({ m: 0 }, ({ m }) => { // 0 = Liste, 1 = Unterhaltung
@@ -1055,12 +1032,12 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (paneOf) { const p = pane(paneOf); p.style.transform = `translateX(${(1 - m) * 100}%)`; p.classList.toggle('over', m > 0.002); }
   }, { response: 0.4, damping: 0.96 });
   function setView(v, instant, vx = 0) {
-    if (v === 'quest' && !qMsgs.length) v = 'list';
+    if (THREADS.includes(v) && !threads.has(v)) v = 'list';
     mview = v;
     const box = msgsNode;
     if (!box) return;
     if (v !== 'list' && paneOf !== v) {
-      for (const k of ['nils', 'quest']) if (k !== v) pane(k).style.transform = 'translateX(100%)';
+      for (const k of CHATS) if (k !== v) pane(k).style.transform = 'translateX(100%)';
       paneOf = v;
       paneSpring.set({ m: 0 });
     }
@@ -1068,144 +1045,84 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     const m = v === 'list' ? 0 : 1;
     if (instant) paneSpring.set({ m });
     else paneSpring.to({ m }, { velocity: { m: -vx / W } });
-    if (v === 'quest') {
-      qUnreadN = 0;
-      bannerText = null;
-      hideBanner();
-      updateBadges();
-      const log = qLog();
-      if (log) log.scrollTop = log.scrollHeight;
-    }
+    if (THREADS.includes(v)) {
+      threads.bottom(v);
+      if (bannerFor === v) hideBanner();
+    } else if (v === 'list') hideBanner();
+    holdFocus(pane(v)); // die alte Ansicht ist gesperrt, der Fokus geht mit
+    updateBadges();
     if (v === 'nils' && fine && current === 'messages') box.querySelector('[data-pane=nils] textarea')?.focus({ preventScroll: true });
-    renderList();
   }
+  // Der Kontakt ist oben angepinnt und sieht anders aus als die Chats der Geschichte darunter
+  const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-.8 7 3.3 3.4V15H6.5v-1.6L9.8 10zM12 15v6" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   function renderList() {
     const rows = msgsNode?.querySelector('.ios-mrows');
     if (!rows) return;
-    const nb = [...msgsNode.querySelectorAll('[data-pane=nils] .bubble:not(.typing)')].pop();
-    const ql = qMsgs[qMsgs.length - 1];
-    const row = (pane, av, name, prev, time, unread) => `
-      <button type="button" class="ios-mrow" data-mview="${pane}" aria-label="${esc(name)}${unread ? ', ungelesen' : ''}"><i class="ios-mdot${unread ? ' on' : ''}"></i>
-        <span class="ios-chat-av${pane === 'quest' ? ' q' : ''}">${av}</span>
-        <span class="ios-mtxt"><b>${esc(name)}</b><small>${esc(time)} ›</small><em>${esc(prev)}</em></span></button>`;
-    rows.innerHTML = (ql ? row('quest', glyph('contacts'), QUEST_TEXT.sender, ql.img ? 'Foto' : ql.text, qTime, qUnreadN > 0) : '')
-      + row('nils', 'NK', tr('phone.bot'), nb?.textContent ?? tr('phone.hello'), nilsTime, false);
+    const html = `
+      <button type="button" class="ios-mpin" data-mview="nils"><span class="ios-chat-av">NK</span>
+        <span class="ios-mtxt"><b>${tr('phone.bot')}</b><i>${PIN}</i><em>${tr('story.ui.kontakt')}</em></span></button>
+      ${threads.order().map((th) => { const n = threads.unread(th); return `
+      <button type="button" class="ios-mrow" data-mview="${th}" aria-label="${esc(nameOfThread(th))}${n ? `, ${tr('phone.unread', { n })}` : ''}, ${esc(preview(threads.last(th)))}"><i class="ios-mdot${n ? ' on' : ''}"></i>
+        <span class="ios-chat-av q">${th === 'l' ? glyph('contacts') : 'M'}</span>
+        <span class="ios-mtxt"><b>${esc(nameOfThread(th))}</b><small>${esc(threads.stamp())} ›</small><em>${esc(preview(threads.last(th)))}</em></span></button>`; }).join('')}`;
+    if (rows.dataset.html === html) return;
+    const at = rows.contains(document.activeElement) ? document.activeElement.dataset.mview : null;
+    rows.innerHTML = html;
+    rows.dataset.html = html;
+    if (at) rows.querySelector(`[data-mview=${at}]`)?.focus({ preventScroll: true });
   }
 
-  // ---------- Quest «Wo ist Hope?»: Unterhaltung mit Mira ----------
-  // Der Verlauf wird aus der Stufe gebaut (nach dem Neuladen gleich wie vorher); gesendete Fotos
-  // und Tipps bleiben nur bis zum Neuladen, danach steht dort «📷 Foto».
-  let qMsgs = []; // { who: 'them' | 'me', text?, img? }
-  let qUnreadN = 0;
-  let qTime = '';
-  let qBusy = false; // Antwort wird gerade «getippt»
-  let qGen = 0; // steigt beim Neuaufbau/Zurücksetzen: laufende Antworten verfallen
-  let qChain = Promise.resolve();
-  let builtStage = 0;
-  let bannerText = null; // Banner wartet, bis das Handy sichtbar und entsperrt ist
-  let bannerT = 0;
-  const qUnread = () => qUnreadN > 0;
-  const qLog = () => msgsNode?.querySelector('[data-pane=quest] .chat-log');
-  const qVisible = () => current === 'messages' && mview === 'quest' && !locked && shown;
-  const them = (text) => ({ who: 'them', text });
-  const DONE_STAGE = QUEST_TEXT.lines.length - 1;
-  // Was beim Erreichen einer Stufe im Verlauf steht; vor dem Schluss das (gesendete) Foto
-  const linesFor = (st) => [
-    ...(st === DONE_STAGE ? [{ who: 'me', text: '📷 Foto' }] : []),
-    ...(QUEST_TEXT.lines[st] ?? []).map(them),
-  ];
-  const linesBetween = (from, to) => { const l = []; for (let k = from; k <= to; k++) l.push(...linesFor(k)); return l; };
-  /** Foto senden ist möglich, solange Hope weg ist (Abkürzung erlaubt) */
-  const photoOpen = () => { const st = quest?.stage ?? 0; return st >= 1 && st < DONE_STAGE; };
-  const wait = (ms) => new Promise((r) => setTimeout(r, reduced() ? 0 : ms));
-
-  function bubbleEl(m) {
-    const el = document.createElement('p');
-    el.className = `bubble ${m.who}${m.img ? ' img' : ''}`;
-    if (m.img) {
-      const i = new Image();
-      i.src = m.img;
-      i.alt = 'Foto vom Schreibtisch';
-      el.append(i);
-    } else el.textContent = m.text;
-    return el;
-  }
-  function setQBar() {
-    const pane = msgsNode?.querySelector('[data-pane=quest]');
-    if (!pane) return;
-    pane.querySelector('.ios-qbar').hidden = !photoOpen();
-    pane.querySelector('[data-qcam]').disabled = qBusy;
-  }
-  function renderThread() {
-    const log = qLog();
-    if (log) {
-      log.replaceChildren(...qMsgs.map(bubbleEl));
-      log.scrollTop = log.scrollHeight;
-    }
-    setQBar();
-    renderList();
-  }
-  function addMsg(m) {
-    qMsgs.push(m);
-    qTime = fmtTime.format(new Date());
-    const log = qLog();
-    if (log) {
-      log.append(bubbleEl(m));
-      log.scrollTop = log.scrollHeight;
-    }
-    renderList();
-  }
-  // Mira tippt: Punkte, dann die Nachricht (nur wenn die Unterhaltung offen ist)
-  async function typing(ms) {
-    const log = qLog();
-    if (!log) return;
-    const dots = document.createElement('p');
-    dots.className = 'bubble them typing';
-    dots.setAttribute('aria-label', `${QUEST_TEXT.sender} schreibt …`);
-    log.append(dots);
-    log.scrollTop = log.scrollHeight;
-    await wait(ms);
-    dots.remove();
-  }
-  function deliver(lines) {
-    const gen = qGen;
-    qChain = qChain.then(async () => {
-      let first = true;
-      for (const [k, m] of lines.entries()) {
-        if (gen !== qGen) return;
-        if (m.who === 'them' && qVisible()) await typing(k ? 1000 : 1200);
-        if (gen !== qGen) return;
-        addMsg(m);
-        if (m.who === 'them' && !qVisible()) {
-          qUnreadN++;
-          if (first) notifyNew(m.text);
-          first = false;
-        }
-      }
-      updateBadges();
+  // ---------- Geschichte «Nach neun»: Marken, Sperrbildschirm, Banner ----------
+  const seeing = (th) => shown && !locked && !cover && !cc.open && current === 'messages' && mview === th;
+  const threads = createThreads({ node: () => msgsNode, visible: seeing, spread: SPREAD, onSend: haptic });
+  const unreadAll = () => THREADS.reduce((n, th) => n + threads.unread(th), 0);
+  function updateBadges() {
+    const n = unreadAll();
+    root.querySelectorAll('.ios-icon[data-app=messages]').forEach((ic) => {
+      let b = ic.querySelector('.ios-badge');
+      ic.setAttribute('aria-label', n ? `${APPS.messages.name}, ${tr('phone.unread', { n })}` : APPS.messages.name);
+      if (!n) return b?.remove();
+      if (!b) { b = document.createElement('span'); b.className = 'ios-badge'; ic.append(b); }
+      b.textContent = n;
     });
-    return qChain;
+    const order = threads.order();
+    for (const th of THREADS) { // Sperrbildschirm: je Person die letzte ungelesene Zeile, die neueste oben
+      const box = root.querySelector(`.ios-notif[data-thread=${th}]`);
+      box.hidden = !threads.unread(th);
+      box.style.order = order.indexOf(th) - THREADS.length;
+      if (!box.hidden) box.querySelector('em').textContent = preview(threads.lastTheirs(th));
+    }
+    msgsNode?.querySelectorAll('.ios-mback-n').forEach((x) => { x.textContent = n || ''; });
+    renderList();
   }
-  function notifyNew(text) {
-    $('.ios-qnotif em').textContent = text;
-    bannerText = text;
-    showBanner();
-  }
-  function showBanner() {
-    if (!bannerText || locked || cover || !shown || qVisible()) return;
+  // Banner: nur, wenn das Handy offen in der Hand liegt. Über dem Tisch steht die Mitteilung (notice.js), in der Liste die Zeile selbst.
+  let bannerFor = null;
+  let bannerT = 0;
+  function showBanner(th, id) {
+    if (!shown || locked || cover || seeing(th) || (current === 'messages' && mview === 'list')) return;
     const b = $('.ios-banner');
-    b.querySelector('em').textContent = bannerText;
-    bannerText = null;
+    const im = b.querySelector('img');
+    const src = threads.picture(id);
+    b.querySelector('b').textContent = nameOfThread(th);
+    b.querySelector('em').textContent = preview(id);
+    b.setAttribute('aria-label', `${nameOfThread(th)}: ${preview(id)}`);
+    im.hidden = !src;
+    if (src) im.src = src;
+    const again = !b.hidden && bannerFor; // steht schon eines da, nickt es nur
+    bannerFor = th;
     b.hidden = false;
-    bannerSpring.set({ y: -150 });
-    bannerSpring.to({ y: 0 }, { damping: 0.74 });
+    if (!again) bannerSpring.set({ y: -150 });
+    bannerSpring.to({ y: 0 }, { damping: 0.74, ...(again ? { velocity: { y: -260 } } : {}) });
+    haptic();
     clearTimeout(bannerT);
     bannerT = setTimeout(hideBanner, 6000);
   }
+  function openBanner() { const th = bannerFor; hideBanner(); openApp('messages', th ?? 'list'); }
   // Banner federt aus der Insel; hochwischen schickt es weg, herunterziehen geht zäh mit
   const bannerSpring = createSpring({ y: -150 }, ({ y }) => { $('.ios-banner').style.transform = `translateY(${y}px) scale(${1 + Math.min(0, y) / 900})`; }, { response: 0.5 });
   function hideBanner(e, vy = 0) {
     clearTimeout(bannerT);
+    bannerFor = null;
     if ($('.ios-banner').hidden) return;
     bannerSpring.to({ y: -150 }, { velocity: { y: vy }, damping: 1, response: 0.36, done: () => { $('.ios-banner').hidden = true; } });
   }
@@ -1215,91 +1132,24 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     move: (dx, dy, c) => { clearTimeout(bannerT); const y = c.y + dy; bannerSpring.set({ y: y > 0 ? rubber(y, 200) * 0.5 : y }); },
     end: ({ dy, vy }) => {
       if (dy < -24 || vy < -200) return hideBanner(null, vy);
-      if (dy > 60) { hideBanner(); return openApp('messages', 'quest'); }
+      if (dy > 60) return openBanner();
       bannerSpring.to({ y: 0 });
       bannerT = setTimeout(hideBanner, 4000);
     },
   });
-  function updateBadges() {
-    const n = qUnreadN;
-    root.querySelectorAll('.ios-icon[data-app=messages]').forEach((ic) => {
-      let b = ic.querySelector('.ios-badge');
-      ic.setAttribute('aria-label', n ? `${APPS.messages.name}, ${n} ungelesen` : APPS.messages.name);
-      if (!n) return b?.remove();
-      if (!b) { b = document.createElement('span'); b.className = 'ios-badge'; ic.append(b); }
-      b.textContent = n;
+  /** Die Geschichte entsteht nach dem Handy (story-wire.js), darum kommt sie erst hier dazu. pictures: Kennung → Adresse */
+  function connect(story, pictures) {
+    threads.connect(story, pictures);
+    story.on((m) => {
+      if (m.type === 'restore') {
+        hideBanner();
+        if (THREADS.includes(mview) && !threads.has(mview)) setView('list', true);
+      }
+      if (m.type === 'message' && THREADS.includes(m.from)) showBanner(m.thread, m.id);
+      if (['restore', 'message', 'read', 'unsend'].includes(m.type)) updateBadges();
     });
-    $('.ios-qnotif').hidden = !n;
-    const bn = msgsNode?.querySelector('.ios-mback-n');
-    if (bn) bn.textContent = n || '';
-    renderList();
-    updateLive();
+    updateBadges();
   }
-  // Live-Aktivität: solange Hope gesucht wird, zeigt die Insel Pfote und Schritt (tippen = Mira)
-  function questLive() { return photoOpen(); }
-  function updateLive() {
-    const st = quest?.stage ?? 0;
-    island.set('quest', questLive() ? { icon: UI.paw, value: `${st}/${DONE_STAGE - 1}`, color: '#ff9f43', label: `Hope wird gesucht, Schritt ${st} von ${DONE_STAGE - 1}. ${QUEST_TEXT.sender} öffnen` } : null);
-  }
-  function rebuild(stage) {
-    qGen++;
-    qBusy = false;
-    qChain = Promise.resolve();
-    qMsgs = linesBetween(1, stage);
-    if (qMsgs.length && !qTime) qTime = fmtTime.format(new Date());
-    builtStage = stage;
-    renderThread();
-  }
-  // Foto aus der Kamera schicken: Quest entscheidet, Mira antwortet nach kurzem Tippen
-  async function sendPhoto(url, hope, yaw, lens) {
-    if (qBusy || !photoOpen()) return;
-    qBusy = true;
-    const gen = qGen;
-    addMsg({ who: 'me', img: url });
-    openApp('messages', 'quest');
-    setQBar();
-    // 'ok': die Stufe springt auf «done», die Antwort kommt über das Stufen-Ereignis (ohne zweites Foto)
-    if (hope === true) onHopePhoto?.(url, yaw, lens); // Andenken, bevor Hope zurückspringt
-    const r = quest.emit('photo', { hope: hope === true, eyes: hope === 'eyes' });
-    if (r === 'nohope') deliver([them(QUEST_TEXT.noHope)]);
-    if (r === 'eyes') deliver([them(QUEST_TEXT.onlyEyes)]);
-    await qChain;
-    if (gen !== qGen) return;
-    qBusy = false;
-    setQBar();
-  }
-  function clearUnread() {
-    qUnreadN = 0;
-    bannerText = null;
-    hideBanner();
-  }
-  quest?.on((ev) => {
-    if (ev.type === 'hint') {
-      const text = quest.hintText(ev.stage, ev.n);
-      if (text && ev.stage === builtStage) deliver([them(text)]);
-      return;
-    }
-    const reply = ev.type === 'lured' ? ev.reason === 'treat' && QUEST_TEXT.react.lured : ev.type === 'find' && QUEST_TEXT.react[ev.id];
-    if (reply) deliver([them(reply)]); // Mira reagiert auf Fundstücke
-    if (ev.type !== 'stage') return;
-    const { stage, prev, reason } = ev;
-    if (reason === 'restore' && stage === builtStage) return;
-    if (reason === 'restore' || reason === 'reset' || stage <= prev) {
-      rebuild(stage);
-      clearUnread();
-      if (mview === 'quest' && !qMsgs.length) setView('list');
-      return updateBadges();
-    }
-    // live weiter: neue Nachrichten mit Mitteilung (Sperrbildschirm, Banner, Kennzeichen).
-    // Sprung zum Testen: Verlauf bis zur Vorstufe sofort, nur die neue Stufe wird «getippt».
-    let from = Math.max(1, builtStage + 1);
-    if (reason === 'debug' && stage > 1) { rebuild(stage - 1); from = stage; }
-    let lines = linesBetween(from, stage);
-    if (reason === 'photo') lines = lines.filter((m) => m.who !== 'me'); // das echte Foto steht schon da
-    builtStage = stage;
-    setQBar();
-    deliver(lines);
-  });
 
   // ---------- Wetter (App und Widget) ----------
   const WX_BG = { clear: ['#3d8bdb', '#82bff0'], cloudy: ['#5f7a95', '#9fb2c4'], rain: ['#3b4b5e', '#6d7f93'], snow: ['#8ea6bf', '#d5e1ec'], fog: ['#7d8994', '#b7c0c8'], storm: ['#2c3440', '#566273'] };
@@ -1388,14 +1238,14 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (active !== wasActive) {
       wasActive = active;
       if (!active) relock();
-      else if (unlockedOnce) setTimeout(() => { if (wasActive && locked) { handsOff = !lock.contains(document.activeElement); unlock(); handsOff = false; } }, 1600); // schon einmal entsperrt: entsperrt sich (wie Face ID)
+      else if (unlockedOnce) setTimeout(() => { if (wasActive && locked && !unreadAll()) { handsOff = !lock.contains(document.activeElement); unlock(); handsOff = false; } }, 1600); // nicht, solange eine Nachricht wartet: sie glitte unter dem Finger weg · schon einmal entsperrt: entsperrt sich (wie Face ID)
     }
     shownFor = active ? shownFor + dt : 0;
     const show = active && shownFor > 1.0; // erst nach dem Anheben des Handys
     if (show !== shown) {
       shown = show;
       root.classList.toggle('on', show);
-      if (show) showBanner();
+      updateBadges();
       if (!show && root.contains(document.activeElement)) document.activeElement.blur();
     }
     syncLamp();
@@ -1406,25 +1256,23 @@ export function createFakeIos(camera, phone, { onPet, snapshot, onInteract, ques
     if (mouseAt) placeTouch();
   }
 
-  // gespeicherten Stand zeigen (?quest=… springt schon vor dem Aufbau, ohne Ereignis)
-  rebuild(quest?.stage ?? 0);
-  // Quest läuft noch: die Nachrichten der aktuellen Stufe gelten als ungelesen (Erinnerung)
-  if (photoOpen()) {
-    const cur = QUEST_TEXT.lines[quest.stage] ?? [];
-    qUnreadN = cur.length;
-    if (cur.length) $('.ios-qnotif em').textContent = cur[0];
-  }
-  updateBadges();
   inertness();
 
   return {
     update,
-    /** Quest-Nachricht noch ungelesen? (Erinnerungs-Summen auf dem Tisch) */
-    questUnread: () => qUnread(),
-    // Kontakt von aussen (Info-Panel, MacBook): Nachrichten-App öffnen
-    openMessages(view = 'nils') { openApp('messages', view === 'nils' ? view : 'list'); }, // Chats von L. und Mira: Paket 2
-    /** Wo in der Geschichte ist der Besucher? 'list' | 'home' (auch Sperrbildschirm), null = etwas vom Portfolio (Paket 2: dazu 'l', 'mira') */
-    where() { return locked || cover || !current ? 'home' : current === 'messages' && mview === 'list' ? 'list' : null; },
+    connect,
+    /** Nachrichten öffnen: 'nils' = Kontakt (von jedem Kontakt-Link aus direkt), 'l' | 'mira' = Chat der Geschichte, 'list' */
+    openMessages(view = 'nils') { openApp('messages', view === 'nils' || threads.has(view) ? view : 'list'); },
+    /**
+     * Wo in der Geschichte ist der Besucher? 'l' | 'mira' | 'list' | 'home' (auch Sperrbildschirm); null = etwas vom Portfolio,
+     * dann steht die Uhr. Die Liste gehört erst zur Geschichte, wenn dort etwas ankommen kann.
+     */
+    where() {
+      if (current && current !== 'messages') return null;
+      if (!shown || locked || cover || cc.open || !current) return 'home';
+      if (mview === 'nils') return null;
+      return mview === 'list' && threads.story?.node === 'start' ? null : mview;
+    },
     setWeather(w) {
       weather = w;
       renderWeatherWidget();

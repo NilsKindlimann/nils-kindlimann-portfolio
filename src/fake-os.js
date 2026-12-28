@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { homography, cssMatrix, unproject, screenCorners } from './homography.js';
 import { SKILLS, TOOLS, CV, LINKS, PROFILE, VIDEOS, SITES } from './content.js';
 import { createChat } from './chat.js';
-import { DONE } from './quest.js';
+import { createFind, findHtml } from './mac-find.js';
 import { createShell } from './mac-shell.js';
 import { search, calc } from './mac-search.js';
 import { paintMac } from './mac-paint.js';
@@ -54,7 +54,7 @@ const APPS = [
   { id: 'cv', name: tr('mac.preview'), bg: 'linear-gradient(160deg,#fefefe,#dbdfe3)', win: 'cv' },
   { id: 'term', name: 'Terminal', bg: 'linear-gradient(160deg,#3a3f47,#0d0f12)', win: 'term' },
   { id: 'mail', name: tr('mac.messages'), bg: 'linear-gradient(160deg,#6fe27a,#22b83a)', win: 'msgs' }, // Chat mit Nils (src/chat.js)
-  { id: 'find', name: 'Wo ist?', bg: 'linear-gradient(160deg,#4fd1c5,#0f8f7e)', win: 'find' }, // Halsband-Tracker von Hope (Quest)
+  { id: 'find', name: 'Wo ist?', bg: 'linear-gradient(160deg,#4fd1c5,#0f8f7e)', win: 'find' }, // Halsband von Hope (src/mac-find.js)
 ];
 
 // nicht im Dock, aber unter Programme, im NK-Menü und in der Suche
@@ -176,7 +176,7 @@ const finderBar = () => `<span class="fos-tools"><button type="button" class="tb
 // Hintergrundbilder: id = data-wall (Bilder und Verläufe stehen in mac.css), word = Name im Terminal
 const WALLS = [
   { id: '', word: tr('mac.wNight'), name: tr('mac.wallNight') }, { id: 'autumn', word: tr('mac.wAutumn'), name: tr('mac.wallAutumn') }, { id: 'spring', word: tr('mac.wSpring'), name: tr('mac.wallSpring') },
-  { id: 'warm', word: tr('mac.wSunset'), name: tr('mac.wallSunset') }, { id: 'hope', word: 'hope', name: 'Hope', quest: true },
+  { id: 'warm', word: tr('mac.wSunset'), name: tr('mac.wallSunset') }, { id: 'hope', word: 'hope', name: 'Hope' },
 ];
 const prefsHtml = () => `
   <div class="pr"><h3>${tr('mac.look')}</h3>
@@ -186,48 +186,6 @@ const prefsHtml = () => `
 const trashNoteHtml = () => '<div class="ql tn"><div><h3></h3><p></p><div class="fos-btns"><button type="button" class="fos-btn primary" data-act="close">OK</button></div></div></div>';
 const termHtml = () => `<div class="tm"><pre class="tm-out" role="log" aria-live="polite"></pre><label class="tm-line"><span class="tm-ps">nils@macbook ~ %</span><input aria-label="${tr('mac.termInput')}" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></label></div>`;
 
-// «Wo ist?»: Halsband-Tracker von Hope. Links die Liste (ein Eintrag), rechts Formular oder Karte.
-// Die Karte ist ein Grundriss des Zimmers von oben (eigene Zeichnung, gedämpfte Kartenfarben).
-const PIN = { shelf: [341, 40], home: [205, 128] }; // Punkt im Grundriss (viewBox 400×260)
-const roomSvg = () => `
-  <svg class="wo-svg" viewBox="0 0 400 260" role="img" aria-label="Grundriss des Zimmers">
-    <rect x="10" y="10" width="380" height="240" rx="16" class="wo-floor"/>
-    <path d="M10 70v80" class="wo-window"/><text x="22" y="114" class="wo-t">Fenster</text>
-    <path d="M44 250h52" class="wo-gap"/><path d="M44 250a52 52 0 0 1 52-52" class="wo-door"/><path d="M44 250v-52" class="wo-door"/><text x="58" y="240" class="wo-t">Tür</text>
-    <rect x="92" y="16" width="86" height="9" rx="3" class="wo-cork"/><text x="135" y="40" class="wo-t" text-anchor="middle">Pinnwand</text>
-    <rect x="296" y="18" width="88" height="38" rx="5" class="wo-shelf"/><path d="M296 31h88M296 44h88" class="wo-line"/><text x="340" y="72" class="wo-t" text-anchor="middle">Bücherregal</text>
-    <rect x="138" y="94" width="134" height="64" rx="9" class="wo-desk"/><rect x="182" y="114" width="46" height="28" rx="4" class="wo-mat"/>
-    <circle cx="205" cy="180" r="13" class="wo-chair"/><text x="205" y="88" class="wo-t" text-anchor="middle">Schreibtisch</text>
-    <rect x="286" y="192" width="96" height="48" rx="14" class="wo-sofa"/><text x="334" y="220" class="wo-t" text-anchor="middle">Sofa</text>
-    <g class="wo-pin"><circle r="24" class="wo-ring"/><circle r="10" class="wo-dot"/><text y="3.5" class="wo-paw" text-anchor="middle">🐾</text><text x="-16" y="4" class="wo-lbl" text-anchor="end">Hope</text></g>
-  </svg>`;
-const findHtml = () => `
-  <div class="wo"><aside class="wo-side"><b>Objekte</b>
-      <button type="button" class="wo-item on" data-wo-item><span class="wo-ava">${ICON.paw}</span><span><b>Hope · Halsband-Tracker</b><small class="wo-sub"></small></span></button></aside>
-    <div class="wo-main">
-      <form class="wo-form" novalidate><h3>Hope · Halsband-Tracker</h3><p class="wo-intro"></p>
-        <label class="wo-field"><span>Tracker-Nummer</span><input name="code" placeholder="z. B. HOPE-0000" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" aria-describedby="wo-err"></label>
-        <p class="wo-err" id="wo-err" aria-live="polite"></p>
-        <div class="fos-btns"><button type="submit" class="fos-btn primary">Suchen</button></div></form>
-      <div class="wo-map" hidden>${roomSvg()}
-        <div class="wo-card"><span class="wo-ava">${ICON.paw}</span><div><b class="wo-where"></b><small class="wo-seen"></small></div></div>
-        <p class="wo-status" aria-live="polite"></p>
-        <div class="fos-btns"><button type="button" class="fos-btn" data-wo-ping>Ton abspielen</button><button type="button" class="fos-btn primary" data-wo-back>Zum Schreibtisch</button></div></div></div></div>`;
-
-// ---------- Terminal ----------
-const CAT = String.raw`
-   /\_/\
-  ( ^.^ )   Hope ist gefunden 🧡
-   > ^ <    Sie liegt wieder auf ihrer Matte.`;
-// Was «hope» je nach Stufe der Quest sagt (Index = Stufe)
-const HOPE_HINT = [
-  'Hope schläft auf ihrer Schneidematte 💤 Aber Vorsicht: Sie versteckt sich gern, wenn keiner hinschaut.',
-  'Hope ist nicht auf ihrer Matte! Sie versteckt sich gern. Ihr Halsband hat einen Tracker: probier «ping hope».',
-  'Leuchtende Pfoten … Hope schläft gern auf Papier. «ping hope» sucht ihr Halsband.',
-  'Auf dem Anhänger steht eine Tracker-Nummer. Öffne «Wo ist?» im Dock oder tipp «find hope».',
-  'Zwei Augen beim Bücherregal … Ein Leckerli hilft, dann das Beweisfoto für Mira 📸 (iPhone, Kamera-App)',
-  CAT.slice(1),
-];
 // ---------- Fenster ----------
 // x/y/w/h in Prozent der Arbeitsfläche, damit es auch in der schmalen Variante passt.
 // c: gleiches in der schmalen Variante (Handy, Standard FULL) · bar: Knöpfe in der Titelleiste
@@ -246,14 +204,14 @@ const WINS = {
   term: { title: 'nils — zsh', app: 'Terminal', r: [28, 32, 50, 52], cls: 'w-term dark', html: termHtml, lights: 3 },
   tools: { title: 'Software', app: 'Finder', r: [50, 9, 36, 74], cls: 'w-tools', html: toolsHtml, lights: 1 },
   prefs: { title: tr('mac.prefs'), app: tr('mac.prefs'), r: [28, 15, 44, 53], cls: 'w-prefs', html: prefsHtml, lights: 1 },
-  find: { title: 'Wo ist?', app: 'Wo ist?', r: [16, 6, 62, 76], cls: 'w-find', min: [580, 380], cMin: [380, 280], html: findHtml, lights: 3 },
+  find: { title: 'Wo ist?', app: 'Wo ist?', r: [16, 6, 62, 76], cls: 'w-find', min: [580, 380], cMin: [380, 280], html: () => findHtml(ICON.paw), lights: 3 },
 };
 // Diese Fenster schliesst auch Esc (kurze Einblendungen, «Wo ist?»); sonst bringt Esc zurück zum Tisch
 const TRANSIENT = new Set(['about', 'quick', 'note', 'tools', 'prefs', 'find']);
 const lightsHtml = (n) => `<span class="fos-lights"><button type="button" class="l1" data-act="close" aria-label="${tr('mac.close')}">×</button>${n === 3 ? `<button type="button" class="l2" data-act="min" aria-label="${tr('mac.minimize')}">–</button><button type="button" class="l3" data-act="zoom" aria-label="${tr('mac.zoom')}">+</button>` : ''}</span>`;
 
-// onGo(id): zu einem Objekt fliegen · onPing(): Hope im Regal miauen lassen · onBack(): zurück zum Schreibtisch
-export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = {}) {
+// onGo(id): zu einem Objekt fliegen · onPing(): Ton am Halsband · onBack(): zurück zum Schreibtisch
+export function createFakeOs(camera, macbook, { onGo, onPing, onBack } = {}) {
   const screen = macbook.getObjectByName('screen');
   // Etwas kleiner als die Bildfläche des Modells, damit die Ecken (in CSS gerundet) nie über
   // Glas und Rahmen hinausragen, auch schräg von der Seite gesehen. Anteile der halben Breite/Höhe.
@@ -272,8 +230,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     <div class="fos-wall" data-wall=""></div>
     <div class="fos-menu" role="menubar"><button type="button" class="fos-mark" data-menu="nk" aria-label="${tr('mac.nkMenu')}">NK</button><button type="button" class="fos-app" data-menu="app">${tr('mac.preview')}</button>
       ${Object.entries(tr('mac.menus')).map(([id, m]) => `<button type="button" class="fos-m" data-menu="${id}">${m}</button>`).join('')}
-      <span class="fos-right"><button type="button" class="fos-st fos-paw" data-menu="quest" aria-label="Wo ist Hope?"${quest ? '' : ' hidden'}>${ICON.paw}<i class="fos-badge"></i></button>
-      <button type="button" class="fos-st fos-glass" data-spot aria-label="${tr('mac.search')}" title="${tr('mac.searchKey')}">${ICON.glass}</button>
+      <span class="fos-right"><button type="button" class="fos-st fos-glass" data-spot aria-label="${tr('mac.search')}" title="${tr('mac.searchKey')}">${ICON.glass}</button>
       <button type="button" class="fos-st fos-clock" data-menu="clock"></button></span></div>
     <div class="fos-dd" role="menu" hidden></div>
     <div class="fos-veil" hidden><div class="fos-boot"><b>NK</b><i><em></em></i></div><p>${tr('mac.wake')}</p></div>
@@ -299,7 +256,6 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   let zTop = 10;
   let paintT = 0; // repaint() läuft schon beim Aufbau (gespeichertes Hintergrundbild)
   let shown = false; // HTML liegt sichtbar über dem Bildschirm
-  const stage = () => quest?.stage ?? 0;
   const files = () => FILES;
   // offen auf dem Schreibtisch · w.dataset.gone = 'min' (im Dock) oder 'closing' (blendet gerade aus)
   const visible = () => [...root.querySelectorAll('.fos-win:not([hidden])')].filter((w) => !w.dataset.gone);
@@ -387,8 +343,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     if (id === 'term') { greet(); focusSoon(input); }
     if (id === 'msgs') msgChat.open();
     if (id === 'prefs') renderPrefs();
-    if (id === 'find') { if (fresh) renderFind(); setTimeout(() => { if (!findForm.hidden) findInput.focus({ preventScroll: true }); }, 30); }
-    quest?.emit('mac', { id });
+    if (id === 'find') find.render();
   }
   const focusSoon = (el) => setTimeout(() => { if (shown) el.focus({ preventScroll: true }); }, 30);
   // Zentrale Weiche: Ordner öffnen den Finder, alles andere ein Fenster
@@ -475,7 +430,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   const look = { dark: false, wall: '', mag: true };
   try { Object.assign(look, JSON.parse(localStorage.getItem('nk-mac') ?? '{}')); } catch { /* privat oder kaputt: Standard */ }
   const saveLook = () => { try { localStorage.setItem('nk-mac', JSON.stringify(look)); } catch { /* privat/voll */ } };
-  const walls = () => WALLS.filter((w) => !w.quest || stage() >= DONE);
+  const walls = () => WALLS;
   function setDark(on) {
     look.dark = !!on;
     root.classList.add('theming'); // Farben kurz weich überblenden
@@ -529,7 +484,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     return `<div class="cal"><b>${new Date(y, m - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</b>${tr('mac.weekdays').map((t) => `<small>${t}</small>`).join('')}${'<i></i>'.repeat(lead)}${Array.from({ length: days }, (_, i) => `<span${i + 1 === d ? ' class="now"' : i + 1 === due ? ' class="due"' : ''}>${i + 1}</span>`).join('')}</div>`;
   }
   const MENUS = {
-    nk: () => [[tr('mac.about'), 'about'], '-', [tr('mac.prefsMore'), 'prefs'], '-', { h: tr('mac.language') }, ...LIVE.map((l) => [nameOf(l), `lang:${l}`, { on: l === lang }]), '-', [tr('mac.sleep'), 'sleep'], [tr('mac.restart'), 'restart']],
+    nk: () => [[tr('mac.about'), 'about'], '-', [tr('mac.prefsMore'), 'prefs'], '-', { h: tr('mac.language') }, ...LIVE.map((l) => [nameOf(l), `lang:${l}`, { on: l === lang }]), '-', ...(story?.done ? [[tr('story.ui.nochmal'), 'again'], '-'] : []), [tr('mac.sleep'), 'sleep'], [tr('mac.restart'), 'restart']],
     app: () => {
       const a = $('.fos-app').textContent;
       return [...(a === 'Finder' ? [[tr('mac.newFinder'), 'finder'], [tr('mac.trashOpen'), 'go:trash'], '-'] : []), [tr('mac.closeWin'), 'close', { off: !frontWin() }], a === 'Finder' ? [tr('mac.closeAllWin'), 'closeall', { off: !openList().length }] : [tr('mac.quitApp', { app: a }), `quit:${a}`]];
@@ -550,10 +505,6 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     },
     help: () => [[tr('mac.whatCanIDo'), 'tips'], [tr('mac.termHelp'), 'help'], '-', [tr('mac.write'), 'contact']],
     clock: () => [{ h: new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Zurich', dateStyle: 'full' }).format(new Date()) }, { html: monthHtml() }, '-', [daysLeft() ? tr('mac.due', { n: daysLeft() }) : tr('mac.planShort'), 'plan']],
-    quest: () => {
-      const s = stage();
-      return [{ h: 'Wo ist Hope?' }, { t: QUEST_LINE[s] ?? QUEST_LINE[0] }, '-', ['«Wo ist?» öffnen', 'find'], ...(s > 0 ? [['Quest zurücksetzen', 'q:reset']] : [])];
-    },
   };
   let menuKeep = 0; // bis dahin schliesst ein Klick auf denselben Menüknopf nicht (Wechsel per Hover, Drücken und Ziehen)
   let menuFocus = null; // Fokus vor dem Öffnen, Esc gibt ihn zurück
@@ -668,7 +619,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     if (kind === 'hist') return step(Number(arg));
     if (kind === 'tile') return f && arrange(f, arg);
     if (kind === 'quit') return openList(arg).forEach(([, w]) => close(w));
-    if (kind === 'q') { quest?.reset(); return toast('Quest zurückgesetzt. Hope liegt wieder auf ihrer Matte.'); }
+    if (kind === 'again') { story.reset(); return onBack?.(); } // die Geschichte von vorn, zurück am Tisch
     const act = {
       sleep: () => boot(true), restart: () => { openList().forEach(([, w]) => close(w)); boot(false); }, spot: openSpot,
       finder: () => open('desk'), contact, close: () => f && close(f), min: () => f && minimize(f), closeall: () => openList().forEach(([, w]) => close(w)),
@@ -819,8 +770,7 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     const q = spIn.value.trim();
     const all = spIndex();
     const sum = calc(q);
-    if (/^hope[-\s_]*\d+$/i.test(q)) spHits = [{ t: q, d: tr('mac.searchTracker'), icon: appTile(APPS.find((a) => a.id === 'find')), run: () => shellFind(q) }];
-    else if (sum !== null) { const t = num(sum, { maximumFractionDigits: 8 }); spHits = [{ t: `= ${t}`, d: tr('mac.calcHint'), icon: ICON.sum, run: () => navigator.clipboard?.writeText(String(sum)).then(() => toast(tr('mac.copiedN', { t })), () => {}) }]; }
+    if (sum !== null) { const t = num(sum, { maximumFractionDigits: 8 }); spHits = [{ t: `= ${t}`, d: tr('mac.calcHint'), icon: ICON.sum, run: () => navigator.clipboard?.writeText(String(sum)).then(() => toast(tr('mac.copiedN', { t })), () => {}) }]; }
     else spHits = q ? search(q, all, compact ? 5 : 7) : [tr('mac.cvFile'), tr('mac.projects'), tr('mac.messages'), 'Terminal'].map((t) => all.find((x) => x.t === t));
     spAt = 0;
     spList.innerHTML = (q ? '' : `<p>${tr('mac.suggestions')}</p>`) + (spHits.length ? spHits.map((h, i) => `<button type="button" role="option" id="sp-${i}" data-hit="${i}" tabindex="-1">${`<span class="sp-ic">${h.icon}</span>`}<b>${esc(h.t)}</b><small>${esc(h.d)}</small></button>`).join('') : `<p class="sp-none">${tr('mac.nothing', { q: esc(q) })}</p>`);
@@ -891,9 +841,6 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     if (e.target.closest('[data-mac-msg]')) return contact();
     if (e.target.closest('[data-focus-chat]')) return wins.msgs.querySelector('textarea').focus({ preventScroll: true });
     if (e.target.closest('[data-replay]')) return replay(wins.code);
-    if (e.target.closest('[data-wo-item]')) return findForm.hidden ? renderFind(true) : findInput.focus({ preventScroll: true });
-    if (e.target.closest('[data-wo-ping]')) return ping();
-    if (e.target.closest('[data-wo-back]')) return onBack?.();
     const fo = e.target.closest('[data-folder]');
     if (fo) return showFolder(fo.dataset.folder);
     const q = e.target.closest('[data-quick]');
@@ -1059,7 +1006,6 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   const out = root.querySelector('.tm-out');
   const input = root.querySelector('.tm-line input');
   const ps = root.querySelector('.tm-ps');
-  const shellFind = (text) => { open('find'); if (text && !findForm.hidden) findInput.value = text; };
   const upTime = () => { const m = Math.floor(performance.now() / 60000); return m < 1 ? tr('mac.upNow') : tr('mac.up', { n: m }); };
   const shell = createShell({
     tree: { name: '~', items: Object.entries(FOLDERS).map(([id, d]) => ({
@@ -1073,17 +1019,9 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
     act: {
       open, link: (l) => cmd(`url:${l}`), dark: setDark, isDark: () => look.dark, walls, wall: setWall, uptime: upTime, closeTerm: () => close(wins.term),
     },
-    info: () => [['OS', 'PortfolioOS 26.12'], ['Kernel', `three.js r${THREE.REVISION}`], ['Shell', 'zsh (fast)'], [tr('mac.resolution'), `${W} × ${SH}`], [tr('mac.theme'), look.dark ? tr('mac.themeDark') : tr('mac.themeLight')], [tr('mac.uptime'), upTime()], ['Katze', stage() > 0 && stage() < DONE ? '0 (vermisst)' : '1']],
+    info: () => [['OS', 'PortfolioOS 26.12'], ['Kernel', `three.js r${THREE.REVISION}`], ['Shell', 'zsh (fast)'], [tr('mac.resolution'), `${W} × ${SH}`], [tr('mac.theme'), look.dark ? tr('mac.themeDark') : tr('mac.themeLight')], [tr('mac.uptime'), upTime()], [tr('mac.cat'), '1']],
     about: CV, skills: SKILLS, software: TOOLS,
-    hope: {
-      text: () => HOPE_HINT[stage()] ?? HOPE_HINT[0],
-      ping: () => {
-        const s = stage();
-        if (s >= 1 && s < DONE) { setTimeout(shellFind, 700); return 'PING hope.local …\nhope.local antwortet über Bluetooth … Signal schwach.\nÖffne «Wo ist?» …'; }
-        return `PING hope.local …\nhope.local: liegt ${s === DONE ? 'wieder ' : ''}auf der Matte, 0.3 m entfernt 🐾`;
-      },
-      number: (t) => { shellFind(t); return 'Das sieht nach einer Tracker-Nummer aus. Öffne «Wo ist?» …'; },
-    },
+    hope: { now: () => find.now(), ping: () => { find.ping(); return `PING hope.local\n${find.now()}`; } },
   });
   const COLOR = { 0: '</span>', 1: '<span class="b">', 31: '<span class="r">', 32: '<span class="g">', 33: '<span class="y">', 34: '<span class="d">', 90: '<span class="m">' };
   const print = (t) => { out.insertAdjacentHTML('beforeend', `${esc(t).replace(/\x1b\[(\d+)m/g, (_, c) => COLOR[c] ?? '')}\n`); };
@@ -1143,82 +1081,23 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   // Nachrichten-Fenster: derselbe Chat wie im Handy (eigene Unterhaltung)
   const msgChat = createChat(wins.msgs.querySelector('.ms-main'), { isOpen: () => !wins.msgs.hidden && root.classList.contains('on') });
 
-  // «Wo ist?»: Formular, bis Hope geortet ist, danach die Karte. Die Quest prüft die Nummer selbst.
-  const fw = wins.find;
-  const findForm = fw.querySelector('.wo-form');
-  const findInput = findForm.querySelector('input');
-  const findErr = fw.querySelector('.wo-err');
-  const findMap = fw.querySelector('.wo-map');
-  const findStatus = fw.querySelector('.wo-status');
-  fw.querySelector('[data-wo-back]').hidden = !onBack; // ohne Rückweg kein toter Knopf
-  let earlyLook = false; // Nummer stimmt, Hope ist aber noch gar nicht weg (Stufe 0): Karte mit Hope zuhause
-  const hopeHome = () => stage() === 0 || stage() >= DONE;
-  function renderFind(again) {
-    const s = stage();
-    const map = s >= 4 || (s === 0 && earlyLook);
-    findForm.hidden = map;
-    findMap.hidden = !map;
-    findStatus.textContent = '';
-    fw.querySelector('.wo-sub').textContent = map ? (hopeHome() ? 'Zuhause' : 'Bücherregal · gerade eben') : s === 0 ? 'Nummer eingeben' : 'Nicht geortet';
-    if (!map) {
-      fw.querySelector('.wo-intro').textContent = s === 0
-        ? 'Finde Geräte und Haustiere mit ihrer Tracker-Nummer.'
-        : 'Hope ist nicht auf ihrer Matte. Die Nummer steht auf dem Anhänger an ihrem Halsband.';
-      return;
-    }
-    const home = hopeHome();
-    const [x, y] = home ? PIN.home : PIN.shelf;
-    const pin = fw.querySelector('.wo-pin');
-    pin.setAttribute('transform', `translate(${x} ${y})`);
-    if (again) { pin.classList.remove('wo-pop'); void pin.getBoundingClientRect(); pin.classList.add('wo-pop'); }
-    fw.querySelector('.wo-where').textContent = home ? (s === 0 ? 'Hope liegt zuhause auf ihrer Matte 🐾' : 'Zuhause') : 'Beim Bücherregal · gerade eben';
-    fw.querySelector('.wo-seen').textContent = home ? 'Schreibtisch · Schneidematte' : 'Zuletzt gesehen: gerade eben';
+  // ---------- Geschichte «Nach neun»: «Wo ist?» und die Marke im Dock ----------
+  let story = null;
+  const find = createFind(wins.find, { onPing });
+  function badge() {
+    const b = dock.querySelector('[data-app-id=find]');
+    const on = !!story?.badge;
+    if (on === !!b.querySelector('.fos-badge')) return;
+    if (on) b.insertAdjacentHTML('beforeend', '<i class="fos-badge">1</i>'); else b.querySelector('.fos-badge').remove();
+    b.setAttribute('aria-label', on ? `Wo ist?, ${find.now()}` : 'Wo ist?');
+    repaint(); // auch vom Tisch aus zu sehen
   }
-  findForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const text = findInput.value;
-    if (!text.trim()) { findErr.textContent = 'Bitte gib die Tracker-Nummer ein.'; findInput.focus({ preventScroll: true }); return; }
-    const r = quest ? quest.emit('locate', { text }) : 'wrong';
-    if (r === 'wrong') { findErr.textContent = 'Kein Tracker mit dieser Nummer.'; findInput.select(); return; }
-    findErr.textContent = '';
-    findInput.value = '';
-    if (r === 'early') earlyLook = true;
-    renderFind(true);
-    fw.querySelector('[data-wo-ping]').focus({ preventScroll: true });
-  });
-  findInput.addEventListener('input', () => { findErr.textContent = ''; });
-  // Enter selbst abschicken (main.js hört global auf Tasten, die Formular-Automatik ist nicht überall verlässlich)
-  findInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findForm.requestSubmit(); } });
-  function ping() {
-    onPing?.();
-    findStatus.textContent = hopeHome() ? 'Hope miaut auf ihrer Matte … 🐾' : 'Hope miaut beim Regal …';
-  }
-
-  // Quest: Pfote in der Menüleiste zeigt den Stand (Punkt, solange Hope verschwunden ist)
-  const QUEST_LINE = [
-    'Hope schläft auf ihrer Matte.',
-    'Hope ist verschwunden! Mira hat dir geschrieben.',
-    'Leuchtende Pfoten … wohin führen sie?',
-    'Ein Anhänger mit Tracker-Nummer.',
-    'Hope sitzt beim Regal. Beweisfoto an Mira?',
-    'Hope ist gefunden 🧡',
-  ];
-  const paw = $('.fos-paw');
-  function syncQuest(s) {
-    paw.dataset.stage = s;
-    paw.title = `Wo ist Hope? · ${QUEST_LINE[s] ?? ''}`;
-    if (s !== 0) earlyLook = false; // Hope ist inzwischen woanders
-    if (s < DONE && look.wall === 'hope') setWall('');
-    if (!fw.hidden) renderFind(true);
-    if (!dd.hidden && dd.dataset.for === 'quest') { closeMenu(); openMenu(paw); }
-  }
-  if (quest) {
-    syncQuest(quest.stage); // ?quest=N springt schon vor createFakeOs
-    quest.on((m) => {
-      if (m.type !== 'stage') return;
-      if (m.reason === 'reset') earlyLook = false;
-      syncQuest(m.stage);
-    });
+  /** Die Geschichte entsteht nach dem MacBook (story-wire.js), darum kommt sie erst hier dazu */
+  function connect(s) {
+    story = s;
+    find.connect(s);
+    s.on((m) => { if (m.type !== 'typing') badge(); });
+    badge();
   }
 
   layout();
@@ -1294,5 +1173,5 @@ export function createFakeOs(camera, macbook, { onGo, quest, onPing, onBack } = 
   };
   /** «Wo ist?» liegt zuvorderst: ein Ding der Geschichte, alles andere ist Portfolio */
   const where = () => (frontWin() === wins.find ? 'find' : null);
-  return { update, open, where, forIntro };
+  return { update, open, where, connect, forIntro };
 }
