@@ -27,7 +27,23 @@
 //                    'find'  {id}       – neue Spur gefunden, Miras Antwort: QUEST_TEXT.react[id]
 //                    'lured' {reason}   – Hope traut sich aus dem Dunkeln ('treat' | 'patience')
 
-import { STORY, planFor } from './story-clock.js';
+// Die alte Suche läuft nicht mehr, main.js erzeugt sie nicht. Diese Datei geht, sobald fake-os, fake-ios und hope-* sie nicht mehr importieren.
+const STORY = {
+  vanish: 50, // Hope verschwindet, Mira schreibt (oder früher: nach drei angeschauten Dingen)
+  stages: {
+    1: { window: 50, hints: [18, 34] }, // Lampe aus            → Mira schaltet sie über die App aus
+    2: { window: 55, hints: [20, 38] }, // Anhänger im Buch      → er rutscht von selbst heraus
+    3: { window: 55, hints: [20, 38] }, // Nummer in «Wo ist?»   → Mira tippt sie ein
+    4: { window: 45, hints: [16, 31] }, // Leckerli              → Hope kommt von selbst
+    photo: { window: 45, hints: [16, 31] }, // Foto für Mira     → Selbstauslöser am iPhone
+  },
+  lead: 3.5, // Ankündigung → Ereignis
+  dark: 12, // Lampe war schon aus (tagsüber): so lange nach Miras Nachricht zeigt sich die Spur von selbst
+  calm: 1.5, // so lange muss der Tisch ruhig sein, bevor eine Szene anfängt
+  busy: 6, // nach dem letzten Antippen oder dem Schliessen des richtigen Gegenstands hilft niemand
+  away: 360, // so lange ohne jede Eingabe zählt noch als zuschauen
+};
+const planFor = (stage, lured) => STORY.stages[stage === 4 && lured ? 'photo' : stage] ?? null;
 
 export const QUEST_CODE = 'HOPE-2511'; // Tracker-Nummer auf dem Halsband-Anhänger
 export const STAGES = ['idle', 'gone', 'prints', 'tag', 'located', 'done'];

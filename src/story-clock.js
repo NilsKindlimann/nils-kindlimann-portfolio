@@ -1,27 +1,37 @@
-// Fahrplan der Quest «Wo ist Hope?». Alle Zeiten stehen hier und nur hier. Es zählt aktive Zeit: der Tab ist sichtbar,
-// keine Zwischenszene läuft und Miras Nachricht ist da. Wer selbst handelt, ist schneller; wer nur zuschaut, sieht die
-// Geschichte in rund fünf Minuten zu Ende (50 + 50 + 55 + 55 + 45 + 45 s, dazu die Szenen).
-//
-// window: so lange hat der Besucher für eine Stufe · hints: Miras Tipps darin (Sekunden)
-// Danach hilft sich die Geschichte selbst: Mira kündigt es an (dritter Text in QUEST_TEXT.hints), lead Sekunden später
-// passiert es sichtbar auf dem Tisch. Das wartet, bis der Besucher am Tisch ist und gerade nichts tut.
+// Zeiten der Geschichte «Nach neun». Die Fenster der Knoten stehen im Graphen (story-graph.js), alles andere hier und nur hier.
+// Es zählt sichtbare Zeit. Die Uhr steht, solange etwas vom Portfolio offen ist, und während eines Films (story.js).
 export const STORY = {
-  vanish: 50, // Hope verschwindet, Mira schreibt (oder früher: nach drei angeschauten Dingen)
-  stages: {
-    1: { window: 50, hints: [18, 34] }, // Lampe aus            → Mira schaltet sie über die App aus
-    2: { window: 55, hints: [20, 38] }, // Anhänger im Buch      → er rutscht von selbst heraus
-    3: { window: 55, hints: [20, 38] }, // Nummer in «Wo ist?»   → Mira tippt sie ein
-    4: { window: 45, hints: [16, 31] }, // Leckerli              → Hope kommt von selbst
-    photo: { window: 45, hints: [16, 31] }, // Foto für Mira     → Selbstauslöser am iPhone
-  },
-  lead: 3.5, // Ankündigung → Ereignis
-  dark: 12, // Lampe war schon aus (tagsüber): so lange nach Miras Nachricht zeigt sich die Spur von selbst
-  calm: 1.5, // so lange muss der Tisch ruhig sein, bevor eine Szene anfängt
-  busy: 6, // nach dem letzten Antippen oder dem Schliessen des richtigen Gegenstands hilft niemand
-  away: 360, // so lange ohne jede Eingabe zählt noch als zuschauen
+  calm: 1.5, // so lange kein Klick und kein Ziehen, bevor ein Film anfängt
+  calmAfter: 4, // dasselbe, nachdem etwas vom Portfolio geschlossen wurde: da sucht man das Nächste aus
+  restless: 8, // so lange am freien Tisch, dann beginnt der Film auch ohne Ruhe
+  away: 480, // so lange ohne jede Eingabe zählt noch als zuschauen
+  startTouch: 25, // `start` am Handy, wenn der Bildschirm nicht wach gehalten werden kann
+
+  // Anhalten: Dinge der Geschichte halten ihr eigenes Fenster auf
+  hold: 40, // im ganzen Besuch
+  holdKept: 15, // davon bleiben für wartende Filme
+  holdOnce: 30, // pro Öffnen
+  letter: 30, // erstes Lesen des Briefs, zählt nicht zu den 40
+  letterDoor: 60, // dasselbe an der Tür
+  doorLeft: 20, // so viel bleibt an der Tür nach Brief oder Geld, einmal
+
+  hint: 6, // ein Film wartet hinter einem Ding der Geschichte: Hinweis
+  sceneWait: 25, // … und danach gilt er ohne Bild
+  putDown: 12, // nur `knock`: danach legt sich das Handy selbst weg, der Film läuft immer
+  afterBeep: 12, // vom piepsenden Halsband bis `knock`
+  afterHaggle: 4, // nach «Es sind 640.» geht die Uhr weiter
+  soldDown: 1.5, // nach dem Verkauf wird das Handy weggelegt
+
+  speaker: 4, // Pause, bevor jemand anderes schreibt
+  dots: 5, // so lange tippt L., bevor eine Frage verfällt
+  hurry: 2, // Abstand der letzten Zeilen, wenn Hope schon kommt
+  cue: 6, // Brief hingelegt → Luftzug im roten Skizzenbuch
+  notice: 6, // so lange steht eine Mitteilung, so weit sind sie auseinander
+  title: 4, // «Nach neun» am Schluss
+  titleWait: 60,
+  later: 2, // so oft heisst ein Klick in der ersten Sekunde «nicht jetzt»
+  skips: 2, // danach kommt `ret` ohne Film
 };
-export const planFor = (stage, lured) => STORY.stages[stage === 4 && lured ? 'photo' : stage] ?? null;
-export const storyLength = () => Object.values(STORY.stages).reduce((n, s) => n + s.window, STORY.vanish);
 
 /** ?tempo=N: die Uhr läuft N-mal so schnell (zum Testen) */
 export const tempoOf = (query) => { const n = Number(query.get('tempo')); return n > 0 ? Math.min(20, n) : 1; };
@@ -37,5 +47,5 @@ export const deskFree = (s) => BLOCKERS.every((k) => !s[k]);
 /** Ruhe am Tisch: erst wahr, wenn deskFree eine Weile am Stück gilt */
 export function createCalm(sec = STORY.calm) {
   let t = 0;
-  return { tick(dt, state) { t = deskFree(state) ? t + dt : 0; return t >= sec; }, get ok() { return t >= sec; } };
+  return { tick(dt, state) { t = deskFree(state) ? t + dt : 0; return t >= sec; }, get ok() { return t >= sec; }, get t() { return t; } };
 }
