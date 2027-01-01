@@ -80,7 +80,7 @@ scene.background = new THREE.Color('#c9a98a');
 scene.fog = new THREE.FogExp2('#c9a98a', 0.08); // Luft im Raum: hinten wird es diesig
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
-const rig = createRig(camera);
+const rig = createRig(camera, { obstacles: (view) => obstacles(view) });
 
 const hemi = new THREE.HemisphereLight('#fff1dc', '#2a2421', 0.9);
 const sun = new THREE.DirectionalLight('#ffe2c0', 1.6);
@@ -720,12 +720,34 @@ const tale = createStoryWire({
       camera.lookAt(...v.target);
     },
     live: rig.view,
+    boxes: () => obstacles(),
     fade: holdStill,
     light: (on) => setLamp(on),
     dim: roomDetail.dim, // (Tageslicht, Raumlampen), 1 = wie immer
   },
 });
 const { story, tap, scenes } = tale;
+/** Kästen, um die eine Kamerafahrt herum muss: Hope, wo sie gerade ist, und was auf dem Tisch steht. Ohne das Ding, zu dem oder von dem sie fährt */
+function obstacles(view = null) {
+  const out = [];
+  const hope = tale.hope;
+  if (hope.visible) {
+    const c = hope.center();
+    const k = hope.at === 'mat' && !hope.moving ? hope.homePose().k : hope.pose.k;
+    const r = 0.15 * k; // mit Fell und Schnurrhaaren
+    out.push({ min: [c.x - r, c.y - 0.13 * k, c.z - r], max: [c.x + r, c.y + 0.22 * k, c.z + r] });
+  }
+  const box = new THREE.Box3();
+  for (const id of ['monitor', 'macbook', 'lamp', 'plant', 'mug', 'sketchbook', 'notes', 'phone', 'card']) {
+    const o = objects[id];
+    if (!o?.visible) continue;
+    const { center, size } = focusInfo(o);
+    box.setFromCenterAndSize(center, size);
+    if (box.isEmpty() || [camera.position, view?.pos, view?.target].some((p) => p && box.distanceToPoint(p) < 0.06)) continue;
+    out.push({ min: box.min.toArray(), max: box.max.toArray() });
+  }
+  return out;
+}
 fakeIos.connect(story, tale.pictures); // vor tale.start()
 fakeOs.connect(story);
 

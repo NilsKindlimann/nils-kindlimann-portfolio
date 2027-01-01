@@ -2,7 +2,7 @@
 // Boden, Schwelle und Balkon haben verschiedene Höhen; der Türflügel ist ein Strich mit Dicke, der ihr ausweicht.
 // Masse in Metern, Welt wie models/room-size.js. Hope ist an der Tür in jedem Layout gleich gross (k = 1).
 import { ROOM } from './models/room-size.js';
-import { clamp, place } from './hope-moves.js';
+import { buildMoves, clamp, place } from './hope-moves.js';
 
 const { W, FLOOR, DOOR } = ROOM;
 const SILL = { in: -W, out: -W - 0.26, y: FLOOR + 0.025 }; // steinerne Schwelle
@@ -29,6 +29,29 @@ export const PLACES = {
 // Durch den Spalt geht es schräg: der offene Schlitz liegt zwischen der Kante des festen Flügels und der des beweglichen
 const SLOT = { in: [-4.6, 0.93], mid: [-4.79, 1.225], out: [-5.03, 1.6] };
 
+/** So tief (m) gerät sie beim Sprung in den Tisch. edge = linke Tischkante, die Platte liegt auf Höhe 0 */
+export function inDesk(plan, edge) {
+  const deep = ([x, y], r) => Math.max(0, Math.min(x + r - edge, r - y));
+  let worst = 0;
+  for (let t = 0; t <= plan.T; t += 1 / 60) {
+    const s = plan.sample(t);
+    for (const f of s.feet) worst = Math.max(worst, deep([f.p[0], f.p[1] + 0.004], 0));
+    for (let i = -4; i <= 4; i++) worst = Math.max(worst, deep(place(s.m, s.yaw, s.k, [0, Math.sin(s.pitch) * i * 0.03, Math.cos(s.pitch) * i * 0.03]), 0.045 * s.k));
+  }
+  return worst;
+}
+/** Flachster Sprung über die Tischkante, bei dem sie den Tisch nicht streift. tos: mögliche Landeplätze, der erste ist der liebste */
+function overEdge(from, tos, edge) {
+  let best = null;
+  for (const apex of [0.02, 0.05, 0.08, 0.11, 0.14, 0.18]) for (const to of tos) {
+    const hop = { type: 'hop', to, apex };
+    const deep = inDesk(buildMoves({ ...from, yaw: Math.atan2(to.p[0] - from.p[0], to.p[2] - from.p[2]) }, [hop]), edge);
+    if (!best || deep < best.deep - 1e-4) best = { hop, deep };
+    if (deep < 0.004) return hop;
+  }
+  return best.hop;
+}
+
 /**
  * Weg zu einem Platz als Schritte für buildMoves. from [x, z], wide: Tür ganz offen,
  * mat { p, k, yaw, edge }: Matte und linke Tischkante (nur für «desk»), speed in m/s.
@@ -47,9 +70,9 @@ export function route(name, { from, wide = false, mat, speed } = {}) {
       const run = { p: [x, FLOOR, mat.p[2] + 0.05], k: 1 };
       const far = from[0] < -4.7; // kommt von draussen: gleich weiter, ohne sich zu setzen
       const pts = far ? (wide ? [[-5.38, 1.0], [-5.3, 1.55], [-4.78, 1.5], [-4.1, 1.1]] : [[-5.4, 1.2], [-5.36, 1.72], SLOT.out, SLOT.mid, SLOT.in, [-4.1, 0.9]]) : [];
-      return [walk([...pts, [x - 0.7, 0.62]], run.p, 0.6), { type: 'hop', to: { p: mat.p, k: mat.k }, apex: 0.02 }, { type: 'turn', yaw: mat.yaw }];
+      return [walk([...pts, [x - 0.7, 0.62]], run.p, 0.6), overEdge(run, [{ p: mat.p, k: mat.k }], mat.edge), { type: 'turn', yaw: mat.yaw }];
     }
-    case 'leap': return [{ type: 'hop', to: { p: [mat.edge - 0.26, FLOOR, mat.p[2] + 0.1], k: 1 }, apex: 0.02 }];
+    case 'leap': return [overEdge(mat, [0.3, 0.38, 0.46].map((d) => ({ p: [mat.edge - d, FLOOR, mat.p[2] + 0.1], k: 1 })), mat.edge)];
     default: throw new Error(`Weg «${name}» gibt es nicht`);
   }
 }

@@ -37,13 +37,15 @@ export function solve(bind, pose) {
   const out = {};
   const B = (n) => bind[n];
   // Wirbelsäule: pitch kippt alles, arch rundet den Rücken (hinten runter, vorn runter)
-  const { pitch, arch, neck = 0, head = 0, headYaw = 0 } = pose;
+  const { pitch, arch, neck = 0, head = 0, headYaw = 0, len = 0 } = pose;
+  const long = 1 + len; // gestreckt oder gestaucht: nur der Rücken, nie die Beine, darum bleiben stehende Pfoten fest
   const up = [pitch + arch, pitch + arch * 0.55, pitch, pitch - arch * 0.5, pitch * 0.45 + neck, pitch * 0.3 + neck, head];
   const pos = [[0, 0]];
   for (let i = 1; i < SPINE.length; i++) {
     const a = B(SPINE[i - 1]);
     const b = B(SPINE[i]);
-    const [y, z] = rot(b[1] - a[1], b[2] - a[2], -up[i - 1]);
+    const s = i < 5 ? long : 1;
+    const [y, z] = rot((b[1] - a[1]) * s, (b[2] - a[2]) * s, -up[i - 1]);
     pos.push([pos[i - 1][0] + y, pos[i - 1][1] + z]);
   }
   const [y0, z0] = pos[2]; // Rumpfmitte in den Nullpunkt

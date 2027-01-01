@@ -27,6 +27,34 @@ export function blocked(points, boxes, r = 0.05) {
   return points.filter((p) => boxes.some((b) => p.every((v, i) => v > b.min[i] - r && v < b.max[i] + r))).length;
 }
 
+// ---------- Fahrten zu einem Gegenstand und zurück (camera.js) ----------
+// Verlauf einer Fahrt. Der Blick geht voraus, der Körper folgt. Davor holt die Kamera ein wenig aus (gegen die Fahrt), am Ende
+// fährt sie ein wenig zu weit und setzt sich. Beides in Metern und klein: nah am Objekt soll das Bild nicht pumpen.
+export const quint = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * x * (10 - 15 * x + 6 * x * x); };
+const swell = (x) => (x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x) ** 2);
+/** t 0…1 → { body, gaze }: Anteil des Wegs für Ort und Blickpunkt. back, over: Ausholen und Überschwingen als Anteil */
+export function travel(t, back = 0.012, over = 0.012) {
+  return { body: quint((t - 0.06) / 0.8) - back * swell(t / 0.3) + over * swell((t - 0.68) / 0.32), gaze: quint(t / 0.74) };
+}
+// Umwege um Gegenstände: [zur Seite, hoch] in Metern, der kleinste zuerst
+const DETOURS = [[0, 0], [0, 0.08], [0.14, 0.04], [-0.14, 0.04], [0, 0.17], [0.24, 0.08], [-0.24, 0.08], [0, 0.28], [0.2, 0.24], [-0.2, 0.24], [0, 0.42]];
+/** Bogen einer Fahrt von a nach b: immer ein Hauch nach oben, und so weit daneben, dass die Kamera durch keinen Kasten fährt */
+export function bow(a, b, boxes = []) {
+  const d = b.map((v, i) => v - a[i]);
+  const flat = Math.hypot(d[0], d[2]) || 1;
+  const D = Math.hypot(...d);
+  const side = [-d[2] / flat, 0, d[0] / flat];
+  let best = null;
+  for (const [s, h] of DETOURS) {
+    const arc = [side[0] * s, h + Math.min(0.035, D * 0.03), side[2] * s];
+    const way = Array.from({ length: 25 }, (_, i) => { const k = 0.06 + i * 0.0367; return a.map((v, j) => v + d[j] * k + arc[j] * 4 * k * (1 - k)); });
+    const n = blocked(way, boxes, 0.045);
+    if (!best || n < best.n) best = { n, arc };
+    if (!n) break;
+  }
+  return best.arc;
+}
+
 export function createTrack() {
   let src = null; // (dt) → Ansicht
   let base = null; // letzte Quelle als Vektor

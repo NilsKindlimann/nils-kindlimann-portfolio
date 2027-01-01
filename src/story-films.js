@@ -42,7 +42,7 @@ function s1({ hope, props, sound, portrait }) {
       } else {
         yield s.until(0.5);
         hope.clip('yawn', { from: 1.7, speed: 1.3, fade: 0.5 });
-        yield s.until(2.75);
+        yield s.until(2.45); // sie holt länger aus; am Boden ist sie wie bisher kurz nach 4.2
         hope.walk('leap', { onMark: (m) => { if (m.type === 'land') { sound.play('land', { at: [-1.3, -0.74, 0.2], level: 0.9 }); } } });
         yield s.until(4.4); // so lange war sie schon weg
       }

@@ -381,7 +381,7 @@ export async function loadBlenderScene({ lite = false, onStatus = () => {}, onPr
       hooks.setDark = life.setDark;
       Object.assign(hooks, { flick: life.flick, avert: life.avert, hear: life.hear, softEyes: life.softEyes });
       hooks.stroke = dyn.stroke;
-      hooks.onPet(dyn.stroke);
+      hooks.onPet(() => { dyn.stroke(); life.nuzzle(); });
     }
     Object.assign(models.cat.userData, hooks);
   }
