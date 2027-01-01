@@ -6,6 +6,11 @@
 //   · Vorderpfoten setzen auf, die Hinterpfoten gleich dahinter · Einfedern
 // Regel für alles: Eine Pfote, die steht, bewegt sich nicht. Gedreht wird mit kleinen Schritten.
 //
+// Animationsprinzipien, klein genug für eine echte Katze:
+//   Ausholen: vor jedem Sprung tief und nach hinten, das Hinterteil wackelt · Stauchen und Strecken: len (Länge der
+//   Wirbelsäule) · Überschwingen: nach der Landung tief einfedern, kurz zu hoch, dann ruhig · Nachziehen: Schwanz und Kopf
+//   folgen dem Rumpf verspätet (drag) · Bogen: der Rumpf wiegt beim Gehen, beim Anhalten geht er etwas zu weit
+//
 // Masse in Körperlängen «k» (1 = Hope auf ihrer Matte, in Metern). Achsen: y hoch, z nach vorn, x zur Seite.
 
 const G = 7.6; // etwas weniger als echte Schwerkraft, damit man den Sprung lesen kann
@@ -18,9 +23,15 @@ const WALK = { front: 0.13, hind: -0.095, fx: 0.022, hx: 0.027 };
 // Rumpfmitte (Knochen spine002) über dem Standpunkt: [Höhe, nach vorn]
 const READY = [0.13, 0.012];
 const CROUCH = [0.092, -0.012];
+const DEEP = [0.076, -0.03]; // vor dem ersten Absprung: tiefer und weiter hinten
+const DIP = 0.074; // so tief federt sie nach der letzten Landung ein
 const STAND = [0.165, 0.008];
 
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+/** von 0 auf 1, kurz über das Ziel hinaus (over) und weich zurück. Anfang und Ende ruhen */
+export const settle = (x, over = 0.12) => { const k = clamp(x); return smooth(k / 0.62) + over * Math.sin(Math.PI * clamp((k - 0.4) / 0.6)) ** 2; };
+/** Ein Ausschlag und zurück: 0 → 1 → 0, Anfang und Ende ruhen */
+export const bump = (x) => Math.sin(Math.PI * clamp(x)) ** 2;
 export const smooth = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
 export const mix = (a, b, k) => a + (b - a) * k;
 const mix3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
@@ -46,12 +57,13 @@ export function stance(at, spread = SIT) {
 const PUSH = 0.13; // Abstoss: so lange drücken die Hinterbeine
 const REACHED = 0.2; // so weit (in k) streckt sich der Körper dabei höchstens hoch: ein hoher Satz geht darum schneller weg
 const LAND = 0.2; // Einfedern
+const RISE = 0.34; // aufrichten, kurz zu hoch, ruhig
 const HIND_LATE = 0.085; // so viel später setzen die Hinterpfoten auf
 /** Flugbahn der Rumpfmitte in der Sprungebene (s = Weg, y = Höhe). apex = Scheitel über dem höheren Ende */
-export function arc(from, to, apex) {
+export function arc(from, to, apex, low = CROUCH, soft = 0.1) {
   const D = Math.hypot(to.p[0] - from.p[0], to.p[2] - from.p[2]);
-  const c0 = [from.k * CROUCH[1], from.p[1] + from.k * CROUCH[0]];
-  const c1 = [D + to.k * 0.004, to.p[1] + to.k * 0.1];
+  const c0 = [from.k * low[1], from.p[1] + from.k * low[0]];
+  const c1 = [D + to.k * 0.004, to.p[1] + to.k * soft];
   const rise = clamp((to.p[1] - from.p[1]) / 0.5); // hinauf: die Vorderpfoten setzen kurz nach dem Scheitel auf, der Körper fast waagrecht
   const m2 = [c1[0] - mix(0.115, 0.1, rise) * to.k, c1[1] + mix(0.075, 0.035, rise) * to.k];
   let v = [1.5, 1];
@@ -74,12 +86,13 @@ const hermite = (a, va, b, vb, T, t) => {
   return a * (2 * u3 - 3 * u2 + 1) + va * T * (u3 - 2 * u2 + u) + b * (3 * u2 - 2 * u3) + vb * T * (u3 - u2);
 };
 
-function hopPhase(from, to, apex, load, next) {
-  const A = arc(from, to, apex);
+function hopPhase(from, to, apex, load, next, first) {
+  const low = first ? DEEP : CROUCH;
+  const A = arc(from, to, apex, low, next ? 0.1 : DIP);
   const PUSH = A.push;
   const yaw = from.yaw;
   const dir = [Math.sin(yaw), Math.cos(yaw)];
-  const T = load + PUSH + A.T + LAND + (next ? 0 : 0.2);
+  const T = load + PUSH + A.T + LAND + (next ? 0 : RISE);
   const tPush = load;
   const tAir = load + PUSH;
   const tLand = tAir + A.T;
@@ -93,10 +106,14 @@ function hopPhase(from, to, apex, load, next) {
     let y;
     let pitch;
     let arch;
+    let len = 0; // gestreckt (+) oder gestaucht (−)
+    let side = 0;
     if (t < tPush) { // Gewicht nach hinten und unten
-      const u = smooth(t / load);
-      s = from.k * mix(READY[1], CROUCH[1], u);
-      y = from.p[1] + from.k * mix(READY[0], CROUCH[0], u);
+      const u = smooth(t / (load * (first ? 0.72 : 1))); // erster Sprung: unten kurz halten und zielen
+      s = from.k * mix(READY[1], low[1], u);
+      y = from.p[1] + from.k * mix(READY[0], low[0], u);
+      len = (first ? -0.06 : -0.035) * u;
+      if (first) side = Math.sin((t / load) * Math.PI * 5) * 0.007 * from.k * bump((t / load - 0.3) / 0.7); // das Wackeln vor dem Absprung
       pitch = mix(0.06, 0.17, u);
       arch = mix(0.18, 0.34, u);
     } else if (t < tAir) { // gleichmässig beschleunigt bis zur Absprunggeschwindigkeit
@@ -105,26 +122,30 @@ function hopPhase(from, to, apex, load, next) {
       y = mix(A.c0[1], A.m1[1], u * u);
       pitch = mix(0.17, up, smooth(u * 0.9));
       arch = mix(0.34, -0.2, u);
+      len = mix(first ? -0.06 : -0.035, 0.07, smooth(u));
     } else if (t < tLand) {
       const u = (t - tAir) / A.T;
       [s, y] = A.at(t - tAir);
       pitch = mix(mix(0.17, up, smooth(0.9)), down, smooth(u));
-      arch = mix(-0.2, 0.3, smooth((u - 0.35) / 0.65)) ;
+      arch = mix(-0.2, 0.3, smooth((u - 0.35) / 0.65));
+      len = mix(0.07, 0.02, smooth(u)) - 0.05 * bump((u - 0.15) / 0.7); // am Scheitel rund, vor der Landung wieder lang
     } else {
       const u = clamp((t - tLand) / LAND);
       s = hermite(A.m2[0], A.v2[0] * 0.62, A.c1[0], 0, LAND, t - tLand);
       y = hermite(A.m2[1], A.v2[1] * 0.45, A.c1[1], 0, LAND, t - tLand);
       pitch = mix(down, 0.1, smooth(u * 1.1));
-      arch = mix(0.3, 0.36, u);
-      if (!next) { // aufrichten
-        const r = smooth((t - tLand - LAND) / 0.2);
+      arch = mix(0.3, next ? 0.36 : 0.44, smooth(u));
+      len = mix(0.02, next ? -0.035 : -0.07, smooth(u * 1.15));
+      if (!next) { // aufrichten, etwas zu weit, dann ruhig
+        const r = settle((t - tLand - LAND) / RISE, 0.16);
+        len *= 1 - r;
         s = mix(s, A.D + to.k * READY[1], r);
         y = mix(y, to.p[1] + to.k * READY[0], r);
         pitch = mix(pitch, 0.06, r);
         arch = mix(arch, 0.18, r);
       }
     }
-    return { k, pitch, arch, m: [from.p[0] + dir[0] * s, y, from.p[2] + dir[1] * s] };
+    return { k, pitch, arch, len, m: [from.p[0] + dir[0] * s + dir[1] * side, y, from.p[2] + dir[1] * s - dir[0] * side] };
   }
   // Pfote in der Luft: Lage zur Rumpfmitte [vorn, hoch], kippt mit dem Körper
   const rel = (b, side, [z, y], half) => {
@@ -178,7 +199,7 @@ function turnPhase(from, to, low) {
   const n = Math.max(1, Math.ceil(Math.abs(d) / 0.75));
   const S = 0.105;
   const T = S * (n + 1);
-  const yawAt = (t) => from.yaw + d * smooth(t / T);
+  const yawAt = (t) => from.yaw + d * settle(t / T, Math.min(0.06, 0.03 / Math.max(0.3, Math.abs(d))));
   const standAt = (i) => stance({ ...from, yaw: from.yaw + d * clamp(i / n) });
   return {
     T,
@@ -215,8 +236,8 @@ export function lying(o, ground = FLAT_FLOOR, u = 1) {
   const a = smooth(u);
   const rear = Math.sin(Math.PI * smooth(u * 1.05)) * 0.13; // die Hüfte sinkt vor den Schultern
   return {
-    lie: a, k: o.k, yaw: o.yaw, w: 1, feet, m: place([o.p[0], y, o.p[2]], o.yaw, o.k, [0, mix(STAND[0], 0.066, a), mix(STAND[1], 0.002, a)]),
-    pitch: mix(0, 0.05, a) + rear + step * 0.8, arch: mix(0.04, 0.24, a), neck: mix(-0.12, 0.16, a) - rear * 0.5, head: 0, headYaw: mix(0, -0.4, a), // schaut halb zurück ins Zimmer: ihr Gesicht bleibt von innen lesbar
+    lie: a, k: o.k, yaw: o.yaw, w: 1, feet, m: place([o.p[0], y, o.p[2]], o.yaw, o.k, [0, mix(STAND[0], 0.066, a) + 0.007 * bump(u / 0.3) - 0.006 * bump((u - 0.72) / 0.28), mix(STAND[1], 0.002, a)]),
+    len: -0.05 * bump((u - 0.6) / 0.4), pitch: mix(0, 0.05, a) + rear + step * 0.8, arch: mix(0.04, 0.24, a), neck: mix(-0.12, 0.16, a) - rear * 0.5, head: 0, headYaw: mix(0, -0.4, a), // schaut halb zurück ins Zimmer: ihr Gesicht bleibt von innen lesbar
     tail: { base: mix(1, 0.55, a), curl: mix(-0.12, 0.05, a), sway: mix(0, -0.2, a) },
   };
 }
@@ -347,9 +368,12 @@ function walkPhase(from, to, { stay = false, speed = 0.34, via = [], ground = FL
       });
       const v = (go(t + 0.02) - go(t - 0.02)) / 0.04 / speed;
       const beat = (t / cyc) * Math.PI * 2;
+      // Losgehen: erst das Gewicht zurück. Anhalten: der Rumpf geht etwas zu weit und kommt zurück
+      const lean = (stand ? 0 : -0.014 * bump(t / 0.42)) + 0.012 * bump((t - T + 0.5) / 0.5);
       return {
-        k, yaw: o.yaw, m: place(o.p, o.yaw, k, [Math.sin(beat) * 0.004 * v, mix(tall, READY[0], sit) + Math.cos(beat * 2) * 0.003 * v, mix(STAND[1], READY[1], sit)]),
-        pitch: mix(0.0, 0.06, sit) + tilt * 0.6, arch: mix(0.04, 0.18, sit), w: 1, feet,
+        k, yaw: o.yaw, m: place(o.p, o.yaw, k, [Math.sin(beat) * 0.0055 * v, mix(tall, READY[0], sit) + Math.cos(beat * 2) * 0.0045 * v - 0.007 * bump((t - T + 0.42) / 0.42), mix(STAND[1], READY[1], sit) + lean]),
+        len: 0.012 * Math.cos(beat * 2 + 0.8) * v,
+        pitch: mix(0.0, 0.06, sit) + tilt * 0.6 + Math.sin(beat * 2) * 0.014 * v, arch: mix(0.04, 0.18, sit), w: 1, feet,
         head: 0, neck: mix(-0.12, 0, sit) + Math.cos(beat * 2 + 1) * 0.015 * v, headYaw: clamp(wrap(path.at(s + 0.24 * k).yaw - o.yaw) * 0.8, -0.6, 0.6),
         tail: { base: mix(1.0, 0.75, sit), curl: -0.12, sway: Math.sin(beat * 0.5) * 0.07 },
       };
@@ -398,7 +422,7 @@ export function buildMoves(start, steps, { stand = false } = {}) {
       floor = null;
       const next = steps[i + 1]?.type === 'hop';
       const t0 = t;
-      const ph = hopPhase(at, to, s.apex ?? 0.12, low ? 0.1 : 0.22, next);
+      const ph = hopPhase(at, to, s.apex ?? 0.12, low ? 0.1 : 0.4, next, !low);
       add(ph);
       marks.push({ t: t0 + ph.leave, type: 'leave', i }, { t: t0 + ph.land, type: 'land', i });
     }
@@ -408,7 +432,7 @@ export function buildMoves(start, steps, { stand = false } = {}) {
   const last = parts.at(-1);
   // Übergänge zwischen den Teilen weich machen: Haltung (nicht die Pfoten) über 70 ms überblenden
   const SOFT = 0.07;
-  function sample(time) {
+  function pose(time) {
     const x = clamp(time, 0, t);
     const j = parts.findIndex((p) => x < p.t0 + p.T);
     const p = j < 0 ? last : parts[j];
@@ -419,9 +443,27 @@ export function buildMoves(start, steps, { stand = false } = {}) {
     const e = prev.sample(prev.T);
     const f = 1 - smooth(q);
     const n = p.sample(0);
-    for (const key of ['pitch', 'arch', 'head', 'neck', 'headYaw']) r[key] = (r[key] ?? 0) + ((e[key] ?? 0) - (n[key] ?? 0)) * f;
+    for (const key of ['pitch', 'arch', 'head', 'neck', 'headYaw', 'len']) r[key] = (r[key] ?? 0) + ((e[key] ?? 0) - (n[key] ?? 0)) * f;
     r.m = r.m.map((v, i) => v + (e.m[i] - n.m[i]) * f);
     r.tail = Object.fromEntries(Object.keys(r.tail).map((key) => [key, r.tail[key] + (e.tail[key] - n.tail[key]) * f]));
+    return r;
+  }
+  // Nachziehen: der Schwanz zeigt, wo der Rumpf eben noch war, die Spitze noch später. Der Kopf gleicht Nicken und Fall aus
+  const LATE = [0.07, 0.13];
+  function sample(time) {
+    const x = clamp(time, 0, t);
+    const r = pose(x);
+    const on = Math.min(smooth(x / 0.25), smooth((t - x) / 0.35)); // Anfang und Ende genau wie geplant
+    if (on <= 0) return r;
+    const [a, b] = LATE.map((d) => pose(x - d));
+    const fall = clamp((r.m[1] - a.m[1]) / LATE[0] / r.k, -2, 2); // Körperlängen pro Sekunde, + = steigt
+    const spin = clamp(wrap(r.yaw - b.yaw), -0.8, 0.8);
+    r.tail = {
+      base: mix(r.tail.base, a.tail.base + (a.pitch - r.pitch) * 0.5, on) - fall * 0.11 * on,
+      curl: mix(r.tail.curl, b.tail.curl, on) - fall * 0.035 * on,
+      sway: mix(r.tail.sway, b.tail.sway, on) - spin * 0.16 * on,
+    };
+    r.neck += (clamp((r.pitch - a.pitch) * -0.5, -0.16, 0.16) + fall * 0.03) * on;
     return r;
   }
   return { T: t, sample, marks, end: at };

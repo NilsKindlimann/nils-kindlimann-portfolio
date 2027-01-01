@@ -3,7 +3,7 @@
 // Läuft nur beim Bauen (build.mjs); auf der Website kommt alles fertig gebacken aus room-decor.glb.
 import * as THREE from 'three';
 import { ROOM } from '../../src/models/room-size.js';
-import { createKit, box, soft, cyl, pipe, ball, lathe, tube, rod, sheet, cushion, moulding, strip } from './kit.mjs';
+import { createKit, box, soft, cyl, pipe, ball, lathe, tube, rod, sheet, cushion, seat, piping, moulding, strip } from './kit.mjs';
 import { ATLAS, RECTS } from './prints.mjs';
 
 const { W, FRONT, BACK, FLOOR: F, CEIL, DOOR, RUG } = ROOM;
@@ -18,6 +18,7 @@ const WALNUT = '#664934';
 const DARK = '#432d20';
 const BRASS = '#b08a4a';
 const LINEN = '#cdc0ab';
+const SEAM = '#b3a58d'; // Keder: einen Ton dunkler
 const CURTAIN = '#d8ccb7';
 const STONE = '#cbbb9f';
 const COGNAC = '#7f5033';
@@ -86,8 +87,8 @@ export function furnish() {
       const z = -0.13;
       for (const e of [-1, 1]) own.add(P, box(0.075, h - 0.03, 0.045), PAINT, [cx + (e * (leaf - 0.075)) / 2, 0.025 + (h - 0.03) / 2, z], { edge: 0.7 });
       for (const [y, t] of [[0.09, 0.13], [0.62, 0.09], [h - 0.05, 0.09]]) own.add(P, box(leaf - 0.15, t, 0.043), PAINT, [cx, y, z]);
-      own.add(P, box(leaf - 0.14, 0.43, 0.02), PAINT, [cx, 0.365, z]);
-      own.add(P, moulding(leaf - 0.2, 0.36, [[0, 0], [0, 0.008], [0.012, 0.012], [0.024, 0]]), PAINT, [cx, 0.365, z + 0.01]);
+      own.add(P, box(leaf - 0.14, 0.43, 0.02), PAINT, [cx, 0.365, z], { edge: 0.085 }); // fein geteilt: sonst zieht das Licht pro Eckpunkt Dreiecke
+      own.add(P, moulding(leaf - 0.2, 0.36, [[0, 0], [0, 0.008], [0.012, 0.012], [0.024, 0]], 0.09), PAINT, [cx, 0.365, z + 0.01], { edge: 0 });
       own.add(P, box(0.02, h - 0.76, 0.032), PAINT, [cx, 0.665 + (h - 0.76) / 2, z], { edge: 0.7 });
       for (let i = 1; i < 4; i++) own.add(P, box(leaf - 0.15, 0.02, 0.032), PAINT, [cx, 0.665 + (i * (h - 0.76)) / 4, z]);
     }
@@ -110,6 +111,7 @@ export function furnish() {
     for (const s of [-1, 1]) {
       kit.add('brass-fittings', ball(0.026, 12), BRASS, [s * 1.45, top, 0.12]);
       kit.add('brass-fittings', rod([s * 1.36, top, 0], [s * 1.36, top, 0.12], 0.008), BRASS, [0, 0, 0]);
+      for (let i = 0; i < 7; i++) kit.add('brass-fittings', new THREE.TorusGeometry(0.019, 0.0024, 5, 16).rotateY(Math.PI / 2 + Math.sin(i * 2.3) * 0.25), BRASS, [s * (0.9 + i * 0.0745), top - 0.0045, 0.12], { edge: 0 }); // Ringe
       const n = 6.5;
       kit.add('linen-curtains', sheet(56, 6, (u, v) => {
         const low = 1 - v;
@@ -143,7 +145,9 @@ export function furnish() {
     });
     const end = (p, s) => [[p[0] * 0.985, p[1] - 0.16, p[2] + 0.012 * s], [p[0] * 0.985, 0.2, p[2] + 0.012]];
     kit.add('leather-chair', tube([...end(rim[0], 1).reverse(), ...rim, ...end(rim[26], 1)], 0.041, 46, 8), COGNAC, [0, 0, 0], { edge: 0 });
-    kit.add('leather-chair', soft(0.6, 0.15, 0.6, 0.06, 3), COGNAC, [0, 0.35, 0.03], { edge: 0.26 });
+    kit.add('leather-chair', seat(0.6, 0.15, 0.6, 0.055, { crown: 0.016, dent: 0.014, seed: 2 }), COGNAC, [0, 0.35, 0.03], { edge: 0 });
+    for (const s of [-1, 1]) kit.add('leather-chair', piping(0.57, 0.57, 0.05, 0.0042).rotateX(Math.PI / 2), '#6f4429', [0, 0.35 + s * 0.0605, 0.03], { edge: 0 });
+    kit.add('leather-chair', piping(0.622, 0.122, 0.006, 0.003), '#6f4429', [0, 0.225, 0.281], { edge: 0 }); // Naht rund um die Front
     kit.add('leather-chair', box(0.62, 0.12, 0.56), COGNAC, [0, 0.225, 0.0], { edge: 0.3 });
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       kit.add('walnut-furniture', rod([x * 0.27, 0, z * 0.25], [x * 0.24, 0.18, z * 0.21], 0.011, 0.018), DARK, [0, 0, 0]);
@@ -171,10 +175,12 @@ export function furnish() {
     for (const x of [-1, 1]) for (const z of [-1, 1]) kit.add('walnut-furniture', box(0.05, 0.11, 0.05), DARK, [x * (w / 2 - 0.16), 0.055, z * 0.33]);
     kit.add(U, soft(w - 0.02, 0.15, 0.9, 0.03, 1), LINEN, [0, 0.23, 0], { edge: 0.34 });
     for (const s of [-1, 1]) {
-      kit.add(U, soft(0.17, 0.42, 0.92, 0.055, 2), LINEN, [s * (w / 2 - 0.085), 0.36, 0], { edge: 0.34 });
+      kit.add(U, soft(0.17, 0.42, 0.92, 0.04, 3), LINEN, [s * (w / 2 - 0.085), 0.36, 0], { edge: 0.3 });
+      kit.add(U, piping(0.1475, 0.3975, 0.03), SEAM, [s * (w / 2 - 0.085), 0.36, 0.449], { edge: 0 });
       // Sitz- und Rückenkissen
       const cw = (w - 0.36) / 2;
-      kit.add(U, soft(cw - 0.008, 0.16, 0.7, 0.055, 3), LINEN, [s * (cw / 2 + 0.002), 0.375, 0.1], { edge: 0.27 });
+      kit.add(U, seat(cw - 0.008, 0.16, 0.7, 0.045, { seed: s * 3 }), LINEN, [s * (cw / 2 + 0.002), 0.375, 0.1], { edge: 0 });
+      for (const e of [-1, 1]) kit.add(U, piping(cw - 0.034, 0.674, 0.04).rotateX(Math.PI / 2), SEAM, [s * (cw / 2 + 0.002), 0.375 + e * 0.068, 0.1], { edge: 0 });
       kit.add(U, puffy(cw - 0.02, 0.44, 0.2), LINEN, [s * (cw / 2 + 0.002), 0.44, -0.2], { r: [-0.16, 0, 0], edge: 0 });
     }
     kit.add(U, soft(w - 0.3, 0.52, 0.16, 0.05, 2), LINEN, [0, 0.45, -0.37], { edge: 0.34 });
@@ -191,7 +197,7 @@ export function furnish() {
     kit.add('stone-tables', lathe([[0, 0.3], [0.45, 0.3], [0.462, 0.308], [0.465, 0.325], [0.462, 0.342], [0.45, 0.35], [0.3, 0.35], [0.15, 0.35], [0, 0.35]], 36), STONE, [0, 0, 0], { edge: 0 });
     for (let i = 0; i < 3; i++) { const a = 0.4 + (i * Math.PI * 2) / 3; kit.add('stone-tables', pipe(0.09, 0.09, 0.3, 16, 3), STONE, [Math.cos(a) * 0.24, 0.15, Math.sin(a) * 0.24], { edge: 0 }); }
     books(kit, [-0.12, 0.351, 0.1], -0.3, [['#3b3d3a', 0.3, 0.028], ['#cfc2aa', 0.27, 0.022], ['#8a5433', 0.22, 0.018]]);
-    kit.add('ceramic-vessels', lathe([[0, 0.004], [0.05, 0.004], [0.055, 0.0], [0.06, 0.006], [0.12, 0.05], [0.135, 0.075], [0.13, 0.077], [0.112, 0.053], [0.05, 0.016], [0, 0.014]], 30), '#e4dbc9', [0.17, 0.351, -0.12], { edge: 0 });
+    kit.add('ceramic-vessels', lathe([[0, 0.004], [0.05, 0.004], [0.055, 0.0], [0.06, 0.006], [0.12, 0.05], [0.135, 0.075], [0.13, 0.077], [0.112, 0.053], [0.08, 0.03], [0.05, 0.0175], [0.025, 0.0145], [0, 0.014]], 40), '#e4dbc9', [0.17, 0.351, -0.12], { edge: 0 });
     // Kugelleuchte aus Opalglas an der Messingstange
     kit.at(-2.7, 0, 2.5);
     kit.add('brass-fittings', cyl(0.006, 0.006, CEIL - 1.27, 8), BRASS, [0, (CEIL + 1.27) / 2, 0]);
@@ -237,10 +243,14 @@ export function furnish() {
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) kit.add('brass-fittings', cyl(0.018, 0.02, 0.016, 14), BRASS, [x * 0.17, 0.008, z * 0.13]);
     kit.add('steel-turntable', cyl(0.15, 0.15, 0.012, 44), '#b9b4aa', [-0.045, 0.072, 0]);
     kit.add('steel-turntable', cyl(0.024, 0.026, 0.02, 18), '#c9c4b8', [0.165, 0.075, -0.11]);
-    kit.add('steel-turntable', rod([0.165, 0.096, -0.14], [0.15, 0.093, 0.04], 0.0035), '#d3cec2', [0, 0, 0]);
-    kit.add('steel-turntable', rod([0.15, 0.093, 0.04], [0.075, 0.087, 0.09], 0.0035), '#d3cec2', [0, 0, 0]);
-    kit.add('steel-turntable', cyl(0.014, 0.014, 0.022, 16), '#c9c4b8', [0.165, 0.098, -0.155]);
-    kit.add('steel-turntable', box(0.016, 0.012, 0.026), '#2a2826', [0.07, 0.085, 0.094], { r: [0, -0.8, 0] });
+    // Tonarm: S-Rohr aus Aluminium, Lagerbock, Gegengewicht längs zum Arm, Tonkopf mit Griff
+    kit.add('steel-turntable', tube([[0.165, 0.0985, -0.15], [0.165, 0.098, -0.11], [0.164, 0.097, -0.045], [0.155, 0.095, 0.015], [0.128, 0.092, 0.056], [0.098, 0.0895, 0.079]], 0.0043, 26, 10), '#cfcbc2', [0, 0, 0], { edge: 0 });
+    kit.add('steel-turntable', soft(0.03, 0.022, 0.016, 0.003, 2), '#8f8b83', [0.165, 0.096, -0.11], { edge: 0 });
+    kit.add('steel-turntable', cyl(0.0135, 0.0135, 0.026, 24).rotateX(Math.PI / 2), '#3a3835', [0.165, 0.0985, -0.158], { edge: 0 });
+    kit.add('steel-turntable', cyl(0.0138, 0.0138, 0.005, 24).rotateX(Math.PI / 2), '#cfcbc2', [0.165, 0.0985, -0.143], { edge: 0 });
+    kit.add('steel-turntable', soft(0.017, 0.005, 0.036, 0.002, 2), '#2a2826', [0.083, 0.088, 0.09], { r: [0, -0.93, 0], edge: 0 });
+    kit.add('steel-turntable', box(0.011, 0.007, 0.016), '#1c1b1a', [0.079, 0.083, 0.093], { r: [0, -0.93, 0], edge: 0 });
+    kit.add('steel-turntable', rod([0.09, 0.0885, 0.1], [0.097, 0.0905, 0.111], 0.0011), '#cfcbc2', [0, 0, 0], { edge: 0 });
     kit.add('steel-turntable', cyl(0.011, 0.011, 0.012, 14), '#c9c4b8', [0.175, 0.07, 0.13]);
     // Tischlampe: Keramikfuss, Leinenschirm
     kit.at(0.86, F + top, BACK - 0.25);
@@ -370,8 +380,12 @@ function books(kit, [x, y, z], ry, list) {
   let h = 0;
   list.forEach(([c, w, t], i) => {
     const a = ry + (i ? (i % 2 ? 0.16 : -0.1) : 0);
-    kit.add('paper-books', box(w, t, w * 0.74), c, [x, y + h + t / 2, z], { r: [0, a, 0], edge: 0.2 });
-    kit.add('paper-books', box(w - 0.004, t - 0.006, w * 0.74 + 0.001 - 0.008), '#e6dcc8', [x + 0.0045 * Math.cos(a), y + h + t / 2, z - 0.0045 * Math.sin(a)], { r: [0, a, 0], edge: 0.2 });
+    // zwei Deckel, runder Rücken, der Block steht 3 mm zurück
+    const d = w * 0.74;
+    const at = (dx, dy) => [x + dx * Math.cos(a), y + h + dy, z - dx * Math.sin(a)];
+    for (const dy of [0.00135, t - 0.00135]) kit.add('paper-books', soft(w, 0.0027, d, 0.0008, 1), c, at(0, dy), { r: [0, a, 0], edge: 0.2 });
+    kit.add('paper-books', pipe(t / 2, t / 2, d, 12).rotateX(Math.PI / 2).scale(0.45, 0.995, 1), c, at(-w / 2 + 0.004, t / 2), { r: [0, a, 0], edge: 0 });
+    kit.add('paper-books', box(w - 0.008, t - 0.0054, d - 0.007), '#dccfb4', at(0.001, t / 2), { r: [0, a, 0], edge: 0.1 });
     h += t;
   });
 }
@@ -380,11 +394,12 @@ function tree(kit, x, z, r) {
   kit.at(x, F, z);
   kit.add('stone-tables', lathe([[0, 0], [0.17, 0], [0.18, 0.01], [0.215, 0.36], [0.22, 0.4], [0.2, 0.4], [0.19, 0.35], [0, 0.35]], 28), '#b9ab93', [0, 0, 0], { edge: 0 });
   kit.add('soil-pot', new THREE.CircleGeometry(0.192, 24).rotateX(-Math.PI / 2), '#2b2018', [0, 0.352, 0], { edge: 0 });
-  const leaf = (len, w, droop) => sheet(2, 9, (u, v) => {
+  const leaf = (len, w, droop) => sheet(6, 10, (u, v) => {
     const a = u * 2 - 1;
     const out = Math.sin(Math.PI * Math.min(1, v * 0.95 + 0.05) ** 1.25) * w * 0.5;
-    return [a * out, Math.abs(a) * out * 0.3 - droop * v * v * len + 0.012 * Math.sin(v * 9 + a * 2), v * len];
+    return [a * out, a * a * out * 0.28 - droop * v * v * len + 0.008 * Math.sin(v * 11 + a * 2) * Math.abs(a) - (Math.abs(a) < 0.01 ? 0.0022 : 0), 0.03 + v * len]; // Mittelrippe liegt tiefer
   }, w, len);
+  const veins = (c) => { const rib = c.clone().lerp(new THREE.Color('#a9b27a'), 0.55); return (p) => (Math.abs(p.x) < 0.0015 ? rib : c); };
   [[0.0, 2.05, 0.02], [2.2, 1.7, 0.09], [4.3, 1.36, 0.12]].forEach(([a, H, off], k) => {
     const tip = [Math.sin(a) * (off + 0.14), H, Math.cos(a) * (off + 0.14)];
     const foot = [Math.sin(a) * 0.05, 0.34, Math.cos(a) * 0.05];
@@ -394,7 +409,8 @@ function tree(kit, x, z, r) {
       const t = 0.36 + (i / (n - 1)) * 0.64;
       const b = i * 2.4 + k * 1.1;
       const q = [foot[0] + (tip[0] - foot[0]) * t ** 1.5, 0.34 + (H - 0.34) * t, foot[2] + (tip[2] - foot[2]) * t ** 1.5];
-      kit.add('plant-leaves', leaf(0.24 + r() * 0.07, 0.15 + r() * 0.03, 0.3), new THREE.Color('#4a6a3c').multiplyScalar(0.7 + r() * 0.55), q, { r: [-0.75 + r() * 0.55 + (i === n - 1 ? -0.5 : 0), b, 0], edge: 0 });
+      kit.add('plant-leaves', leaf(0.24 + r() * 0.07, 0.15 + r() * 0.03, 0.3), veins(new THREE.Color('#4a6a3c').multiplyScalar(0.7 + r() * 0.55)), q, { r: [-0.75 + r() * 0.55 + (i === n - 1 ? -0.5 : 0), b, 0], edge: 0 });
+      kit.add('bark-tree', tube([[0, 0, 0], [0, 0.004, 0.02], [0, 0, 0.045]], 0.0028, 3, 4), '#6b7a45', q, { r: [-0.5, b, 0], edge: 0 }); // Stiel
     }
   });
 }

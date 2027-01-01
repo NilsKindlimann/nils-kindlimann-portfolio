@@ -41,8 +41,9 @@ import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 import { createRoomDetail } from './models/room-detail.js';
 import { gradeOutput } from './grade.js';
 import { createPop } from './fx-pop.js';
-import { applyFinish, useDetail } from './models/finish.js';
-import { addDetail, bakeDetail } from './models/surface-detail.js';
+import { applyFinish, useDetail, useMaps } from './models/finish.js';
+import { addMaps, loadMaps } from './models/pbr-maps.js';
+import { addDetail, bakeDetail, loadScans } from './models/surface-detail.js';
 import { createQuality } from './quality.js';
 import { createEnvironment } from './environment.js';
 import { softenShadows } from './shadow-care.js';
@@ -80,7 +81,7 @@ scene.background = new THREE.Color('#c9a98a');
 scene.fog = new THREE.FogExp2('#c9a98a', 0.08); // Luft im Raum: hinten wird es diesig
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
-const rig = createRig(camera);
+const rig = createRig(camera, { obstacles: (view) => obstacles(view) });
 
 const hemi = new THREE.HemisphereLight('#fff1dc', '#2a2421', 0.9);
 const sun = new THREE.DirectionalLight('#ffe2c0', 1.6);
@@ -119,6 +120,7 @@ scene.environment = env.texture;
 scene.environmentIntensity = 0.2;
 bakeDetail(renderer, { lite });
 useDetail(addDetail);
+if (!query.has('nopbr')) useMaps(addMaps); // ?nopbr: ohne echte Karten, zum Vergleichen
 const models = blender ? blender.models : await loadModels(['lamp']);
 if (blender) {
   // Desktop: alles steht dort, wo es in Blender steht
@@ -720,12 +722,34 @@ const tale = createStoryWire({
       camera.lookAt(...v.target);
     },
     live: rig.view,
+    boxes: () => obstacles(),
     fade: holdStill,
     light: (on) => setLamp(on),
     dim: roomDetail.dim, // (Tageslicht, Raumlampen), 1 = wie immer
   },
 });
 const { story, tap, scenes } = tale;
+/** Kästen, um die eine Kamerafahrt herum muss: Hope, wo sie gerade ist, und was auf dem Tisch steht. Ohne das Ding, zu dem oder von dem sie fährt */
+function obstacles(view = null) {
+  const out = [];
+  const hope = tale.hope;
+  if (hope.visible) {
+    const c = hope.center();
+    const k = hope.at === 'mat' && !hope.moving ? hope.homePose().k : hope.pose.k;
+    const r = 0.15 * k; // mit Fell und Schnurrhaaren
+    out.push({ min: [c.x - r, c.y - 0.13 * k, c.z - r], max: [c.x + r, c.y + 0.22 * k, c.z + r] });
+  }
+  const box = new THREE.Box3();
+  for (const id of ['monitor', 'macbook', 'lamp', 'plant', 'mug', 'sketchbook', 'notes', 'phone', 'card']) {
+    const o = objects[id];
+    if (!o?.visible) continue;
+    const { center, size } = focusInfo(o);
+    box.setFromCenterAndSize(center, size);
+    if (box.isEmpty() || [camera.position, view?.pos, view?.target].some((p) => p && box.distanceToPoint(p) < 0.06)) continue;
+    out.push({ min: box.min.toArray(), max: box.max.toArray() });
+  }
+  return out;
+}
 fakeIos.connect(story, tale.pictures); // vor tale.start()
 fakeOs.connect(story);
 
@@ -1558,12 +1582,15 @@ function debugStats() {
 // ---------- Loader ----------
 // Die Szene steht: vom Bildschirmschoner auf dem MacBook hinaus zum Schreibtisch (src/intro.js)
 Promise.all([firstLook, cardGone]).then(() => opening.run());
+// Echte Oberflächen nach dem ersten Bild: eine Textur pro Bild hochladen, damit nichts ruckelt
+const nextFrame = () => new Promise((r) => { requestAnimationFrame(r); });
+const surfaces = firstLook.then(() => (query.has('nopbr') ? null : Promise.all([loadScans(renderer, nextFrame), loadMaps(nextFrame)])));
 
 // Test-Hook für Entwicklung
 // Alle Module sind verdrahtet: den gespeicherten Stand der Geschichte zeigen (?story=… springt)
 tale.start();
 
-window.__portfolio = { scene, camera, tale, story, tap, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, scenes, snapCamera, opening, pop, chair, lookMode, rig, quality, env, depthFx };
+window.__portfolio = { scene, camera, tale, story, tap, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, scenes, snapCamera, opening, pop, chair, lookMode, rig, quality, env, depthFx, surfaces };
 // Bilder während des Vorbereitens zählen nicht für die Qualitätsstufe. __portfolio.warm(objekt) bereitet später Erzeugtes vor.
 const warm = (root) => warmUp({ renderer, scene, camera, root, lite, target: composer?.readBuffer });
 window.__portfolio.warm = warm;

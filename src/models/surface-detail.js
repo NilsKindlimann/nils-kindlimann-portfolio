@@ -1,14 +1,21 @@
-// Feine Struktur für alle Oberflächen aus einer einzigen, kleinen Textur: ein Stapel kachelnder Schichten (Holz, Leder,
-// Leinen, Putz …), beim Start auf der Grafikkarte gerechnet, kein Download. Je Bildpunkt: rg = Neigung (Normalen),
+// Feine Struktur für alle Oberflächen aus einer einzigen Textur: ein Stapel kachelnder Schichten (Holz, Leder, Leinen,
+// Putz …) aus echten, gescannten Materialien (public/pbr, gepackt mit blender/pbr/tiles.py). Bis sie geladen sind, steht
+// eine auf der Grafikkarte gerechnete Näherung darin. Je Bildpunkt: rg = Neigung (Normalen),
 // b = Rauheit, a = Helligkeit (alles um 0.5). Aufgetragen in Metern im Objekt-Raum, ohne UVs: gleiche Körnung auf jedem
 // Gegenstand, und nichts verrutscht, wenn sich etwas bewegt. In der Ferne mitteln die Mipmaps alles weg (kein Flimmern).
+import { bitmap } from './pbr-maps.js';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { patchShader } from './shader-patch.js';
+import { SURF } from './props-kit.js';
 
 // Reihenfolge = Schicht im Stapel; Kachelgrösse in Metern und Höhe des Reliefs beim Rechnen
 export const LAYERS = ['wood', 'leather', 'linen', 'plaster', 'brushed', 'speckle', 'paper', 'pile', 'marble'];
-const TILE = { wood: 0.26, leather: 0.06, linen: 0.034, plaster: 0.62, brushed: 0.07, speckle: 0.09, paper: 0.12, pile: 0.05, marble: 1.1 };
+const TILE = { wood: 0.62, leather: 0.17, linen: 0.3, plaster: 1.1, brushed: 0.3, speckle: 0.42, paper: 0.3, pile: 0.6, marble: 1.2 };
+const size = (layer, lite) => TILE[layer] * (lite && layer === 'leather' ? 0.5 : 1); // Handy: halbe Auflösung, darum halb so gross: die Narbung bleibt scharf
+
+const ROWS = Object.values(SURF);
+let LITE = false; // gesetzt von bakeDetail
 
 const BAKE = /* glsl */ `
   uniform int uKind;
@@ -94,7 +101,8 @@ export const AMBIENT = { uAmbGain: { value: 1.4 }, uAmbFill: { value: new THREE.
 
 /** Stapel rechnen (einmal, wenige Millisekunden). lite = halbe Auflösung */
 export function bakeDetail(renderer, { lite = false } = {}) {
-  const S = lite ? 128 : 256;
+  LITE = !!lite;
+  const S = lite ? 256 : 512;
   const rt = new THREE.WebGLArrayRenderTarget(S, S, LAYERS.length, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: lite ? 2 : 8 });
   const mat = new THREE.ShaderMaterial({ uniforms: { uKind: { value: 0 } }, fragmentShader: BAKE, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false });
   const quad = new FullScreenQuad(mat);
@@ -104,6 +112,42 @@ export function bakeDetail(renderer, { lite = false } = {}) {
   quad.dispose();
   mat.dispose();
   shared.tDetail.value = rt.texture;
+  target = rt;
+}
+let target = null;
+// Ein Blatt (vier graue Felder: Neigung x, y | Rauheit, Helligkeit) in eine Schicht des Stapels legen
+const UNPACK = /* glsl */ `
+  uniform sampler2D tSheet; uniform int uS;
+  float at(ivec2 p) { return texelFetch(tSheet, p, 0).r; }
+  void main() {
+    ivec2 p = ivec2(int(gl_FragCoord.x), uS - 1 - int(gl_FragCoord.y));
+    gl_FragColor = vec4(at(p), at(p + ivec2(uS, 0)), at(p + ivec2(0, uS)), at(p + uS));
+  }`;
+/** Gescannte Schichten laden und einsetzen, eine nach der andern. Was fehlt, bleibt gerechnet */
+export async function loadScans(renderer, wait = () => Promise.resolve()) {
+  if (!target) return;
+  const S = target.width;
+  const tex = new THREE.Texture();
+  Object.assign(tex, { flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const mat = new THREE.ShaderMaterial({ uniforms: { tSheet: { value: tex }, uS: { value: S } }, fragmentShader: UNPACK, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false });
+  const quad = new FullScreenQuad(mat);
+  const sheets = LAYERS.map((name) => bitmap(`${import.meta.env.BASE_URL}pbr/${name}-${S}.webp`));
+  sheets.forEach((p) => p.catch(() => {}));
+  for (let i = 0; i < LAYERS.length; i++) {
+    try {
+      tex.image = await sheets[i];
+      await wait();
+      tex.needsUpdate = true;
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(target, i);
+      quad.render(renderer);
+      renderer.setRenderTarget(prev);
+      tex.image.close();
+    } catch (e) { console.warn(`[pbr] ${LAYERS[i]} fehlt`, e); }
+  }
+  tex.dispose();
+  quad.dispose();
+  mat.dispose();
 }
 export const setDetail = (on) => { shared.uDetailK.value = on ? 1 : 0; };
 
@@ -116,19 +160,22 @@ export const THROUGH = {
 /**
  * layer = Name aus LAYERS · bump, rough, tone = Stärke · turn = Maserung um 90° drehen · leather = die Einlage der
  * Tischplatte bekommt Leder statt Holz (beides ist ein einziges Material) · thin = Anteil Licht, der hindurchscheint
+ * byUv = UVs in Metern statt Projektion: die Maserung läuft mit dem Brett (Raummöbel aus blender/room/kit.mjs)
+ * mixed = Oberfläche je Eckpunkt (Attribut aSurf → Tabelle SURF in props-kit.js), für Kleinteile
  * ao = gebackene Verschattung dunkelt auch direktes Licht etwas ab · ambient = Anteil Umgebungslicht,
  * -1 = Raum mit gebackenem Licht (uAmbRoom, folgt in look.js dem Licht)
  */
-export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, tile, turn = false, leather = false, thin = 0, ambient = 1 }, lite) {
+export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, tile, turn = false, leather = false, thin = 0, ambient = 1, mixed = false, byUv = false }, lite = LITE) {
   const u = {
-    uDet: { value: new THREE.Vector4(LAYERS.indexOf(layer), 1 / (tile ?? TILE[layer]), bump * (lite ? 0.6 : 1), rough * (lite ? 0.6 : 1)) },
+    uDet: { value: new THREE.Vector4(mixed ? 0 : LAYERS.indexOf(layer), mixed ? 1 : 1 / (tile ?? size(layer, lite)), bump * (lite ? 0.6 : 1), rough * (lite ? 0.6 : 1)) },
     uDet2: { value: new THREE.Vector4(tone, turn ? 1 : 0, thin, ambient) },
   };
-  const flags = `${lite ? 'l' : ''}${leather ? 'L' : ''}${thin ? 't' : ''}`;
+  const flags = `${lite ? 'l' : ''}${leather ? 'L' : ''}${thin ? 't' : ''}${mixed ? 'm' : ''}${byUv ? 'u' : ''}`;
+  const vec = (f) => `vec4[${ROWS.length}](${ROWS.map((s) => `vec4(${f(s).map((x) => (+x).toFixed(4)).join(', ')})`).join(', ')})`; // Tabelle als Konstante
   return patchShader(mat, `detail-${flags}`, (sh) => {
     Object.assign(sh.uniforms, u, shared, AMBIENT, thin ? THROUGH : null);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', `varying vec3 vDetP; varying vec3 vDetN;${leather ? ' varying vec2 vDetL;' : ''}${thin ? ' varying vec3 vDetW; varying vec3 vDetWN;' : ''}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vDetP; varying vec3 vDetN;${mixed ? ' attribute float aSurf; flat varying int vSurf;' : ''}${byUv ? ' varying vec2 vDetUv;' : ''}${leather ? ' varying vec2 vDetL;' : ''}${thin ? ' varying vec3 vDetW; varying vec3 vDetWN;' : ''}\nvoid main() {`)
       .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
         {
           mat4 dm = modelMatrix;
@@ -137,6 +184,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
           #endif
           vec3 ds = vec3(length(dm[0].xyz), length(dm[1].xyz), length(dm[2].xyz));
           vDetP = position * ds; // Meter
+          ${mixed ? 'vSurf = int(aSurf + 0.5);' : ''}${byUv ? 'vDetUv = uv;' : ''}
           ${leather ? 'vDetL = position.xz;' : ''}
           vDetN = normal / max(ds, vec3(1e-5));
           #ifdef USE_INSTANCING
@@ -151,32 +199,53 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
         uniform float uDetailK, uAmbGain, uEnvK, uAmbRoom; uniform vec3 uAmbFill; uniform vec4 uDet, uDet2;
         uniform mat3 normalMatrix;
         ${thin ? 'varying vec3 vDetW; varying vec3 vDetWN; uniform vec3 uSunTo, uSunCol, uLampAtW, uLampColW;' : ''}
-        vec3 detN; float detR;
+        vec3 detN; float detR; ${byUv ? 'varying vec2 vDetUv;' : ''}
+        ${mixed ? `flat varying int vSurf; vec2 detBase;
+        const vec4 SURF_A[${ROWS.length}] = ${vec(([l, t, b, r]) => [LAYERS.indexOf(l), 1 / t, b, r])};
+        const vec4 SURF_B[${ROWS.length}] = ${vec(([, , , , tone, r, m, q]) => [tone, r, m, q])};` : ''}
         // Projektion entlang der Achsen; auf dem Handy nur die stärkste, sonst weich überblendet
         void detailAt(float kind, float scale, inout vec4 diffuseColor) {
           vec3 n = normalize(vDetN), a = abs(n), p = vDetP * scale, dx = dFdx(p), dy = dFdy(p);
           vec3 w = ${lite ? 'step(a.yzx, a) * step(a.zxy, a)' : 'pow(a, vec3(6.0))'}; w /= max(w.x + w.y + w.z, 1e-4);
           vec4 sum = vec4(0.0); detN = vec3(0.0);
-          bool t = uDet2.y > 0.5;
+          ${mixed ? 'vec4 sa = SURF_A[vSurf], sb = SURF_B[vSurf]; bool t = sb.w > 0.5; float kBump = sa.z * uDet.z, kRough = sa.w * uDet.w, kTone = sb.x * uDet2.x;' : 'bool t = uDet2.y > 0.5; float kBump = uDet.z, kRough = uDet.w, kTone = uDet2.x;'}
           #define DET(W, U, V, DUX, DUY, DVX, DVY, AX, AY) if (W > 0.06) { vec4 s = (t ? textureGrad(tDetail, vec3(V, U, kind), vec2(DVX, DUX), vec2(DVY, DUY)) : textureGrad(tDetail, vec3(U, V, kind), vec2(DUX, DVX), vec2(DUY, DVY))) - 0.5; sum += s * W; vec2 q = t ? s.yx : s.xy; detN += (AX * q.x + AY * q.y) * W; }
           DET(w.x, p.z, p.y, dx.z, dy.z, dx.y, dy.y, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0))
           DET(w.y, p.x, p.z, dx.x, dy.x, dx.z, dy.z, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0))
           DET(w.z, p.x, p.y, dx.x, dy.x, dx.y, dy.y, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0))
-          detN *= 2.0 * uDet.z * uDetailK; detR = sum.b * uDet.w * uDetailK;
-          diffuseColor.rgb *= max(0.0, 1.0 + sum.a * uDet2.x * uDetailK);
+          detN *= 2.0 * kBump * uDetailK; detR = sum.b * kRough * uDetailK;
+          diffuseColor.rgb *= max(0.0, 1.0 + sum.a * kTone * uDetailK);
         }
+        ${byUv ? /* glsl */ `void detailUv(inout vec4 diffuseColor) {
+          vec4 s = texture(tDetail, vec3(vDetUv * uDet.y, uDet.x)) - 0.5;
+          vec3 n = normalize(vDetN), q0 = dFdx(vDetP), q1 = dFdy(vDetP);
+          vec2 a = dFdx(vDetUv), b = dFdy(vDetUv);
+          vec3 u = cross(q1, n) * a.x + cross(n, q0) * b.x, v = cross(q1, n) * a.y + cross(n, q0) * b.y;
+          float l = max(dot(u, u), dot(v, v));
+          detN = (u * s.x + v * s.y) * (l > 0.0 ? inversesqrt(l) : 0.0) * 2.0 * uDet.z * uDetailK;
+          detR = s.b * uDet.w * uDetailK;
+          diffuseColor.rgb *= max(0.0, 1.0 + s.a * uDet2.x * uDetailK);
+        }` : ''}
         void main() {`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         ${leather ? `{
           // Einlage der Tischplatte: Rechteck in Koordinaten des Modells (Handy und Desktop strecken den Tisch verschieden)
           bool hide = abs(vDetL.x) < 0.87 && abs(vDetL.y) < 0.335 && normalize(vDetN).y > 0.8;
-          detailAt(hide ? ${LAYERS.indexOf('leather')}.0 : uDet.x, hide ? ${(1 / TILE.leather).toFixed(3)} : uDet.y, diffuseColor);
-          if (hide) { // abgegriffene und stumpfere Stellen, viel grösser als die Narben
-            vec4 worn = texture(tDetail, vec3(vDetP.xz * 1.3, ${LAYERS.indexOf('plaster')}.0)) - 0.5;
-            detR += worn.b * 1.2 * uDetailK; diffuseColor.rgb *= 1.0 + worn.a * 2.0 * uDetailK;
+          detailAt(hide ? ${LAYERS.indexOf('leather')}.0 : uDet.x, hide ? ${(1 / size('leather', lite)).toFixed(3)} : uDet.y, diffuseColor);
+          if (hide) {
+            detN *= ${lite ? "9.0" : "3.0"}; // die Narbung darf deutlicher sein als die Maserung des Holzes
+            #ifndef USE_ROUGHNESSMAP // ohne echte Karte: abgegriffene, stumpfere Stellen, weich und viel grösser als die Narben
+              detR += (textureLod(tDetail, vec3(vDetP.xz * 1.3, ${LAYERS.indexOf('speckle')}.0), ${lite ? '3.0' : '4.0'}).b - 0.5) * 0.5 * uDetailK;
+            #endif
           }
-        }` : 'detailAt(uDet.x, uDet.y, diffuseColor);'}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + detR, 0.06, 1.0);')
+        }` : mixed ? `{
+          detailAt(SURF_A[vSurf].x, SURF_A[vSurf].y, diffuseColor);
+          // Gebrauch: grosse, weiche Flecken heller, dunkler, stumpfer. Jedes Ding liegt an einer andern Stelle und altert anders
+          float age = textureLod(tDetail, vec3(vDetP.xy * 1.9 + vDetP.z * 1.3, ${LAYERS.indexOf('speckle')}.0), ${lite ? '3.0' : '4.0'}).b - 0.5;
+          diffuseColor.rgb *= 1.0 + age * 0.9 * uDetailK; detR += age * 0.5 * uDetailK; detBase = SURF_B[vSurf].yz;
+        }` : byUv ? 'detailUv(diffuseColor);' : 'detailAt(uDet.x, uDet.y, diffuseColor);'}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>${mixed ? '\n metalnessFactor = detBase.y;' : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = clamp(${mixed ? 'detBase.x' : 'roughnessFactor'} + detR, 0.06, 1.0);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + normalMatrix * detN * faceDirection);')
       // Umgebung spiegelt voll, hellt aber nur gedämpft auf: das Grundlicht kommt schon von hemi und fill
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>

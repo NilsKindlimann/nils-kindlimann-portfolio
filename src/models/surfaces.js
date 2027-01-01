@@ -2,6 +2,7 @@
 // ?room=0 schaltet alle Raum-Details aus (zum Vergleichen und Messen).
 import * as THREE from 'three';
 import { rng } from './util.js';
+import { addParquet } from './pbr-maps.js';
 
 export const DETAIL = new URLSearchParams(location.search).get('room') !== '0';
 
@@ -17,25 +18,6 @@ const texture = (src, srgb) => {
   t.anisotropy = 4;
   return t;
 };
-
-// Höhenbild → Normalen (kachelt an den Rändern)
-function normalsOf(h, s, strength) {
-  const c = canvas(s);
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(s, s);
-  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
-    const i = y * s + x;
-    const dx = (h[y * s + ((x + 1) % s)] - h[y * s + ((x + s - 1) % s)]) * strength;
-    const dy = (h[((y + 1) % s) * s + x] - h[((y + s - 1) % s) * s + x]) * strength;
-    const l = 127 / Math.hypot(dx, dy, 1);
-    img.data[i * 4] = 128 - dx * l;
-    img.data[i * 4 + 1] = 128 + dy * l;
-    img.data[i * 4 + 2] = 128 + l;
-    img.data[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
 
 // UV in Metern statt 0…1: so passt dieselbe Textur auf jede Wand, egal wie gross
 export function metricUV(geo, w, h, tile, turn = 0) {
@@ -66,7 +48,7 @@ export function wallMaterial(color) {
 export const FLOOR_TILE = 1.96;
 export function floorMaterial(color, lite) {
   if (!DETAIL) return new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
-  const S = lite ? 512 : 1024;
+  const S = 512; // nur bis das gescannte Holz da ist (pbr-maps.js)
   const N = 7;
   const M = 4 * N; // Raster: 28 × 28 Stabbreiten
   const w = S / M;
@@ -123,13 +105,7 @@ export function floorMaterial(color, lite) {
   }
   const map = texture(c, true);
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.46 }); // geölt: Fenster und Lampen spiegeln sich lang gezogen
-  if (!lite) {
-    const px = hx.getImageData(0, 0, S, S).data;
-    const h = new Float32Array(S * S);
-    for (let i = 0; i < h.length; i++) h[i] = px[i * 4 + 1] / 255;
-    m.normalMap = texture(normalsOf(h, S, 0.8));
-    m.normalScale.setScalar(0.5);
-  }
+  addParquet(m, lite);
   return m;
 }
 

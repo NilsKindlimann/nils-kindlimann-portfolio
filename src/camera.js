@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LAYOUTS, layoutName } from './layout.js';
 import { focusInfo } from './objects.js';
-import { toVec, toView, nearTurn } from './film-camera.js';
+import { toVec, toView, nearTurn, k1, quint, travel, bow } from './film-camera.js';
 import { seatWeight, seatFov, wrap, SWIVEL } from './swivel.js';
 
 export const isMobileLayout = () => layoutName() === 'mobile';
@@ -57,14 +57,14 @@ export function closeup(obj) {
   return { pos, target, fov };
 }
 
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-export function createRig(camera) {
+export function createRig(camera, { obstacles = () => [] } = {}) {
   let cam = camera; // während einer Zwischenszene ein Stellvertreter: die Übersicht lebt weiter, das Bild gehört dem Film
   const target = new THREE.Vector3();
   let anim = null;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  const pace = { pos: new THREE.Vector3(), target: new THREE.Vector3(), lastPos: null, lastTarget: new THREE.Vector3() }; // Tempo der Kamera, für Fahrten aus der Bewegung
+  const LEAVE = 0.55; // Sekunden, in denen ein altes Tempo ausläuft
   function set(view) {
     anim?.resolve();
     anim = null;
@@ -74,12 +74,16 @@ export function createRig(camera) {
     cam.updateProjectionMatrix();
     cam.lookAt(target);
     rest = view;
+    pace.lastPos = null; // gesetzt, nicht gefahren: kein Tempo
+    pace.pos.set(0, 0, 0);
+    pace.target.set(0, 0, 0);
     front.pos.copy(cam.position);
     front.target.copy(target);
   }
 
   // delay: Sekunden warten, bevor die Bewegung beginnt (Kamera bleibt so lange stehen) · curve: Verlauf 0…1
-  function fly(view, duration = 1.1, delay = 0, curve = ease) {
+  // Ohne eigenen Verlauf fährt sie nach travel() mit Bogen um alles, was im Weg steht (obstacles)
+  function fly(view, duration = 1.25, delay = 0, curve = null) {
     shift.set(0, 0, 0); // Hover-Versatz verwerfen, Flüge starten und enden ohne Gleiten
     freeCur.yaw = 0; // freier Blick startet nach dem Flug weich aus der Grundrichtung
     freeCur.pitch = 0;
@@ -89,8 +93,16 @@ export function createRig(camera) {
       anim = {
         t: -delay / duration, duration, resolve, curve,
         fromPos: cam.position.clone(), fromTarget: target.clone(), fromFov: cam.fov,
-        view, turn: null,
+        view, turn: null, arc: view.arc ?? null, v: null,
       };
+      if (!curve) {
+        anim.arc ??= new THREE.Vector3(...bow(anim.fromPos.toArray(), view.pos.toArray(), obstacles(view)));
+        const D = Math.max(1e-3, anim.fromPos.distanceTo(view.pos));
+        const near = view.pos.distanceTo(view.target);
+        anim.back = Math.min(0.02, Math.min(0.014, anim.fromPos.distanceTo(anim.fromTarget) * 0.02) / D); // aus der Nähe kaum: dahinter liegt etwas
+        anim.over = Math.min(0.02, (near * 0.03) / D);
+        anim.v = { pos: pace.pos.clone().clampLength(0, 2.5), target: pace.target.clone().clampLength(0, 2.5) }; // war sie schon unterwegs, reisst die Bewegung nicht ab
+      }
       // Stark abgewandter Blick (Handy, 360°): Winkel drehen, auf dem kurzen Weg. Sonst zöge der Blickpunkt durch die Kamera
       const [a, b] = [{ pos: cam.position.toArray(), target: target.toArray(), fov: 0 }, { pos: view.pos.toArray(), target: view.target.toArray(), fov: 0 }].map(toVec);
       a[3] = nearTurn(a[3], b[3]);
@@ -99,7 +111,8 @@ export function createRig(camera) {
       if (far > 1 && !isMobileLayout()) { // aus dem Drehstuhl: mehr Zeit und ein ruhigerer Verlauf, sonst reisst es den Raum herum
         anim.duration = Math.max(duration, 0.8 + 0.4 * far);
         anim.t = -delay / anim.duration;
-        anim.curve = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
+        anim.curve ??= quint;
+        anim.back = anim.over = 0;
       }
     });
   }
@@ -143,21 +156,38 @@ export function createRig(camera) {
     target.setFromSpherical(orb).add(cam.position);
   }
 
+  const way = new THREE.Vector3();
   let rest = null; // Ansicht, auf der die Kamera zuletzt gelandet ist
   const SWAY_YAW = THREE.MathUtils.degToRad(2.5); // Nahansicht am Handy: nur ein Hauch Bewegung
   const SWAY_PITCH = THREE.MathUtils.degToRad(1.5);
 
   function update(dt, idle, sway = false) {
+    move(dt, idle, sway);
+    if (pace.lastPos && dt > 0) {
+      pace.pos.subVectors(cam.position, pace.lastPos).divideScalar(dt);
+      pace.target.subVectors(target, pace.lastTarget).divideScalar(dt);
+    }
+    (pace.lastPos ??= new THREE.Vector3()).copy(cam.position);
+    pace.lastTarget.copy(target);
+  }
+  function move(dt, idle, sway) {
     if (anim) {
       anim.t = Math.min(1, anim.t + dt / anim.duration);
-      const k = anim.curve(Math.max(0, anim.t));
-      cam.position.lerpVectors(anim.fromPos, anim.view.pos, k);
-      if (anim.view.arc) cam.position.addScaledVector(anim.view.arc, 4 * k * (1 - k)); // Bogen statt gerader Linie
-      if (anim.turn && k < 1) {
+      const at = Math.max(0, anim.t);
+      const { body, gaze } = anim.curve ? { body: anim.curve(at), gaze: anim.curve(at) } : travel(at, anim.back, anim.over);
+      const k = gaze;
+      cam.position.copy(anim.fromPos).addScaledVector(way.subVectors(anim.view.pos, anim.fromPos), body);
+      if (anim.arc) cam.position.addScaledVector(anim.arc, Math.max(0, 4 * body * (1 - body))); // Bogen statt gerader Linie
+      const run = anim.v && at > 0 ? LEAVE * k1(Math.min(1, (at * anim.duration) / LEAVE)) : 0;
+      if (run) cam.position.addScaledVector(anim.v.pos, run);
+      if (anim.turn && anim.t < 1) {
         const { a, b } = anim.turn;
         target.fromArray(toView([...cam.position.toArray(), a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k, 0]).target);
-      } else target.lerpVectors(anim.fromTarget, anim.view.target, k);
-      cam.fov = anim.fromFov + (anim.view.fov - anim.fromFov) * k;
+      } else {
+        target.lerpVectors(anim.fromTarget, anim.view.target, k);
+        if (run) target.addScaledVector(anim.v.target, run);
+      }
+      cam.fov = anim.fromFov + (anim.view.fov - anim.fromFov) * Math.min(1, Math.max(0, body));
       cam.updateProjectionMatrix();
       front.pos.copy(cam.position);
       front.target.copy(target);

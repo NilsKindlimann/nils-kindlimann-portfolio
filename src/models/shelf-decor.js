@@ -1,5 +1,5 @@
 // Regal füllen: Bücher ohne Titel, Schachteln, Keramik, eine Hängepflanze, ein kleiner Globus.
-// Alles in zwei Gittern (matt und glänzend) mit Farben an den Eckpunkten: zwei Zeichenaufrufe, keine Texturen.
+// Alles in einem Gitter mit einem Material, das je Teil Leinen, Leder, Papier, Karton … ist (props-kit.js): ein Zeichenaufruf.
 // Gebaut in Weltkoordinaten der Desktop-Ansicht (dort sind die Bretter gemessen), dann ans Regal gehängt.
 //
 // Bleibt absichtlich leer:
@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './util.js';
 import { createContacts } from './contact-shadows.js';
+import { as, block, carton, face, propsMaterial } from './props-kit.js';
 
 const BAY = { L: [0.376, 1.136], R: [1.21, 1.968] };
 const BACK = -0.856;
@@ -17,32 +18,38 @@ const BACK = -0.856;
 export const FREE_BAY = { min: [0.376, 0.269, -0.856], max: [1.136, 0.505, -0.58] };
 
 const GLOBE_R = 0.07;
-// Landflächen auf dem Globus pro Bildpunkt: glatte Küsten ohne dichtes Gitter und ohne Textur
+// Landkarte auf dem Globus (public/pbr/globe.webp, blender/pbr/globe.py), pro Bildpunkt aus der Richtung gelesen
 function addLand(material, center, spin) {
+  const map = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}pbr/globe.webp`, (x) => { x.userData.on.value = 1; });
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+  map.userData.on = { value: 0 };
   material.userData.patch = (sh) => { // room-detail.js ruft das beim Übersetzen auf
-    sh.uniforms.uGlobe = { value: center };
-    sh.uniforms.uSpin = spin;
+    Object.assign(sh.uniforms, { uGlobe: { value: center }, uSpin: spin, tGlobe: { value: map }, uGlobeOn: map.userData.on });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vShelf;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShelf = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vShelf;\nuniform vec3 uGlobe; uniform float uSpin;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vShelf;\nuniform vec3 uGlobe; uniform float uSpin, uGlobeOn; uniform sampler2D tGlobe;')
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec3 gp = (vShelf - uGlobe) / ${GLOBE_R.toFixed(3)};
         float gl = length(gp);
+        gp.xy = mat2(0.917, 0.399, -0.399, 0.917) * gp.xy; // Erdachse: 23.5° geneigt
         gp.xz = mat2(cos(uSpin), -sin(uSpin), sin(uSpin), cos(uSpin)) * gp.xz;
-        vec3 gq = gp * 2.3 + 0.55 * sin(gp.yzx * 3.1 + vec3(0.7, 2.1, 4.4)) + 0.16 * sin(gp.zxy * 9.0 + 1.3) + 0.06 * sin(gp.yzx * 21.0);
-        float land = sin(gq.x * 1.3 + 0.7) * cos(gq.y * 1.1 + gq.x * 0.4) + sin(gq.z * 1.6 + gq.y * 0.9) * 0.7 - 0.3;
-        float aa = fwidth(land) + 0.01;
-        float onGlobe = step(gl, 1.004) * step(0.98, gl);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.485, 0.392, 0.188), onGlobe * smoothstep(-aa, aa, land));`);
+        vec2 guv = vec2(atan(gp.x, gp.z) / 6.2831853 + 0.5, asin(clamp(gp.y / max(gl, 1e-4), -1.0, 1.0)) / 3.1415927 + 0.5);
+        vec2 gdx = dFdx(guv), gdy = dFdy(guv);
+        gdx.x -= floor(gdx.x + 0.5); gdy.x -= floor(gdy.x + 0.5); // Naht bei ±180°
+        float onGlobe = step(gl, 1.004) * step(0.98, gl) * uGlobeOn;
+        diffuseColor.rgb = mix(diffuseColor.rgb, textureGrad(tGlobe, guv, gdx, gdy).rgb * 0.82, onGlobe);`);
   };
 }
 
+const HIDE = new Set(['#5b2620', '#33302e', '#8c4a2f', '#7a3b46', '#22344a']); // Leder mit Bünden, die andern sind Leinen
 const INK = ['#5b2620', '#22344a', '#2f4a3c', '#a07a3a', '#d9cbb0', '#33302e', '#435c60', '#8c4a2f', '#c9b18c', '#6d6a5c', '#7a3b46', '#e2d8c4'];
 
 export function createShelfDecor() {
   const r = rng(91);
-  const matte = [];
-  const gloss = [];
+  const r2 = rng(17); // nur für Farben, damit die Reihen gleich bleiben
+  const parts = [];
   const contacts = createContacts(48);
   let nc = 0;
   const M = new THREE.Matrix4();
@@ -54,9 +61,8 @@ export function createShelfDecor() {
   const globeAt = new THREE.Vector3();
 
   // Geometrie einfärben (unten und hinten etwas dunkler: dort kommt im Fach wenig Licht hin) und ablegen
-  function put(list, geo, color, x, y, z, { ry = 0, rz = 0, rx = 0, h = 0 } = {}) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.deleteAttribute('uv');
+  function put(surf, geo, color, x, y, z, { ry = 0, rz = 0, rx = 0, h = 0, label = null } = {}) {
+    const g = as(surf, geo, label);
     const p = g.attributes.position;
     const c = new Float32Array(p.count * 3);
     col.set(color);
@@ -66,7 +72,7 @@ export function createShelfDecor() {
     }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     g.applyMatrix4(M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), one));
-    list.push(g);
+    parts.push(g);
   }
   const contact = (x, y, z, hw, hd, soft = 0.03, op = 0.6, ry = 0) => contacts.set(nc++, new THREE.Matrix4().makeRotationY(ry).setPosition(x, y + 0.0012, z), hw, hd, soft, op);
 
@@ -88,11 +94,11 @@ export function createShelfDecor() {
     cover.lineTo(-w / 2 + t, 0.006);
     cover.lineTo(-w / 2 + t, d);
     const ex = (s, depth, y) => new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 4 }).rotateX(Math.PI / 2).translate(0, y + depth, 0).scale(1, 1, -1);
-    return { cover: flip(ex(cover, h, 0)), pages: new THREE.BoxGeometry(w - 2 * t, h - 0.007, d - 0.012).translate(0, h / 2, -(d + 0.004) / 2), band: (y, bh) => flip(ex(band(spine), bh, y)) };
+    return { cover: flip(ex(cover, h, 0)), pages: new THREE.BoxGeometry(w - 2 * t, h - 0.007, d - 0.012).translate(0, h / 2, -(d + 0.004) / 2), band: (y, bh, o = 0.0006) => flip(ex(band(spine, o), bh, y)), head: () => new THREE.CylinderGeometry(0.0016, 0.0016, w - 2 * t, 6).rotateZ(Math.PI / 2).translate(0, h - 0.0035, -0.006) };
   }
   // Zierstreifen: nur der vordere Teil des Rückens, einen Hauch vor dem Einband
-  function band(spine) {
-    const s = spine(0.0006);
+  function band(spine, o) {
+    const s = spine(o);
     const pts = s.getPoints(4).filter((q) => q.y < 0.02);
     return new THREE.Shape(pts);
   }
@@ -102,6 +108,26 @@ export function createShelfDecor() {
     for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const a = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = a; }
     g.computeVertexNormals();
     return g;
+  }
+
+  // Einband: Leder mit erhabenen Bünden und Goldlinien, oder Leinen mit geprägten Streifen
+  const worn = new THREE.Color();
+  function bind(b, c, kind, h, w, add, leaves) {
+    const hide = HIDE.has(c);
+    worn.set(c).offsetHSL(0, 0, (r2() - 0.5) * 0.05); // jeder Band ist anders verblichen
+    add(hide ? 'hide' : 'cloth', b.cover, worn);
+    add(leaves, b.pages, '#d3c5a6');
+    add('cloth', b.head(), kind > 0.5 ? '#a4523f' : '#c9b891');
+    const gold = '#c79d4e';
+    if (hide && w > 0.016) {
+      for (const k of [0.14, 0.32, 0.5, 0.68, 0.86]) { add('hide', b.band(h * k, 0.0042, 0.0016), worn); add('brass', b.band(h * k - 0.0022, 0.0007), gold); add('brass', b.band(h * k + 0.0057, 0.0007), gold); }
+      if (kind > 0.3) add('hide', b.band(h * 0.68 + 0.008, h * 0.18 - 0.0125, 0.0004), '#2a1c18'); // Titelfeld
+    } else if (kind > 0.45 && w > 0.017) {
+      const [surf, tint] = kind > 0.7 ? ['brass', gold] : ['print', '#e8dfca'];
+      add(surf, b.band(h * 0.8, 0.003), tint);
+      add(surf, b.band(h * 0.8 - 0.009, 0.0015), tint);
+      if (kind > 0.6) add(surf, b.band(h * 0.12, 0.003), tint);
+    } else if (w > 0.02) add('print', b.band(h * 0.66, h * 0.16), '#ddd0b2'); // aufgeklebtes Schild
   }
 
   // Reihe Bücher von x0 bis x1; lean: das letzte lehnt sich an
@@ -124,14 +150,7 @@ export function createShelfDecor() {
       const px = x + w / 2 + (last ? Math.sin(0.2) * look.h + 0.002 : 0);
       const o = { rz, h: look.h };
       const py = y + (last ? Math.sin(0.2) * w * 0.5 : 0);
-      put(matte, b.cover, look.c, px, py, z, o);
-      put(matte, b.pages, '#d8ccb2', px, py, z, o);
-      if (look.b > 0.45 && w > 0.017) {
-        const tint = look.b > 0.75 ? '#c9a659' : '#e8dfca';
-        put(matte, b.band(look.h * 0.8, 0.003), tint, px, py, z, o);
-        put(matte, b.band(look.h * 0.8 - 0.009, 0.0015), tint, px, py, z, o);
-        if (look.b > 0.6) put(matte, b.band(look.h * 0.12, 0.003), tint, px, py, z, o);
-      }
+      bind(b, look.c, look.b, look.h, w, (surf, g, c) => put(surf, g, c, px, py, z, o), 'leaves');
       x += w + 0.0008 + r() * 0.0012;
     }
     contact((x0 + x) / 2, y, -0.74, (x - x0) / 2, 0.09, 0.05, 0.65);
@@ -145,9 +164,8 @@ export function createShelfDecor() {
       const h = 0.2 - i * 0.014;
       const b = book(w, h, 0.14 - i * 0.006);
       const ry = (r() - 0.5) * 0.16;
-      const place = (g, c) => put(matte, g.rotateZ(Math.PI / 2).translate(h / 2, w / 2, 0), c, x, top, -0.655, { ry });
-      place(b.cover, INK[Math.floor(r() * INK.length)]);
-      place(b.pages, '#d8ccb2');
+      const place = (surf, g, c) => put(surf, g.rotateZ(Math.PI / 2).translate(h / 2, w / 2, 0), c, x, top, -0.655, { ry });
+      bind(b, INK[Math.floor(r() * INK.length)], 0.5 + i * 0.13, h, w, place, 'leavesFlat');
       top += w;
     }
     contact(x, y, -0.725, 0.1, 0.07, 0.035);
@@ -157,33 +175,33 @@ export function createShelfDecor() {
   function vase(x, y, z, s, c) {
     // Bauch und Hals als weiche Kurve, Boden und Lippe bleiben Kanten
     const wall = new THREE.SplineCurve([[0.034, 0], [0.05, 0.03], [0.056, 0.065], [0.046, 0.105], [0.022, 0.135], [0.018, 0.155], [0.024, 0.168]].map(([a, b]) => new THREE.Vector2(a, b))).getPoints(30).map((q) => [q.x, q.y]);
-    put(gloss, lathe([[0, 0], ...wall, [0.02, 0.168], [0.014, 0.153], [0.014, 0.1]].map(([a, b]) => [a * s, b * s]), 48), c, x, y, z, { h: 0.168 * s });
+    put('glaze', lathe([[0, 0], ...wall, [0.02, 0.168], [0.014, 0.153], [0.014, 0.1]].map(([a, b]) => [a * s, b * s]), 48), c, x, y, z, { h: 0.168 * s });
     contact(x, y, z, 0.03 * s, 0.03 * s, 0.035);
   }
   function bowl(x, y, z, c) {
-    put(gloss, lathe([[0, 0], [0.026, 0], [0.028, 0.006], [0.055, 0.03], [0.066, 0.052], [0.062, 0.052], [0.05, 0.032], [0.02, 0.012], [0, 0.01]]), c, x, y, z, { h: 0.052 });
+    put('glaze', lathe([[0, 0], [0.026, 0], [0.028, 0.006], [0.055, 0.03], [0.066, 0.052], [0.062, 0.052], [0.05, 0.032], [0.02, 0.012], [0, 0.01]]), c, x, y, z, { h: 0.052 });
     contact(x, y, z, 0.03, 0.03, 0.035);
   }
   // Schachtel mit Deckel und Schildhalter
   function box(x, y, w, h, d, c, ry = 0) {
     const z = -0.63 - d / 2;
-    put(matte, new THREE.BoxGeometry(w, h - 0.03, d).translate(0, (h - 0.03) / 2, 0), c, x, y, z, { ry, h });
-    put(matte, new THREE.BoxGeometry(w + 0.005, 0.032, d + 0.005).translate(0, h - 0.016, 0), c, x, y, z, { ry });
-    put(gloss, new THREE.BoxGeometry(0.052, 0.026, 0.002).translate(0, h * 0.42, d / 2 + 0.001), '#a78a55', x, y, z, { ry });
-    put(matte, new THREE.BoxGeometry(0.044, 0.018, 0.001).translate(0, h * 0.42, d / 2 + 0.0024), '#efe7d4', x, y, z, { ry });
+    for (const [surf, g, k] of carton(w + 0.004, h, d + 0.004, c)) put(surf, g, k, x, y, z, { ry, h });
+    const at = h * 0.42;
+    for (const s of [-1, 1]) { put('brass', block(0.056, 0.0028, 0.0022, 0.0008).translate(0, at + s * 0.0125 - 0.0014, d / 2 + 0.0012), '#a98a50', x, y, z, { ry }); put('brass', block(0.0028, 0.025, 0.0022, 0.0008).translate(s * 0.0266, at - 0.0125, d / 2 + 0.0012), '#a98a50', x, y, z, { ry }); }
+    put('print', face(0.052, 0.024).translate(0, at, d / 2 + 0.0008), '#f2ead8', x, y, z, { ry, label: 'card' });
     contact(x, y, z, w / 2, d / 2, 0.03, 0.7, ry);
   }
   // Globus auf Messingfuss, Kontinente nur als ruhige Flecken
   function globe(x, y, z) {
-    put(gloss, lathe([[0, 0], [0.04, 0], [0.04, 0.006], [0.01, 0.014], [0.006, 0.03], [0, 0.03]]), '#8f7440', x, y, z);
-    put(gloss, new THREE.TorusGeometry(0.076, 0.0026, 8, 40, Math.PI * 1.1).rotateZ(-Math.PI * 0.62), '#8f7440', x, y + 0.104, z, { ry: -0.5 });
-    put(gloss, new THREE.SphereGeometry(GLOBE_R, 48, 32), '#5d7f8c', x, y + 0.104, z);
+    put('brass', lathe([[0, 0], [0.04, 0], [0.04, 0.006], [0.01, 0.014], [0.006, 0.03], [0, 0.03]]), '#8f7440', x, y, z);
+    put('brass', new THREE.TorusGeometry(0.076, 0.0026, 8, 40, Math.PI * 1.1).rotateZ(-Math.PI * 0.62), '#8f7440', x, y + 0.104, z, { ry: -0.5 });
+    put('print', new THREE.SphereGeometry(GLOBE_R, 48, 32), '#5d7f8c', x, y + 0.104, z);
     globeAt.set(x, y + 0.104, z);
     contact(x, y, z, 0.036, 0.036, 0.04);
   }
   // Hängepflanze: Ranken laufen über die Brettkante und fallen nach unten
   function trailing(x, y, z) {
-    put(gloss, lathe([[0, 0], [0.036, 0], [0.05, 0.075], [0.052, 0.085], [0.046, 0.085], [0.042, 0.072], [0, 0.07]]), '#d8cdb8', x, y, z, { h: 0.085 });
+    put('glaze', lathe([[0, 0], [0.036, 0], [0.05, 0.075], [0.052, 0.085], [0.046, 0.085], [0.042, 0.072], [0, 0.07]]), '#d8cdb8', x, y, z, { h: 0.085 });
     contact(x, y, z, 0.036, 0.036, 0.04);
     const leaf = () => {
       const g = new THREE.CircleGeometry(0.017, 7).toNonIndexed();
@@ -202,23 +220,30 @@ export function createShelfDecor() {
       const curve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(x, y + 0.07, z), new THREE.Vector3(x + Math.cos(a) * 0.05, y + 0.115 + r() * 0.02, z + Math.sin(a) * 0.05),
         new THREE.Vector3(xx, y + (front ? 0.035 : 0.07), zz), new THREE.Vector3(xx + (r() - 0.5) * 0.02, y + 0.03 - drop, zz + 0.004)]);
-      put(matte, new THREE.TubeGeometry(curve, 14, 0.0013, 4), '#5d6b3c', 0, 0, 0);
+      put('leaf', new THREE.TubeGeometry(curve, 14, 0.0013, 4), '#5d6b3c', 0, 0, 0);
       const n = front ? 13 : 7;
       for (let i = 1; i <= n; i++) {
         const q = curve.getPointAt(i / n);
         const g = leaf().scale(0.8 + r() * 0.5, 0.8 + r() * 0.5, 1);
-        put(matte, g, ['#4a6a3a', '#5b7d45', '#3f5c36', '#6d8a50'][Math.floor(r() * 4)], q.x, q.y, q.z + 0.004, { rx: -0.5 + r() * 0.5, ry: (r() - 0.5) * 1.7, rz: (i % 2 ? 1 : -1) * (0.7 + r() * 0.7) + Math.PI });
+        put('leaf', g, ['#4a6a3a', '#5b7d45', '#3f5c36', '#6d8a50'][Math.floor(r() * 4)], q.x, q.y, q.z + 0.004, { rx: -0.5 + r() * 0.5, ry: (r() - 0.5) * 1.7, rz: (i % 2 ? 1 : -1) * (0.7 + r() * 0.7) + Math.PI });
       }
     }
+  }
+  // Holzleiste rundum, 9 mm breit, das Blatt liegt 6 mm tiefer
+  function frameOf(w, h) {
+    const s = new THREE.Shape([[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]].map(([a, b]) => new THREE.Vector2(a, b)));
+    const b = 0.009;
+    s.holes.push(new THREE.Path([[-w / 2 + b, b], [-w / 2 + b, h - b], [w / 2 - b, h - b], [w / 2 - b, b]].map(([a, c]) => new THREE.Vector2(a, c))));
+    return new THREE.ExtrudeGeometry(s, { depth: 0.01, bevelEnabled: true, bevelSize: 0.001, bevelThickness: 0.0012, bevelSegments: 2 });
   }
   // Bilderrahmen, lehnt an der Rückwand: abstrakte Flächen
   function frame(x, y, w, h) {
     const o = { rx: -0.13 };
     const z = -0.79;
-    put(matte, new THREE.BoxGeometry(w, h, 0.012).translate(0, h / 2, 0), '#2d231c', x, y, z, o);
-    put(matte, new THREE.BoxGeometry(w - 0.02, h - 0.02, 0.002).translate(0, h / 2, 0.0065), '#e6dcc8', x, y, z, o);
-    put(matte, new THREE.CircleGeometry(w * 0.2, 28).translate(w * 0.07, h * 0.62, 0.0082), '#b5562f', x, y, z, o);
-    put(matte, new THREE.PlaneGeometry(w * 0.62, h * 0.24).translate(0, h * 0.3, 0.0084), '#33505a', x, y, z, o);
+    put('timber', frameOf(w, h), '#4a3526', x, y, z, o);
+    put('board', new THREE.BoxGeometry(w - 0.014, h - 0.014, 0.002).translate(0, h / 2, 0.003), '#ddd2bc', x, y, z, o);
+    put('print', new THREE.CircleGeometry(w * 0.2, 36).translate(w * 0.07, h * 0.62, 0.0046), '#a4502f', x, y, z, o);
+    put('print', new THREE.PlaneGeometry(w * 0.62, h * 0.24).translate(0, h * 0.3, 0.0048), '#33505a', x, y, z, o);
     contact(x, y, z, w / 2, 0.008, 0.035);
   }
 
@@ -245,21 +270,16 @@ export function createShelfDecor() {
   box(R1 - 0.14, -0.001, 0.22, 0.15, 0.2, '#8d8068', -0.03);
   row(R0 + 0.02, R1 - 0.1, -0.251, { hMin: 0.15, hMax: 0.2 });
 
-  const mesh = (list, roughness) => {
-    const m = new THREE.Mesh(mergeGeometries(list), new THREE.MeshStandardMaterial({ vertexColors: true, roughness, side: THREE.FrontSide }));
-    list.forEach((g) => g.dispose());
-    return m;
-  };
   const group = new THREE.Group();
   group.name = 'shelf-decor';
   group.userData.globe = { spin: null, at: () => group.localToWorld(globeAt.clone()) };
-  const a = mesh(matte, 0.82);
-  a.material.side = THREE.DoubleSide; // Blätter sind einseitige Flächen
-  const shiny = mesh(gloss, 0.32);
+  const mesh = new THREE.Mesh(mergeGeometries(parts), propsMaterial());
+  parts.forEach((g) => g.dispose());
+  mesh.material.side = THREE.DoubleSide; // Blätter sind einseitige Flächen
   const spin = { value: 0 }; // antippen dreht ihn (story-furniture.js)
-  addLand(shiny.material, globeAt, spin);
+  addLand(mesh.material, globeAt, spin);
   group.userData.globe.spin = spin;
-  group.add(a, shiny, contacts.mesh);
+  group.add(mesh, contacts.mesh);
   group.traverse((m) => {
     if (!m.isMesh) return;
     m.castShadow = false;

@@ -15,7 +15,7 @@ ONLY = argv[1:]
 # Sammlung → (Name im Web, Dreiecke, Texturgrösse, Rauheit, kleinste Teilgrösse fürs Gitter in m)
 PROPS = {
     'Binder Notebook': ('decor-binder', 700, 256, 0.6, 0.0),
-    'Individual Book Collection 1': ('decor-books', 700, 256, 0.85, 0.0),
+    'Individual Book Collection 1': ('decor-books', 1400, 1024, 0.7, 0.0),
     'Cutting Mat': ('decor-mat', 8, 512, 0.5, 0.0),
 }
 

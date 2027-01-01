@@ -77,6 +77,9 @@ $B -b --factory-startup --python blender/room/bonsai.py -- $M/bonsai-pine*/*.ble
 node blender/room/build.mjs $W/tuer.json $W/bonsai.glb $W                                              # Gitter bauen
 $B -b --factory-startup --python blender/room/bake.py -- $W 1024 1024                                  # Licht backen (Cycles, einige Minuten)
 node blender/room/pack.mjs $W $PWD                                                                     # → room-decor.glb, room-light.webp
+# nur wenn sich die Bücher auf dem Regal ändern (Titel als 1024-px-Textur):
+$B -b blender/scene/desk-scene.blend --python blender/decor-prep.py -- $W/books.glb "Individual Book Collection 1"
+node blender/room/books.mjs $W/books.glb $PWD write                                                     # tauscht sie in room-decor.glb aus
 ```
 
 `pack.mjs` braucht `@gltf-transform/{core,extensions,functions}`, `meshoptimizer` und `sharp` (keine Abhängigkeiten der Website). Gebacken werden drei getrennte Teile: Lampenlicht, Tageslicht und Verdeckung. Darum lässt sich die Lampe ausschalten und die Tageszeit ändern, ohne neu zu backen. Jede Oberfläche ist ein Material namens `room-<oberfläche>-<was>` mit UV in Metern.

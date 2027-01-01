@@ -106,8 +106,18 @@ export function createNotes() {
     const pivot = new THREE.Group();
     pivot.position.set(Math.cos(a) * 0.011, 0.005, Math.sin(a) * 0.011);
     pivot.rotation.set(Math.sin(a) * 0.13, 0, -Math.cos(a) * 0.13); // nach aussen geneigt
-    const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.13, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.45 }));
-    pen.position.y = 0.065;
+    // Filzstift: Schaft, Fuge, Kappe mit Clip (Ursprung unten)
+    const tint = new THREE.Color(c).multiplyScalar(0.75);
+    const pen = new THREE.Mesh(
+      new THREE.LatheGeometry([[0, 0], [0.0034, 0], [0.0039, 0.0006], [0.0039, 0.0868], [0.0034, 0.0874], [0.0034, 0.0884], [0.0044, 0.089], [0.0044, 0.1275], [0.0038, 0.1296], [0, 0.13]].map(([a, b]) => new THREE.Vector2(a, b)), 24),
+      new THREE.MeshStandardMaterial({ color: tint, roughness: 0.38 }),
+    );
+    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.03, 0.0011), pen.material);
+    clip.position.set(0, 0.112, 0.0055);
+    const hold = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0024, 0.0026), pen.material);
+    hold.position.set(0, 0.1258, 0.0044);
+    pen.add(clip, hold);
+    pen.rotation.y = a * 1.7;
     pivot.add(pen);
     holder.add(pivot);
     return pivot;

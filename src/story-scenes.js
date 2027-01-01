@@ -9,7 +9,7 @@ import './film.css';
  * onEnd(id, 'end' | 'skip' | 'later') genau einmal pro Film, sobald der Endzustand gilt; end() erst, wenn die Kamera wieder
  * auf der Übersicht liegt. Der Rest sind die Dinge, die ein Film bewegt (story-wire.js).
  */
-export function createScenes({ hope, door, paper, props, stair, sound, objects, portrait, reduced = () => false, dim = () => {}, live, camera, fade, end = () => {}, onStart = () => {}, onEnd = () => {} }) {
+export function createScenes({ hope, door, paper, props, stair, sound, objects, portrait, reduced = () => false, dim = () => {}, live, boxes, camera, fade, end = () => {}, onStart = () => {}, onEnd = () => {} }) {
   const box = createLetterbox({
     label: tr('story.ui.skip'),
     onSkip: () => film.skip(),
@@ -29,7 +29,7 @@ export function createScenes({ hope, door, paper, props, stair, sound, objects, 
     dim(...shade.now);
   }
   const film = createDirector({
-    live, view: camera, reduced, fade,
+    live, view: camera, boxes, reduced, fade,
     say: box.say,
     onStart: (f) => { box.show(); onStart(f.id); },
     onEnd: (f, why) => { shadeTo(); sound.stop(why !== 'end'); box.close(why !== 'end'); onEnd(f.id, why); },

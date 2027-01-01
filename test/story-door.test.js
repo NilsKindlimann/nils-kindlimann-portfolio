@@ -219,7 +219,7 @@ test('Flügel aus der ausgelieferten Datei: alle Dreiecke bleiben, Griff einzeln
   const before = tris(room);
   const cut = cutLeaf(room);
   assert.equal(tris(room), before);
-  assert.deepEqual(cut.meshes.map((m) => [m.name, tris(m)]), [['story-leaf-lacquer-joinery', 946], ['story-leaf-brass-fittings', 332], ['story-leaf-brass-fittings', 160]]);
+  assert.deepEqual(cut.meshes.map((m) => [m.name, tris(m)]), [['story-leaf-lacquer-joinery', 1620], ['story-leaf-brass-fittings', 332], ['story-leaf-brass-fittings', 160]]);
   assert.equal(tris(cut.handle), 160);
   sits(cut);
 });
@@ -246,7 +246,7 @@ test('neuer Bau (blender/room) bringt den Flügel als eigene Gruppe, mit demselb
   const before = tris(room);
   const cut = cutLeaf(room);
   assert.equal(tris(room), before);
-  assert.equal(tris(cut.leaf), 946 + 332 + 160);
+  assert.equal(tris(cut.leaf), 1620 + 332 + 160);
   assert.equal(tris(cut.handle), 160);
   assert.equal(room.getObjectByName('room-leaf-lacquer-joinery'), undefined);
   sits(cut);

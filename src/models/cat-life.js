@@ -28,8 +28,9 @@ export function makeCatLife(skinned) {
   const sideL = ok ? V(1, 0, 0).applyMatrix3(invRot).normalize() : null;
 
   let target = null;
-  const yaw = new Spring(46, 11.5);
-  const pitch = new Spring(46, 11.5);
+  // Kopf: schwingt beim Umschauen knapp 10 % über und kommt zurück. Die Augen (gx, gy) sind schneller und gehen voraus
+  const yaw = new Spring(52, 9);
+  const pitch = new Spring(46, 9);
   const attend = new Spring(9, 6);
   const held = { yaw: 0, pitch: 0 }; // Kopf bleibt stehen, bis das Ziel deutlich weiterwandert
   const ear = [new Spring(300, 15), new Spring(300, 15)];
@@ -41,6 +42,12 @@ export function makeCatLife(skinned) {
   let shyFor = 0;
   let shyDir = 0; // -1 = nach rechts weg (Hand am linken Ohr)
   let shyFrom = null; // Richtung der Nase, als die Hand kam
+  // Streicheln: erst duckt sie sich kurz, dann drückt sie den Kopf in die Hand, etwas zu weit, und lässt wieder los
+  const press = new Spring(95, 9.5);
+  let pressT = -1;
+  // Schwanz: jedes Glied folgt dem vorigen verspätet, die Spitze schwingt am weitesten nach
+  const links = [new Spring(90, 11), new Spring(64, 8), new Spring(48, 6)];
+  let kick = null; // geplanter Ausschlag: erst kurz in die andere Richtung, dann { v, t }
   let twitches = []; // geplante Zucker: { i, t }
   const gx = new Spring(260, 30);
   const gy = new Spring(260, 30);
@@ -85,6 +92,8 @@ export function makeCatLife(skinned) {
     setDark(k) { pupil.goal = 1 + 0.55 * k; },
     /** Lider ruhig gesenkt: 0 = weit offen … 1 = zu */
     softEyes(k) { ease = k; },
+    /** Eine Hand streicht über den Kopf */
+    nuzzle() { if (!calmMotion.matches) pressT = 0; },
     /** Ohr zuckt n-mal kurz. side: 'left' | 'right', von ihr aus gesehen */
     flick(side, n = 1) { for (let j = 0; j < n; j++) twitches.push({ i: side === 'left' ? 0 : 1, t: 0.12 + j * 0.3 }); },
     /** Kopf weg von der Hand an diesem Ohr, für eine Weile */
@@ -149,7 +158,13 @@ export function makeCatLife(skinned) {
           want = 1;
           const near = clamp(y, -1.15, 1.15);
           const nod = clamp(x, -0.5, 0.45);
-          if (Math.hypot(near - held.yaw, nod - held.pitch) > 0.13 || !attend.goal) Object.assign(held, { yaw: near, pitch: nod });
+          const far = Math.hypot(near - held.yaw, nod - held.pitch);
+          if (far > 0.5 && !calm && blinkT < 0) { // weiter Blickwechsel: sie blinzelt dabei, und die Ohren gehen voraus
+            blinkT = 0;
+            blinkLen = 0.2;
+            ear[near > held.yaw ? 0 : 1].v += 3.5;
+          }
+          if (far > 0.13 || !attend.goal) Object.assign(held, { yaw: near, pitch: nod });
           if (attend.x < 0.02) { yaw.snap(Math.atan2(f.dot(bodyS), f.dot(bodyF))); pitch.snap(Math.asin(clamp(f.y, -1, 1))); }
         }
       }
@@ -181,6 +196,17 @@ export function makeCatLife(skinned) {
         shyFrom ??= now;
         const by = (clamp(shyFrom + shyDir * amp * 0.8, -0.95, 0.95) - now) * Math.min(1, Math.abs(away)) * 1.6; // rund 60 % kommen an der Nase an
         R.setFromAxisAngle(UP, by).multiply(q.setFromAxisAngle(bodyF, away * amp * 0.45)).multiply(q.setFromAxisAngle(bodyS, Math.abs(away) * 0.16));
+        Rn.slerpQuaternions(ID, R, 0.45);
+        for (const h of [...neck, ...head]) h.updateWorldMatrix(true, false);
+        turn(neck, Rn);
+        for (const h of head) h.updateWorldMatrix(false, false);
+        turn(head, R.multiply(Rn.invert()));
+      }
+      // Kopf in die Hand drücken
+      if (pressT >= 0) { pressT += dt; press.goal = pressT < 0.12 ? -0.45 : pressT < 0.72 ? 1 : 0; if (pressT > 0.72) pressT = -1; }
+      const push = press.step(dt);
+      if (Math.abs(push) > 0.003) {
+        R.setFromAxisAngle(bodyS, -push * 0.24).multiply(q.setFromAxisAngle(bodyF, push * 0.13));
         Rn.slerpQuaternions(ID, R, 0.45);
         for (const h of [...neck, ...head]) h.updateWorldMatrix(true, false);
         turn(neck, Rn);
@@ -222,16 +248,22 @@ export function makeCatLife(skinned) {
       if (tail.length < 6) return;
       nextTail -= dt;
       if (nextTail <= 0 && !calm) {
-        flick.v += (Math.random() < 0.5 ? -1 : 1) * (sleep ? 0.9 : 2.2);
+        const v = (Math.random() < 0.5 ? -1 : 1) * (sleep ? 0.9 : 2.2);
+        flick.v -= v * 0.3; // ausholen
+        kick = { v: v * 1.2, t: 0.14 };
         nextTail = (sleep ? 7 : 3) + Math.random() * 5;
       }
-      const a = calm ? 0 : Math.sin(t * 0.7) * 0.05 + flick.step(dt);
+      if (kick && (kick.t -= dt) <= 0) { flick.v += kick.v; kick = null; }
+      links[0].goal = calm ? 0 : Math.sin(t * 0.7) * 0.05 + flick.step(dt);
+      links[1].goal = links[0].step(dt);
+      links[2].goal = links[1].step(dt);
+      links[2].step(dt);
       tail[5].updateWorldMatrix(true, false);
       worlds.forEach((w, i) => w.copy(tail[i].matrixWorld)); // [006 … 001]
       acc.identity();
-      for (const [i, share] of [[2, 0.35], [1, 0.5], [0, 0.65]]) { // 004 → 006, jedes Glied biegt weiter
+      for (const [j, i, share] of [[0, 2, 0.35], [1, 1, 0.5], [2, 0, 0.7]]) { // 004 → 006, jedes Glied biegt weiter
         pivot.setFromMatrixPosition(worlds[i]).applyMatrix4(acc);
-        about(q.setFromAxisAngle(UP, a * share), pivot, T);
+        about(q.setFromAxisAngle(UP, links[j].x * share), pivot, T);
         acc.premultiply(T);
         worlds[i].premultiply(acc);
       }
