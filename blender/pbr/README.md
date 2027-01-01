@@ -11,3 +11,5 @@ Alle Karten lassen sich aus den Quellen neu bauen. Die Website lädt sie nach de
 Scans: Wood026, Wood066, Leather037, Fabric030, PaintedPlaster017, Metal009, Plastic010, Paper001, Carpet016, Marble012.
 
 Vergleichen: `?nopbr` lässt die Karten weg.
+
+`globe.py` baut `public/pbr/globe.webp` (Küstenlinien: Natural Earth, gemeinfrei) für den Globus im Regal.

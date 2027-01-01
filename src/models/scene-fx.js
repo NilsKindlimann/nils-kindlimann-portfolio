@@ -16,7 +16,7 @@ const NOISE = /* glsl */ `
 
 // ---------- Dampf über der Tasse ----------
 // Fläche zur Kamera gedreht, darin drei dünne Fäden, die sich eindrehen und oben verwehen.
-const STEAM = 0.4; // Deckkraft bei voller Tasse
+const STEAM = 0.22; // Deckkraft bei voller Tasse
 export function makeSteam(width = 0.1, height = 0.22) {
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uOpacity: { value: STEAM }, uWind: { value: 0 } },

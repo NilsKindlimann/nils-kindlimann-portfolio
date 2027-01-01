@@ -54,6 +54,39 @@ export function cushion(w, h, t, n = 7) {
   g.userData.metric = true;
   return g;
 }
+/** Sitzkissen: gerundete Kanten, oben gewölbt, in der Mitte eingesessen, leichte Falten. Mitte im Ursprung wie soft() */
+export function seat(w, h, d, r, { crown = 0.014, dent = 0.012, seed = 0 } = {}) {
+  let g = new THREE.BoxGeometry(w, h, d, 18, 5, 14);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const lim = (x, a) => Math.min(a, Math.max(-a, x));
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    c.set(lim(v.x, w / 2 - r), lim(v.y, h / 2 - r), lim(v.z, d / 2 - r));
+    v.sub(c);
+    if (v.lengthSq() > 1e-12) v.setLength(r);
+    v.add(c);
+    const [x, z] = [(2 * v.x) / w, (2 * v.z) / d];
+    const top = Math.max(0, v.y / (h / 2));
+    const fold = Math.sin(v.x * 23 + v.z * 9 + seed) * Math.sin(v.z * 15 - v.x * 4 + seed * 2);
+    v.y += top * ((1 - x ** 4) * (1 - z ** 4) * crown - Math.exp(-((x * 1.5) ** 2) - ((z + 0.1) * 1.7) ** 2) * dent + fold * 0.0022);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  g = mergeVertices(g, 1e-5);
+  g.computeVertexNormals();
+  return g;
+}
+/** Keder: dünner Schlauch rund um ein gerundetes Rechteck a × b (Ecken c), in der xy-Ebene */
+export function piping(a, b, c, r = 0.0038) {
+  const s = new THREE.Shape();
+  const [x, y] = [a / 2, b / 2];
+  s.moveTo(-x + c, -y).lineTo(x - c, -y).quadraticCurveTo(x, -y, x, -y + c).lineTo(x, y - c).quadraticCurveTo(x, y, x - c, y).lineTo(-x + c, y).quadraticCurveTo(-x, y, -x, y - c).lineTo(-x, -y + c).quadraticCurveTo(-x, -y, -x + c, -y);
+  const pts = s.getSpacedPoints(52).slice(0, -1).map((q) => new THREE.Vector3(q.x, q.y, 0));
+  return metric(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 52, r, 5, true), 2 * (a + b), Math.PI * 2 * r);
+}
 /**
  * Profilleiste als geschlossener Rahmen mit Gehrung. Liegt in der xy-Ebene, Mitte im Ursprung, Vorderseite +Z.
  * profile: Punkte [nach innen, nach vorn] vom Aussenrand her; step: Länge der Abschnitte (Licht pro Eckpunkt)
@@ -187,7 +220,7 @@ export function createKit(rects, atlas) {
       const ph = kit.print(name, w, [x, y, z + 0.0125]);
       const W = w + 2 * mount;
       const H = ph + 2 * mount;
-      kit.add('paper-mounts', moulding(W, H, [[0, 0], [0.014, 0], [mount - 0.006, 0], [mount, 0]], 0.3), '#efe9dc', [x, y, z + 0.0115], { edge: 0 }); // als Rahmen: unter dem Bild wären die Eckpunkte schwarz
+      kit.add('paper-mounts', moulding(W, H, [[0, 0], [0.014, 0], [mount * 0.35, 0], [mount * 0.65, 0], [mount - 0.006, 0], [mount, 0]], 0.09), '#efe9dc', [x, y, z + 0.0115], { edge: 0 }); // als Rahmen: unter dem Bild wären die Eckpunkte schwarz
       kit.add('paper-mounts', moulding(w + 0.012, ph + 0.012, [[0, 0.0035], [0.006, 0.0012]]), '#fbf6ea', [x, y, z + 0.0118], { edge: 0 }); // Schrägschnitt
       kit.add('walnut-furniture', moulding(W + 2 * bar, H + 2 * bar, [[0, 0], [0, 0.031], [0.003, 0.034], [bar, 0.034], [bar, 0.008]], 0.8), wood, [x, y, z], { edge: 0 });
       return { w: W + 2 * bar, h: H + 2 * bar };

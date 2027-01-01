@@ -89,6 +89,7 @@ export function cutLeaf(room) {
   room.updateWorldMatrix(true, true);
   const v = new THREE.Vector3();
   const meshes = [];
+  const ready = !!room.getObjectByName('room-leaf-lacquer-joinery'); // eigene Gruppe: nicht raten, sonst schwingt die Kante des festen Flügels mit
   for (const [from, name] of ['room-static', 'room-leaf'].flatMap((g) => [[g, 'lacquer-joinery'], [g, 'brass-fittings']])) {
     const mesh = room.getObjectByName(`${from}-${name}`);
     if (!mesh) continue;
@@ -101,7 +102,7 @@ export function cutLeaf(room) {
     for (const tris of pieces(index, p.count)) {
       const b = new THREE.Box3();
       for (const t of tris) for (let k = 0; k < 3; k++) b.expandByPoint(v.fromBufferAttribute(p, index[t * 3 + k]).applyMatrix4(mesh.matrixWorld));
-      const list = !inLeaf(b, brass) ? stay : brass && b.min.z < BOX.z[0] ? lever : move;
+      const list = (ready && from === 'room-static') || !inLeaf(b, brass) ? stay : brass && b.min.z < BOX.z[0] ? lever : move;
       for (const t of tris) list.push(t);
     }
     const add = (tris, parent, at) => {

@@ -250,7 +250,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
     uTime.value += calm.matches ? 0 : dt;
     // Lampe: Streulicht folgt der echten Helligkeit und Farbe (auch im Partymodus), federt weich nach
     uLamp.value += (lampLight.intensity - uLamp.value) * (1 - Math.exp(-dt * 9));
-    uBounce.value.copy(lampLight.color).multiplyScalar(uLamp.value * (mobile ? 0.4 : 0.075)); // am Handy steht die Lampe weiter weg vom Regal
+    uBounce.value.copy(lampLight.color).multiplyScalar(uLamp.value * (mobile ? 0.4 : 0.15)); // am Handy steht die Lampe weiter weg vom Regal
     const level = Math.min(1, uLamp.value / 1.6);
     props.update(dt, level, mobile);
     light(level);
