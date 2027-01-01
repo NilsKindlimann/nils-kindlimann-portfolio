@@ -79,9 +79,20 @@ export const SOUNDS = {
   shutter: ['der Titel «Nach neun»', (k) => { hiss(k, { d: 0.012, f: 1500, g: 0.2 }); ring(k, [[290, 1, 0.05], [640, 0.6, 0.035]], { g: 0.09 }); hiss(k, { at: 0.05, d: 0.018, f: 2300, g: 0.14 }); ring(k, [[205, 1, 0.06]], { at: 0.05, g: 0.07 }); }],
   tag: ['die Marke an Hopes Halsband schwingt', (k) => { ring(k, [[3120, 1, 0.3], [4730, 0.5, 0.2], [6880, 0.2, 0.1]], { g: 0.028 }); ring(k, [[3120, 1, 0.2]], { at: 0.13, g: 0.01 }); }],
   breath: ['Hope liegt da', (k) => { for (const [at, f] of [[0, 520], [1.15, 420]]) hiss(k, { at, a: 0.42, hold: 0.05, d: 0.5, f, q: 0.7, g: 0.07 }); }],
+  drawer: ['die Schublade fährt heraus', (k) => { hiss(k, { d: 0.012, f: 1500, g: 0.09 }); hiss(k, { at: 0.02, a: 0.12, hold: 0.3, d: 0.2, f: 520, to: 900, q: 0.7, g: 0.075 }); for (let i = 0; i < 9; i++) ring(k, [[240 + i * 5, 1, 0.014]], { at: 0.05 + i * 0.055, g: 0.012, type: 'triangle' }); tock(k, 0.6, 0.06, 300); for (const at of [0.62, 0.68, 0.71]) ring(k, [[2600 + at * 900, 1, 0.05]], { at, g: 0.01 }); }],
+  drawershut: ['die Schublade ist zu', (k) => { hiss(k, { a: 0.08, hold: 0.25, d: 0.12, f: 900, to: 520, q: 0.7, g: 0.07 }); ring(k, [[142, 1, 0.09], [330, 0.4, 0.05]], { at: 0.52, g: 0.13 }); hiss(k, { at: 0.52, d: 0.02, f: 1700, g: 0.1 }); }],
+  cupboard: ['eine Tür am Sideboard geht auf', (k) => { hiss(k, { d: 0.01, f: 2200, q: 1.4, g: 0.11 }); ring(k, [[620, 1, 0.03], [270, 0.7, 0.06]], { g: 0.05 }); for (let i = 0; i < 9; i++) ring(k, [[410 + i * 13 + (i % 2) * 20, 1, 0.022]], { at: 0.12 + i * 0.05, g: 0.016 * Math.sin(((i + 1) / 10) * Math.PI), type: 'triangle' }); }],
+  cupboardshut: ['eine Tür am Sideboard ist zu', (k) => { hiss(k, { a: 0.2, hold: 0.2, d: 0.1, f: 380, q: 0.5, g: 0.025 }); tock(k, 0.56, 0.12, 230); hiss(k, { at: 0.6, d: 0.01, f: 2300, q: 1.4, g: 0.07 }); }],
+  pillow: ['das Kissen rutscht zur Seite', (k) => { hiss(k, { a: 0.05, hold: 0.05, d: 0.2, f: 700, to: 420, q: 0.4, g: 0.07 }); hiss(k, { at: 0.36, d: 0.14, f: 240, type: 'lowpass', g: 0.26 }); }],
+  squeak: ['die Karte mit der Filzmaus', (k) => { ring(k, [[1720, 1, 0.09], [2580, 0.35, 0.06]], { g: 0.035, type: 'triangle', a: 0.012 }); ring(k, [[2060, 1, 0.07]], { at: 0.1, g: 0.022, type: 'triangle', a: 0.012 }); }],
+  globe: ['der Globus dreht sich', (k) => { for (let i = 0; i < 16; i++) { const at = 0.045 * i * (1 + i * 0.055); hiss(k, { at, d: 0.008, f: 2700 - i * 60, q: 2.4, g: 0.06 * (1 - i / 18) }); ring(k, [[980, 1, 0.012]], { at, g: 0.008 * (1 - i / 18) }); } }],
+  beep: ['«Wo ist?»: das Halsband spielt den Ton, L. schreibt davon', (k) => { for (const at of [0, 0.17, 0.34, 1.1, 1.27, 1.44]) ring(k, [[2880, 1, 0.13], [5760, 0.15, 0.05]], { at, g: 0.02, a: 0.006 }); }],
+  ladder: ['Mira schreibt, dass Hope auf der Leiter war', (k) => { for (let i = 0; i < 9; i++) { const at = i * 0.135 + (i % 2) * 0.025; tock(k, at, 0.05 * (1 - i * 0.08), 340 - i * 14); hiss(k, { at: at + 0.012, d: 0.006, f: 3200, q: 2, g: 0.022 * (1 - i * 0.08) }); } }],
+  tape: ['L. schreibt von den Kisten', (k) => echo((at, g) => { hiss(k, { at, a: 0.03, hold: 0.62, d: 0.05, f: 1500, to: 2500, q: 0.9, g: 0.05 * g }); for (let i = 0; i < 12; i++) hiss(k, { at: at + i * 0.055, d: 0.014, f: 1900 + (i % 3) * 300, q: 1.5, g: 0.035 * g }); hiss(k, { at: at + 0.74, d: 0.02, f: 900, g: 0.09 * g }); ring(k, [[118, 1, 0.1]], { at: at + 1.15, g: 0.09 * g }); }, [[0, 1], [0.12, 0.22]])],
+  post: ['Mitteilung «hof.hinten hat ein Video gepostet.»', (k) => ring(k, [[1318, 1, 0.22], [1976, 0.4, 0.14]], { g: 0.022, a: 0.004 })],
   buzz: ['der Bildschirm des iPhones leuchtet, die Mitteilung erscheint', (k) => { for (const at of [0, 0.27]) for (let i = 0; i < 3; i++) ring(k, [[158, 1, 0.12], [316, 0.35, 0.1]], { at: at + i * 0.055, g: 0.05, type: 'triangle', a: 0.02 }); }],
 };
-const FAR = new Set(['spoon', 'fardoor']); // liegen weit weg und sind schon so gemacht
+const FAR = new Set(['spoon', 'fardoor', 'beep', 'ladder', 'tape']); // liegen weit weg und sind schon so gemacht
 
 /** Rauschen, zwei Sekunden, immer gleich */
 export function noiseOf(ctx) {
@@ -100,8 +111,11 @@ export const cityAt = (angle, dist) => {
 };
 
 const DOOR = [-4.8, 0.2, 1.4];
-/** camera: woher man hört (Seite und Entfernung) */
-export function createSound({ camera = null } = {}) {
+/**
+ * camera: woher man hört (Seite und Entfernung)
+ * desk: Ton der ganzen Seite (audio/sound.js). Damit gibt es nur einen AudioContext und einen Schalter; ohne ihn (Tests) einen eigenen
+ */
+export function createSound({ camera = null, desk = null } = {}) {
   let ctx = null;
   let main = null;
   let bus = null; // Geräusche; beim Überspringen verstummt er
@@ -112,6 +126,16 @@ export function createSound({ camera = null } = {}) {
   const log = []; // zuletzt gespielt, zum Prüfen in der Konsole
   const fresh = () => { bus = ctx.createGain(); bus.connect(main); };
   function wake() {
+    if (!ctx && desk) {
+      if (!desk.end) return; // stumm oder noch keine Eingabe
+      ctx = desk.ctx;
+      main = ctx.createGain();
+      main.gain.value = 0.55;
+      main.connect(desk.end);
+      noise = noiseOf(ctx);
+      fresh();
+    }
+    if (desk) return; // wecken und schlafen legt ihn die Seite
     if (!ctx) {
       const A = window.AudioContext ?? window.webkitAudioContext;
       if (!A) return;
@@ -126,7 +150,8 @@ export function createSound({ camera = null } = {}) {
   }
   if (typeof window !== 'undefined') {
     for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { capture: true, passive: true });
-    document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else wake(); });
+    if (desk) desk.on(wake); // Ton eingeschaltet
+    else document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else wake(); });
   }
   /** Seite (−1…1) und Entfernung eines Orts von der Kamera aus */
   function place(at) {

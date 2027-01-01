@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { Spring, calmMotion } from './spring.js';
 import { islands, patchParts, pointsIn } from './models/mesh-parts.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sfx, rub } from './audio/sound.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -95,6 +96,7 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
     });
     const slots = uKeys.value.map((u) => ({ u, id: 0, held: false, min: 0, s: new Spring(900, 34) }));
     const press = (id, tap) => {
+      sfx('key', { big: /Space|Enter/.test(keys[id - 1].code), gap: 12 });
       let s = slots.find((o) => o.id === id) ?? slots.find((o) => !o.id);
       if (!s) return;
       s.id = id;
@@ -152,6 +154,7 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
       brush(hit, dir) { push(dir, hit, 9); },
       click(p) {
         down = 0.1;
+        sfx('click');
         if (!calm()) push(V().subVectors(p, camera.position).setY(0).setLength(0.008), p, 7);
       },
       update(dt) {
@@ -230,6 +233,7 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
       brush(hit, dir) { sx.v += dir.x * 24; sz.v += dir.z * 24; },
       click() {
         if (t >= 0) return false;
+        sfx('cup', { k: 0.45 });
         if (sips >= LEVEL.length - 1) { sips = 0; level.goal = LEVEL[0]; puff.goal = 1; return; } // leer: nachgeschenkt
         if (calm()) { sips++; level.snap(LEVEL[sips]); stain(); return; }
         t = 0;
@@ -244,13 +248,13 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
           t += dt;
           lift.goal = t < 1.75 ? 1 : 0;
           tip.goal = t > 0.4 && t < 1.35 ? 1 : 0;
-          if (was < 0.85 && t >= 0.85) { sips++; level.goal = LEVEL[sips]; }
+          if (was < 0.85 && t >= 0.85) { sfx('sip'); sips++; level.goal = LEVEL[sips]; }
           if (was < 1.6 && t >= 1.6) SLOTS[sips % SLOTS.length].forEach((v, i) => { slot[i].goal = v; });
           if (t > 2.9) t = -1;
         }
         const v0 = lift.v;
         lift.step(dt);
-        if (lift.x < 0) { lift.x = 0; if (lift.v < -0.02) { sx.v += lift.v * 0.5; lift.v = 0; } } // aufgesetzt
+        if (lift.x < 0) { lift.x = 0; if (lift.v < -0.02) { if (lift.v < -0.15) sfx('cup', { gap: 300 }); sx.v += lift.v * 0.5; lift.v = 0; } } // aufgesetzt
         tip.step(dt);
         slot.forEach((s) => s.step(dt));
         level.step(dt);
@@ -339,17 +343,20 @@ export function createDeskLife({ canvas, camera, objects, interactive, desk, lit
       },
       sweep(dx, dy) {
         side.setFromMatrixColumn(camera.matrixWorld, 0);
+        let touch = 0;
         for (const l of leaves) {
           a.copy(l.foot).applyMatrix4(obj.matrixWorld);
           b.copy(l.tip).applyMatrix4(obj.matrixWorld);
           const dist = b.distanceTo(camera.position);
           const near = nearSegment(a, b, 26);
           if (!near) continue;
+          touch = Math.max(touch, near.k);
           const m = metresPerPixel(dist);
           const g = near.k * (0.3 + 0.7 * near.f) * 8;
           l.x.v += THREE.MathUtils.clamp(dx * m * g, -0.6, 0.6);
           l.z.v += THREE.MathUtils.clamp(dy * m * g * 0.6, -0.4, 0.4);
         }
+        if (touch) rub('leaf', (touch * Math.hypot(dx, dy)) / 30);
       },
       update(dt, time) {
         leaves.forEach((l, i) => {

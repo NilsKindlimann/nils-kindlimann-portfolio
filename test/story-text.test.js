@@ -9,10 +9,10 @@ import { script, answers, threadOf, baseOf } from '../src/story-lines.js';
 
 // jede Zeile aus jedem Knoten in jeder Fassung
 const lines = new Map();
-for (const { id } of NODES) for (const who of ['self', 'nils', 'silent']) for (const toldL of [false, true]) for (const read of [false, true]) for (const log of [[], ['me.mat'], ['me.here'], ['me.haggle'], ['me.page']]) for (const hour of [3, 12, 19, 20, 23]) {
+for (const { id } of NODES) for (const who of ['self', 'nils', 'silent']) for (const toldL of [false, true]) for (const read of [false, true]) for (const log of [[], ['me.mat'], ['me.here'], ['me.haggle'], ['me.page'], ['me.diet', 'me.mouse']]) for (const hour of [3, 12, 19, 20, 23]) {
   const s = fresh();
   Object.assign(s, { node: id, log });
-  Object.assign(s.flags, { who, toldL, readLetter: read, knowsMat: log.includes('me.mat'), beeped: true });
+  Object.assign(s.flags, { who, toldL, readLetter: read, knowsMat: log.includes('me.mat'), beeped: true, mouse: true, liked: true });
   for (const l of [...script(id, s, hour), ...answers(s)]) lines.set(l.id, l.plot || lines.get(l.id) || false);
 }
 // diese kommen nur, wenn ein Film nicht laufen kann

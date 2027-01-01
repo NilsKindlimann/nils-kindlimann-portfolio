@@ -15,6 +15,7 @@ import { SOFT, BOUNCY, genieFrames, calm } from './mac-spring.js';
 import { tr, num, locale, lang, LIVE } from './i18n.js';
 import { nameOf, switchLang } from './lang-choice.js';
 import './mac.css';
+import { sfx } from './audio/sound.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -333,6 +334,7 @@ export function createFakeOs(camera, macbook, { onGo, onPing, onBack } = {}) {
     delete w.dataset.gone;
     if (back) genie(w, true);
     else if (fresh) {
+      if (shown) sfx('winOpen');
       w.hidden = false;
       play(w, [{ transform: 'scale(.9)', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: BOUNCY });
       const icon = APPS.find((a) => a.win === id) && root.querySelector(`[data-app-id="${APPS.find((a) => a.win === id).id}"]`);
@@ -355,6 +357,7 @@ export function createFakeOs(camera, macbook, { onGo, onPing, onBack } = {}) {
     if (w.contains(document.activeElement)) document.activeElement.blur();
     if (w.dataset.gone === 'min') { w.hidden = true; delete w.dataset.gone; updateDots(); return; }
     w.dataset.gone = 'closing';
+    if (shown) sfx('winClose');
     w.classList.remove('front');
     frontNext();
     play(w, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.95)', opacity: 0 }], { duration: 150, easing: 'ease-in', fill: 'forwards' }, () => {
@@ -367,6 +370,7 @@ export function createFakeOs(camera, macbook, { onGo, onPing, onBack } = {}) {
   // Gelbe Ampel: das Fenster fliesst ins Dock-Icon (Flaschengeist), das Icon holt es auf demselben Weg zurück
   function genie(w, back) {
     const running = anims.get(w);
+    if (shown) sfx('genie', { back });
     if (running?.genie) { running.reverse(); return; } // mitten in der Bewegung umkehren
     w.hidden = false;
     const icon = root.querySelector(`[data-app-id="${APPS.find((a) => a.name === w.dataset.app)?.id ?? 'files'}"]`);

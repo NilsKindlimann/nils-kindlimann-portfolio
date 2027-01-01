@@ -3,6 +3,7 @@ import { createSnake, autopilot, DIRS } from './snake-core.js';
 import { smooth, drawSnake } from './snake-art.js';
 import { C, PW, PH, calm, device, clamp, mix, text, box, diamond, spring, createButtons, header, bestOf, saveBest } from './ui.js';
 import { tr } from '../i18n.js';
+import { sfx } from '../audio/sound.js';
 
 const KEYS = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 const GRACE = 0.1; // so lange vor dem Aufprall zählt eine späte Kurve noch
@@ -141,6 +142,7 @@ export function createSnakeGame({ onExit, onChange }) {
   // Die Regeln sind dem Bild ein Feld voraus: Wirkung erst zeigen, wenn der Kopf wirklich da ist
   function swallow() {
     if (!bite) return;
+    if (bite.n === 3) sfx('bonus'); else sfx('eat', { n: s.eaten });
     gulps.push(0);
     if (bite.n === 1) born = 0;
     pop.v += 7;
@@ -165,6 +167,7 @@ export function createSnakeGame({ onExit, onChange }) {
       record = saveBest('snake', s.score);
       setMode('over');
       navigator.vibrate?.(60);
+      sfx(r === 'won' ? 'bonus' : 'crash');
     }
   }
 

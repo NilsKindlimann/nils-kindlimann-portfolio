@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { WN } from './note-layout.js';
 import { tr } from './i18n.js';
+import { sfx } from './audio/sound.js';
 
 const SLOP = { mouse: 4, touch: 8, pen: 6 }; // so viele px darf ein Tipp wackeln, bevor er ein Ziehen ist
 const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
@@ -103,6 +104,7 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
     grab.dy = o.goal.y - p.y;
     grab.from = { ...o.goal };
     grab.moved = true;
+    sfx('peel');
     hover = -1;
     papers.top(i);
     papers.hold(i);
@@ -115,6 +117,7 @@ export function createWallTouch({ wall, scene, camera, canvas, onWrite }) {
     if (p) papers.move(i, p.x + grab.dx, p.y + grab.dy);
     if (cancelled) papers.move(i, grab.from.x, grab.from.y);
     papers.drop(i);
+    setTimeout(() => sfx('stick'), 110);
     if (!cancelled) papers.save();
     lastDrag = performance.now();
     dead = grab.id; // up() räumt auf; sonst (Escape, Wand verlassen) gilt es bis zum Loslassen

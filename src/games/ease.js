@@ -3,6 +3,7 @@
 import { ease, rate, limit, makeRounds, ROUNDS, Y_MIN, Y_MAX } from './ease-core.js';
 import { C, PW, PH, calm, device, clamp, mix, text, box, diamond, spring, createButtons, header, bestOf, saveBest } from './ui.js';
 import { tr } from '../i18n.js';
+import { sfx } from '../audio/sound.js';
 
 const START = [0.25, 0.25, 0.75, 0.75];
 const RUN = 1.25; // Sekunden pro Bewegung
@@ -59,6 +60,7 @@ export function createEaseGame({ onExit, onChange }) {
   function submit() {
     if (mode !== 'play') return;
     scores.push(rate(rounds[n].curve, mine));
+    sfx('score', { k: scores.at(-1) / 100 });
     clock = 0;
     setMode('reveal');
   }

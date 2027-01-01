@@ -8,6 +8,7 @@ import { loadNotes, sendNote } from '../api.js';
 import { createWallTouch } from '../note-drag.js';
 import { SLOTS } from '../note-layout.js';
 import { tr } from '../i18n.js';
+import { sfx, rub } from '../audio/sound.js';
 
 export const INK = ['#1d1d1f', '#1f5fd6', '#d6336c', '#2f9e44'];
 export const WIDTHS = [2.5, 5, 10]; // Strichbreite bei 256 px Zettelgrösse
@@ -325,6 +326,7 @@ export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onB
       if (!h) continue;
       if (addPoint(stroke.p, h.x, h.y)) {
         drawing.total++;
+        rub('pen', Math.hypot(e.movementX, e.movementY) / 14);
         notes.userData.segment(stroke, stroke.p.length / 2 - 1);
       }
     }
@@ -353,6 +355,7 @@ export function createGuestbook({ notes, wall, scene, camera, canvas, toast, onB
     });
     // Zettel abziehen, frischer Zettel liegt oben
     const flyer = notes.userData.peel();
+    sfx('peel');
     scene.add(flyer);
     draft = { bg: draft.bg, strokes: [] };
     cleared = null;

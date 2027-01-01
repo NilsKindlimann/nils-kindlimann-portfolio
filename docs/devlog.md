@@ -2,6 +2,15 @@
 
 Laufende Dokumentation (neueste oben): was gemacht wurde, Entscheidungen, Probleme, Learnings.
 
+## 28.12.2026 – Geschichte: Möbel zum Öffnen, mehr Ton, stille Videos
+- **Wunsch (Nils):** Mehr Abwechslung, von Anfang an mehr Dinge zum Anfassen (Möbel öffnen), Botschaften auch über Reels oder sonst kryptisch, mehr Sounddesign.
+- **Möbel:** Schublade im USM-Möbel, vier Türen am Sideboard, Kissen im Sessel, Plattenspieler, Globus. Die Teile werden beim Laden aus den fertigen Modellen gelöst, neu gebacken wurde nichts. Impfbüchlein und Filzmaus geben später im Chat etwas zu sagen.
+- **Videos:** Das Konto «hof.hinten» zeigt zwischen Nils' Reels fünf kurze, stumme, gezeichnete Clips aus dem zweiten Zuhause. Für die Handlung braucht man sie nicht.
+- **Ton:** Die Musik-Engine aus dem liegen gebliebenen Branch `swarm/sound` läuft jetzt am Plattenspieler, dazu Raumton nach Wetter, Geräusche am Tisch und neue in der Geschichte. Ein Schalter oben rechts stellt alles stumm. Alles ist im Browser berechnet, ohne Audiodateien.
+- **Learning:** Drei geöffnete Möbel starteten sofort den ersten Film. Sie zählen jetzt zusammen nur als eines.
+- **Offen:** Mit den Ohren prüfen (nur Pegel gemessen), echtes iPhone, Safari.
+- KI-Einsatz: Umsetzung mit Claude Code.
+
 ## 27.12.2026 – Kontakt-Chat: Assistent mit Smalltalk
 - **Idee (Nils):** Der Chat soll mehr können und zuerst plaudern. Er heisst jetzt «Assistent von Nils», damit klar ist, dass man mit einem Bot schreibt.
 - **Umsetzung:** Vorbereitete Antworten statt KI-Schnittstelle (`src/assistant.js`), dazu Antworten zum Antippen; das Textfeld erscheint nur für Name, Nachricht und E-Mail. Bei einem Projekt fragt er nach Art und Termin, vor dem Abschicken zeigt er alles nochmals.

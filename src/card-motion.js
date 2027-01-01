@@ -3,6 +3,7 @@
 // Ohne Fokus legt sie sich wieder flach auf den Tisch, ohne in die Platte zu tauchen.
 import * as THREE from 'three';
 import { Spring, calmMotion } from './spring.js';
+import { sfx } from './audio/sound.js';
 
 const V = () => new THREE.Vector3();
 const HALF = [0.0425, 0.0275]; // halbe Kartenmasse (m)
@@ -98,6 +99,7 @@ export function createCardMotion({ canvas, camera, object, isFocused, isHovered,
     /** Karte wenden (Antippen, Leertaste/Enter) */
     flip() {
       if (state.intro < 1) return false;
+      sfx('card');
       state.side = -facing();
       state.free = calmMotion.matches ? 0 : 0.2;
       camera.matrixWorld.extractBasis(right, up, back);

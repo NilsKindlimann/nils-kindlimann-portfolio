@@ -13,7 +13,7 @@ const END = DOOR.z - 1.3; // Ende des Balkons zur Fensterwand hin
 const FLAT = { x: 2.55, w: 0.85, z: BACK - 0.01 }; // Türblatt der Wohnungstür
 
 /** Farbe und Licht [Lampe Rot, Lampe Grün, Verdeckung, Tag] (0…1, wie gebacken als Wurzel) an jeden Eckpunkt */
-function dress(geo, color, light) {
+export function dress(geo, color, light) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   const c = new THREE.Color(color);
   const n = g.attributes.position.count;
