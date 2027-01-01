@@ -80,6 +80,7 @@ export function roomLit(mat, { from = 'vertex', glow = 0 } = {}) {
           lamp.b = min(lamp.g, lamp.g * lamp.g / max(lamp.r, 0.02)); // warmes Licht: Blau folgt aus Rot und Grün
           vec2 occ = clamp(vRoomL.zw, 0.0, 1.0);`}
           lamp *= lamp * ${LIGHTMAP.lampMax.toFixed(2)} * uRoomK;
+          lamp = mix(lamp, vec3(dot(lamp, vec3(0.2126, 0.7152, 0.0722))), 0.22); // sonst wird abends alles gleich bernsteinfarben
           occ *= occ;
           reflectedLight.indirectDiffuse *= occ.x;
           reflectedLight.indirectSpecular *= occ.x;
@@ -87,11 +88,12 @@ export function roomLit(mat, { from = 'vertex', glow = 0 } = {}) {
           vec3 ld = normalize(vRoomDir + vec3(1e-4));
           // Feine Normalen kippen das gebackene Licht zur Hauptlampe hin oder von ihr weg
           float tilt = clamp(1.0 + 1.5 * (dot(normal, ld) - dot(nonPerturbedNormal, ld)), 0.3, 1.8);
-          totalEmissiveRadiance += diffuseColor.rgb * (lamp * tilt + uRoomDay * (occ.y * ${LIGHTMAP.dayMax.toFixed(2)}));
+          totalEmissiveRadiance += diffuseColor.rgb * (1.0 - 0.8 * metalnessFactor) * (lamp * tilt + uRoomDay * (occ.y * ${LIGHTMAP.dayMax.toFixed(2)}));
           // Glanz der Hauptlampe auf Messing, Lack und Parkett
           float gl = max(1.0 - roughnessFactor, 0.02);
           float hl = pow(max(dot(normal, normalize(ld + normalize(vViewPosition))), 0.0), 4.0 + 220.0 * gl * gl * gl);
           totalEmissiveRadiance += lamp * hl * gl * gl * mix(vec3(0.5), diffuseColor.rgb * 5.0, metalnessFactor);
+          reflectedLight.indirectSpecular *= 1.0 + metalnessFactor * dot(lamp, vec3(0.33)) * 2.0; // Metall lebt von der Spiegelung: im Lampenlicht heller
           ${glow ? `totalEmissiveRadiance += vColor.rgb * uRoomK * ${glow.toFixed(2)};` : ''}
         }`);
   };

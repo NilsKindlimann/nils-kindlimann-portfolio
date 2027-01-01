@@ -13,7 +13,7 @@ export const SURF = {
   board: ['paper', 0.16, 1.3, 0.35, 1.8, 0.84, 0, 0], // Karton, Überzugpapier
   kraft: ['paper', 0.2, 1.6, 0.35, 3, 0.9, 0, 0],
   print: ['paper', 0.3, 0.35, 0.2, 0.5, 0.58, 0, 0], // bedruckt, leicht gestrichen
-  wool: ['pile', 0.2, 2.6, 0.1, 3, 1, 0, 0],
+  wool: ['linen', 0.34, 2.6, 0.1, 2.2, 0.96, 0, 0],
   tin: ['brushed', 0.1, 0.35, 0.6, 0.5, 0.34, 0.85, 0],
   enamel: ['speckle', 0.3, 0.25, 0.7, 0.3, 0.38, 0, 0],
   brass: ['brushed', 0.09, 0.3, 0.7, 0.6, 0.36, 0.85, 0],

@@ -14,21 +14,22 @@ export const SURFACE = {
   anodised: [0.42, 0.6, 1, { layer: 'speckle', bump: 0.03, rough: 0.08, tone: 0.05 }], // MacBook, Monitor, iPhone
   chrome: [0.16, 0.95, 1, { layer: 'speckle', bump: 0, rough: 0.12, tone: 0 }],
   brass: [0.27, 0.95, 1, { layer: 'brushed', bump: 0.05, rough: 0.25, tone: 0.2 }],
+  steel: [0.28, 0.95, 1, { layer: 'brushed', bump: 0.05, rough: 0.25, tone: 0.2 }],
   enamel: [0.34, 0, 1, { layer: 'speckle', bump: 0.03, rough: 0.2, tone: 0.1 }],
   plastic: [0.5, 0, 1, { layer: 'speckle', bump: 0.1, rough: 0.2, tone: 0 }],
   ceramic: [0.36, 0, 1, { layer: 'speckle', bump: 0.12, rough: 0.25, tone: 0.7 }],
   glass: [0.08, 0, 1, null],
   marble: [0.16, 0, 1, { layer: 'marble', bump: 0, rough: 0.2, tone: 0.8 }],
-  plaster: [0.92, 0, 0.6, { layer: 'plaster', bump: 0.6, rough: 0.35, tone: 0.3 }],
+  plaster: [0.92, 0, 0.6, { layer: 'plaster', bump: 0.6, rough: 0.35, tone: 0.14 }],
   fabric: [0.95, 0, 0.6, { layer: 'linen', bump: 1.25, rough: 0.3, tone: 1.5 }],
-  carpet: [1, 0, 0.5, { layer: 'pile', bump: 1.4, rough: 0.2, tone: 2 }],
+  carpet: [1, 0, 0.5, { layer: 'pile', bump: 1.3, rough: 0.2, tone: 0.8 }],
   paper: [0.92, 0, 0.6, { layer: 'paper', bump: 0.35, rough: 0.2, tone: 0.8 }],
   plant: [0.5, 0, 0.8, { layer: 'speckle', bump: 0.1, rough: 0.3, tone: 0.2, thin: 0.5 }],
 };
 // Raum: Materialien heissen room-<Oberfläche>-<was> (models/room*.js). Andere Namen für dasselbe:
 const ALIAS = {
   oak: 'wood', walnut: 'wood', parquet: 'wood', linen: 'fabric', wool: 'carpet', velvet: 'carpet', rug: 'carpet', felt: 'carpet', cotton: 'fabric',
-  gold: 'brass', bronze: 'brass', steel: 'metal', iron: 'metal', aluminium: 'metal', nickel: 'chrome', lacquer: 'enamel', paint: 'enamel', porcelain: 'ceramic',
+  gold: 'brass', bronze: 'brass', iron: 'metal', aluminium: 'metal', nickel: 'chrome', lacquer: 'enamel', paint: 'enamel', porcelain: 'ceramic',
   stone: 'marble', travertine: 'marble', leaf: 'plant', leaves: 'plant', wall: 'plaster', ceiling: 'plaster', vinyl: 'plastic', canvas: 'fabric',
   bark: 'wood', sisal: 'fabric', soil: 'carpet',
 };
@@ -98,7 +99,7 @@ function finish(m, { env, lite }) {
   m.envMapIntensity = mirror;
   if (own) { // Glanz nur grob auf die Oberfläche einstellen, damit Eiche hell oder dunkel, matt oder geölt sein darf
     if (m.roughness === 1) m.roughness = rough;
-    if (metal > 0.5 && m.metalness === 0) m.metalness = metal;
+    if (metal > 0.5) [m.roughness, m.metalness] = [rough, metal];
   } else {
     [m.roughness, m.metalness] = [rough, metal];
     drop(m, 'roughnessMap', 'metalnessMap', 'normalMap');
@@ -112,7 +113,7 @@ function finish(m, { env, lite }) {
   // Raum: das gebackene Licht enthält den Rückwurf der Wände schon, darum dort abends nur das halbe Umgebungslicht
   const mapped = !own && mapsOf?.(m, lite); // echte Karten: die Kacheln geben nur noch die Körnung ganz nah
   const seen = m.map && surface === 'wood' ? { bump: detail.bump * 0.5, rough: detail.rough * 0.5, tone: detail.tone * 0.35 } : null;
-  if (detail && detailOf) detailOf(m, { ...detail, ...seen, ...(mapped && { bump: (seen?.bump ?? detail.bump) * 0.6, rough: (seen?.rough ?? detail.rough) * 0.4 }), ...(own && { ambient: -1 }), leather, ...(thin && { thin }) }, lite);
+  if (detail && detailOf) detailOf(m, { ...detail, ...seen, ...(mapped && { bump: (seen?.bump ?? detail.bump) * 0.6, rough: (seen?.rough ?? detail.rough) * 0.4 }), ...(own && { ambient: -1, byUv: surface === 'wood' }), leather, ...(thin && { thin }) }, lite);
 }
 
 let detailOf = null; // gesetzt von main.js (useDetail), damit diese Datei auch ohne three.js in Node läuft

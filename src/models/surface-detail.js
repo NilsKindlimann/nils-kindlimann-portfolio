@@ -160,21 +160,22 @@ export const THROUGH = {
 /**
  * layer = Name aus LAYERS · bump, rough, tone = Stärke · turn = Maserung um 90° drehen · leather = die Einlage der
  * Tischplatte bekommt Leder statt Holz (beides ist ein einziges Material) · thin = Anteil Licht, der hindurchscheint
+ * byUv = UVs in Metern statt Projektion: die Maserung läuft mit dem Brett (Raummöbel aus blender/room/kit.mjs)
  * mixed = Oberfläche je Eckpunkt (Attribut aSurf → Tabelle SURF in props-kit.js), für Kleinteile
  * ao = gebackene Verschattung dunkelt auch direktes Licht etwas ab · ambient = Anteil Umgebungslicht,
  * -1 = Raum mit gebackenem Licht (uAmbRoom, folgt in look.js dem Licht)
  */
-export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, tile, turn = false, leather = false, thin = 0, ambient = 1, mixed = false }, lite = LITE) {
+export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, tile, turn = false, leather = false, thin = 0, ambient = 1, mixed = false, byUv = false }, lite = LITE) {
   const u = {
     uDet: { value: new THREE.Vector4(mixed ? 0 : LAYERS.indexOf(layer), mixed ? 1 : 1 / (tile ?? size(layer, lite)), bump * (lite ? 0.6 : 1), rough * (lite ? 0.6 : 1)) },
     uDet2: { value: new THREE.Vector4(tone, turn ? 1 : 0, thin, ambient) },
   };
-  const flags = `${lite ? 'l' : ''}${leather ? 'L' : ''}${thin ? 't' : ''}${mixed ? 'm' : ''}`;
+  const flags = `${lite ? 'l' : ''}${leather ? 'L' : ''}${thin ? 't' : ''}${mixed ? 'm' : ''}${byUv ? 'u' : ''}`;
   const vec = (f) => `vec4[${ROWS.length}](${ROWS.map((s) => `vec4(${f(s).map((x) => (+x).toFixed(4)).join(', ')})`).join(', ')})`; // Tabelle als Konstante
   return patchShader(mat, `detail-${flags}`, (sh) => {
     Object.assign(sh.uniforms, u, shared, AMBIENT, thin ? THROUGH : null);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', `varying vec3 vDetP; varying vec3 vDetN;${mixed ? ' attribute float aSurf; flat varying int vSurf;' : ''}${leather ? ' varying vec2 vDetL;' : ''}${thin ? ' varying vec3 vDetW; varying vec3 vDetWN;' : ''}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vDetP; varying vec3 vDetN;${mixed ? ' attribute float aSurf; flat varying int vSurf;' : ''}${byUv ? ' varying vec2 vDetUv;' : ''}${leather ? ' varying vec2 vDetL;' : ''}${thin ? ' varying vec3 vDetW; varying vec3 vDetWN;' : ''}\nvoid main() {`)
       .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
         {
           mat4 dm = modelMatrix;
@@ -183,7 +184,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
           #endif
           vec3 ds = vec3(length(dm[0].xyz), length(dm[1].xyz), length(dm[2].xyz));
           vDetP = position * ds; // Meter
-          ${mixed ? 'vSurf = int(aSurf + 0.5);' : ''}
+          ${mixed ? 'vSurf = int(aSurf + 0.5);' : ''}${byUv ? 'vDetUv = uv;' : ''}
           ${leather ? 'vDetL = position.xz;' : ''}
           vDetN = normal / max(ds, vec3(1e-5));
           #ifdef USE_INSTANCING
@@ -198,7 +199,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
         uniform float uDetailK, uAmbGain, uEnvK, uAmbRoom; uniform vec3 uAmbFill; uniform vec4 uDet, uDet2;
         uniform mat3 normalMatrix;
         ${thin ? 'varying vec3 vDetW; varying vec3 vDetWN; uniform vec3 uSunTo, uSunCol, uLampAtW, uLampColW;' : ''}
-        vec3 detN; float detR;
+        vec3 detN; float detR; ${byUv ? 'varying vec2 vDetUv;' : ''}
         ${mixed ? `flat varying int vSurf; vec2 detBase;
         const vec4 SURF_A[${ROWS.length}] = ${vec(([l, t, b, r]) => [LAYERS.indexOf(l), 1 / t, b, r])};
         const vec4 SURF_B[${ROWS.length}] = ${vec(([, , , , tone, r, m, q]) => [tone, r, m, q])};` : ''}
@@ -215,6 +216,16 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
           detN *= 2.0 * kBump * uDetailK; detR = sum.b * kRough * uDetailK;
           diffuseColor.rgb *= max(0.0, 1.0 + sum.a * kTone * uDetailK);
         }
+        ${byUv ? /* glsl */ `void detailUv(inout vec4 diffuseColor) {
+          vec4 s = texture(tDetail, vec3(vDetUv * uDet.y, uDet.x)) - 0.5;
+          vec3 n = normalize(vDetN), q0 = dFdx(vDetP), q1 = dFdy(vDetP);
+          vec2 a = dFdx(vDetUv), b = dFdy(vDetUv);
+          vec3 u = cross(q1, n) * a.x + cross(n, q0) * b.x, v = cross(q1, n) * a.y + cross(n, q0) * b.y;
+          float l = max(dot(u, u), dot(v, v));
+          detN = (u * s.x + v * s.y) * (l > 0.0 ? inversesqrt(l) : 0.0) * 2.0 * uDet.z * uDetailK;
+          detR = s.b * uDet.w * uDetailK;
+          diffuseColor.rgb *= max(0.0, 1.0 + s.a * uDet2.x * uDetailK);
+        }` : ''}
         void main() {`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         ${leather ? `{
@@ -232,7 +243,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
           // Gebrauch: grosse, weiche Flecken heller, dunkler, stumpfer. Jedes Ding liegt an einer andern Stelle und altert anders
           float age = textureLod(tDetail, vec3(vDetP.xy * 1.9 + vDetP.z * 1.3, ${LAYERS.indexOf('speckle')}.0), ${lite ? '3.0' : '4.0'}).b - 0.5;
           diffuseColor.rgb *= 1.0 + age * 0.9 * uDetailK; detR += age * 0.5 * uDetailK; detBase = SURF_B[vSurf].yz;
-        }` : 'detailAt(uDet.x, uDet.y, diffuseColor);'}`)
+        }` : byUv ? 'detailUv(diffuseColor);' : 'detailAt(uDet.x, uDet.y, diffuseColor);'}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>${mixed ? '\n metalnessFactor = detBase.y;' : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = clamp(${mixed ? 'detBase.x' : 'roughnessFactor'} + detR, 0.06, 1.0);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + normalMatrix * detN * faceDirection);')

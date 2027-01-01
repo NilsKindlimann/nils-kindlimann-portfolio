@@ -94,14 +94,15 @@ const tube = (r, h, x, y, z, n = 18) => new THREE.CylinderGeometry(r, r, h, n).t
 function lining([x0, x1]) {
   const [w, h, d] = [x1 - x0, HIGH - LOW, 0.375];
   const [x, y, z] = [(x0 + x1) / 2, (LOW + HIGH) / 2, Z + 0.014 + d / 2];
-  const wall = (a, b, turn) => turn(new THREE.PlaneGeometry(a, b, 3, 3)).translate(x, y, z);
+  const metres = (g, a, b) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * a, uv.getY(i) * b); return g; }; // Maserung läuft mit u
+  const wall = (a, b, turn) => turn(metres(new THREE.PlaneGeometry(a, b, 3, 3), a, b)).translate(x, y, z);
   return [
     wall(w, h, (g) => g.rotateY(Math.PI).translate(0, 0, d / 2)),
     wall(d, h, (g) => g.rotateY(Math.PI / 2).translate(-w / 2 + 0.001, 0, 0)),
     wall(d, h, (g) => g.rotateY(-Math.PI / 2).translate(w / 2 - 0.001, 0, 0)),
     wall(w, d, (g) => g.rotateX(-Math.PI / 2).translate(0, -h / 2 + 0.001, 0)),
     wall(w, d, (g) => g.rotateX(Math.PI / 2).translate(0, h / 2 - 0.001, 0)),
-  ].map((g) => stock(g, '#6d4a30')).concat(stock(box(w, 0.014, d - 0.05, x, LOW + 0.235, z + 0.02), '#7a5437'));
+  ].map((g) => stock(g, '#6d4a30')).concat(stock(metres(box(w, 0.014, d - 0.05, x, LOW + 0.235, z + 0.02), w, d), '#7a5437'));
 }
 const SHELF = LOW + 0.242;
 /** Links: Diätfutter in Mengen. Rechts: Planfilm für die Kamera in der Ecke, Decken, Schachteln. Je Fach ein Gitter (props-kit.js) */
@@ -144,7 +145,7 @@ function goods() {
   [['#7d6d57', 0.19], ['#a07f58', 0.17]].forEach(([k, w], i) => put(1, carton(w, 0.09, 0.16, k, { surf: 'kraft', lid: 0.028 }).concat([['print', sheet(0.056, 0.031).rotateY(Math.PI).translate(-0.01, 0.033, -0.0796), '#f2ead8', 'card'], ['print', sheet(0.022, 0.16).rotateX(-Math.PI / 2).translate(0.01, 0.0902, 0), '#d9c79c', 'tape']]),
     1.07, SHELF + i * 0.0905, z + 0.04, i * 0.12 - 0.05, 0.09));
   // Wolldecken: jede zweimal gefaltet, der runde Bruch liegt vorn
-  const wool = ['#b7a589', '#7f4a3c', '#a3977f', '#6e675c'];
+  const wool = ['#b7a589', '#75483b', '#a3977f', '#6e675c'];
   for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) {
     const g = layer(0.33 - i * 0.004 - k * 0.003, 0.0225, 0.24 - k * 0.004, i * 2 + k);
     put(1, [['wool', g, c.set(wool[i]).offsetHSL(0, 0, k * 0.012).getStyle()]], 0.79 + Math.sin(i * 2.7) * 0.004, LOW + i * 0.0432 + k * 0.0212, z + 0.05 + k * 0.0015, Math.sin(i * 1.9) * 0.02, 0.022);
