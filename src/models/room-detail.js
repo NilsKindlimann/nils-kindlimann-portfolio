@@ -92,7 +92,7 @@ export function createRoomDetail({ scene, objects, desk, lampLight, decor, shelf
   }
   // Gegenstände auf dem Tisch: [Objekt, Weichheit, Deckkraft, Teil, das sich heben kann (0 = ganzer Körper, der auch rutscht: desk-life.js)]
   const DESK = [
-    ['monitor', 0.05, 0.7], ['keyboard', 0.022, 0.75], ['mouse', 0.02, 0.8, 0], ['macbook', 0.03, 0.75],
+    ['monitor', 0.035, 0.75], ['keyboard', 0.022, 0.75], ['mouse', 0.02, 0.8, 0], ['macbook', 0.014, 0.85],
     ['phone', 0.02, 0.8, 'screen'], ['lamp', 0.035, 0.8], ['mug', 0.03, 0.85, 0], ['notes', 0.018, 0.6],
     ['sketchbook', 0.03, 0.75], ['card', 0.01, 0.55, 'card'],
   ];

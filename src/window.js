@@ -301,15 +301,22 @@ export function createWindow() {
     // Niederschlag
     if (state === 'rain' || state === 'storm') {
       ctx.strokeStyle = d > 0.3 ? 'rgba(220,230,240,0.55)' : 'rgba(160,180,210,0.45)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      for (const f of flakes.slice(0, 140)) {
-        const fy = (f.y * 2 + time * 520 * f.s) % H;
-        const fx = (f.x * 2 + time * 60) % W;
-        ctx.moveTo(fx, fy);
-        ctx.lineTo(fx - 6, fy + 22 * f.s);
+      // zwei Schichten: fern dünn und blass, nah etwas kräftiger. Die Striche neigen sich in Fallrichtung
+      for (const near of [false, true]) {
+        ctx.globalAlpha = near ? 0.6 : 0.4;
+        ctx.lineWidth = near ? 0.9 : 0.55;
+        ctx.beginPath();
+        for (const f of flakes.slice(0, 200)) {
+          if (f.s > 1 !== near) continue;
+          const fy = (f.y * 2 + time * 520 * f.s) % H;
+          const fx = (f.x * 2 + time * 60) % W;
+          const len = (near ? 20 : 12) * f.s;
+          ctx.moveTo(fx, fy);
+          ctx.lineTo(fx + len * 0.115, fy + len);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     if (state === 'snow') {
       // ferne Flocken klein und blass, nahe grösser; nachts nehmen sie das Dunkel der Stadt an
