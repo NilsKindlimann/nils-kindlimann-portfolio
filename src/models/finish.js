@@ -1,6 +1,6 @@
 // Ein Materialstil für alles. Die Blender-Modelle bringen gebackene PBR-Texturen mit, die gecodeten Dinge nur Farben.
 // Damit beide zusammenpassen, bekommt jedes Material hier Rauheit, Metall, Spiegelung und feine Struktur aus derselben
-// kleinen Tabelle; die einzelnen Rauheits-, Metall- und Normalen-Texturen der Modelle fallen weg.
+// kleinen Tabelle. Wo es echte Karten gibt (pbr-maps.js: Rauheit, Metall, Normalen), ersetzen sie die festen Werte.
 //
 //   applyFinish(scene);   // einmal nach dem Aufbau; ändert Materialien an Ort und Stelle (?nofinish schaltet es zum Vergleichen aus)
 //
@@ -9,7 +9,7 @@
 // ---------- Oberflächen: [Rauheit, Metall, Spiegelung der Umgebung, feine Struktur (models/surface-detail.js)] ----------
 export const SURFACE = {
   wood: [0.52, 0, 1, { layer: 'wood', bump: 0.3, rough: 0.5, tone: 0.55 }],
-  leather: [0.46, 0, 1, { layer: 'leather', bump: 0.45, rough: 0.45, tone: 0.9 }],
+  leather: [0.46, 0, 1, { layer: 'leather', bump: 1, rough: 0.9, tone: 1 }],
   metal: [0.38, 0.6, 1, { layer: 'brushed', bump: 0.06, rough: 0.25, tone: 0.2 }],
   anodised: [0.42, 0.6, 1, { layer: 'speckle', bump: 0.03, rough: 0.08, tone: 0.05 }], // MacBook, Monitor, iPhone
   chrome: [0.16, 0.95, 1, { layer: 'speckle', bump: 0, rough: 0.12, tone: 0 }],
@@ -19,10 +19,10 @@ export const SURFACE = {
   ceramic: [0.36, 0, 1, { layer: 'speckle', bump: 0.12, rough: 0.25, tone: 0.7 }],
   glass: [0.08, 0, 1, null],
   marble: [0.16, 0, 1, { layer: 'marble', bump: 0, rough: 0.2, tone: 0.8 }],
-  plaster: [0.92, 0, 0.6, { layer: 'plaster', bump: 0.22, rough: 0.15, tone: 0.35 }],
-  fabric: [0.95, 0, 0.6, { layer: 'linen', bump: 0.7, rough: 0, tone: 0.8 }],
-  carpet: [1, 0, 0.5, { layer: 'pile', bump: 0.8, rough: 0, tone: 0.8 }],
-  paper: [0.92, 0, 0.6, { layer: 'paper', bump: 0.15, rough: 0, tone: 0.5 }],
+  plaster: [0.92, 0, 0.6, { layer: 'plaster', bump: 0.6, rough: 0.35, tone: 0.3 }],
+  fabric: [0.95, 0, 0.6, { layer: 'linen', bump: 1.25, rough: 0.3, tone: 1.5 }],
+  carpet: [1, 0, 0.5, { layer: 'pile', bump: 1.4, rough: 0.2, tone: 2 }],
+  paper: [0.92, 0, 0.6, { layer: 'paper', bump: 0.35, rough: 0.2, tone: 0.8 }],
   plant: [0.5, 0, 0.8, { layer: 'speckle', bump: 0.1, rough: 0.3, tone: 0.2, thin: 0.5 }],
 };
 // Raum: Materialien heissen room-<Oberfläche>-<was> (models/room*.js). Andere Namen für dasselbe:
@@ -109,12 +109,15 @@ function finish(m, { env, lite }) {
   }
   // Wo eine Farbtextur schon Maserung zeigt, kommt nur die feine Struktur dazu
   // Raum: das gebackene Licht enthält den Rückwurf der Wände schon, darum dort abends nur das halbe Umgebungslicht
+  const mapped = !own && mapsOf?.(m, lite); // echte Karten: die Kacheln geben nur noch die Körnung ganz nah
   const seen = m.map && surface === 'wood' ? { bump: detail.bump * 0.5, rough: detail.rough * 0.5, tone: detail.tone * 0.35 } : null;
-  if (detail && detailOf) detailOf(m, { ...detail, ...seen, ...(own && { ambient: -1 }), leather, ...(thin && { thin }) }, lite);
+  if (detail && detailOf) detailOf(m, { ...detail, ...seen, ...(mapped && { bump: (seen?.bump ?? detail.bump) * 0.6, rough: (seen?.rough ?? detail.rough) * 0.4 }), ...(own && { ambient: -1 }), leather, ...(thin && { thin }) }, lite);
 }
 
 let detailOf = null; // gesetzt von main.js (useDetail), damit diese Datei auch ohne three.js in Node läuft
 export const useDetail = (fn) => { detailOf = fn; };
+let mapsOf = null; // dasselbe für die Karten der Modelle (pbr-maps.js)
+export const useMaps = (fn) => { mapsOf = fn; };
 
 /**
  * Alle Materialien unter root angleichen. Mehrmals aufrufen schadet nicht: Fertiges ist markiert, Klone (Hover) auch.

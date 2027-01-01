@@ -135,13 +135,17 @@ export function createNoteWall() {
   const g = new THREE.Group();
 
   const corkTex = corkTexture(lite);
+  const corkBump = corkTex.clone(); // dasselbe Bild als Höhe: Werte, keine Farbe
+  corkBump.colorSpace = THREE.NoColorSpace;
   const board = new THREE.Mesh(
     new THREE.BoxGeometry(BW - FRAME, BH - FRAME, CORK),
-    new THREE.MeshStandardMaterial({ map: corkTex, roughness: 1, ...(lite ? {} : { bumpMap: corkTex, bumpScale: 1.4 }) }),
+    new THREE.MeshStandardMaterial({ map: corkTex, roughness: 1, ...(lite ? {} : { bumpMap: corkBump, bumpScale: 1.4 }) }),
   );
   // Die Textur ist fürs ganze Brett gezeichnet, der Kork beginnt erst unter der Leiste
   corkTex.repeat.set((BW - FRAME) / BW, (BH - FRAME) / BH);
   corkTex.offset.set(FRAME / 2 / BW, FRAME / 2 / BH);
+  corkBump.repeat.copy(corkTex.repeat);
+  corkBump.offset.copy(corkTex.offset);
   board.position.set(0, BH / 2, CORK / 2);
   board.name = 'board';
   g.add(board, frameMesh());

@@ -1,14 +1,17 @@
-// Feine Struktur für alle Oberflächen aus einer einzigen, kleinen Textur: ein Stapel kachelnder Schichten (Holz, Leder,
-// Leinen, Putz …), beim Start auf der Grafikkarte gerechnet, kein Download. Je Bildpunkt: rg = Neigung (Normalen),
+// Feine Struktur für alle Oberflächen aus einer einzigen Textur: ein Stapel kachelnder Schichten (Holz, Leder, Leinen,
+// Putz …) aus echten, gescannten Materialien (public/pbr, gepackt mit blender/pbr/tiles.py). Bis sie geladen sind, steht
+// eine auf der Grafikkarte gerechnete Näherung darin. Je Bildpunkt: rg = Neigung (Normalen),
 // b = Rauheit, a = Helligkeit (alles um 0.5). Aufgetragen in Metern im Objekt-Raum, ohne UVs: gleiche Körnung auf jedem
 // Gegenstand, und nichts verrutscht, wenn sich etwas bewegt. In der Ferne mitteln die Mipmaps alles weg (kein Flimmern).
+import { bitmap } from './pbr-maps.js';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { patchShader } from './shader-patch.js';
 
 // Reihenfolge = Schicht im Stapel; Kachelgrösse in Metern und Höhe des Reliefs beim Rechnen
 export const LAYERS = ['wood', 'leather', 'linen', 'plaster', 'brushed', 'speckle', 'paper', 'pile', 'marble'];
-const TILE = { wood: 0.26, leather: 0.06, linen: 0.034, plaster: 0.62, brushed: 0.07, speckle: 0.09, paper: 0.12, pile: 0.05, marble: 1.1 };
+const TILE = { wood: 0.62, leather: 0.17, linen: 0.3, plaster: 1.1, brushed: 0.3, speckle: 0.42, paper: 0.3, pile: 0.6, marble: 1.2 };
+const size = (layer, lite) => TILE[layer] * (lite && layer === 'leather' ? 0.5 : 1); // Handy: halbe Auflösung, darum halb so gross: die Narbung bleibt scharf
 
 const BAKE = /* glsl */ `
   uniform int uKind;
@@ -94,7 +97,7 @@ export const AMBIENT = { uAmbGain: { value: 1.4 }, uAmbFill: { value: new THREE.
 
 /** Stapel rechnen (einmal, wenige Millisekunden). lite = halbe Auflösung */
 export function bakeDetail(renderer, { lite = false } = {}) {
-  const S = lite ? 128 : 256;
+  const S = lite ? 256 : 512;
   const rt = new THREE.WebGLArrayRenderTarget(S, S, LAYERS.length, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: lite ? 2 : 8 });
   const mat = new THREE.ShaderMaterial({ uniforms: { uKind: { value: 0 } }, fragmentShader: BAKE, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false });
   const quad = new FullScreenQuad(mat);
@@ -104,6 +107,42 @@ export function bakeDetail(renderer, { lite = false } = {}) {
   quad.dispose();
   mat.dispose();
   shared.tDetail.value = rt.texture;
+  target = rt;
+}
+let target = null;
+// Ein Blatt (vier graue Felder: Neigung x, y | Rauheit, Helligkeit) in eine Schicht des Stapels legen
+const UNPACK = /* glsl */ `
+  uniform sampler2D tSheet; uniform int uS;
+  float at(ivec2 p) { return texelFetch(tSheet, p, 0).r; }
+  void main() {
+    ivec2 p = ivec2(int(gl_FragCoord.x), uS - 1 - int(gl_FragCoord.y));
+    gl_FragColor = vec4(at(p), at(p + ivec2(uS, 0)), at(p + ivec2(0, uS)), at(p + uS));
+  }`;
+/** Gescannte Schichten laden und einsetzen, eine nach der andern. Was fehlt, bleibt gerechnet */
+export async function loadScans(renderer, wait = () => Promise.resolve()) {
+  if (!target) return;
+  const S = target.width;
+  const tex = new THREE.Texture();
+  Object.assign(tex, { flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const mat = new THREE.ShaderMaterial({ uniforms: { tSheet: { value: tex }, uS: { value: S } }, fragmentShader: UNPACK, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false });
+  const quad = new FullScreenQuad(mat);
+  const sheets = LAYERS.map((name) => bitmap(`${import.meta.env.BASE_URL}pbr/${name}-${S}.webp`));
+  sheets.forEach((p) => p.catch(() => {}));
+  for (let i = 0; i < LAYERS.length; i++) {
+    try {
+      tex.image = await sheets[i];
+      await wait();
+      tex.needsUpdate = true;
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(target, i);
+      quad.render(renderer);
+      renderer.setRenderTarget(prev);
+      tex.image.close();
+    } catch (e) { console.warn(`[pbr] ${LAYERS[i]} fehlt`, e); }
+  }
+  tex.dispose();
+  quad.dispose();
+  mat.dispose();
 }
 export const setDetail = (on) => { shared.uDetailK.value = on ? 1 : 0; };
 
@@ -121,7 +160,7 @@ export const THROUGH = {
  */
 export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, tile, turn = false, leather = false, thin = 0, ambient = 1 }, lite) {
   const u = {
-    uDet: { value: new THREE.Vector4(LAYERS.indexOf(layer), 1 / (tile ?? TILE[layer]), bump * (lite ? 0.6 : 1), rough * (lite ? 0.6 : 1)) },
+    uDet: { value: new THREE.Vector4(LAYERS.indexOf(layer), 1 / (tile ?? size(layer, lite)), bump * (lite ? 0.6 : 1), rough * (lite ? 0.6 : 1)) },
     uDet2: { value: new THREE.Vector4(tone, turn ? 1 : 0, thin, ambient) },
   };
   const flags = `${lite ? 'l' : ''}${leather ? 'L' : ''}${thin ? 't' : ''}`;
@@ -170,10 +209,12 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
         ${leather ? `{
           // Einlage der Tischplatte: Rechteck in Koordinaten des Modells (Handy und Desktop strecken den Tisch verschieden)
           bool hide = abs(vDetL.x) < 0.87 && abs(vDetL.y) < 0.335 && normalize(vDetN).y > 0.8;
-          detailAt(hide ? ${LAYERS.indexOf('leather')}.0 : uDet.x, hide ? ${(1 / TILE.leather).toFixed(3)} : uDet.y, diffuseColor);
-          if (hide) { // abgegriffene und stumpfere Stellen, viel grösser als die Narben
-            vec4 worn = texture(tDetail, vec3(vDetP.xz * 1.3, ${LAYERS.indexOf('plaster')}.0)) - 0.5;
-            detR += worn.b * 1.2 * uDetailK; diffuseColor.rgb *= 1.0 + worn.a * 2.0 * uDetailK;
+          detailAt(hide ? ${LAYERS.indexOf('leather')}.0 : uDet.x, hide ? ${(1 / size('leather', lite)).toFixed(3)} : uDet.y, diffuseColor);
+          if (hide) {
+            detN *= ${lite ? "9.0" : "3.0"}; // die Narbung darf deutlicher sein als die Maserung des Holzes
+            #ifndef USE_ROUGHNESSMAP // ohne echte Karte: abgegriffene, stumpfere Stellen, weich und viel grösser als die Narben
+              detR += (textureLod(tDetail, vec3(vDetP.xz * 1.3, ${LAYERS.indexOf('speckle')}.0), ${lite ? '3.0' : '4.0'}).b - 0.5) * 0.5 * uDetailK;
+            #endif
           }
         }` : 'detailAt(uDet.x, uDet.y, diffuseColor);'}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + detR, 0.06, 1.0);')

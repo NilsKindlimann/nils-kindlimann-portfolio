@@ -41,8 +41,9 @@ import { fetchWeather, fallbackWeather, daylight, dusk } from './weather.js';
 import { createRoomDetail } from './models/room-detail.js';
 import { gradeOutput } from './grade.js';
 import { createPop } from './fx-pop.js';
-import { applyFinish, useDetail } from './models/finish.js';
-import { addDetail, bakeDetail } from './models/surface-detail.js';
+import { applyFinish, useDetail, useMaps } from './models/finish.js';
+import { addMaps, loadMaps } from './models/pbr-maps.js';
+import { addDetail, bakeDetail, loadScans } from './models/surface-detail.js';
 import { createQuality } from './quality.js';
 import { createEnvironment } from './environment.js';
 import { softenShadows } from './shadow-care.js';
@@ -119,6 +120,7 @@ scene.environment = env.texture;
 scene.environmentIntensity = 0.2;
 bakeDetail(renderer, { lite });
 useDetail(addDetail);
+if (!query.has('nopbr')) useMaps(addMaps); // ?nopbr: ohne echte Karten, zum Vergleichen
 const models = blender ? blender.models : await loadModels(['lamp']);
 if (blender) {
   // Desktop: alles steht dort, wo es in Blender steht
@@ -1580,12 +1582,15 @@ function debugStats() {
 // ---------- Loader ----------
 // Die Szene steht: vom Bildschirmschoner auf dem MacBook hinaus zum Schreibtisch (src/intro.js)
 Promise.all([firstLook, cardGone]).then(() => opening.run());
+// Echte Oberflächen nach dem ersten Bild: eine Textur pro Bild hochladen, damit nichts ruckelt
+const nextFrame = () => new Promise((r) => { requestAnimationFrame(r); });
+const surfaces = firstLook.then(() => (query.has('nopbr') ? null : Promise.all([loadScans(renderer, nextFrame), loadMaps(nextFrame)])));
 
 // Test-Hook für Entwicklung
 // Alle Module sind verdrahtet: den gespeicherten Stand der Geschichte zeigen (?story=… springt)
 tale.start();
 
-window.__portfolio = { scene, camera, tale, story, tap, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, scenes, snapCamera, opening, pop, chair, lookMode, rig, quality, env, depthFx };
+window.__portfolio = { scene, camera, tale, story, tap, snapshot, objects, interactive, activate, back, layouter, setTime, animateCurtain, flipPage, deepTap, spin, pick, scenes, snapCamera, opening, pop, chair, lookMode, rig, quality, env, depthFx, surfaces };
 // Bilder während des Vorbereitens zählen nicht für die Qualitätsstufe. __portfolio.warm(objekt) bereitet später Erzeugtes vor.
 const warm = (root) => warmUp({ renderer, scene, camera, root, lite, target: composer?.readBuffer });
 window.__portfolio.warm = warm;
