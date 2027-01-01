@@ -7,6 +7,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROOM } from './models/room-size.js';
 import { pieces, part, lampAt, enc } from './models/room-leaf.js';
 import { dress } from './story-props.js';
+import { as, block, can, carton, face as sheet, layer, propsMaterial, turned } from './models/props-kit.js';
+import { addDetail } from './models/surface-detail.js';
+import { roomLit } from './models/room-light.js';
 
 const { FLOOR, BACK } = ROOM;
 const ease = (t) => t * t * (3 - 2 * t);
@@ -101,21 +104,52 @@ function lining([x0, x1]) {
   ].map((g) => stock(g, '#6d4a30')).concat(stock(box(w, 0.014, d - 0.05, x, LOW + 0.235, z + 0.02), '#7a5437'));
 }
 const SHELF = LOW + 0.242;
-/** Links: Diätfutter in Mengen. Rechts: Planfilm für die Kamera in der Ecke, Decke, Schachteln */
+/** Links: Diätfutter in Mengen. Rechts: Planfilm für die Kamera in der Ecke, Decken, Schachteln. Je Fach ein Gitter (props-kit.js) */
 function goods() {
-  const tins = [];
-  const boxes = [];
+  const bays = [[], []];
   const z = Z + 0.13;
+  const M = new THREE.Matrix4();
+  const c = new THREE.Color();
+  // stand = Brett, auf dem es steht, sink: im Stapel wird es an der Auflage dunkler
+  const put = (bay, list, x, y, zz, turn = 0, h = 0) => {
+    for (const [surf, geo, color, label] of list) {
+      const g = stock(as(surf, geo, label), color);
+      g.applyMatrix4(M.makeRotationY(turn).setPosition(x, y, zz));
+      const { position, _light: l } = g.attributes;
+      const p = new THREE.Vector3();
+      for (let i = 0; i < l.count; i++) {
+        const q = LIT(p.fromBufferAttribute(position, i));
+        const k = h ? 0.62 + 0.38 * THREE.MathUtils.smoothstep(p.y - y, 0, Math.min(h * 0.5, 0.03)) : 1;
+        l.setXYZW(i, q[0] * k, q[1] * k, q[2] * k, q[3] * k);
+      }
+      bays[bay].push(g);
+    }
+  };
   for (let i = 0; i < 6; i++) for (let k = 0; k < (i === 2 ? 2 : i === 5 ? 1 : 3); k++) {
-    const [x, y] = [-0.745 + i * 0.099, SHELF + k * 0.037];
-    tins.push(stock(tube(0.041, 0.027, x, y + 0.018, z), i % 2 ? '#7fa08f' : '#a9c0b3'), stock(tube(0.0425, 0.0045, x, y + 0.0025, z), '#b9b4aa'), stock(tube(0.0425, 0.0045, x, y + 0.0335, z), '#cfcabf'));
+    const n = i * 3 + k; // von Hand gestapelt: nie ganz genau übereinander
+    put(0, can(0.041, 0.0365, i % 2 ? '#8fa596' : '#c0c9ba'), -0.745 + i * 0.099 + Math.sin(n * 5.1) * 0.0016, SHELF + k * 0.0368, z + Math.cos(n * 3.7) * 0.0018, Math.PI + Math.sin(n * 2.3) * 0.5, 0.036);
   }
-  boxes.push(stock(box(0.2, 0.2, 0.1, -0.68, LOW + 0.101, z + 0.05, 0.08), '#8fae9f'), stock(box(0.13, 0.07, 0.101, -0.679, LOW + 0.11, z + 0.047, 0.08), '#ece4d3'));
-  tins.push(stock(tube(0.075, 0.034, -0.36, LOW + 0.018, z + 0.03, 28), '#d8cdb8'), stock(tube(0.075, 0.034, -0.358, LOW + 0.053, z + 0.03, 28), '#b7a68d'));
-  [['#e0a43a', 0.22], ['#d9cfbd', 0.21], ['#e0a43a', 0.215], ['#3b352f', 0.2]].forEach(([c, w], i) => boxes.push(stock(box(w, 0.036, 0.17, 0.74 + (i % 2) * 0.008, SHELF + 0.019 + i * 0.0375, z + 0.03, (i % 3 - 1) * 0.05), c)));
-  [['#8a7a64', 0.19], ['#a9855c', 0.17]].forEach(([c, w], i) => boxes.push(stock(box(w, 0.09, 0.16, 1.07, SHELF + 0.046 + i * 0.092, z + 0.04, i * 0.12 - 0.05), c)));
-  for (let i = 0; i < 4; i++) boxes.push(stock(box(0.33 - i * 0.004, 0.042, 0.24, 0.79, LOW + 0.022 + i * 0.043, z + 0.05), i % 2 ? '#a8584a' : '#c9b18c')); // Wolldecken
-  return { tins, boxes };
+  // Trockenfutter: Karton mit Etikett, oben eingesteckte Lasche
+  put(0, [['board', block(0.2, 0.2, 0.1, 0.002), '#8b9d90'], ['print', sheet(0.15, 0.15).rotateY(Math.PI).translate(0, 0.098, -0.0505), '#f4eedf', 'carton'], ['board', block(0.07, 0.0012, 0.03, 0.0005).translate(0, 0.2, -0.033), '#7f9184']], -0.68, LOW, z + 0.05, 0.08, 0.2);
+  // runde Blechdose mit Deckel
+  put(0, [
+    ['enamel', turned([[0, 0], [0.072, 0], [0.0745, 0.0015], [0.075, 0.004], [0.075, 0.05]], 48), '#cfc1a2'],
+    ['enamel', turned([[0.0752, 0.03], [0.0768, 0.03], [0.077, 0.0315], [0.077, 0.066], [0.0755, 0.0695], [0.072, 0.0705], [0.068, 0.0697], [0, 0.0697]], 48), '#b9a888'],
+    ['print', new THREE.CircleGeometry(0.066, 40).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.0699, 0), '#efe6d0', 'lid'],
+  ], -0.36, LOW, z + 0.03, 0.4, 0.07);
+  // Planfilm
+  [['#c08a35', 0.22], ['#cdc2ab', 0.21], ['#c08a35', 0.215], ['#35302b', 0.2]].forEach(([k, w], i) => put(1, carton(w, 0.036, 0.17, k, { lid: 0.024 }).concat([['print', sheet(0.12, 0.0165).rotateY(Math.PI).translate(w * 0.12, 0.024, -0.0856), '#f3ecdc', 'film']]),
+    0.74 + (i % 2) * 0.008, SHELF + i * 0.0366, z + 0.03, (i % 3 - 1) * 0.05, 0.036));
+  // Archivschachteln mit Schildchen und Klebstreifen
+  [['#7d6d57', 0.19], ['#a07f58', 0.17]].forEach(([k, w], i) => put(1, carton(w, 0.09, 0.16, k, { surf: 'kraft', lid: 0.028 }).concat([['print', sheet(0.056, 0.031).rotateY(Math.PI).translate(-0.01, 0.033, -0.0796), '#f2ead8', 'card'], ['print', sheet(0.022, 0.16).rotateX(-Math.PI / 2).translate(0.01, 0.0902, 0), '#d9c79c', 'tape']]),
+    1.07, SHELF + i * 0.0905, z + 0.04, i * 0.12 - 0.05, 0.09));
+  // Wolldecken: jede zweimal gefaltet, der runde Bruch liegt vorn
+  const wool = ['#b7a589', '#7f4a3c', '#a3977f', '#6e675c'];
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) {
+    const g = layer(0.33 - i * 0.004 - k * 0.003, 0.0225, 0.24 - k * 0.004, i * 2 + k);
+    put(1, [['wool', g, c.set(wool[i]).offsetHSL(0, 0, k * 0.012).getStyle()]], 0.79 + Math.sin(i * 2.7) * 0.004, LOW + i * 0.0432 + k * 0.0212, z + 0.05 + k * 0.0015, Math.sin(i * 1.9) * 0.02, 0.022);
+  }
+  return bays.map((l) => mergeGeometries(l));
 }
 
 /**
@@ -157,17 +191,33 @@ export function createFurniture({ scene, camera, parts = null, objects, calm = (
     const front = carve(panels, [span(-0.243, 0.243, 0.463, 0.617, 0.166, 0.183)], drawer, plant);
     if (front) front.raycast = THREE.Mesh.prototype.raycast;
     for (const n of ['Poignée', 'Serrure']) { const m = plant.getObjectByName(n); if (m) drawer.attach(m); }
-    const tin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+    const tin = propsMaterial();
+    tin.envMap = panels.material.envMap;
+    tin.userData.finished = true;
+    addDetail(tin, { mixed: true, bump: 1, rough: 1, tone: 1 });
+    const set = (surf, g, color, label = null, at = null) => { const x = as(surf, at ? g.applyMatrix4(new THREE.Matrix4().makeRotationY(at[3] ?? 0).setPosition(at[0], at[1], at[2])) : g, label); const d = dress(x, color, [0, 0, 0, 0]); d.deleteAttribute('_light'); return d; };
+    const flat = (w, d) => sheet(w, d).rotateX(-Math.PI / 2);
     const inner = [
       box(0.44, 0.005, 0.3, 0, 0.476, 0.015), box(0.005, 0.085, 0.3, -0.2195, 0.519, 0.015), box(0.005, 0.085, 0.3, 0.2195, 0.519, 0.015), box(0.44, 0.085, 0.005, 0, 0.519, -0.133), box(0.44, 0.11, 0.005, 0, 0.53, 0.164),
-    ].map((g) => dress(g, '#7a7166', [0, 0, 0, 0]));
+    ].map((g) => set('enamel', g, '#7a7166')).concat(set('wool', box(0.428, 0.002, 0.288, 0, 0.4793, 0.015), '#4d5249')); // Filzeinlage
+    const Y = 0.4804;
     const things = [
-      [box(0.092, 0.006, 0.128, -0.12, 0.482, 0.07, 0.16), '#7c2f2b'], [box(0.06, 0.0012, 0.03, -0.117, 0.4858, 0.05, 0.16), '#e8dcc0'], // Impfbüchlein
-      [tube(0.034, 0.05, 0.02, 0.504, 0.09, 24), '#5f8a7a'], [tube(0.0355, 0.008, 0.02, 0.531, 0.09, 24), '#c9c4b8'], // Leckerli
-      [new THREE.TorusGeometry(0.036, 0.0045, 8, 28).rotateX(Math.PI / 2).translate(0.13, 0.484, 0.06), '#e9e4d8'], [new THREE.TorusGeometry(0.03, 0.0045, 8, 28).rotateX(Math.PI / 2).translate(0.134, 0.491, 0.063), '#e9e4d8'],
-      [box(0.007, 0.007, 0.15, 0.075, 0.483, 0.06, 0.5), '#c9a13a'], [box(0.1, 0.012, 0.07, 0.12, 0.485, -0.04, -0.1), '#d9cfbd'],
-    ].map(([g, c]) => dress(g, c, [0, 0, 0, 0]));
-    const box1 = new THREE.Mesh(mergeGeometries([...inner, ...things].map((g) => { g.deleteAttribute('_light'); return g; })), tin);
+      // Impfbüchlein: Umschlag, Blätter, Schild
+      set('hide', block(0.092, 0.0008, 0.128, 0.0003), '#7c2f2b', null, [-0.12, Y, 0.07, 0.16]), set('leavesFlat', block(0.088, 0.0034, 0.124, 0.0005), '#e0d4ba', null, [-0.1195, Y + 0.0008, 0.07, 0.16]), set('hide', block(0.092, 0.0008, 0.128, 0.0003), '#7c2f2b', null, [-0.12, Y + 0.0042, 0.07, 0.16]),
+      set('print', flat(0.056, 0.03), '#f0e6cf', 'card', [-0.117, Y + 0.0052, 0.05, 0.16]),
+      // Leckerli: Blechdose mit Etikett und Deckelrand
+      set('tin', turned([[0, 0], [0.032, 0], [0.034, 0.0015], [0.034, 0.05]], 36), '#b9b5ab', null, [0.02, Y, 0.09]), set('print', new THREE.CylinderGeometry(0.0343, 0.0343, 0.042, 36, 1, true).translate(0, 0.0235, 0), '#7f9c8e', 'band', [0.02, Y, 0.09, 2.6]),
+      set('tin', turned([[0.0346, 0.0455], [0.0356, 0.046], [0.0358, 0.0575], [0.0345, 0.0595], [0.031, 0.06], [0.03, 0.0592], [0, 0.0592]], 36), '#cbc6ba', null, [0.02, Y, 0.09]),
+      // Halsband, doppelt gelegt, mit Schnalle
+      set('hide', turned([[0.0345, 0], [0.0372, 0], [0.0374, 0.009], [0.0343, 0.009]], 40), '#8a5a3a', null, [0.13, Y, 0.06]), set('hide', turned([[0.0285, 0], [0.0312, 0], [0.0314, 0.009], [0.0283, 0.009]], 40), '#7d5033', null, [0.134, Y, 0.063]),
+      set('brass', new THREE.TorusGeometry(0.0068, 0.0011, 6, 20).translate(0, 0.0068, 0.0378), '#b9985a', null, [0.13, Y, 0.06, 0.5]),
+      // Bleistift: sechs Kanten, Spitze, Zwinge, Gummi
+      set('enamel', new THREE.CylinderGeometry(0.0037, 0.0037, 0.13, 6).rotateX(Math.PI / 2).translate(0, 0.0034, 0), '#b98a2f', null, [0.075, Y, 0.06, 0.5]), set('timber', new THREE.CylinderGeometry(0.0037, 0.0009, 0.014, 6).rotateX(Math.PI / 2).translate(0, 0.0034, -0.072), '#d5b184', null, [0.075, Y, 0.06, 0.5]),
+      set('tin', new THREE.CylinderGeometry(0.0039, 0.0039, 0.009, 12).rotateX(Math.PI / 2).translate(0, 0.0036, 0.0695), '#c9c2b0', null, [0.075, Y, 0.06, 0.5]), set('wool', new THREE.CylinderGeometry(0.0035, 0.0036, 0.008, 12).rotateX(Math.PI / 2).translate(0, 0.0036, 0.078), '#b8766a', null, [0.075, Y, 0.06, 0.5]),
+      // Schächtelchen
+      ...carton(0.1, 0.014, 0.07, '#cabd9f', { lid: 0.009 }).map(([s, g, k]) => set(s, g, k, null, [0.12, Y, -0.04, -0.1])), set('print', flat(0.05, 0.028), '#f2ead8', 'card', [0.12, Y + 0.0142, -0.04, -0.1]),
+    ];
+    const box1 = new THREE.Mesh(mergeGeometries([...inner, ...things]), tin);
     box1.name = 'story-drawer-box';
     box1.raycast = () => {};
     box1.receiveShadow = true;
@@ -192,13 +242,15 @@ export function createFurniture({ scene, camera, parts = null, objects, calm = (
   if (wood) {
     const brass = mesh('brass-fittings');
     const fill = goods();
+    const things = propsMaterial();
+    things.envMap = wood.material.envMap;
+    things.envMapIntensity = wood.material.envMapIntensity;
+    roomLit(addDetail(things, { mixed: true, bump: 1, rough: 1, tone: 1, ambient: -1 })); // Raumlicht zuletzt
     const inside = BAYS.map((b, i) => {
       const g = new THREE.Group();
       g.visible = false;
       g.add(new THREE.Mesh(mergeGeometries(lining(b)), wood.material));
-      const [tins, boxes] = [fill.tins, fill.boxes].map((l) => l.filter((x) => { x.computeBoundingBox(); return (x.boundingBox.min.x > 0.2) === !!i; }));
-      if (tins.length) g.add(new THREE.Mesh(mergeGeometries(tins), mesh('ceramic-vessels')?.material ?? wood.material));
-      if (boxes.length) g.add(new THREE.Mesh(mergeGeometries(boxes), mesh('paper-sleeves')?.material ?? wood.material));
+      g.add(new THREE.Mesh(fill[i], things));
       g.traverse((o) => { o.raycast = () => {}; });
       root.add(g);
       return g;

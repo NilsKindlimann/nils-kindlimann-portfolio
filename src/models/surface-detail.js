@@ -7,11 +7,15 @@ import { bitmap } from './pbr-maps.js';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { patchShader } from './shader-patch.js';
+import { SURF } from './props-kit.js';
 
 // Reihenfolge = Schicht im Stapel; Kachelgrösse in Metern und Höhe des Reliefs beim Rechnen
 export const LAYERS = ['wood', 'leather', 'linen', 'plaster', 'brushed', 'speckle', 'paper', 'pile', 'marble'];
 const TILE = { wood: 0.62, leather: 0.17, linen: 0.3, plaster: 1.1, brushed: 0.3, speckle: 0.42, paper: 0.3, pile: 0.6, marble: 1.2 };
 const size = (layer, lite) => TILE[layer] * (lite && layer === 'leather' ? 0.5 : 1); // Handy: halbe Auflösung, darum halb so gross: die Narbung bleibt scharf
+
+const ROWS = Object.values(SURF);
+let LITE = false; // gesetzt von bakeDetail
 
 const BAKE = /* glsl */ `
   uniform int uKind;
@@ -97,6 +101,7 @@ export const AMBIENT = { uAmbGain: { value: 1.4 }, uAmbFill: { value: new THREE.
 
 /** Stapel rechnen (einmal, wenige Millisekunden). lite = halbe Auflösung */
 export function bakeDetail(renderer, { lite = false } = {}) {
+  LITE = !!lite;
   const S = lite ? 256 : 512;
   const rt = new THREE.WebGLArrayRenderTarget(S, S, LAYERS.length, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: lite ? 2 : 8 });
   const mat = new THREE.ShaderMaterial({ uniforms: { uKind: { value: 0 } }, fragmentShader: BAKE, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false });
@@ -155,19 +160,21 @@ export const THROUGH = {
 /**
  * layer = Name aus LAYERS · bump, rough, tone = Stärke · turn = Maserung um 90° drehen · leather = die Einlage der
  * Tischplatte bekommt Leder statt Holz (beides ist ein einziges Material) · thin = Anteil Licht, der hindurchscheint
+ * mixed = Oberfläche je Eckpunkt (Attribut aSurf → Tabelle SURF in props-kit.js), für Kleinteile
  * ao = gebackene Verschattung dunkelt auch direktes Licht etwas ab · ambient = Anteil Umgebungslicht,
  * -1 = Raum mit gebackenem Licht (uAmbRoom, folgt in look.js dem Licht)
  */
-export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, tile, turn = false, leather = false, thin = 0, ambient = 1 }, lite) {
+export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, tile, turn = false, leather = false, thin = 0, ambient = 1, mixed = false }, lite = LITE) {
   const u = {
-    uDet: { value: new THREE.Vector4(LAYERS.indexOf(layer), 1 / (tile ?? size(layer, lite)), bump * (lite ? 0.6 : 1), rough * (lite ? 0.6 : 1)) },
+    uDet: { value: new THREE.Vector4(mixed ? 0 : LAYERS.indexOf(layer), mixed ? 1 : 1 / (tile ?? size(layer, lite)), bump * (lite ? 0.6 : 1), rough * (lite ? 0.6 : 1)) },
     uDet2: { value: new THREE.Vector4(tone, turn ? 1 : 0, thin, ambient) },
   };
-  const flags = `${lite ? 'l' : ''}${leather ? 'L' : ''}${thin ? 't' : ''}`;
+  const flags = `${lite ? 'l' : ''}${leather ? 'L' : ''}${thin ? 't' : ''}${mixed ? 'm' : ''}`;
+  const vec = (f) => `vec4[${ROWS.length}](${ROWS.map((s) => `vec4(${f(s).map((x) => (+x).toFixed(4)).join(', ')})`).join(', ')})`; // Tabelle als Konstante
   return patchShader(mat, `detail-${flags}`, (sh) => {
     Object.assign(sh.uniforms, u, shared, AMBIENT, thin ? THROUGH : null);
     sh.vertexShader = sh.vertexShader
-      .replace('void main() {', `varying vec3 vDetP; varying vec3 vDetN;${leather ? ' varying vec2 vDetL;' : ''}${thin ? ' varying vec3 vDetW; varying vec3 vDetWN;' : ''}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vDetP; varying vec3 vDetN;${mixed ? ' attribute float aSurf; flat varying int vSurf;' : ''}${leather ? ' varying vec2 vDetL;' : ''}${thin ? ' varying vec3 vDetW; varying vec3 vDetWN;' : ''}\nvoid main() {`)
       .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
         {
           mat4 dm = modelMatrix;
@@ -176,6 +183,7 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
           #endif
           vec3 ds = vec3(length(dm[0].xyz), length(dm[1].xyz), length(dm[2].xyz));
           vDetP = position * ds; // Meter
+          ${mixed ? 'vSurf = int(aSurf + 0.5);' : ''}
           ${leather ? 'vDetL = position.xz;' : ''}
           vDetN = normal / max(ds, vec3(1e-5));
           #ifdef USE_INSTANCING
@@ -191,18 +199,21 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
         uniform mat3 normalMatrix;
         ${thin ? 'varying vec3 vDetW; varying vec3 vDetWN; uniform vec3 uSunTo, uSunCol, uLampAtW, uLampColW;' : ''}
         vec3 detN; float detR;
+        ${mixed ? `flat varying int vSurf; vec2 detBase;
+        const vec4 SURF_A[${ROWS.length}] = ${vec(([l, t, b, r]) => [LAYERS.indexOf(l), 1 / t, b, r])};
+        const vec4 SURF_B[${ROWS.length}] = ${vec(([, , , , tone, r, m, q]) => [tone, r, m, q])};` : ''}
         // Projektion entlang der Achsen; auf dem Handy nur die stärkste, sonst weich überblendet
         void detailAt(float kind, float scale, inout vec4 diffuseColor) {
           vec3 n = normalize(vDetN), a = abs(n), p = vDetP * scale, dx = dFdx(p), dy = dFdy(p);
           vec3 w = ${lite ? 'step(a.yzx, a) * step(a.zxy, a)' : 'pow(a, vec3(6.0))'}; w /= max(w.x + w.y + w.z, 1e-4);
           vec4 sum = vec4(0.0); detN = vec3(0.0);
-          bool t = uDet2.y > 0.5;
+          ${mixed ? 'vec4 sa = SURF_A[vSurf], sb = SURF_B[vSurf]; bool t = sb.w > 0.5; float kBump = sa.z * uDet.z, kRough = sa.w * uDet.w, kTone = sb.x * uDet2.x;' : 'bool t = uDet2.y > 0.5; float kBump = uDet.z, kRough = uDet.w, kTone = uDet2.x;'}
           #define DET(W, U, V, DUX, DUY, DVX, DVY, AX, AY) if (W > 0.06) { vec4 s = (t ? textureGrad(tDetail, vec3(V, U, kind), vec2(DVX, DUX), vec2(DVY, DUY)) : textureGrad(tDetail, vec3(U, V, kind), vec2(DUX, DVX), vec2(DUY, DVY))) - 0.5; sum += s * W; vec2 q = t ? s.yx : s.xy; detN += (AX * q.x + AY * q.y) * W; }
           DET(w.x, p.z, p.y, dx.z, dy.z, dx.y, dy.y, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0))
           DET(w.y, p.x, p.z, dx.x, dy.x, dx.z, dy.z, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0))
           DET(w.z, p.x, p.y, dx.x, dy.x, dx.y, dy.y, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0))
-          detN *= 2.0 * uDet.z * uDetailK; detR = sum.b * uDet.w * uDetailK;
-          diffuseColor.rgb *= max(0.0, 1.0 + sum.a * uDet2.x * uDetailK);
+          detN *= 2.0 * kBump * uDetailK; detR = sum.b * kRough * uDetailK;
+          diffuseColor.rgb *= max(0.0, 1.0 + sum.a * kTone * uDetailK);
         }
         void main() {`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
@@ -216,8 +227,14 @@ export function addDetail(mat, { layer, bump = 0.5, rough = 0.3, tone = 0.4, til
               detR += (textureLod(tDetail, vec3(vDetP.xz * 1.3, ${LAYERS.indexOf('speckle')}.0), ${lite ? '3.0' : '4.0'}).b - 0.5) * 0.5 * uDetailK;
             #endif
           }
+        }` : mixed ? `{
+          detailAt(SURF_A[vSurf].x, SURF_A[vSurf].y, diffuseColor);
+          // Gebrauch: grosse, weiche Flecken heller, dunkler, stumpfer. Jedes Ding liegt an einer andern Stelle und altert anders
+          float age = textureLod(tDetail, vec3(vDetP.xy * 1.9 + vDetP.z * 1.3, ${LAYERS.indexOf('speckle')}.0), ${lite ? '3.0' : '4.0'}).b - 0.5;
+          diffuseColor.rgb *= 1.0 + age * 0.9 * uDetailK; detR += age * 0.5 * uDetailK; detBase = SURF_B[vSurf].yz;
         }` : 'detailAt(uDet.x, uDet.y, diffuseColor);'}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + detR, 0.06, 1.0);')
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>${mixed ? '\n metalnessFactor = detBase.y;' : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = clamp(${mixed ? 'detBase.x' : 'roughnessFactor'} + detR, 0.06, 1.0);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + normalMatrix * detN * faceDirection);')
       // Umgebung spiegelt voll, hellt aber nur gedämpft auf: das Grundlicht kommt schon von hemi und fill
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>

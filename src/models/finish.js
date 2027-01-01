@@ -82,6 +82,7 @@ const drop = (m, ...maps) => { for (const k of maps) if (m[k]) { m[k] = null; m.
 
 function finish(m, { env, lite }) {
   if (env && !m.envMap) m.envMap = env; // als envMap statt scene.environment: nur so gilt envMapIntensity je Material
+  if (m.userData.mixed) { detailOf?.(m, { mixed: true, bump: 1, rough: 1, tone: 1 }, lite); return; } // Kleinteile: props-kit.js
   const rule = ruleFor(m.name);
   if (!rule) {
     // Gecodet: nur die Ausreisser (Spiegelglanz, volles Metall) in denselben Bereich holen
